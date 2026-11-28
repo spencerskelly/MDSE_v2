@@ -2,7 +2,9 @@
 
 MDSE is one linked engineering model kept as plain Markdown and YAML in an Obsidian vault. SysML v2 text in each note is the authoritative definition of structure and relationships. The files work without any tool; the tools are importers and views over those files.
 
-This repository holds the rules, schemas and every tool that builds and serves an MDSE vault. It does **not** hold a model. Real engineering data never enters it ([DAT-002](governance/RULESET.md#dat--data-and-security)).
+This repository holds the rules, schemas and every tool that builds and serves an MDSE vault. It also holds the active human-readable MDSE product definition, but does **not** hold a real engineering model. Real engineering data never enters it ([DAT-002](governance/RULESET.md#dat--data-and-security)).
+
+**Product definition:** [Start here](docs/product-definition/README.md) for tool specifications, workflows, current capabilities and the foundation plan. MDSE_v2_live is paused as a historical reference.
 
 **New to the project? Read [docs/HANDOVER.md](docs/HANDOVER.md) first.** For an exact build and safe staging/live vault update, follow [docs/TOOLSET_UPDATE.md](docs/TOOLSET_UPDATE.md). The merged Workbench/importer implementation and outstanding runtime gates are recorded in [docs/BRANCH_CONSOLIDATION_2026-11-21.md](docs/BRANCH_CONSOLIDATION_2026-11-21.md) and [testing/WORKBENCH_IMPORTER_ACCEPTANCE.md](testing/WORKBENCH_IMPORTER_ACCEPTANCE.md).
 

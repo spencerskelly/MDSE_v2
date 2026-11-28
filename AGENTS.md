@@ -1,6 +1,6 @@
 # Instructions for AI agents working in this repository
 
-You are working on the MDSE toolchain repository, not on an engineering vault.
+You are working on the MDSE toolchain repository, including its [active product definition](docs/product-definition/README.md), not on an engineering vault. MDSE_v2_live is paused; do not update its active definition or runtime unless the owner explicitly resumes it.
 
 1. Read [governance/README.md](governance/README.md), then the parts of [governance/RULESET.md](governance/RULESET.md) that cover the tool you are changing.
 2. Follow [CONTRIBUTING.md](CONTRIBUTING.md). In particular: a change in meaning needs a `D-nnnn` decision and a ruleset edit in the same commit. When working on the approved four-workflow review branch, keep changes on that branch until explicit merge approval; do not claim release acceptance from source-only tests.
