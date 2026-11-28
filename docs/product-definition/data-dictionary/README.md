@@ -27,3 +27,7 @@ Next: record payload fields, relationships and source mappings; classify semanti
 These are source occurrences, not distinct canonical fields. Combined inventory: 1611 entries. The SysML catalog describes supported vocabulary, not proof of parser conformance. Legacy YAML relationship entries and EA dispositions are historical source contracts, not blanket authorizations to write them. Nested aliases, dynamic records, importer execution output and additional query DTOs still need coverage; no claim of exhaustive source analysis.
 
 Next: complete remaining runtime and importer record inventory; normalize concepts and identify ownership without altering governed schemas. Lifecycle review remains deferred.
+
+## Pass 3 — execution inventory and initial semantic consolidation
+
+[Execution inventory CSV](execution-inventory.csv) / [JSON](execution-inventory.json) adds 409 declarations from six importer/Workbench modules; one index signature retained in skipped metadata. Combined inventory: 2020 source occurrences. [Concept candidates CSV](concept-candidates.csv) / [JSON](concept-candidates.json) maps 72 source occurrences to 26 initial concepts. [Mapping coverage](mapping-coverage.csv) explicitly marks 1948 unmapped occurrences; no claim of comprehensive consolidation. Groups are candidate semantic families, not instructions to merge values. Remaining runtime structures and mapping review are open. Lifecycle nomenclature deferred to F10.

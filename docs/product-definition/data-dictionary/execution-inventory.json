@@ -1,0 +1,4111 @@
+{
+  "schema": "mdse-record-inventory/0.1",
+  "sourceCommit": "946550a61f3542fc8c286c0e6cb2e1345bea3f94",
+  "counts": {
+    "tools/importer/src/run.ts": 69,
+    "tools/importer/src/merge.ts": 28,
+    "tools/importer/src/notes.ts": 18,
+    "tools/workbench/src/views.ts": 262,
+    "tools/workbench/src/edit_plm.ts": 8,
+    "tools/workbench/src/edit_eco.ts": 24
+  },
+  "rows": [
+    {
+      "key": "record.importer.run.TagTable.tags",
+      "source": "tools/importer/src/run.ts",
+      "interface": "TagTable",
+      "field": "TagTable.tags",
+      "type": "Array<{ tag: string; disposition: string; decision?: string }>",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.TagTable.tags[].tag",
+      "source": "tools/importer/src/run.ts",
+      "interface": "TagTable",
+      "field": "TagTable.tags[].tag",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.TagTable.tags[].disposition",
+      "source": "tools/importer/src/run.ts",
+      "interface": "TagTable",
+      "field": "TagTable.tags[].disposition",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.TagTable.tags[].decision",
+      "source": "tools/importer/src/run.ts",
+      "interface": "TagTable",
+      "field": "TagTable.tags[].decision",
+      "type": "string",
+      "optional": true,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportOptions.sourceName",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportOptions",
+      "field": "ImportOptions.sourceName",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportOptions.fingerprint",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportOptions",
+      "field": "ImportOptions.fingerprint",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportOptions.runDate",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportOptions",
+      "field": "ImportOptions.runDate",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportOptions.lineage",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportOptions",
+      "field": "ImportOptions.lineage",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportOptions.authors",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportOptions",
+      "field": "ImportOptions.authors",
+      "type": "AuthorOptions",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportOptions.folderCap",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportOptions",
+      "field": "ImportOptions.folderCap",
+      "type": "number",
+      "optional": true,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportOptions.person",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportOptions",
+      "field": "ImportOptions.person",
+      "type": "{ name: string; timezone: string }",
+      "optional": true,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportOptions.person.name",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportOptions",
+      "field": "ImportOptions.person.name",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportOptions.person.timezone",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportOptions",
+      "field": "ImportOptions.person.timezone",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportOptions.vaultName",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportOptions",
+      "field": "ImportOptions.vaultName",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportOptions.releaseVersion",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportOptions",
+      "field": "ImportOptions.releaseVersion",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportOptions.classes",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportOptions",
+      "field": "ImportOptions.classes",
+      "type": "ClassTable",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportOptions.mapping",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportOptions",
+      "field": "ImportOptions.mapping",
+      "type": "FamilyMapping",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportOptions.tags",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportOptions",
+      "field": "ImportOptions.tags",
+      "type": "TagTable",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportOptions.baseFiles",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportOptions",
+      "field": "ImportOptions.baseFiles",
+      "type": "Record<string, string> | null",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportOptions.existing",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportOptions",
+      "field": "ImportOptions.existing",
+      "type": "ExistingVault | null",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportOptions.preApproved",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportOptions",
+      "field": "ImportOptions.preApproved",
+      "type": "string[]",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportOptions.emitNative",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportOptions",
+      "field": "ImportOptions.emitNative",
+      "type": "boolean",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportOptions.omitRootPackages",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportOptions",
+      "field": "ImportOptions.omitRootPackages",
+      "type": "string[]",
+      "optional": true,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.LedgerRow.source_system",
+      "source": "tools/importer/src/run.ts",
+      "interface": "LedgerRow",
+      "field": "LedgerRow.source_system",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.LedgerRow.fixture_hash",
+      "source": "tools/importer/src/run.ts",
+      "interface": "LedgerRow",
+      "field": "LedgerRow.fixture_hash",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.LedgerRow.source_table",
+      "source": "tools/importer/src/run.ts",
+      "interface": "LedgerRow",
+      "field": "LedgerRow.source_table",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.LedgerRow.source_pk",
+      "source": "tools/importer/src/run.ts",
+      "interface": "LedgerRow",
+      "field": "LedgerRow.source_pk",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.LedgerRow.ea_guid",
+      "source": "tools/importer/src/run.ts",
+      "interface": "LedgerRow",
+      "field": "LedgerRow.ea_guid",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.LedgerRow.ea_type",
+      "source": "tools/importer/src/run.ts",
+      "interface": "LedgerRow",
+      "field": "LedgerRow.ea_type",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.LedgerRow.ea_stereotype",
+      "source": "tools/importer/src/run.ts",
+      "interface": "LedgerRow",
+      "field": "LedgerRow.ea_stereotype",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.LedgerRow.source_package_id",
+      "source": "tools/importer/src/run.ts",
+      "interface": "LedgerRow",
+      "field": "LedgerRow.source_package_id",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.LedgerRow.rule_id",
+      "source": "tools/importer/src/run.ts",
+      "interface": "LedgerRow",
+      "field": "LedgerRow.rule_id",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.LedgerRow.rule_version",
+      "source": "tools/importer/src/run.ts",
+      "interface": "LedgerRow",
+      "field": "LedgerRow.rule_version",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.LedgerRow.disposition",
+      "source": "tools/importer/src/run.ts",
+      "interface": "LedgerRow",
+      "field": "LedgerRow.disposition",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.LedgerRow.target_semantic_kind",
+      "source": "tools/importer/src/run.ts",
+      "interface": "LedgerRow",
+      "field": "LedgerRow.target_semantic_kind",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.LedgerRow.target_stable_id",
+      "source": "tools/importer/src/run.ts",
+      "interface": "LedgerRow",
+      "field": "LedgerRow.target_stable_id",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.LedgerRow.target_file",
+      "source": "tools/importer/src/run.ts",
+      "interface": "LedgerRow",
+      "field": "LedgerRow.target_file",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.LedgerRow.evidence",
+      "source": "tools/importer/src/run.ts",
+      "interface": "LedgerRow",
+      "field": "LedgerRow.evidence",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.LedgerRow.diagnostic_code",
+      "source": "tools/importer/src/run.ts",
+      "interface": "LedgerRow",
+      "field": "LedgerRow.diagnostic_code",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.LedgerRow.confidence",
+      "source": "tools/importer/src/run.ts",
+      "interface": "LedgerRow",
+      "field": "LedgerRow.confidence",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.LedgerRow.operator_action",
+      "source": "tools/importer/src/run.ts",
+      "interface": "LedgerRow",
+      "field": "LedgerRow.operator_action",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportSummary.elements",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportSummary",
+      "field": "ImportSummary.elements",
+      "type": "number",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportSummary.connectors",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportSummary",
+      "field": "ImportSummary.connectors",
+      "type": "number",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportSummary.packages",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportSummary",
+      "field": "ImportSummary.packages",
+      "type": "number",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportSummary.notes",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportSummary",
+      "field": "ImportSummary.notes",
+      "type": "number",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportSummary.dispositions",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportSummary",
+      "field": "ImportSummary.dispositions",
+      "type": "Record<string, number>",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportSummary.flags",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportSummary",
+      "field": "ImportSummary.flags",
+      "type": "number",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportSummary.sysmlBlocks",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportSummary",
+      "field": "ImportSummary.sysmlBlocks",
+      "type": "number",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportSummary.baseVaultIncluded",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportSummary",
+      "field": "ImportSummary.baseVaultIncluded",
+      "type": "boolean",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportSummary.created",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportSummary",
+      "field": "ImportSummary.created",
+      "type": "number",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportSummary.unchanged",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportSummary",
+      "field": "ImportSummary.unchanged",
+      "type": "number",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportSummary.updated",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportSummary",
+      "field": "ImportSummary.updated",
+      "type": "number",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportSummary.conflicts",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportSummary",
+      "field": "ImportSummary.conflicts",
+      "type": "number",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportSummary.errors",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportSummary",
+      "field": "ImportSummary.errors",
+      "type": "number",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ErrorRecord.stage",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ErrorRecord",
+      "field": "ErrorRecord.stage",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ErrorRecord.table",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ErrorRecord",
+      "field": "ErrorRecord.table",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ErrorRecord.pk",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ErrorRecord",
+      "field": "ErrorRecord.pk",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ErrorRecord.guid",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ErrorRecord",
+      "field": "ErrorRecord.guid",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ErrorRecord.name",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ErrorRecord",
+      "field": "ErrorRecord.name",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ErrorRecord.message",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ErrorRecord",
+      "field": "ErrorRecord.message",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ErrorRecord.stack",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ErrorRecord",
+      "field": "ErrorRecord.stack",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportResult.status",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportResult",
+      "field": "ImportResult.status",
+      "type": "\"WRITE_READY\" | \"NO_CHANGES\" | \"FAILED\"",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportResult.files",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportResult",
+      "field": "ImportResult.files",
+      "type": "OutFile[]",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportResult.ledger",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportResult",
+      "field": "ImportResult.ledger",
+      "type": "LedgerRow[]",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportResult.changes",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportResult",
+      "field": "ImportResult.changes",
+      "type": "ChangeEntry[]",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportResult.summary",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportResult",
+      "field": "ImportResult.summary",
+      "type": "ImportSummary",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportResult.problems",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportResult",
+      "field": "ImportResult.problems",
+      "type": "string[]",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportResult.warnings",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportResult",
+      "field": "ImportResult.warnings",
+      "type": "string[]",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.run.ImportResult.errors",
+      "source": "tools/importer/src/run.ts",
+      "interface": "ImportResult",
+      "field": "ImportResult.errors",
+      "type": "ErrorRecord[]",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.OutFile.path",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "OutFile",
+      "field": "OutFile.path",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.OutFile.content",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "OutFile",
+      "field": "OutFile.content",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.OutFile.bytes",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "OutFile",
+      "field": "OutFile.bytes",
+      "type": "Uint8Array",
+      "optional": true,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.ExistingVault.hasVault",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "ExistingVault",
+      "field": "ExistingVault.hasVault",
+      "type": "boolean",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.ExistingVault.files",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "ExistingVault",
+      "field": "ExistingVault.files",
+      "type": "Map<string, string>",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.ExistingVault.allPaths",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "ExistingVault",
+      "field": "ExistingVault.allPaths",
+      "type": "Set<string>",
+      "optional": true,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.ChangeEntry.path",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "ChangeEntry",
+      "field": "ChangeEntry.path",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.ChangeEntry.kind",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "ChangeEntry",
+      "field": "ChangeEntry.kind",
+      "type": "\"created\" | \"filled\" | \"changed\" | \"appended\" | \"conflict\" | \"flagged\"",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.ChangeEntry.field",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "ChangeEntry",
+      "field": "ChangeEntry.field",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.ChangeEntry.detail",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "ChangeEntry",
+      "field": "ChangeEntry.detail",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.MergeInput.generated",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "MergeInput",
+      "field": "MergeInput.generated",
+      "type": "Array<{ path: string; text: string; guid: string }>",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.MergeInput.generated[].path",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "MergeInput",
+      "field": "MergeInput.generated[].path",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.MergeInput.generated[].text",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "MergeInput",
+      "field": "MergeInput.generated[].text",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.MergeInput.generated[].guid",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "MergeInput",
+      "field": "MergeInput.generated[].guid",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.MergeInput.existing",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "MergeInput",
+      "field": "MergeInput.existing",
+      "type": "ExistingVault | null",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.MergeInput.preApproved",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "MergeInput",
+      "field": "MergeInput.preApproved",
+      "type": "string[]",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.MergeInput.sourceLink",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "MergeInput",
+      "field": "MergeInput.sourceLink",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.MergeInput.runLabel",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "MergeInput",
+      "field": "MergeInput.runLabel",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.MergeInput.sourceName",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "MergeInput",
+      "field": "MergeInput.sourceName",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.MergeInput.presentGuids",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "MergeInput",
+      "field": "MergeInput.presentGuids",
+      "type": "Set<string>",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.MergePlan.writes",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "MergePlan",
+      "field": "MergePlan.writes",
+      "type": "OutFile[]",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.MergePlan.changes",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "MergePlan",
+      "field": "MergePlan.changes",
+      "type": "ChangeEntry[]",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.MergePlan.changed",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "MergePlan",
+      "field": "MergePlan.changed",
+      "type": "boolean",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.MergePlan.created",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "MergePlan",
+      "field": "MergePlan.created",
+      "type": "number",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.MergePlan.unchanged",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "MergePlan",
+      "field": "MergePlan.unchanged",
+      "type": "number",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.MergePlan.updated",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "MergePlan",
+      "field": "MergePlan.updated",
+      "type": "number",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.MergePlan.conflicts",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "MergePlan",
+      "field": "MergePlan.conflicts",
+      "type": "number",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.merge.MergePlan.changelog",
+      "source": "tools/importer/src/merge.ts",
+      "interface": "MergePlan",
+      "field": "MergePlan.changelog",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.notes.NoteModel.type",
+      "source": "tools/importer/src/notes.ts",
+      "interface": "NoteModel",
+      "field": "NoteModel.type",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.notes.NoteModel.subtype",
+      "source": "tools/importer/src/notes.ts",
+      "interface": "NoteModel",
+      "field": "NoteModel.subtype",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.notes.NoteModel.id",
+      "source": "tools/importer/src/notes.ts",
+      "interface": "NoteModel",
+      "field": "NoteModel.id",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.notes.NoteModel.uid",
+      "source": "tools/importer/src/notes.ts",
+      "interface": "NoteModel",
+      "field": "NoteModel.uid",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.notes.NoteModel.eaType",
+      "source": "tools/importer/src/notes.ts",
+      "interface": "NoteModel",
+      "field": "NoteModel.eaType",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.notes.NoteModel.title",
+      "source": "tools/importer/src/notes.ts",
+      "interface": "NoteModel",
+      "field": "NoteModel.title",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.notes.NoteModel.sourceRole",
+      "source": "tools/importer/src/notes.ts",
+      "interface": "NoteModel",
+      "field": "NoteModel.sourceRole",
+      "type": "string",
+      "optional": true,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.notes.NoteModel.primarySymbol",
+      "source": "tools/importer/src/notes.ts",
+      "interface": "NoteModel",
+      "field": "NoteModel.primarySymbol",
+      "type": "string",
+      "optional": true,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.notes.NoteModel.relFields",
+      "source": "tools/importer/src/notes.ts",
+      "interface": "NoteModel",
+      "field": "NoteModel.relFields",
+      "type": "Array<[string, string[]]>",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.notes.NoteModel.bodyText",
+      "source": "tools/importer/src/notes.ts",
+      "interface": "NoteModel",
+      "field": "NoteModel.bodyText",
+      "type": "string",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.notes.NoteModel.name",
+      "source": "tools/importer/src/notes.ts",
+      "interface": "NoteModel",
+      "field": "NoteModel.name",
+      "type": "string",
+      "optional": true,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.notes.NoteModel.aliases",
+      "source": "tools/importer/src/notes.ts",
+      "interface": "NoteModel",
+      "field": "NoteModel.aliases",
+      "type": "string[]",
+      "optional": true,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.notes.NoteModel.partNumber",
+      "source": "tools/importer/src/notes.ts",
+      "interface": "NoteModel",
+      "field": "NoteModel.partNumber",
+      "type": "string",
+      "optional": true,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.notes.NoteModel.description",
+      "source": "tools/importer/src/notes.ts",
+      "interface": "NoteModel",
+      "field": "NoteModel.description",
+      "type": "string",
+      "optional": true,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.notes.NoteModel.extraFields",
+      "source": "tools/importer/src/notes.ts",
+      "interface": "NoteModel",
+      "field": "NoteModel.extraFields",
+      "type": "Array<[string, string]>",
+      "optional": true,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.notes.NoteModel.flags",
+      "source": "tools/importer/src/notes.ts",
+      "interface": "NoteModel",
+      "field": "NoteModel.flags",
+      "type": "string[]",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.notes.NoteModel.sourceLines",
+      "source": "tools/importer/src/notes.ts",
+      "interface": "NoteModel",
+      "field": "NoteModel.sourceLines",
+      "type": "string[]",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.notes.NoteModel.sysml",
+      "source": "tools/importer/src/notes.ts",
+      "interface": "NoteModel",
+      "field": "NoteModel.sysml",
+      "type": "string | null",
+      "optional": false,
+      "storage": "import execution / serialization",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TreeNode.path",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TreeNode",
+      "field": "TreeNode.path",
+      "type": "string | null",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TreeNode.label",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TreeNode",
+      "field": "TreeNode.label",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TreeNode.detail",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TreeNode",
+      "field": "TreeNode.detail",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TreeNode.kind",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TreeNode",
+      "field": "TreeNode.kind",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TreeNode.qty",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TreeNode",
+      "field": "TreeNode.qty",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TreeNode.children",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TreeNode",
+      "field": "TreeNode.children",
+      "type": "TreeNode[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TreeNode.cycle",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TreeNode",
+      "field": "TreeNode.cycle",
+      "type": "boolean",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TreeNode.more",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TreeNode",
+      "field": "TreeNode.more",
+      "type": "number",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TreeNode.cut",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TreeNode",
+      "field": "TreeNode.cut",
+      "type": "number",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.StructureResult.tree",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "StructureResult",
+      "field": "StructureResult.tree",
+      "type": "TreeNode",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.StructureResult.supers",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "StructureResult",
+      "field": "StructureResult.supers",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.StructureResult.subs",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "StructureResult",
+      "field": "StructureResult.subs",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.StructureResult.untyped",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "StructureResult",
+      "field": "StructureResult.untyped",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.WhereUsedResult.tree",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "WhereUsedResult",
+      "field": "WhereUsedResult.tree",
+      "type": "TreeNode",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.WhereUsedResult.roots",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "WhereUsedResult",
+      "field": "WhereUsedResult.roots",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.WhereUsedResult.references",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "WhereUsedResult",
+      "field": "WhereUsedResult.references",
+      "type": "Array<{ path: string; kind: string; label: string }>",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.WhereUsedResult.references[].path",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "WhereUsedResult",
+      "field": "WhereUsedResult.references[].path",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.WhereUsedResult.references[].kind",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "WhereUsedResult",
+      "field": "WhereUsedResult.references[].kind",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.WhereUsedResult.references[].label",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "WhereUsedResult",
+      "field": "WhereUsedResult.references[].label",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TraceRow.path",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TraceRow",
+      "field": "TraceRow.path",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TraceRow.id",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TraceRow",
+      "field": "TraceRow.id",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TraceRow.title",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TraceRow",
+      "field": "TraceRow.title",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TraceRow.subtype",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TraceRow",
+      "field": "TraceRow.subtype",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TraceRow.text",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TraceRow",
+      "field": "TraceRow.text",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TraceRow.status",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TraceRow",
+      "field": "TraceRow.status",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TraceRow.satisfiedBy",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TraceRow",
+      "field": "TraceRow.satisfiedBy",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TraceRow.verifiedBy",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TraceRow",
+      "field": "TraceRow.verifiedBy",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TraceRow.derivedFrom",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TraceRow",
+      "field": "TraceRow.derivedFrom",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TraceRow.derives",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TraceRow",
+      "field": "TraceRow.derives",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TraceRow.refines",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TraceRow",
+      "field": "TraceRow.refines",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TraceRow.refinedBy",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TraceRow",
+      "field": "TraceRow.refinedBy",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TraceRow.allocatedTo",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TraceRow",
+      "field": "TraceRow.allocatedTo",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TraceRow.gaps",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TraceRow",
+      "field": "TraceRow.gaps",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FlowNode.name",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FlowNode",
+      "field": "FlowNode.name",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FlowNode.kind",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FlowNode",
+      "field": "FlowNode.kind",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FlowNode.type",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FlowNode",
+      "field": "FlowNode.type",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FlowNode.path",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FlowNode",
+      "field": "FlowNode.path",
+      "type": "string | null",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FlowNode.layer",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FlowNode",
+      "field": "FlowNode.layer",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FlowResult.kind",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FlowResult",
+      "field": "FlowResult.kind",
+      "type": "\"actions\" | \"states\" | \"none\"",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FlowResult.nodes",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FlowResult",
+      "field": "FlowResult.nodes",
+      "type": "FlowNode[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FlowResult.edges",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FlowResult",
+      "field": "FlowResult.edges",
+      "type": "Array<{ from: string; to: string; kind: string }>",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FlowResult.edges[].from",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FlowResult",
+      "field": "FlowResult.edges[].from",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FlowResult.edges[].to",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FlowResult",
+      "field": "FlowResult.edges[].to",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FlowResult.edges[].kind",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FlowResult",
+      "field": "FlowResult.edges[].kind",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FlowResult.unresolved",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FlowResult",
+      "field": "FlowResult.unresolved",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FlowResult.triggers",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FlowResult",
+      "field": "FlowResult.triggers",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FlowResult.guards",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FlowResult",
+      "field": "FlowResult.guards",
+      "type": "Array<{ from: string; to: string; kind: string; trigger: string; guard: string; effect: string }>",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FlowResult.guards[].from",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FlowResult",
+      "field": "FlowResult.guards[].from",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FlowResult.guards[].to",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FlowResult",
+      "field": "FlowResult.guards[].to",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FlowResult.guards[].kind",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FlowResult",
+      "field": "FlowResult.guards[].kind",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FlowResult.guards[].trigger",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FlowResult",
+      "field": "FlowResult.guards[].trigger",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FlowResult.guards[].guard",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FlowResult",
+      "field": "FlowResult.guards[].guard",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FlowResult.guards[].effect",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FlowResult",
+      "field": "FlowResult.guards[].effect",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.DesignTypesResult.chain",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "DesignTypesResult",
+      "field": "DesignTypesResult.chain",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.DesignTypesResult.tree",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "DesignTypesResult",
+      "field": "DesignTypesResult.tree",
+      "type": "TreeNode",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.DesignTypesResult.siblings",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "DesignTypesResult",
+      "field": "DesignTypesResult.siblings",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.DesignTypesResult.total",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "DesignTypesResult",
+      "field": "DesignTypesResult.total",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalEnd.text",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalEnd",
+      "field": "InternalEnd.text",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalEnd.type",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalEnd",
+      "field": "InternalEnd.type",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalEnd.path",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalEnd",
+      "field": "InternalEnd.path",
+      "type": "string | null",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalEnd.ok",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalEnd",
+      "field": "InternalEnd.ok",
+      "type": "boolean",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.parts",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.parts",
+      "type": "Array<{ name: string; type: string; path: string | null; mult: string; ref: boolean; ports: Array<{ name: string; type: string; path: string | null; conj: boolean }> }>",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.parts[].name",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.parts[].name",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.parts[].type",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.parts[].type",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.parts[].path",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.parts[].path",
+      "type": "string | null",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.parts[].mult",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.parts[].mult",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.parts[].ref",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.parts[].ref",
+      "type": "boolean",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.parts[].ports",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.parts[].ports",
+      "type": "Array<{ name: string; type: string; path: string | null; conj: boolean }>",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.parts[].ports[].name",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.parts[].ports[].name",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.parts[].ports[].type",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.parts[].ports[].type",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.parts[].ports[].path",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.parts[].ports[].path",
+      "type": "string | null",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.parts[].ports[].conj",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.parts[].ports[].conj",
+      "type": "boolean",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.boundary",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.boundary",
+      "type": "Array<{ name: string; type: string; path: string | null; conj: boolean; mult: string }>",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.boundary[].name",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.boundary[].name",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.boundary[].type",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.boundary[].type",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.boundary[].path",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.boundary[].path",
+      "type": "string | null",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.boundary[].conj",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.boundary[].conj",
+      "type": "boolean",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.boundary[].mult",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.boundary[].mult",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.links",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.links",
+      "type": "Array<{ kind: string; name: string; via: string; viaPath: string | null; a: InternalEnd; b: InternalEnd }>",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.links[].kind",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.links[].kind",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.links[].name",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.links[].name",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.links[].via",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.links[].via",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.links[].viaPath",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.links[].viaPath",
+      "type": "string | null",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.links[].a",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.links[].a",
+      "type": "InternalEnd",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.links[].b",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.links[].b",
+      "type": "InternalEnd",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InternalResult.untyped",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InternalResult",
+      "field": "InternalResult.untyped",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InheritedMember.kind",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InheritedMember",
+      "field": "InheritedMember.kind",
+      "type": "\"port\" | \"part\"",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InheritedMember.name",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InheritedMember",
+      "field": "InheritedMember.name",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InheritedMember.type",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InheritedMember",
+      "field": "InheritedMember.type",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InheritedMember.path",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InheritedMember",
+      "field": "InheritedMember.path",
+      "type": "string | null",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InheritedMember.conj",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InheritedMember",
+      "field": "InheritedMember.conj",
+      "type": "boolean",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InheritedMember.mult",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InheritedMember",
+      "field": "InheritedMember.mult",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InheritedMember.from",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InheritedMember",
+      "field": "InheritedMember.from",
+      "type": "InheritFrom",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InheritedMember.source",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InheritedMember",
+      "field": "InheritedMember.source",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InheritedMember.route",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InheritedMember",
+      "field": "InheritedMember.route",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InheritedMember.depth",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InheritedMember",
+      "field": "InheritedMember.depth",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.PortFeature.dir",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "PortFeature",
+      "field": "PortFeature.dir",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.PortFeature.kind",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "PortFeature",
+      "field": "PortFeature.kind",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.PortFeature.name",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "PortFeature",
+      "field": "PortFeature.name",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.PortFeature.type",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "PortFeature",
+      "field": "PortFeature.type",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.PortFeature.mult",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "PortFeature",
+      "field": "PortFeature.mult",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.PortFeature.path",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "PortFeature",
+      "field": "PortFeature.path",
+      "type": "string | null",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.ports",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.ports",
+      "type": "Array<{ name: string; type: string; path: string | null; conj: boolean; mult: string; ref: boolean; features: PortFeature[] }>",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.ports[].name",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.ports[].name",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.ports[].type",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.ports[].type",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.ports[].path",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.ports[].path",
+      "type": "string | null",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.ports[].conj",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.ports[].conj",
+      "type": "boolean",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.ports[].mult",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.ports[].mult",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.ports[].ref",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.ports[].ref",
+      "type": "boolean",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.ports[].features",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.ports[].features",
+      "type": "PortFeature[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.flows",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.flows",
+      "type": "Array<{ name: string; dir: string; type: string; path: string | null }>",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.flows[].name",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.flows[].name",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.flows[].dir",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.flows[].dir",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.flows[].type",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.flows[].type",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.flows[].path",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.flows[].path",
+      "type": "string | null",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.features",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.features",
+      "type": "PortFeature[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.ends",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.ends",
+      "type": "Array<{ name: string; type: string; path: string | null; conj: boolean; mult: string }>",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.ends[].name",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.ends[].name",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.ends[].type",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.ends[].type",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.ends[].path",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.ends[].path",
+      "type": "string | null",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.ends[].conj",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.ends[].conj",
+      "type": "boolean",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.ends[].mult",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.ends[].mult",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.connections",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.connections",
+      "type": "Array<{ from: string; to: string; form: string; name: string; via: string; viaPath: string | null; endA: string; endB: string }>",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.connections[].from",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.connections[].from",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.connections[].to",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.connections[].to",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.connections[].form",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.connections[].form",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.connections[].name",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.connections[].name",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.connections[].via",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.connections[].via",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.connections[].viaPath",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.connections[].viaPath",
+      "type": "string | null",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.connections[].endA",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.connections[].endA",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.connections[].endB",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.connections[].endB",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.transfers",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.transfers",
+      "type": "Array<{ from: string; to: string; type: string; typePath: string | null; name: string }>",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.transfers[].from",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.transfers[].from",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.transfers[].to",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.transfers[].to",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.transfers[].type",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.transfers[].type",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.transfers[].typePath",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.transfers[].typePath",
+      "type": "string | null",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.transfers[].name",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.transfers[].name",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.binds",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.binds",
+      "type": "Array<{ a: string; b: string }>",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.binds[].a",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.binds[].a",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.binds[].b",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.binds[].b",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.InterfaceResult.users",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "InterfaceResult",
+      "field": "InterfaceResult.users",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Step.kind",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Step",
+      "field": "Step.kind",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Step.dir",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Step",
+      "field": "Step.dir",
+      "type": "\"out\" | \"in\"",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Profile.name",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Profile",
+      "field": "Profile.name",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Profile.description",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Profile",
+      "field": "Profile.description",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Profile.steps",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Profile",
+      "field": "Profile.steps",
+      "type": "Step[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Profile.depth",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Profile",
+      "field": "Profile.depth",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Profile.cap",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Profile",
+      "field": "Profile.cap",
+      "type": "number",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.ViewSpec.kinds",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "ViewSpec",
+      "field": "ViewSpec.kinds",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.ViewSpec.hideTypes",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "ViewSpec",
+      "field": "ViewSpec.hideTypes",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.ViewSpec.hideStatuses",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "ViewSpec",
+      "field": "ViewSpec.hideStatuses",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.ViewSpec.folder",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "ViewSpec",
+      "field": "ViewSpec.folder",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.ViewSpec.depth",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "ViewSpec",
+      "field": "ViewSpec.depth",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.ViewSpec.collapse",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "ViewSpec",
+      "field": "ViewSpec.collapse",
+      "type": "Classifier",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.ViewSpec.collapseOver",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "ViewSpec",
+      "field": "ViewSpec.collapseOver",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.ViewSpec.ghosts",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "ViewSpec",
+      "field": "ViewSpec.ghosts",
+      "type": "boolean",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.ViewSpec.cap",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "ViewSpec",
+      "field": "ViewSpec.cap",
+      "type": "number",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.GroupInfo.label",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "GroupInfo",
+      "field": "GroupInfo.label",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.GroupInfo.members",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "GroupInfo",
+      "field": "GroupInfo.members",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.GroupInfo.type",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "GroupInfo",
+      "field": "GroupInfo.type",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.GraphResult.nodes",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "GraphResult",
+      "field": "GraphResult.nodes",
+      "type": "Array<{ path: string; depth: number }>",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.GraphResult.nodes[].path",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "GraphResult",
+      "field": "GraphResult.nodes[].path",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.GraphResult.nodes[].depth",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "GraphResult",
+      "field": "GraphResult.nodes[].depth",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.GraphResult.edges",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "GraphResult",
+      "field": "GraphResult.edges",
+      "type": "Edge[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.GraphResult.capped",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "GraphResult",
+      "field": "GraphResult.capped",
+      "type": "boolean",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.GraphResult.groups",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "GraphResult",
+      "field": "GraphResult.groups",
+      "type": "Map<string, GroupInfo>",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.GraphResult.hidden",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "GraphResult",
+      "field": "GraphResult.hidden",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Placed.path",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Placed",
+      "field": "Placed.path",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Placed.x",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Placed",
+      "field": "Placed.x",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Placed.y",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Placed",
+      "field": "Placed.y",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Placed.depth",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Placed",
+      "field": "Placed.depth",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableFilter.text",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableFilter",
+      "field": "TableFilter.text",
+      "type": "string",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableFilter.type",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableFilter",
+      "field": "TableFilter.type",
+      "type": "string",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableFilter.status",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableFilter",
+      "field": "TableFilter.status",
+      "type": "string",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableFilter.flagged",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableFilter",
+      "field": "TableFilter.flagged",
+      "type": "boolean",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableFilter.unresolved",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableFilter",
+      "field": "TableFilter.unresolved",
+      "type": "boolean",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableFilter.sort",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableFilter",
+      "field": "TableFilter.sort",
+      "type": "string",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableFilter.desc",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableFilter",
+      "field": "TableFilter.desc",
+      "type": "boolean",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableRow.path",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableRow",
+      "field": "TableRow.path",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableRow.file",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableRow",
+      "field": "TableRow.file",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableRow.id",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableRow",
+      "field": "TableRow.id",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableRow.type",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableRow",
+      "field": "TableRow.type",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableRow.subtype",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableRow",
+      "field": "TableRow.subtype",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableRow.title",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableRow",
+      "field": "TableRow.title",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableRow.status",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableRow",
+      "field": "TableRow.status",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableRow.folder",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableRow",
+      "field": "TableRow.folder",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableRow.flags",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableRow",
+      "field": "TableRow.flags",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableRow.block",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableRow",
+      "field": "TableRow.block",
+      "type": "boolean",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableRow.out",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableRow",
+      "field": "TableRow.out",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableRow.inn",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableRow",
+      "field": "TableRow.inn",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableRow.dangling",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableRow",
+      "field": "TableRow.dangling",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.RelRow.from",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "RelRow",
+      "field": "RelRow.from",
+      "type": "string | null",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.RelRow.fromTitle",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "RelRow",
+      "field": "RelRow.fromTitle",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.RelRow.kind",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "RelRow",
+      "field": "RelRow.kind",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.RelRow.to",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "RelRow",
+      "field": "RelRow.to",
+      "type": "string | null",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.RelRow.toTitle",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "RelRow",
+      "field": "RelRow.toTitle",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.RelRow.label",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "RelRow",
+      "field": "RelRow.label",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.RelRow.via",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "RelRow",
+      "field": "RelRow.via",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.RelRow.resolved",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "RelRow",
+      "field": "RelRow.resolved",
+      "type": "boolean",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.RelRow.ref",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "RelRow",
+      "field": "RelRow.ref",
+      "type": "EdgeRef",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.ReviewItem.severity",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "ReviewItem",
+      "field": "ReviewItem.severity",
+      "type": "\"high\" | \"medium\" | \"low\"",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.ReviewItem.category",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "ReviewItem",
+      "field": "ReviewItem.category",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.ReviewItem.path",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "ReviewItem",
+      "field": "ReviewItem.path",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.ReviewItem.message",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "ReviewItem",
+      "field": "ReviewItem.message",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.ReviewItem.flag",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "ReviewItem",
+      "field": "ReviewItem.flag",
+      "type": "{ type: string; title: string; nth: number }",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.ReviewItem.flag.type",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "ReviewItem",
+      "field": "ReviewItem.flag.type",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.ReviewItem.flag.title",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "ReviewItem",
+      "field": "ReviewItem.flag.title",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.ReviewItem.flag.nth",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "ReviewItem",
+      "field": "ReviewItem.flag.nth",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.ReviewItem.status",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "ReviewItem",
+      "field": "ReviewItem.status",
+      "type": "string",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Dashboard.notes",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Dashboard",
+      "field": "Dashboard.notes",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Dashboard.blocks",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Dashboard",
+      "field": "Dashboard.blocks",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Dashboard.byType",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Dashboard",
+      "field": "Dashboard.byType",
+      "type": "Array<[string, number]>",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Dashboard.byStatus",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Dashboard",
+      "field": "Dashboard.byStatus",
+      "type": "Array<[string, number]>",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Dashboard.flags",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Dashboard",
+      "field": "Dashboard.flags",
+      "type": "Array<[string, number]>",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Dashboard.edgeKinds",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Dashboard",
+      "field": "Dashboard.edgeKinds",
+      "type": "Array<[string, number]>",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Dashboard.dangling",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Dashboard",
+      "field": "Dashboard.dangling",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Dashboard.orphans",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Dashboard",
+      "field": "Dashboard.orphans",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Dashboard.noPort",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Dashboard",
+      "field": "Dashboard.noPort",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Dashboard.warnings",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Dashboard",
+      "field": "Dashboard.warnings",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Dashboard.parser",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Dashboard",
+      "field": "Dashboard.parser",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Dashboard.skipped",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Dashboard",
+      "field": "Dashboard.skipped",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Dashboard.requirements",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Dashboard",
+      "field": "Dashboard.requirements",
+      "type": "{ total: number; satisfied: number; verified: number }",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Dashboard.requirements.total",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Dashboard",
+      "field": "Dashboard.requirements.total",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Dashboard.requirements.satisfied",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Dashboard",
+      "field": "Dashboard.requirements.satisfied",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Dashboard.requirements.verified",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Dashboard",
+      "field": "Dashboard.requirements.verified",
+      "type": "number",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FuncRow.path",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FuncRow",
+      "field": "FuncRow.path",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FuncRow.id",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FuncRow",
+      "field": "FuncRow.id",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FuncRow.title",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FuncRow",
+      "field": "FuncRow.title",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FuncRow.subtype",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FuncRow",
+      "field": "FuncRow.subtype",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FuncRow.status",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FuncRow",
+      "field": "FuncRow.status",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FuncRow.performedBy",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FuncRow",
+      "field": "FuncRow.performedBy",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FuncRow.actions",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FuncRow",
+      "field": "FuncRow.actions",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FuncRow.satisfies",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FuncRow",
+      "field": "FuncRow.satisfies",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FuncRow.satisfiesViaPerformer",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FuncRow",
+      "field": "FuncRow.satisfiesViaPerformer",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FuncRow.verifiedBy",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FuncRow",
+      "field": "FuncRow.verifiedBy",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FuncRow.allocatedTo",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FuncRow",
+      "field": "FuncRow.allocatedTo",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.FuncRow.gaps",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "FuncRow",
+      "field": "FuncRow.gaps",
+      "type": "string[]",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.ToolbarItem.lens",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "ToolbarItem",
+      "field": "ToolbarItem.lens",
+      "type": "Lens",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.ToolbarItem.glyph",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "ToolbarItem",
+      "field": "ToolbarItem.glyph",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.ToolbarItem.label",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "ToolbarItem",
+      "field": "ToolbarItem.label",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.ToolbarItem.needsEdit",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "ToolbarItem",
+      "field": "ToolbarItem.needsEdit",
+      "type": "boolean",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Cell.text",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Cell",
+      "field": "Cell.text",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Cell.path",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Cell",
+      "field": "Cell.path",
+      "type": "string | null",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Cell.cls",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Cell",
+      "field": "Cell.cls",
+      "type": "string",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.Cell.action",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "Cell",
+      "field": "Cell.action",
+      "type": "EdgeRef",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableData.id",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableData",
+      "field": "TableData.id",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableData.title",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableData",
+      "field": "TableData.title",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableData.columns",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableData",
+      "field": "TableData.columns",
+      "type": "Array<{ key: string; label: string; wide?: boolean }>",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableData.columns[].key",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableData",
+      "field": "TableData.columns[].key",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableData.columns[].label",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableData",
+      "field": "TableData.columns[].label",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableData.columns[].wide",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableData",
+      "field": "TableData.columns[].wide",
+      "type": "boolean",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableData.rows",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableData",
+      "field": "TableData.rows",
+      "type": "Array<Record<string, TableCell>>",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableData.empty",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableData",
+      "field": "TableData.empty",
+      "type": "string",
+      "optional": false,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableData.note",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableData",
+      "field": "TableData.note",
+      "type": "string",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.TableData.outline",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "TableData",
+      "field": "TableData.outline",
+      "type": "boolean",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.LensOptions.scope",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "LensOptions",
+      "field": "LensOptions.scope",
+      "type": "\"selected\" | \"all\"",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.LensOptions.partScope",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "LensOptions",
+      "field": "LensOptions.partScope",
+      "type": "\"current\" | \"all\"",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.LensOptions.table",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "LensOptions",
+      "field": "LensOptions.table",
+      "type": "\"relationships\" | \"usages\"",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.LensOptions.text",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "LensOptions",
+      "field": "LensOptions.text",
+      "type": "string",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.LensOptions.tree",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "LensOptions",
+      "field": "LensOptions.tree",
+      "type": "\"full\" | \"direct\"",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.LensOptions.other",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "LensOptions",
+      "field": "LensOptions.other",
+      "type": "string",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.views.LensOptions.inherit",
+      "source": "tools/workbench/src/views.ts",
+      "interface": "LensOptions",
+      "field": "LensOptions.inherit",
+      "type": "readonly InheritFrom[]",
+      "optional": true,
+      "storage": "derived view / presentation",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_plm.PartFields.level",
+      "source": "tools/workbench/src/edit_plm.ts",
+      "interface": "PartFields",
+      "field": "PartFields.level",
+      "type": "string",
+      "optional": true,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_plm.PartFields.makeBuy",
+      "source": "tools/workbench/src/edit_plm.ts",
+      "interface": "PartFields",
+      "field": "PartFields.makeBuy",
+      "type": "string",
+      "optional": true,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_plm.PartFields.sourcing",
+      "source": "tools/workbench/src/edit_plm.ts",
+      "interface": "PartFields",
+      "field": "PartFields.sourcing",
+      "type": "string",
+      "optional": true,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_plm.PartFields.businessLine",
+      "source": "tools/workbench/src/edit_plm.ts",
+      "interface": "PartFields",
+      "field": "PartFields.businessLine",
+      "type": "string",
+      "optional": true,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_plm.PlmRevDiff.props",
+      "source": "tools/workbench/src/edit_plm.ts",
+      "interface": "PlmRevDiff",
+      "field": "PlmRevDiff.props",
+      "type": "Array<[string, string, string]>",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_plm.PlmRevDiff.added",
+      "source": "tools/workbench/src/edit_plm.ts",
+      "interface": "PlmRevDiff",
+      "field": "PlmRevDiff.added",
+      "type": "string[]",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_plm.PlmRevDiff.removed",
+      "source": "tools/workbench/src/edit_plm.ts",
+      "interface": "PlmRevDiff",
+      "field": "PlmRevDiff.removed",
+      "type": "string[]",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_plm.PlmRevDiff.changed",
+      "source": "tools/workbench/src/edit_plm.ts",
+      "interface": "PlmRevDiff",
+      "field": "PlmRevDiff.changed",
+      "type": "string[]",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoItem.path",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoItem",
+      "field": "EcoItem.path",
+      "type": "string",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoItem.action",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoItem",
+      "field": "EcoItem.action",
+      "type": "EcoAction",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoItem.to",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoItem",
+      "field": "EcoItem.to",
+      "type": "string",
+      "optional": true,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoItem.person",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoItem",
+      "field": "EcoItem.person",
+      "type": "string",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoInput.reason",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoInput",
+      "field": "EcoInput.reason",
+      "type": "string",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoInput.description",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoInput",
+      "field": "EcoInput.description",
+      "type": "string",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoInput.owner",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoInput",
+      "field": "EcoInput.owner",
+      "type": "string",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoInput.ecrDate",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoInput",
+      "field": "EcoInput.ecrDate",
+      "type": "string",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoInput.jiraUrl",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoInput",
+      "field": "EcoInput.jiraUrl",
+      "type": "string",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoInput.jiraKey",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoInput",
+      "field": "EcoInput.jiraKey",
+      "type": "string",
+      "optional": true,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoInput.branch",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoInput",
+      "field": "EcoInput.branch",
+      "type": "string",
+      "optional": true,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoInput.items",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoInput",
+      "field": "EcoInput.items",
+      "type": "EcoItem[]",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoInput.folder",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoInput",
+      "field": "EcoInput.folder",
+      "type": "string",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoInput.author",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoInput",
+      "field": "EcoInput.author",
+      "type": "string",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoInput.now",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoInput",
+      "field": "EcoInput.now",
+      "type": "Date",
+      "optional": true,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoCheck.level",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoCheck",
+      "field": "EcoCheck.level",
+      "type": "\"error\" | \"warn\"",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoCheck.item",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoCheck",
+      "field": "EcoCheck.item",
+      "type": "string",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoCheck.text",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoCheck",
+      "field": "EcoCheck.text",
+      "type": "string",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoImpactRow.path",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoImpactRow",
+      "field": "EcoImpactRow.path",
+      "type": "string",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoImpactRow.title",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoImpactRow",
+      "field": "EcoImpactRow.title",
+      "type": "string",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoImpactRow.partNumber",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoImpactRow",
+      "field": "EcoImpactRow.partNumber",
+      "type": "string",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoImpactRow.revision",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoImpactRow",
+      "field": "EcoImpactRow.revision",
+      "type": "string",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoImpactRow.depth",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoImpactRow",
+      "field": "EcoImpactRow.depth",
+      "type": "number",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    },
+    {
+      "key": "record.workbench.edit_eco.EcoImpactRow.via",
+      "source": "tools/workbench/src/edit_eco.ts",
+      "interface": "EcoImpactRow",
+      "field": "EcoImpactRow.via",
+      "type": "string[]",
+      "optional": false,
+      "storage": "editing or change planning",
+      "disposition": "review"
+    }
+  ],
+  "skipped": [
+    {
+      "source": "tools/importer/src/run.ts",
+      "context": "ClassTable",
+      "member": "[type: string]: { prefix: string; subtype: string[]; prefixBySubtype?: Record<string, string> }"
+    }
+  ]
+}
