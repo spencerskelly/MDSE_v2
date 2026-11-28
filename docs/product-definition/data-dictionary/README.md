@@ -31,3 +31,21 @@ Next: complete remaining runtime and importer record inventory; normalize concep
 ## Pass 3 — execution inventory and initial semantic consolidation
 
 [Execution inventory CSV](execution-inventory.csv) / [JSON](execution-inventory.json) adds 409 declarations from six importer/Workbench modules; one index signature retained in skipped metadata. Combined inventory: 2020 source occurrences. [Concept candidates CSV](concept-candidates.csv) / [JSON](concept-candidates.json) maps 72 source occurrences to 26 initial concepts. [Mapping coverage](mapping-coverage.csv) explicitly marks 1948 unmapped occurrences; no claim of comprehensive consolidation. Groups are candidate semantic families, not instructions to merge values. Remaining runtime structures and mapping review are open. Lifecycle nomenclature deferred to F10.
+
+## Pass 4 — semantic expansion and inventory triage
+
+85 candidate groups (59 new); 192 source occurrences mapped. All 2020 entries have a preliminary triage category; this is not semantic completion. 1828 remain without explicit concept mapping. No runtime, governed schema or lifecycle changes.
+
+- business or implementation field review: 610
+- candidate concept: 192
+- read-only field review: 64
+- computed table projection: 19
+- database projection: 40
+- draft storage: 12
+- flow definition metadata: 57
+- runtime projection / recognizer: 357
+- source mapping / provenance: 471
+- governed vocabulary: 143
+- legacy relationship review: 55
+
+Next: resolve business-field review first, then remaining projections and provenance; capture per-occurrence binding behavior before approving any migration. Lifecycle vocabulary deferred.
