@@ -1,0 +1,276 @@
+{
+  "schema": "mdse-record-inventory/0.1",
+  "sourceCommit": "38518f1291899d32d47c9601e34a652a2f5b2799",
+  "rows": [
+    {
+      "key": "record.importer.sales.SalesItem.name",
+      "source": "tools/importer/src/sales.ts",
+      "interface": "SalesItem",
+      "field": "SalesItem.name",
+      "type": "string",
+      "optional": false,
+      "storage": "import sales observations / calculations",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.sales.SalesItem.netUnits",
+      "source": "tools/importer/src/sales.ts",
+      "interface": "SalesItem",
+      "field": "SalesItem.netUnits",
+      "type": "number",
+      "optional": false,
+      "storage": "import sales observations / calculations",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.sales.SalesItem.netRevenueUsd",
+      "source": "tools/importer/src/sales.ts",
+      "interface": "SalesItem",
+      "field": "SalesItem.netRevenueUsd",
+      "type": "number",
+      "optional": false,
+      "storage": "import sales observations / calculations",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.sales.SalesItem.netUnitsUsd",
+      "source": "tools/importer/src/sales.ts",
+      "interface": "SalesItem",
+      "field": "SalesItem.netUnitsUsd",
+      "type": "number",
+      "optional": false,
+      "storage": "import sales observations / calculations",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.sales.SalesItem.lines",
+      "source": "tools/importer/src/sales.ts",
+      "interface": "SalesItem",
+      "field": "SalesItem.lines",
+      "type": "number",
+      "optional": false,
+      "storage": "import sales observations / calculations",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.sales.SalesItem.intercompanyLines",
+      "source": "tools/importer/src/sales.ts",
+      "interface": "SalesItem",
+      "field": "SalesItem.intercompanyLines",
+      "type": "number",
+      "optional": false,
+      "storage": "import sales observations / calculations",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.sales.SalesTotals.items",
+      "source": "tools/importer/src/sales.ts",
+      "interface": "SalesTotals",
+      "field": "SalesTotals.items",
+      "type": "Map<string, SalesItem>",
+      "optional": false,
+      "storage": "import sales observations / calculations",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.sales.SalesTotals.months",
+      "source": "tools/importer/src/sales.ts",
+      "interface": "SalesTotals",
+      "field": "SalesTotals.months",
+      "type": "number",
+      "optional": false,
+      "storage": "import sales observations / calculations",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.sales.SalesTotals.firstPeriod",
+      "source": "tools/importer/src/sales.ts",
+      "interface": "SalesTotals",
+      "field": "SalesTotals.firstPeriod",
+      "type": "string",
+      "optional": false,
+      "storage": "import sales observations / calculations",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.sales.SalesTotals.lastPeriod",
+      "source": "tools/importer/src/sales.ts",
+      "interface": "SalesTotals",
+      "field": "SalesTotals.lastPeriod",
+      "type": "string",
+      "optional": false,
+      "storage": "import sales observations / calculations",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.sales.SalesTotals.nonPart",
+      "source": "tools/importer/src/sales.ts",
+      "interface": "SalesTotals",
+      "field": "SalesTotals.nonPart",
+      "type": "string[]",
+      "optional": false,
+      "storage": "import sales observations / calculations",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.sales.SalesTotals.findings",
+      "source": "tools/importer/src/sales.ts",
+      "interface": "SalesTotals",
+      "field": "SalesTotals.findings",
+      "type": "Finding[]",
+      "optional": false,
+      "storage": "import sales observations / calculations",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.sales.SalesProps.avgSalePrice",
+      "source": "tools/importer/src/sales.ts",
+      "interface": "SalesProps",
+      "field": "SalesProps.avgSalePrice",
+      "type": "number | null",
+      "optional": false,
+      "storage": "import sales observations / calculations",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.sales.SalesProps.annualVolume",
+      "source": "tools/importer/src/sales.ts",
+      "interface": "SalesProps",
+      "field": "SalesProps.annualVolume",
+      "type": "number",
+      "optional": false,
+      "storage": "import sales observations / calculations",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.identity.AuthorOptions.authorMap",
+      "source": "tools/importer/src/identity.ts",
+      "interface": "AuthorOptions",
+      "field": "AuthorOptions.authorMap",
+      "type": "Record<string, string>",
+      "optional": false,
+      "storage": "identity allocation input/output",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.identity.AuthorOptions.fallbackCode",
+      "source": "tools/importer/src/identity.ts",
+      "interface": "AuthorOptions",
+      "field": "AuthorOptions.fallbackCode",
+      "type": "string",
+      "optional": false,
+      "storage": "identity allocation input/output",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.identity.AuthorOptions.unmappedNames",
+      "source": "tools/importer/src/identity.ts",
+      "interface": "AuthorOptions",
+      "field": "AuthorOptions.unmappedNames",
+      "type": "string[]",
+      "optional": false,
+      "storage": "identity allocation input/output",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.identity.UidRequest.key",
+      "source": "tools/importer/src/identity.ts",
+      "interface": "UidRequest",
+      "field": "UidRequest.key",
+      "type": "string",
+      "optional": false,
+      "storage": "identity allocation input/output",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.identity.UidRequest.created",
+      "source": "tools/importer/src/identity.ts",
+      "interface": "UidRequest",
+      "field": "UidRequest.created",
+      "type": "string",
+      "optional": false,
+      "storage": "identity allocation input/output",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.identity.UidRequest.guid",
+      "source": "tools/importer/src/identity.ts",
+      "interface": "UidRequest",
+      "field": "UidRequest.guid",
+      "type": "string",
+      "optional": false,
+      "storage": "identity allocation input/output",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.identity.UidRequest.author",
+      "source": "tools/importer/src/identity.ts",
+      "interface": "UidRequest",
+      "field": "UidRequest.author",
+      "type": "string",
+      "optional": false,
+      "storage": "identity allocation input/output",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.identity.UidResult.uid",
+      "source": "tools/importer/src/identity.ts",
+      "interface": "UidResult",
+      "field": "UidResult.uid",
+      "type": "string",
+      "optional": false,
+      "storage": "identity allocation input/output",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.identity.UidResult.evidence",
+      "source": "tools/importer/src/identity.ts",
+      "interface": "UidResult",
+      "field": "UidResult.evidence",
+      "type": "string[]",
+      "optional": false,
+      "storage": "identity allocation input/output",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.identity.IdRequest.key",
+      "source": "tools/importer/src/identity.ts",
+      "interface": "IdRequest",
+      "field": "IdRequest.key",
+      "type": "string",
+      "optional": false,
+      "storage": "identity allocation input/output",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.identity.IdRequest.prefix",
+      "source": "tools/importer/src/identity.ts",
+      "interface": "IdRequest",
+      "field": "IdRequest.prefix",
+      "type": "string",
+      "optional": false,
+      "storage": "identity allocation input/output",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.identity.IdRequest.created",
+      "source": "tools/importer/src/identity.ts",
+      "interface": "IdRequest",
+      "field": "IdRequest.created",
+      "type": "string",
+      "optional": false,
+      "storage": "identity allocation input/output",
+      "disposition": "review"
+    },
+    {
+      "key": "record.importer.identity.IdRequest.guid",
+      "source": "tools/importer/src/identity.ts",
+      "interface": "IdRequest",
+      "field": "IdRequest.guid",
+      "type": "string",
+      "optional": false,
+      "storage": "identity allocation input/output",
+      "disposition": "review"
+    }
+  ]
+}
