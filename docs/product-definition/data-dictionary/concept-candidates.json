@@ -1,6 +1,6 @@
 {
   "schema": "mdse-concept-candidates/0.1",
-  "sourceCommit": "13bf00b3d326fcf07284ab854dcd479ee18037e3",
+  "sourceCommit": "52a0194cb3bf77ad4d702cc32b331b99ca6f0345",
   "groups": [
     {
       "id": "identity.record",
@@ -306,6 +306,657 @@
         "flow.COMMON.rs.stmt",
         "flow.CHG.eco.reason",
         "note.reason"
+      ]
+    },
+    {
+      "id": "test.step.n",
+      "label": "Step sequence",
+      "proposedOwner": "Test report step",
+      "behavior": "canonical / projection",
+      "why": "Retain actual executed procedure and measured facts",
+      "members": [
+        "record.testbench.tb_run.RunStep.n",
+        "db.testbench.steps.n"
+      ]
+    },
+    {
+      "id": "test.step.action",
+      "label": "Procedure action",
+      "proposedOwner": "Test report step",
+      "behavior": "procedure snapshot / reference",
+      "why": "Retain actual executed procedure and measured facts",
+      "members": [
+        "record.testbench.tb_run.RunStep.action",
+        "db.testbench.steps.action"
+      ]
+    },
+    {
+      "id": "test.step.expected",
+      "label": "Expected outcome",
+      "proposedOwner": "Test report step",
+      "behavior": "procedure snapshot / reference",
+      "why": "Retain actual executed procedure and measured facts",
+      "members": [
+        "record.testbench.tb_run.RunStep.expected",
+        "db.testbench.steps.expected"
+      ]
+    },
+    {
+      "id": "test.step.measured",
+      "label": "Measured value",
+      "proposedOwner": "Test report step",
+      "behavior": "canonical / projection",
+      "why": "Retain actual executed procedure and measured facts",
+      "members": [
+        "record.testbench.tb_run.RunStep.measured",
+        "db.testbench.steps.measured"
+      ]
+    },
+    {
+      "id": "test.step.unit",
+      "label": "Measurement unit",
+      "proposedOwner": "Test report step",
+      "behavior": "canonical / projection",
+      "why": "Retain actual executed procedure and measured facts",
+      "members": [
+        "record.testbench.tb_run.RunStep.unit",
+        "db.testbench.steps.unit"
+      ]
+    },
+    {
+      "id": "test.step.result",
+      "label": "Step outcome",
+      "proposedOwner": "Test report step",
+      "behavior": "canonical / projection",
+      "why": "Retain actual executed procedure and measured facts",
+      "members": [
+        "record.testbench.tb_run.RunStep.result",
+        "db.testbench.steps.result"
+      ]
+    },
+    {
+      "id": "test.step.note",
+      "label": "Step observation",
+      "proposedOwner": "Test report step",
+      "behavior": "canonical",
+      "why": "Execution note distinct from procedure",
+      "members": [
+        "record.testbench.tb_run.RunStep.note"
+      ]
+    },
+    {
+      "id": "test.equipment.name",
+      "label": "Equipment name",
+      "proposedOwner": "Equipment record / test snapshot",
+      "behavior": "reference / snapshot",
+      "why": "Preserve calibration context at execution",
+      "members": [
+        "record.testbench.tb_run.RunEquipment.name",
+        "db.testbench.equipment.name"
+      ]
+    },
+    {
+      "id": "test.equipment.id",
+      "label": "Equipment identifier",
+      "proposedOwner": "Equipment record / test snapshot",
+      "behavior": "reference / snapshot",
+      "why": "Preserve calibration context at execution",
+      "members": [
+        "record.testbench.tb_run.RunEquipment.id",
+        "db.testbench.equipment.id"
+      ]
+    },
+    {
+      "id": "test.equipment.calDue",
+      "label": "Calibration due date",
+      "proposedOwner": "Equipment record / test snapshot",
+      "behavior": "reference / snapshot",
+      "why": "Preserve calibration context at execution",
+      "members": [
+        "record.testbench.tb_run.RunEquipment.calDue",
+        "db.testbench.equipment.cal_due"
+      ]
+    },
+    {
+      "id": "evidence.file",
+      "label": "Evidence location",
+      "proposedOwner": "Evidence attachment",
+      "behavior": "canonical / projection",
+      "why": "Hash identifies content, not unique evidence context",
+      "members": [
+        "record.testbench.tb_run.RunAttachment.file",
+        "db.testbench.attachments.file"
+      ]
+    },
+    {
+      "id": "evidence.step",
+      "label": "Evidence step association",
+      "proposedOwner": "Evidence attachment",
+      "behavior": "canonical / projection",
+      "why": "Hash identifies content, not unique evidence context",
+      "members": [
+        "record.testbench.tb_run.RunAttachment.step",
+        "db.testbench.attachments.step"
+      ]
+    },
+    {
+      "id": "evidence.kind",
+      "label": "Evidence media kind",
+      "proposedOwner": "Evidence attachment",
+      "behavior": "canonical / projection",
+      "why": "Hash identifies content, not unique evidence context",
+      "members": [
+        "record.testbench.tb_run.RunAttachment.kind",
+        "db.testbench.attachments.kind"
+      ]
+    },
+    {
+      "id": "evidence.caption",
+      "label": "Evidence caption",
+      "proposedOwner": "Evidence attachment",
+      "behavior": "canonical / projection",
+      "why": "Hash identifies content, not unique evidence context",
+      "members": [
+        "record.testbench.tb_run.RunAttachment.caption",
+        "db.testbench.attachments.caption"
+      ]
+    },
+    {
+      "id": "evidence.sha256",
+      "label": "Evidence content hash",
+      "proposedOwner": "Evidence attachment",
+      "behavior": "canonical / projection",
+      "why": "Hash identifies content, not unique evidence context",
+      "members": [
+        "record.testbench.tb_run.RunAttachment.sha256",
+        "db.testbench.attachments.sha256"
+      ]
+    },
+    {
+      "id": "evidence.bytes",
+      "label": "Evidence size",
+      "proposedOwner": "Evidence attachment",
+      "behavior": "canonical / projection",
+      "why": "Hash identifies content, not unique evidence context",
+      "members": [
+        "record.testbench.tb_run.RunAttachment.bytes",
+        "db.testbench.attachments.bytes"
+      ]
+    },
+    {
+      "id": "evidence.source",
+      "label": "Evidence acquisition method",
+      "proposedOwner": "Evidence attachment",
+      "behavior": "canonical / projection",
+      "why": "Hash identifies content, not unique evidence context",
+      "members": [
+        "record.testbench.tb_run.RunAttachment.source",
+        "db.testbench.attachments.source"
+      ]
+    },
+    {
+      "id": "evidence.added",
+      "label": "Evidence capture timestamp",
+      "proposedOwner": "Evidence attachment",
+      "behavior": "canonical / projection",
+      "why": "Hash identifies content, not unique evidence context",
+      "members": [
+        "record.testbench.tb_run.RunAttachment.added",
+        "db.testbench.attachments.added"
+      ]
+    },
+    {
+      "id": "evidence.actor",
+      "label": "Evidence contributor",
+      "proposedOwner": "Evidence attachment",
+      "behavior": "person reference",
+      "why": "Preserve contributor independently of tester",
+      "members": [
+        "record.testbench.tb_run.RunAttachment.by"
+      ]
+    },
+    {
+      "id": "evidence.issue.link",
+      "label": "Issue evidence link",
+      "proposedOwner": "Issue",
+      "behavior": "reference",
+      "why": "Evidence may be a report or other artifact",
+      "members": [
+        "flow.ISS.d.link"
+      ]
+    },
+    {
+      "id": "issue.title",
+      "label": "Issue title",
+      "proposedOwner": "Issue",
+      "behavior": "canonical / bound edit",
+      "why": "Title is not issue identifier",
+      "members": [
+        "flow.ISS.d.title"
+      ]
+    },
+    {
+      "id": "issue.resolution.owner",
+      "label": "Resolution owner",
+      "proposedOwner": "Issue / assigned action",
+      "behavior": "person reference",
+      "why": "Separate ownership from investigator",
+      "members": [
+        "flow.ISS.r.owner"
+      ]
+    },
+    {
+      "id": "issue.resolution.due",
+      "label": "Resolution target date",
+      "proposedOwner": "Issue / assigned action",
+      "behavior": "canonical",
+      "why": "Target not closure date",
+      "members": [
+        "flow.ISS.r.due"
+      ]
+    },
+    {
+      "id": "issue.resolution.verification",
+      "label": "Verification needed",
+      "proposedOwner": "Issue",
+      "behavior": "canonical / reviewed",
+      "why": "Not actual verification outcome",
+      "members": [
+        "flow.ISS.r.ver"
+      ]
+    },
+    {
+      "id": "approval.actor",
+      "label": "Approval participant",
+      "proposedOwner": "Approval record",
+      "behavior": "person reference / snapshot",
+      "why": "Role assignment and actual authenticated actor differ",
+      "members": [
+        "flow.CHG.rel.who",
+        "flow.NEW.rel.who",
+        "flow.RDL.s.appr",
+        "flow.CHG.table.appr.a",
+        "flow.REV.table.appr.who",
+        "db.workbench.approvals.who"
+      ]
+    },
+    {
+      "id": "approval.decision",
+      "label": "Approval decision",
+      "proposedOwner": "Approval record",
+      "behavior": "canonical / projection",
+      "why": "Individual decisions differ from aggregate overall decision",
+      "members": [
+        "flow.CHG.rel.dec",
+        "flow.NEW.rel.dec",
+        "flow.RDL.s.dec",
+        "flow.REV.a.final",
+        "db.workbench.approvals.decision"
+      ]
+    },
+    {
+      "id": "approval.role",
+      "label": "Approval responsibility",
+      "proposedOwner": "Approval record / organization",
+      "behavior": "reference / snapshot",
+      "why": "Role at decision time",
+      "members": [
+        "flow.REV.v.role",
+        "db.workbench.approvals.role"
+      ]
+    },
+    {
+      "id": "approval.decision.date",
+      "label": "Decision date",
+      "proposedOwner": "Approval record",
+      "behavior": "canonical",
+      "why": "Not release date",
+      "members": [
+        "flow.REV.a.date",
+        "note.approvedOn"
+      ]
+    },
+    {
+      "id": "release.date",
+      "label": "Release date",
+      "proposedOwner": "Release record",
+      "behavior": "canonical / proposed",
+      "why": "Approval is not release",
+      "members": [
+        "flow.CHG.rel.date",
+        "flow.NEW.rel.date",
+        "note.issuedDate"
+      ]
+    },
+    {
+      "id": "activity.section.at",
+      "label": "Section submission time",
+      "proposedOwner": "Flow submission",
+      "behavior": "canonical / projection",
+      "why": "Existing fingerprint is stale detection, not authenticated approval",
+      "members": [
+        "record.workbench.flows.FlowSubmit.at",
+        "db.workbench.sections.submitted_at"
+      ]
+    },
+    {
+      "id": "activity.section.by",
+      "label": "Section submitter",
+      "proposedOwner": "Flow submission",
+      "behavior": "canonical / projection",
+      "why": "Existing fingerprint is stale detection, not authenticated approval",
+      "members": [
+        "record.workbench.flows.FlowSubmit.by",
+        "db.workbench.sections.submitted_by"
+      ]
+    },
+    {
+      "id": "activity.section.hash",
+      "label": "Section content fingerprint",
+      "proposedOwner": "Flow submission",
+      "behavior": "canonical / projection",
+      "why": "Existing fingerprint is stale detection, not authenticated approval",
+      "members": [
+        "record.workbench.flows.FlowSubmit.hash",
+        "db.workbench.sections.hash"
+      ]
+    },
+    {
+      "id": "activity.event.at",
+      "label": "Activity event time",
+      "proposedOwner": "Flow event",
+      "behavior": "canonical / projection",
+      "why": "Event belongs to its originating record",
+      "members": [
+        "record.workbench.flows.FlowEvent.at",
+        "db.workbench.events.at"
+      ]
+    },
+    {
+      "id": "activity.event.by",
+      "label": "Activity event actor",
+      "proposedOwner": "Flow event",
+      "behavior": "canonical / projection",
+      "why": "Event belongs to its originating record",
+      "members": [
+        "record.workbench.flows.FlowEvent.by",
+        "db.workbench.events.by_user"
+      ]
+    },
+    {
+      "id": "activity.event.ev",
+      "label": "Activity event type",
+      "proposedOwner": "Flow event",
+      "behavior": "canonical / projection",
+      "why": "Event belongs to its originating record",
+      "members": [
+        "record.workbench.flows.FlowEvent.ev",
+        "db.workbench.events.ev"
+      ]
+    },
+    {
+      "id": "activity.event.section",
+      "label": "Activity event section",
+      "proposedOwner": "Flow event",
+      "behavior": "canonical / projection",
+      "why": "Event belongs to its originating record",
+      "members": [
+        "record.workbench.flows.FlowEvent.section",
+        "db.workbench.events.section"
+      ]
+    },
+    {
+      "id": "activity.scope",
+      "label": "Direct work subject",
+      "proposedOwner": "Flow / work scope",
+      "behavior": "reference / derived",
+      "why": "Current claim only selected path; AOE distinct",
+      "members": [
+        "db.workbench.claims.element",
+        "db.workbench.flows.pick"
+      ]
+    },
+    {
+      "id": "part.number",
+      "label": "Business part number",
+      "proposedOwner": "Part master",
+      "behavior": "canonical / reference / proposed",
+      "why": "Not record GUID or manufacturer PN",
+      "members": [
+        "note.partNumber",
+        "flow.CHG.p.pn",
+        "flow.NEW.n.pn",
+        "record.importer.bom.ParentObs.pn"
+      ]
+    },
+    {
+      "id": "bom.parent",
+      "label": "Parent part number",
+      "proposedOwner": "BOM occurrence / revision",
+      "behavior": "canonical / source mapping",
+      "why": "Exact configuration context; not generic note metadata",
+      "members": [
+        "record.importer.bom.Usage.parent"
+      ]
+    },
+    {
+      "id": "bom.parentRev",
+      "label": "Parent revision",
+      "proposedOwner": "BOM occurrence / revision",
+      "behavior": "canonical / source mapping",
+      "why": "Exact configuration context; not generic note metadata",
+      "members": [
+        "record.importer.bom.Usage.parentRev"
+      ]
+    },
+    {
+      "id": "bom.child",
+      "label": "Child part number",
+      "proposedOwner": "BOM occurrence / revision",
+      "behavior": "canonical / source mapping",
+      "why": "Exact configuration context; not generic note metadata",
+      "members": [
+        "record.importer.bom.Usage.child"
+      ]
+    },
+    {
+      "id": "bom.childRev",
+      "label": "Pinned child revision",
+      "proposedOwner": "BOM occurrence / revision",
+      "behavior": "canonical / source mapping",
+      "why": "Exact configuration context; not generic note metadata",
+      "members": [
+        "record.importer.bom.Usage.childRev"
+      ]
+    },
+    {
+      "id": "bom.line",
+      "label": "BOM line identity",
+      "proposedOwner": "BOM occurrence / revision",
+      "behavior": "canonical / source mapping",
+      "why": "Exact configuration context; not generic note metadata",
+      "members": [
+        "record.importer.bom.Usage.line"
+      ]
+    },
+    {
+      "id": "bom.amount",
+      "label": "BOM quantity",
+      "proposedOwner": "BOM occurrence / revision",
+      "behavior": "canonical / source mapping",
+      "why": "Exact configuration context; not generic note metadata",
+      "members": [
+        "record.importer.bom.Usage.amount"
+      ]
+    },
+    {
+      "id": "bom.unit",
+      "label": "BOM quantity unit",
+      "proposedOwner": "BOM occurrence / revision",
+      "behavior": "canonical / source mapping",
+      "why": "Exact configuration context; not generic note metadata",
+      "members": [
+        "record.importer.bom.Usage.unit"
+      ]
+    },
+    {
+      "id": "bom.refDes",
+      "label": "Reference designator",
+      "proposedOwner": "BOM occurrence / revision",
+      "behavior": "canonical / source mapping",
+      "why": "Exact configuration context; not generic note metadata",
+      "members": [
+        "record.importer.bom.Usage.refDes"
+      ]
+    },
+    {
+      "id": "bom.from",
+      "label": "Effectivity start",
+      "proposedOwner": "BOM occurrence / revision",
+      "behavior": "canonical / source mapping",
+      "why": "Exact configuration context; not generic note metadata",
+      "members": [
+        "record.importer.bom.Usage.from"
+      ]
+    },
+    {
+      "id": "bom.to",
+      "label": "Effectivity end",
+      "proposedOwner": "BOM occurrence / revision",
+      "behavior": "canonical / source mapping",
+      "why": "Exact configuration context; not generic note metadata",
+      "members": [
+        "record.importer.bom.Usage.to"
+      ]
+    },
+    {
+      "id": "bom.parentCl1",
+      "label": "Parent CL1",
+      "proposedOwner": "BOM occurrence / revision",
+      "behavior": "canonical / source mapping",
+      "why": "Exact configuration context; not generic note metadata",
+      "members": [
+        "record.importer.bom.Usage.parentCl1"
+      ]
+    },
+    {
+      "id": "bom.parentCl2",
+      "label": "Parent CL2",
+      "proposedOwner": "BOM occurrence / revision",
+      "behavior": "canonical / source mapping",
+      "why": "Exact configuration context; not generic note metadata",
+      "members": [
+        "record.importer.bom.Usage.parentCl2"
+      ]
+    },
+    {
+      "id": "bom.childCl1",
+      "label": "Child CL1",
+      "proposedOwner": "BOM occurrence / revision",
+      "behavior": "canonical / source mapping",
+      "why": "Exact configuration context; not generic note metadata",
+      "members": [
+        "record.importer.bom.Usage.childCl1"
+      ]
+    },
+    {
+      "id": "bom.childCl2",
+      "label": "Child CL2",
+      "proposedOwner": "BOM occurrence / revision",
+      "behavior": "canonical / source mapping",
+      "why": "Exact configuration context; not generic note metadata",
+      "members": [
+        "record.importer.bom.Usage.childCl2"
+      ]
+    },
+    {
+      "id": "requirement.statement",
+      "label": "Requirement wording",
+      "proposedOwner": "Requirement definition",
+      "behavior": "canonical / projection",
+      "why": "Native requirement wording; table rows are views",
+      "members": [
+        "flow.OPT.table.reqs.req",
+        "flow.FWC.table.reqs.req",
+        "flow.TPL.table.reqs.req",
+        "record.workbench.views.TraceRow.text"
+      ]
+    },
+    {
+      "id": "requirement.reference",
+      "label": "Requirement reference",
+      "proposedOwner": "Requirement link / test configuration",
+      "behavior": "reference / snapshot",
+      "why": "Preserve exact applicable requirement; display IDs not identity",
+      "members": [
+        "flow.OPT.table.reqs.id",
+        "flow.FWC.table.reqs.id",
+        "flow.TPL.table.reqs.id",
+        "record.testbench.tb_run.RunRecord.requirements[].id",
+        "record.testbench.tb_run.RunRecord.requirements[].path",
+        "record.testbench.tb_run.RunRecord.requirements[].title",
+        "db.testbench.run_requirements.req_id",
+        "db.testbench.run_requirements.req_path"
+      ]
+    },
+    {
+      "id": "verification.plan",
+      "label": "Test plan reference",
+      "proposedOwner": "Test plan / run",
+      "behavior": "reference",
+      "why": "Plan not execution record",
+      "members": [
+        "flow.CHG.v.plan",
+        "flow.FWC.n.plan",
+        "flow.TRP.t.plan",
+        "record.testbench.tb_run.RunRecord.plan"
+      ]
+    },
+    {
+      "id": "verification.case",
+      "label": "Test case reference",
+      "proposedOwner": "Verification case",
+      "behavior": "reference / snapshot",
+      "why": "Case definition distinct from report",
+      "members": [
+        "flow.TPL.table.cases.test",
+        "db.testbench.runs.case_path",
+        "db.testbench.runs.case_id",
+        "db.testbench.runs.case_title"
+      ]
+    },
+    {
+      "id": "verification.method",
+      "label": "Verification method",
+      "proposedOwner": "Verification case / executed snapshot",
+      "behavior": "reference / snapshot",
+      "why": "Preserve method used",
+      "members": [
+        "flow.TRP.t.method",
+        "record.testbench.tb_run.RunRecord.method",
+        "db.testbench.runs.method"
+      ]
+    },
+    {
+      "id": "verification.setup",
+      "label": "Test setup",
+      "proposedOwner": "Setup / executed snapshot",
+      "behavior": "reference / snapshot",
+      "why": "Actual setup not only planned setup",
+      "members": [
+        "flow.TRP.t.setup",
+        "record.testbench.tb_run.RunRecord.setup"
+      ]
+    },
+    {
+      "id": "document.owner",
+      "label": "Documentation responsibility",
+      "proposedOwner": "Document / assigned work",
+      "behavior": "person reference",
+      "why": "Document owner may differ from flow owner",
+      "members": [
+        "flow.DOC.x.by",
+        "flow.DOC.table.new.own"
       ]
     }
   ]
