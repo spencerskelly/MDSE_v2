@@ -49,3 +49,21 @@ Next: complete remaining runtime and importer record inventory; normalize concep
 - legacy relationship review: 55
 
 Next: resolve business-field review first, then remaining projections and provenance; capture per-occurrence binding behavior before approving any migration. Lifecycle vocabulary deferred.
+
+## Pass 5 — business field ownership candidates
+
+168 candidate groups (83 new), 368 mapped source occurrences. All governed YAML properties now have candidate mappings, including the 24 discipline-specific approval fields (Jira retains current approval authority). Expanded Flow/Testbench step, equipment and evidence mappings, part and BOM proposals, change, firmware, issue and plan information. Single-field groups are explicit review candidates, not proof of consolidation.
+
+- candidate concept: 368
+- read-only field review: 54
+- business or implementation field review: 455
+- computed table projection: 13
+- database projection: 35
+- draft storage: 12
+- flow definition metadata: 57
+- runtime projection / recognizer: 357
+- source mapping / provenance: 471
+- governed vocabulary: 143
+- legacy relationship review: 55
+
+[Storage and editing policy candidates](STORAGE_AND_EDITING.md). No runtime or governing schema changes. Lifecycle defaults remain deferred.
