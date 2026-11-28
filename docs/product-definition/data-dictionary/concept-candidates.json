@@ -1,0 +1,312 @@
+{
+  "schema": "mdse-concept-candidates/0.1",
+  "sourceCommit": "13bf00b3d326fcf07284ab854dcd479ee18037e3",
+  "groups": [
+    {
+      "id": "identity.record",
+      "label": "Permanent identity",
+      "proposedOwner": "Each record",
+      "behavior": "canonical / indexed",
+      "why": "Preserve model UID; flow and run GUIDs identify different records, not equal values",
+      "members": [
+        "note.uid",
+        "record.workbench.index.Note.uid",
+        "record.workbench.flows.FlowRecord.guid",
+        "record.testbench.tb_run.RunRecord.guid"
+      ]
+    },
+    {
+      "id": "identity.external",
+      "label": "External source identity",
+      "proposedOwner": "Source record",
+      "behavior": "reference / provenance",
+      "why": "EA GUID must not replace model UID",
+      "members": [
+        "record.workbench.index.Note.guid",
+        "record.importer.ea_source.EaObject.guid"
+      ]
+    },
+    {
+      "id": "identity.display",
+      "label": "Display identifier",
+      "proposedOwner": "Each record",
+      "behavior": "canonical / indexed",
+      "why": "Distinct display IDs; never substitute for stable reference",
+      "members": [
+        "note.id",
+        "record.workbench.index.Note.id",
+        "record.workbench.flows.FlowRecord.flowId",
+        "record.testbench.tb_run.RunRecord.runId"
+      ]
+    },
+    {
+      "id": "reference.subject",
+      "label": "Selected subject",
+      "proposedOwner": "Flow or test run",
+      "behavior": "reference",
+      "why": "Resolve stable identity; preserve path/title only for navigation or snapshot",
+      "members": [
+        "record.workbench.flows.FlowRecord.pick",
+        "record.workbench.flows.FlowRecord.pickTitle",
+        "record.testbench.tb_run.RunRecord.casePath",
+        "record.testbench.tb_run.RunRecord.caseId",
+        "record.testbench.tb_run.RunRecord.caseTitle"
+      ]
+    },
+    {
+      "id": "issue.description",
+      "label": "Issue description",
+      "proposedOwner": "Issue",
+      "behavior": "bound edit / reference",
+      "why": "Issue description distinct from reproduction and resolution",
+      "members": [
+        "flow.ISS.d.desc"
+      ]
+    },
+    {
+      "id": "issue.severity",
+      "label": "Issue severity",
+      "proposedOwner": "Issue",
+      "behavior": "bound edit / derived display",
+      "why": "Issue table is projection",
+      "members": [
+        "flow.ISS.d.sev",
+        "flow.ISS.table.open.sev"
+      ]
+    },
+    {
+      "id": "issue.status",
+      "label": "Issue disposition state",
+      "proposedOwner": "Issue",
+      "behavior": "bound edit / projection",
+      "why": "Not flow completion",
+      "members": [
+        "flow.ISS.c.status",
+        "flow.ISS.table.open.status"
+      ]
+    },
+    {
+      "id": "activity.status",
+      "label": "Flow progress",
+      "proposedOwner": "Flow",
+      "behavior": "canonical / projection",
+      "why": "Process status not issue or lifecycle",
+      "members": [
+        "record.workbench.flows.FlowRecord.status",
+        "db.workbench.flows.status"
+      ]
+    },
+    {
+      "id": "test.execution.status",
+      "label": "Test execution state",
+      "proposedOwner": "Test run",
+      "behavior": "canonical / projection",
+      "why": "Submission state distinct from result",
+      "members": [
+        "record.testbench.tb_run.RunRecord.status",
+        "db.testbench.runs.status"
+      ]
+    },
+    {
+      "id": "test.result",
+      "label": "Test outcome",
+      "proposedOwner": "Test run/report",
+      "behavior": "canonical / reference",
+      "why": "Flow should reference report not maintain duplicate results",
+      "members": [
+        "flow.TRP.k.res",
+        "record.testbench.tb_run.RunRecord.overall",
+        "db.testbench.runs.result"
+      ]
+    },
+    {
+      "id": "test.unit.serial",
+      "label": "Test unit serial",
+      "proposedOwner": "Test run/report",
+      "behavior": "snapshot / reference",
+      "why": "Actual physical unit tested",
+      "members": [
+        "flow.TRP.u.sn",
+        "record.testbench.tb_run.RunRecord.unit.serial",
+        "db.testbench.runs.unit_serial"
+      ]
+    },
+    {
+      "id": "test.unit.hardware",
+      "label": "Test hardware revision",
+      "proposedOwner": "Test run/report",
+      "behavior": "snapshot / reference",
+      "why": "Actual hardware not proposed target",
+      "members": [
+        "flow.TRP.u.hw",
+        "record.testbench.tb_run.RunRecord.unit.hw",
+        "db.testbench.runs.hw"
+      ]
+    },
+    {
+      "id": "test.unit.firmware",
+      "label": "Test firmware version",
+      "proposedOwner": "Test run/report",
+      "behavior": "snapshot / reference",
+      "why": "Actual firmware not proposed target",
+      "members": [
+        "flow.TRP.u.fw",
+        "record.testbench.tb_run.RunRecord.unit.fw",
+        "db.testbench.runs.fw"
+      ]
+    },
+    {
+      "id": "test.date",
+      "label": "Test date",
+      "proposedOwner": "Test run/report",
+      "behavior": "canonical / reference",
+      "why": "Execution date not record creation",
+      "members": [
+        "flow.TRP.u.date",
+        "record.testbench.tb_run.RunRecord.date",
+        "db.testbench.runs.test_date"
+      ]
+    },
+    {
+      "id": "test.tester",
+      "label": "Tester",
+      "proposedOwner": "Test run/report",
+      "behavior": "person reference",
+      "why": "Separate authenticated actor from display name",
+      "members": [
+        "flow.TRP.u.by",
+        "record.testbench.tb_run.RunRecord.testedBy",
+        "db.testbench.runs.tested_by"
+      ]
+    },
+    {
+      "id": "test.deviations",
+      "label": "Procedure deviations",
+      "proposedOwner": "Test run/report",
+      "behavior": "canonical / reference",
+      "why": "Observed deviations not approval of deviation",
+      "members": [
+        "flow.TRP.k.dev",
+        "record.testbench.tb_run.RunRecord.deviations"
+      ]
+    },
+    {
+      "id": "test.reviewer",
+      "label": "Test reviewer",
+      "proposedOwner": "Test run/report",
+      "behavior": "person reference",
+      "why": "Not proof of authorization",
+      "members": [
+        "flow.TRP.k.rev",
+        "record.testbench.tb_run.RunRecord.reviewedBy"
+      ]
+    },
+    {
+      "id": "test.issue",
+      "label": "Related issue",
+      "proposedOwner": "Test run/report",
+      "behavior": "reference",
+      "why": "Resolve issue vs investigation flow explicitly",
+      "members": [
+        "flow.TRP.k.issue",
+        "record.testbench.tb_run.RunRecord.issue"
+      ]
+    },
+    {
+      "id": "part.description",
+      "label": "Part description",
+      "proposedOwner": "Part revision per applicable schema",
+      "behavior": "canonical / proposed / snapshot",
+      "why": "New and change flow values are candidate edits, not independent canonical copies",
+      "members": [
+        "note.description",
+        "flow.CHG.p.desc",
+        "flow.NEW.n.desc"
+      ]
+    },
+    {
+      "id": "part.manufacturer",
+      "label": "Manufacturer",
+      "proposedOwner": "Part revision / source association",
+      "behavior": "canonical / proposed",
+      "why": "Preserve numbered pairs and alternate qualification",
+      "members": [
+        "note.manufacturer<N>",
+        "flow.CHG.p.mfr",
+        "flow.NEW.n.mfr"
+      ]
+    },
+    {
+      "id": "part.mpn",
+      "label": "Manufacturer part number",
+      "proposedOwner": "Part revision / source association",
+      "behavior": "canonical / proposed",
+      "why": "Must match associated manufacturer",
+      "members": [
+        "note.mfgPn<N>",
+        "flow.CHG.p.mpn",
+        "flow.NEW.n.mpn"
+      ]
+    },
+    {
+      "id": "part.makeBuy",
+      "label": "Make/buy",
+      "proposedOwner": "Part per applicable schema",
+      "behavior": "canonical / proposed",
+      "why": "Do not overwrite during draft",
+      "members": [
+        "note.makeBuy",
+        "flow.CHG.p.mb",
+        "flow.NEW.n.mb"
+      ]
+    },
+    {
+      "id": "part.revision",
+      "label": "Part revision",
+      "proposedOwner": "Part revision / proposed change",
+      "behavior": "canonical / reference / proposed",
+      "why": "Current and new revisions represent distinct states",
+      "members": [
+        "note.revision",
+        "flow.CHG.cr.rev",
+        "flow.CHG.p.cur",
+        "flow.CHG.p.new",
+        "flow.NEW.n.rev"
+      ]
+    },
+    {
+      "id": "sales.volume",
+      "label": "Annualized historical units",
+      "proposedOwner": "Sales observation/calculation",
+      "behavior": "derived / indexed",
+      "why": "Not forecast; retain period and source",
+      "members": [
+        "note.annualVolume",
+        "record.importer.sales.SalesProps.annualVolume"
+      ]
+    },
+    {
+      "id": "sales.price",
+      "label": "Historical average selling price",
+      "proposedOwner": "Sales observation/calculation",
+      "behavior": "derived / indexed",
+      "why": "USD sales price not component purchase cost",
+      "members": [
+        "note.avgSalePrice",
+        "record.importer.sales.SalesProps.avgSalePrice"
+      ]
+    },
+    {
+      "id": "reason.statement",
+      "label": "Driving rationale",
+      "proposedOwner": "Flow or change record",
+      "behavior": "canonical / reference",
+      "why": "Common reason and ECO reason may differ by scope; explicit linkage not automatic equality",
+      "members": [
+        "flow.COMMON.rs.stmt",
+        "flow.CHG.eco.reason",
+        "note.reason"
+      ]
+    }
+  ]
+}
