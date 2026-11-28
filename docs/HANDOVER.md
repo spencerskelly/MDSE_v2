@@ -4,17 +4,19 @@
 
 ## Start here
 
+The active [product definition and foundation plan](product-definition/README.md) now reside in this repository. MDSE_v2_live is paused; do not maintain a second active definition there.
+
 1. Read [the canonical toolset build/update and acceptance instructions](TOOLSET_UPDATE.md) **before rebuilding, replacing a plugin, or updating an existing vault**.
 2. Read [governance/README.md](../governance/README.md), then the relevant active decisions, [RULESET.md](../governance/RULESET.md), [OPEN_DECISIONS.md](../governance/OPEN_DECISIONS.md) and [ARCHITECTURE.md](../governance/ARCHITECTURE.md). Approval/status takes precedence over historical handover language.
-3. Inspect the exact source branch and SHA. Do not assume the source, committed `dist/` artifacts, installed plugin and `MDSE_v2_live` modeled definition are synchronized.
+3. Inspect the exact source branch and SHA. Do not assume the source, committed `dist/` artifacts, installed plugin and historical `MDSE_v2_live` snapshot are synchronized.
 4. Validate independently: unit tests, committed build consistency, parser/synthetic checks, real-vault index integrity, Obsidian runtime interaction and approval/release.
 
 ## Repositories and authority
 
 | Repository | Responsibility |
 |---|---|
-| `spencerskelly/MDSE_v2` | Tool code, build distributions, controlled Base Vault payload, governance and tests |
-| `spencerskelly/MDSE_v2_live` | **Main-only** engineering definition and integration vault; model and installed runtimes are not sources for tool code |
+| `spencerskelly/MDSE_v2` | Tool code, product definition, workflows, build distributions, controlled Base Vault payload, governance and tests |
+| `spencerskelly/MDSE_v2_live` | Paused historical definition and integration snapshot; no active development until owner resumes it |
 | `Test_Vault_` and `MDSE_Workbench` | Historical/archived reference only |
 
 SysML v2 text is authoritative for native model semantics. Markdown and YAML provide context/provenance; generated Canvas views are not semantic authorities. Do not import real engineering data into the public tools repository (DAT-002).
@@ -38,7 +40,7 @@ The older "Workbench not built" and "Phase 3 editing not started" descriptions a
 - **Document:** engineering note and content investigation; the first contextual **+ New…** launcher now supports ordinary Daily, Meeting, Transcript and Engineering Note templates without SysML identity, plus governed Document creation. Full ordinary-Markdown search and publishing remain open.
 - **Define:** needs, requirements, behavior/functions and semantic trace/editing.
 - **Structure:** parts, BOMs, configurations, interfaces, ports and connections.
-- **Verify:** requirement coverage and verification relationships; test-plan/execution workflow remains to be built.
+- **Verify:** requirement coverage and verification relationships; Testbench now implements candidate test-plan/execution and evidence capture; end-to-end configuration applicability remains open.
 - **Connection discovery:** Find → Find shared terms creates a disposable, incrementally built word index over governed notes, surfaces common terms and type-grouped Requirement/Verification/other hits, and places selected candidates on a new Canvas with no inferred model links. See [workflow specification](TERM_CONNECTION_DISCOVERY.md).
 - **Member-level navigation:** the Note view has a read-only expandable member inspector that differentiates a usage from its typing definition, maps explicit port/part endpoints and `connect`/`bind`/`flow` only, flags unresolved endpoints and retains the parent working tab. Each usage offers an isolated scratch **Canvas connections** projection without new notes or automatic model edits.
 - **Shared interaction:** workflow-specific **+ New…** menus for model records (using the validated element planner) and plain documentation (no UID/SysML); selected item and global governed-note search; ranked shared-neighbor discovery from N-of-N to 1-of-N; temporary/kept/dismissed candidates on scratch Canvases, workflow filters and All relationships; explicit modeled relationship editing.
