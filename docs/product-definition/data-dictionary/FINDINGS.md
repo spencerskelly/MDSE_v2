@@ -14,3 +14,16 @@
 | DD-10 | Person fields are free text in several flows/DBs | Use stable person references and separate identity, role assignment, authorization and evidence |
 
 Sources: inventory paths and [foundation plan](../FOUNDATION_PLAN.md). These are candidate decisions, not edits to normative governance. Existing rules remain binding. No field IDs renamed or removed.
+
+## Pass 2 additions
+
+| ID | Observation | Candidate disposition |
+|---|---|---|
+| DD-11 | ModelIndex maps by path/id/symbol/name, not UID; Note.guid and Note.uid coexist | Resolve canonical model UID, retain EA GUID as external source identity; do not assume equivalence |
+| DD-12 | SysML scanner Usage and importer BOM Usage are distinct structures with same type name | Namespace record types and preserve occurrence owner and pinned child revision |
+| DD-13 | Test run requirements and test case references include path/id/title but no explicit canonical UID in the interface | Introduce stable references plus historical snapshots; capture tested configuration |
+| DD-14 | Catalog, legacy YAML relationship inventory and actual scanner/index are different layers | Keep semantic authority in native SysML where governed; classify exceptions explicitly and derive inverse views |
+| DD-15 | Sales aggregates annualize observations across ledger periods, prices use USD lines, sales counts exclude intercompany | Preserve period, currency, method and source; not current component cost or demand forecast |
+| DD-16 | BOM input carries parent/child revisions, CL1/CL2, quantity/unit and optional dates; revision-note behavior has transitional options | Resolve exact configuration by explicit BOM pins; do not infer latest = applicable |
+
+These remain candidates. No lifecycle defaults, record fields or approved rules changed.

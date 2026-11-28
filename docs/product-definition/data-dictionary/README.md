@@ -17,3 +17,13 @@ Source baseline: [31623cb499ab3174354e9d68f25ea09b5f8a280e](https://github.com/s
 Extracted governed property definitions (including numbered patterns as patterns), shared reason fields once, all eleven flow definitions including read-only fields and table columns, and explicit declared Workbench/Testbench DB columns. IDs are namespaced by domain, flow and table; uniqueness checked. Existing owner is only populated where the property schema declares it; other storage descriptions reflect observed implementation and are not target authority. Common reason fields apply to all eleven flows; runtime-generated Files and evidence table, implicit DB meta table, indexes/constraints, nested record payloads, runtime query outputs, native SysML, importer transformations, authors, external sources and proposed registry require subsequent passes. CSV and JSON are equivalent projections of the same extraction, not independent authorities.
 
 Next: record payload fields, relationships and source mappings; classify semantic equivalence, determine field owner, distinguish live references from historical snapshots; then review migration and binding contracts. Lifecycle nomenclature deferred to F10.
+
+## Pass 2 — Record and semantic inventory
+
+- [Record inventory CSV](record-inventory.csv) / [JSON](record-inventory.json): 384 field declarations across Flow, Testbench, model index, SysML recognizer, BOM and EA source interfaces. Includes inline nested members when recognized; two ReaderLike methods excluded as methods, not fields.
+- [Import support CSV](import-support-inventory.csv) / [JSON](import-support-inventory.json): 27 sales and identity allocation interface members.
+- [Semantic inventory CSV](semantic-inventory.csv) / [JSON](semantic-inventory.json): 616 catalog, class, relationship, source disposition, family mapping and sales header entries.
+
+These are source occurrences, not distinct canonical fields. Combined inventory: 1611 entries. The SysML catalog describes supported vocabulary, not proof of parser conformance. Legacy YAML relationship entries and EA dispositions are historical source contracts, not blanket authorizations to write them. Nested aliases, dynamic records, importer execution output and additional query DTOs still need coverage; no claim of exhaustive source analysis.
+
+Next: complete remaining runtime and importer record inventory; normalize concepts and identify ownership without altering governed schemas. Lifecycle review remains deferred.
