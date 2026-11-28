@@ -67,3 +67,21 @@ Next: resolve business-field review first, then remaining projections and proven
 - legacy relationship review: 55
 
 [Storage and editing policy candidates](STORAGE_AND_EDITING.md). No runtime or governing schema changes. Lifecycle defaults remain deferred.
+
+## Pass 6 — editable Flow coverage and foundation gap register
+
+298 candidate concepts (130 added); 537 source occurrences mapped. All 320 inventoried editable Flow fields/table columns have candidate mappings. 109 remaining occurrences were captured as explicit single-occurrence review candidates; this does not prove semantic equivalence or approved ownership. Shared concepts expanded where context supports them. [Foundation gaps](FOUNDATION_GAPS.md) records 12 incomplete record contracts and dependencies.
+
+- candidate concept: 537
+- read-only field review: 54
+- computed table projection: 13
+- business or implementation field review: 286
+- database projection: 35
+- draft storage: 12
+- flow definition metadata: 57
+- runtime projection / recognizer: 357
+- source mapping / provenance: 471
+- governed vocabulary: 143
+- legacy relationship review: 55
+
+Next: review per-occurrence behavior (especially proposals, snapshot/reference and authorization), map read-only views and database projections, reconcile single-occurrence candidates into target field definitions, and prepare pilot identity/access implementation. No executable or governed schema changes. Lifecycle deferred.
