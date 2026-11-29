@@ -149,3 +149,7 @@ Owner direction: standard names and values understandable by people and AI. [Nom
 ## Pass 22 — naming, values and lifecycle
 
 [Lifecycle/value proposals](lifecycle-value-proposals.json) supplies 33 candidate scoped sets and dispositions for all 43 previously unbound category fields. [Naming audit](target-naming-audit.json) checks all 858 names and proposes 6 targeted changes. [Review](LIFECYCLE_VALUE_REVIEW.md) includes public standards scope crosswalk, legacy defaults, independent lifecycle dimensions and missing-value policy. No existing definitions, values, runtime or governance changed. Next: authority and storage audit.
+
+## Pass 23 — authority, storage and editing contract audit
+
+[Authority/storage map](authority-storage-map.csv) assigns all 858 stable field IDs a preliminary authority family, source candidate, durable-storage candidate, edit contract and review flags, as a joinable overlay rather than a new field register. [Taxonomy and counts](authority-storage-taxonomy.json) explain provisional classifications. [Review](AUTHORITY_STORAGE_REVIEW.md) separates native SysML, governed notes, controlled PDM/Jira, durable operating records, observations, analysis projections and drafts; it also covers one-panel Workbench access, transaction safeguards, acceptance tests and unresolved decisions. Lexical mapping coverage is not owner approval, parser proof or actual database inspection. No runtime, governed schema, external authority, lifecycle values or migrations changed. Next: adapter and bound-edit contract audit.
