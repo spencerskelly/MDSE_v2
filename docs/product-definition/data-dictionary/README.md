@@ -165,3 +165,7 @@ Owner direction: standard names and values understandable by people and AI. [Nom
 ## Pass 26 — consolidated owner review
 
 [Owner review](OWNER_REVIEW.md) and [decision register](owner-review-register.json) group 142 existing source review items into 12 architecture decisions and six proposed acceptance gates. All dispositions remain pending; merging this documentation does not authorize implementation, migration or governed changes. Review before expansion.
+
+## Pass 27 — implementation readiness
+
+[Readiness plan](IMPLEMENTATION_READINESS.md) and [implementation backlog](implementation-backlog.json) define 37 proposed tasks under existing packages A–H with dependency and acceptance references. All blocked pending scoped owner approval; no runtime/schema changes or test execution.
