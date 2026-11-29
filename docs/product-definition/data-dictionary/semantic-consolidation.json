@@ -1,0 +1,1784 @@
+{
+  "schema": "mdse-semantic-consolidation/0.1",
+  "sourceCommit": "aa775b3c53fa39c4b3b7ec022bb746eed408739c",
+  "status": "draft_for_owner_review",
+  "stats": {
+    "fields": 858,
+    "groups": 40,
+    "groupedFields": 219,
+    "classificationOnly": 639,
+    "classificationCounts": {
+      "contextual field": 422,
+      "derived or projection": 223,
+      "snapshot or observation": 89,
+      "working draft": 4,
+      "serialization adapter": 12,
+      "proposal": 73,
+      "native semantic accessor": 35
+    },
+    "groupKinds": {
+      "inherit": 7,
+      "retain_distinct": 18,
+      "shared_type": 7,
+      "projection": 8
+    }
+  },
+  "groups": [
+    {
+      "id": "SEM-001",
+      "kind": "inherit",
+      "title": "Permanent identity",
+      "why": "Same identity contract, distinct values per record.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0030",
+          "canonicalName": "record.permanentIdentifier",
+          "type": "identifier",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0001",
+          "canonicalName": "issue.permanentIdentifier",
+          "type": "identifier",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0317",
+          "canonicalName": "testReport.permanentIdentifier",
+          "type": "identifier",
+          "cardinality": "1"
+        }
+      ],
+      "proposedTreatment": "Inherit base definition; retain existing IDs as scoped aliases. No second stored identifier.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-002",
+      "kind": "inherit",
+      "title": "Display identity",
+      "why": "Readable identifier, not foreign key.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0031",
+          "canonicalName": "record.displayIdentifier",
+          "type": "string",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0002",
+          "canonicalName": "issue.displayIdentifier",
+          "type": "string",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0318",
+          "canonicalName": "testReport.displayIdentifier",
+          "type": "string",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Inherit contract; preserve contextual uniqueness and readonly rules.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-003",
+      "kind": "inherit",
+      "title": "Record creation",
+      "why": "Shared creation metadata with distinct record instances.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0042",
+          "canonicalName": "flow.createdAt",
+          "type": "timestamp",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0321",
+          "canonicalName": "testReport.createdAt",
+          "type": "timestamp",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0041",
+          "canonicalName": "flow.createdByReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0320",
+          "canonicalName": "testReport.createdByReference",
+          "type": "recordReference",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Reusable creation metadata component with two distinct fields; preserve requiredness per record.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-004",
+      "kind": "inherit",
+      "title": "Serialization version",
+      "why": "Version of persisted record format, not product revision.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0040",
+          "canonicalName": "flow.schemaVersion",
+          "type": "integer",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0319",
+          "canonicalName": "testReport.schemaVersion",
+          "type": "integer",
+          "cardinality": "1"
+        }
+      ],
+      "proposedTreatment": "Reusable serialization schema version; independent format namespaces.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-005",
+      "kind": "inherit",
+      "title": "Recorded event metadata",
+      "why": "Common timestamp and actor shape; separate event vocabulary.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0066",
+          "canonicalName": "flowEvent.occurredAt",
+          "type": "timestamp",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0067",
+          "canonicalName": "flowEvent.actorReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0068",
+          "canonicalName": "flowEvent.eventType",
+          "type": "category",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0374",
+          "canonicalName": "testReportEvent.occurredAt",
+          "type": "timestamp",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0375",
+          "canonicalName": "testReportEvent.actorReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0376",
+          "canonicalName": "testReportEvent.eventType",
+          "type": "category",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0598",
+          "canonicalName": "releaseEvent.occurredAt",
+          "type": "timestamp",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0599",
+          "canonicalName": "releaseEvent.actorReference",
+          "type": "recordReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0596",
+          "canonicalName": "releaseEvent.eventType",
+          "type": "category",
+          "cardinality": "1"
+        }
+      ],
+      "proposedTreatment": "Reuse event envelope, scoped event types and actor evidence; do not merge events.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-006",
+      "kind": "inherit",
+      "title": "Local draft envelope",
+      "why": "Same working-storage concern, separate draft payloads.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0070",
+          "canonicalName": "flowDraft.savedAt",
+          "type": "timestamp",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0071",
+          "canonicalName": "flowDraft.payload",
+          "type": "object",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0387",
+          "canonicalName": "testReportDraft.savedAt",
+          "type": "timestamp",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0388",
+          "canonicalName": "testReportDraft.payload",
+          "type": "object",
+          "cardinality": "1"
+        }
+      ],
+      "proposedTreatment": "Reusable draft envelope; preserve per-record payload schema and identity.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-007",
+      "kind": "inherit",
+      "title": "Effective date interval",
+      "why": "Shared date interval validation; distinct assignments.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0099",
+          "canonicalName": "positionAssignment.effectiveStartDate",
+          "type": "date",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0100",
+          "canonicalName": "positionAssignment.effectiveEndDate",
+          "type": "date",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0105",
+          "canonicalName": "reportingRelationship.effectiveStartDate",
+          "type": "date",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0106",
+          "canonicalName": "reportingRelationship.effectiveEndDate",
+          "type": "date",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0113",
+          "canonicalName": "roleAssignment.effectiveStartDate",
+          "type": "date",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0114",
+          "canonicalName": "roleAssignment.effectiveEndDate",
+          "type": "date",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0195",
+          "canonicalName": "configurationApplicability.effectivityStartDate",
+          "type": "date",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0196",
+          "canonicalName": "configurationApplicability.effectivityEndDate",
+          "type": "date",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Shared date interval type with explicit boundary semantics; no forced identical policy.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-008",
+      "kind": "retain_distinct",
+      "title": "Effective instant interval",
+      "why": "Timestamp-based authority interval not a date interval.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0119",
+          "canonicalName": "authorityGrant.effectiveStartAt",
+          "type": "timestamp",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0120",
+          "canonicalName": "authorityGrant.effectiveEndAt",
+          "type": "timestamp",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Shared temporal validation but retain instant precision.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-009",
+      "kind": "shared_type",
+      "title": "Content digest",
+      "why": "Same digest datatype, different bytes and scope.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0361",
+          "canonicalName": "artifact.contentSha256",
+          "type": "string",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0591",
+          "canonicalName": "releaseManifest.contentSha256",
+          "type": "string",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0595",
+          "canonicalName": "releaseManifestEntry.contentSha256",
+          "type": "string",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0778",
+          "canonicalName": "analysisInput.sourceContentSha256",
+          "type": "string",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Reusable SHA-256 validation; never equate different content scopes or approval.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-010",
+      "kind": "shared_type",
+      "title": "Currency and quantity basis",
+      "why": "Reusable money/quantity type with distinct economic meaning.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0683",
+          "canonicalName": "salesLedgerObservation.currencyCode",
+          "type": "string",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0733",
+          "canonicalName": "supplierPriceBreak.currencyCode",
+          "type": "string",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0735",
+          "canonicalName": "supplierPriceBreak.priceBasisQuantity",
+          "type": "decimal",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0732",
+          "canonicalName": "supplierPriceBreak.unitPrice",
+          "type": "decimal",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0746",
+          "canonicalName": "costObservation.currencyCode",
+          "type": "string",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0747",
+          "canonicalName": "costObservation.basisQuantity",
+          "type": "decimal",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0745",
+          "canonicalName": "costObservation.amount",
+          "type": "decimal",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0787",
+          "canonicalName": "analysisResult.currencyCode",
+          "type": "string",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0788",
+          "canonicalName": "analysisResult.basisQuantity",
+          "type": "decimal",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0824",
+          "canonicalName": "bomCostEstimate.currencyCode",
+          "type": "string",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0825",
+          "canonicalName": "bomCostEstimate.quantityBasis",
+          "type": "decimal",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0835",
+          "canonicalName": "commercialExposure.currencyCode",
+          "type": "string",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Reuse currency and basis validation; retain price/cost/revenue semantics.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-011",
+      "kind": "shared_type",
+      "title": "Observation provenance",
+      "why": "Common observed instant and source reference on observations.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0715",
+          "canonicalName": "supplierObservation.observedAt",
+          "type": "timestamp",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0717",
+          "canonicalName": "supplierObservation.sourceReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0739",
+          "canonicalName": "manufacturerLifecycleObservation.observedAt",
+          "type": "timestamp",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0740",
+          "canonicalName": "manufacturerLifecycleObservation.sourceReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0750",
+          "canonicalName": "costObservation.observedAt",
+          "type": "timestamp",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0751",
+          "canonicalName": "costObservation.sourceReference",
+          "type": "recordReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0757",
+          "canonicalName": "inventoryObservation.observedAt",
+          "type": "timestamp",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0758",
+          "canonicalName": "inventoryObservation.sourceReference",
+          "type": "recordReference",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Reusable observation envelope; distinct source authority and requiredness.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-012",
+      "kind": "retain_distinct",
+      "title": "Actor roles",
+      "why": "Actor, accountable owner and reviewer are not synonyms.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0011",
+          "canonicalName": "issue.discoveredByReference",
+          "type": "recordReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0015",
+          "canonicalName": "issue.resolution.ownerReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0051",
+          "canonicalName": "flow.raisedByReference",
+          "type": "recordReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0041",
+          "canonicalName": "flow.createdByReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0062",
+          "canonicalName": "flowSection.submitterReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0338",
+          "canonicalName": "testReport.testerReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0343",
+          "canonicalName": "testReport.reviewerReference",
+          "type": "recordReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0400",
+          "canonicalName": "change.ownerReference",
+          "type": "recordReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0450",
+          "canonicalName": "changeAction.ownerReference",
+          "type": "recordReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0545",
+          "canonicalName": "approvalDecision.actorReference",
+          "type": "recordReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0535",
+          "canonicalName": "approvalRequirement.assignedApproverReference",
+          "type": "recordReference",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Reuse Person reference type only; preserve each relationship's role.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-013",
+      "kind": "retain_distinct",
+      "title": "Lifecycle and progress",
+      "why": "Independent state dimensions.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0036",
+          "canonicalName": "modelElement.definitionState",
+          "type": "category",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0139",
+          "canonicalName": "partRevision.lifecycleState",
+          "type": "category",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0045",
+          "canonicalName": "flow.progressState",
+          "type": "category",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0060",
+          "canonicalName": "flowSection.submissionState",
+          "type": "category",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0281",
+          "canonicalName": "testPlan.issuanceState",
+          "type": "category",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0339",
+          "canonicalName": "testReport.executionState",
+          "type": "category",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0340",
+          "canonicalName": "testReport.overallResult",
+          "type": "category",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0018",
+          "canonicalName": "issue.dispositionState",
+          "type": "category",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0451",
+          "canonicalName": "changeAction.progressState",
+          "type": "category",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0198",
+          "canonicalName": "configurationApplicability.disposition",
+          "type": "category",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0548",
+          "canonicalName": "approvalDecision.outcome",
+          "type": "category",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0795",
+          "canonicalName": "analysisResult.freshnessState",
+          "type": "category",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Scoped value sets, never one generic status.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-014",
+      "kind": "retain_distinct",
+      "title": "Subject and scope",
+      "why": "Origin, selected focus, work scope, impact and configuration are distinct.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0003",
+          "canonicalName": "issue.subjectReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0043",
+          "canonicalName": "flow.subjectReference",
+          "type": "recordReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0389",
+          "canonicalName": "changeRequest.subjectReference",
+          "type": "recordReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0417",
+          "canonicalName": "workScope.subjectReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0421",
+          "canonicalName": "changeImpact.affectedSubjectReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0194",
+          "canonicalName": "configurationApplicability.subjectReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        }
+      ],
+      "proposedTreatment": "Shared typed reference structure; no alias between different relations.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-015",
+      "kind": "retain_distinct",
+      "title": "Form fit function",
+      "why": "Impact question differs from equivalence question.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0404",
+          "canonicalName": "change.formFitFunctionAssessment",
+          "type": "category",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0463",
+          "canonicalName": "deviation.formFitFunctionAssessment",
+          "type": "category",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0513",
+          "canonicalName": "optionCandidate.formFitFunctionAssessment",
+          "type": "category",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Reuse impact value set only for first two if confirmed; equivalence separate.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-016",
+      "kind": "projection",
+      "title": "Current model identity views",
+      "why": "Read-only retrieved fields from source models.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0026",
+          "canonicalName": "issueInvestigation.subject.elementClass",
+          "type": "string",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0027",
+          "canonicalName": "issueInvestigation.subject.revision",
+          "type": "string",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0028",
+          "canonicalName": "issueInvestigation.subject.ownerReference",
+          "type": "recordReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0265",
+          "canonicalName": "engineeringView.subjectClass",
+          "type": "object",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0525",
+          "canonicalName": "optionView.elementClass",
+          "type": "object",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0526",
+          "canonicalName": "optionView.lifecycleState",
+          "type": "object",
+          "cardinality": "0..*"
+        }
+      ],
+      "proposedTreatment": "Bind to contextual queries; no independent editable data; verify source resolution.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-017",
+      "kind": "projection",
+      "title": "Where-used views",
+      "why": "Same query family with context-specific scope.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0029",
+          "canonicalName": "issueInvestigation.subject.whereUsed",
+          "type": "recordReference",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0479",
+          "canonicalName": "deviationView.whereUsed",
+          "type": "object",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0527",
+          "canonicalName": "optionView.whereUsed",
+          "type": "object",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0268",
+          "canonicalName": "engineeringView.parentContext",
+          "type": "object",
+          "cardinality": "0..*"
+        }
+      ],
+      "proposedTreatment": "Shared where-used query with explicit scope and relation types; no assumption equal result.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-018",
+      "kind": "projection",
+      "title": "Requirement display",
+      "why": "Repeated read-only retrieval of requirements.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0306",
+          "canonicalName": "verificationView.requirementIdentifier",
+          "type": "object",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0307",
+          "canonicalName": "verificationView.requirementStatement",
+          "type": "object",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0308",
+          "canonicalName": "verificationView.verificationCaseLinks",
+          "type": "object",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0529",
+          "canonicalName": "optionView.requirementIdentifier",
+          "type": "object",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0530",
+          "canonicalName": "optionView.requirementStatement",
+          "type": "object",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0531",
+          "canonicalName": "optionView.requiredValue",
+          "type": "object",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0532",
+          "canonicalName": "optionView.requirementSubtype",
+          "type": "object",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0628",
+          "canonicalName": "firmwareView.requirementIdentifier",
+          "type": "object",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0629",
+          "canonicalName": "firmwareView.requirementStatement",
+          "type": "object",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0630",
+          "canonicalName": "firmwareView.requirementState",
+          "type": "object",
+          "cardinality": "0..*"
+        }
+      ],
+      "proposedTreatment": "Reusable typed requirement projection with selected columns, scope and source version; preserve source bindings.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-019",
+      "kind": "projection",
+      "title": "Workflow progress display",
+      "why": "Shared read-only workflow and submission summary.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0039",
+          "canonicalName": "flow.workflowLabel",
+          "type": "string",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0055",
+          "canonicalName": "flow.totalSectionCount",
+          "type": "integer",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0056",
+          "canonicalName": "flow.submittedSectionCount",
+          "type": "integer",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0574",
+          "canonicalName": "reviewView.workflowType",
+          "type": "object",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0575",
+          "canonicalName": "reviewView.workflowIdentifier",
+          "type": "object",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0576",
+          "canonicalName": "reviewView.workflowState",
+          "type": "object",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0577",
+          "canonicalName": "reviewView.workflowSubmissions",
+          "type": "object",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0603",
+          "canonicalName": "releaseReadiness.sectionSubmissionSummary",
+          "type": "string",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Compose shared Flow summary query; exact formatting/aggregation per consumer.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-020",
+      "kind": "retain_distinct",
+      "title": "Planned versus actual configuration",
+      "why": "Do not replace historical tested baseline with intended configuration.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0285",
+          "canonicalName": "testLeg.configurationReference",
+          "type": "recordReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0290",
+          "canonicalName": "testPlanScope.plannedConfigurationReference",
+          "type": "recordReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0333",
+          "canonicalName": "testReport.testedConfigurationReference",
+          "type": "recordReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0584",
+          "canonicalName": "release.configurationReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0590",
+          "canonicalName": "releaseManifest.configurationReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        }
+      ],
+      "proposedTreatment": "Retain each relationship; verify release manifest matches release configuration as invariant.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-021",
+      "kind": "retain_distinct",
+      "title": "Procedure versus execution snapshots",
+      "why": "Executed instruction/criteria may differ from current procedure.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0315",
+          "canonicalName": "testProcedureStep.instruction",
+          "type": "text",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0316",
+          "canonicalName": "testProcedureStep.acceptanceCriteria",
+          "type": "text",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0347",
+          "canonicalName": "testReportStep.instructionSnapshot",
+          "type": "text",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0348",
+          "canonicalName": "testReportStep.expectedResultSnapshot",
+          "type": "text",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Keep snapshots tied to exact procedure step version.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-022",
+      "kind": "retain_distinct",
+      "title": "Raw versus structured measurement",
+      "why": "Raw observation cannot be replaced by parsed value.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0349",
+          "canonicalName": "testReportStep.measuredValueText",
+          "type": "text",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0350",
+          "canonicalName": "testReportStep.measurementUnitReference",
+          "type": "catalogReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0353",
+          "canonicalName": "measurement.value",
+          "type": "decimal",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0354",
+          "canonicalName": "measurement.unitReference",
+          "type": "catalogReference",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Keep raw observation and validated structured quantity, avoid independently editable duplicate unit where same observation.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-023",
+      "kind": "retain_distinct",
+      "title": "Sales raw and normalized",
+      "why": "Original source text and parsed numeric values distinct.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0681",
+          "canonicalName": "salesLedgerObservation.quantityText",
+          "type": "string",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0688",
+          "canonicalName": "salesLedgerObservation.quantity",
+          "type": "decimal",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0682",
+          "canonicalName": "salesLedgerObservation.amountText",
+          "type": "string",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0689",
+          "canonicalName": "salesLedgerObservation.amount",
+          "type": "decimal",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0684",
+          "canonicalName": "salesLedgerObservation.postingPeriodText",
+          "type": "string",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0690",
+          "canonicalName": "salesLedgerObservation.postingPeriod",
+          "type": "yearMonth",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Preserve raw and validated values plus parse disposition.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-024",
+      "kind": "projection",
+      "title": "Part reference resolution",
+      "why": "Same source PN is both lookup token and relationship target.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0125",
+          "canonicalName": "partMaster.partNumber",
+          "type": "identifier",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0158",
+          "canonicalName": "alternatePartAssociation.alternatePartReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        }
+      ],
+      "proposedTreatment": "Resolve AltPart.pn through part master identity; raw source observation may feed both roles. No independent second part identity.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-025",
+      "kind": "retain_distinct",
+      "title": "Part and document revision",
+      "why": "Revision labels are namespace-specific and not identical.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0130",
+          "canonicalName": "partRevision.revisionLabel",
+          "type": "string",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0639",
+          "canonicalName": "documentRevision.revisionLabel",
+          "type": "string",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0632",
+          "canonicalName": "firmwareRevision.versionLabel",
+          "type": "string",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0131",
+          "canonicalName": "partRevisionProposal.proposedRevisionLabel",
+          "type": "string",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0609",
+          "canonicalName": "firmwareProposal.versionLabel",
+          "type": "string",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0186",
+          "canonicalName": "documentAssociation.sourceRevisionLabel",
+          "type": "string",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Reuse revision identifier datatype where applicable; preserve owner, version scope and proposal vs issued distinction.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-026",
+      "kind": "retain_distinct",
+      "title": "Approval versus review",
+      "why": "Advisory role and aggregate decisions not authoritative approval.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0548",
+          "canonicalName": "approvalDecision.outcome",
+          "type": "category",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0556",
+          "canonicalName": "reviewDecisionProposal.roleOutcome",
+          "type": "category",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0558",
+          "canonicalName": "reviewDecisionProposal.aggregateOutcome",
+          "type": "category",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0562",
+          "canonicalName": "releaseProposal.reportedApprovalOutcome",
+          "type": "category",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0565",
+          "canonicalName": "deviationApprovalProposal.reportedOutcome",
+          "type": "category",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0540",
+          "canonicalName": "approvalObservation.aggregateApprovalDate",
+          "type": "date",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0539",
+          "canonicalName": "approvalObservation.roleScopedDecisionDate",
+          "type": "date",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Share outcome vocabulary only where semantics match, preserve authority and aggregation.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-027",
+      "kind": "retain_distinct",
+      "title": "Decision dates",
+      "why": "Dates and timestamps represent different events and precision.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0394",
+          "canonicalName": "changeRequest.requestDate",
+          "type": "date",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0402",
+          "canonicalName": "change.issuedDate",
+          "type": "date",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0587",
+          "canonicalName": "release.authorizedAt",
+          "type": "timestamp",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0563",
+          "canonicalName": "releaseProposal.requestedReleaseDate",
+          "type": "date",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0560",
+          "canonicalName": "reviewDecisionProposal.aggregateDecisionDate",
+          "type": "date",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0549",
+          "canonicalName": "approvalDecision.decidedAt",
+          "type": "timestamp",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Never use single date field or fabricate instant.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-028",
+      "kind": "shared_type",
+      "title": "Organization identity",
+      "why": "Manufacturer and supplier can be same organization, with separate roles.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0149",
+          "canonicalName": "manufacturer.name",
+          "type": "string",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0706",
+          "canonicalName": "supplier.name",
+          "type": "string",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0089",
+          "canonicalName": "organizationalUnit.name",
+          "type": "string",
+          "cardinality": "1"
+        }
+      ],
+      "proposedTreatment": "Consider common Organization identity with manufacturer/supplier roles; internal unit distinct. No fuzzy merge.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-029",
+      "kind": "projection",
+      "title": "Analysis result envelope",
+      "why": "Specialized analysis outputs reference shared provenance/result contract.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0815",
+          "canonicalName": "componentDemand.resultReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0821",
+          "canonicalName": "partCommonality.resultReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0830",
+          "canonicalName": "bomCostEstimate.resultReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0838",
+          "canonicalName": "commercialExposure.resultReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0846",
+          "canonicalName": "supplyRiskAssessment.resultReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0853",
+          "canonicalName": "verificationCoverage.resultReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0858",
+          "canonicalName": "readinessAssessment.resultReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0782",
+          "canonicalName": "analysisResult.runReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        }
+      ],
+      "proposedTreatment": "Reusable result association; specialized values stored once or derived via typed view. Do not duplicate scalar blindly.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-030",
+      "kind": "retain_distinct",
+      "title": "Completeness levels",
+      "why": "Run completeness can differ from an individual result.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0772",
+          "canonicalName": "analysisRun.completenessState",
+          "type": "category",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0790",
+          "canonicalName": "analysisResult.completenessState",
+          "type": "category",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0795",
+          "canonicalName": "analysisResult.freshnessState",
+          "type": "category",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0781",
+          "canonicalName": "analysisInput.resolutionState",
+          "type": "category",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Scoped semantics; same codes only if definitions match.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-031",
+      "kind": "shared_type",
+      "title": "Native documentation",
+      "why": "Native documentation accessors share semantics at different owners.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0204",
+          "canonicalName": "modelDefinition.documentation",
+          "type": "text",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0220",
+          "canonicalName": "modelUsage.documentation",
+          "type": "text",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0228",
+          "canonicalName": "modelStatement.documentation",
+          "type": "text",
+          "cardinality": "0..*"
+        }
+      ],
+      "proposedTreatment": "Shared native accessor contract; preserve owning construct, no extra YAML.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-032",
+      "kind": "shared_type",
+      "title": "Native name and construct",
+      "why": "Native constructs share syntax-level metadata, not note names.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0201",
+          "canonicalName": "modelDefinition.name",
+          "type": "string",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0203",
+          "canonicalName": "modelDefinition.languageConstruct",
+          "type": "category",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0208",
+          "canonicalName": "modelUsage.name",
+          "type": "string",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0209",
+          "canonicalName": "modelUsage.languageConstruct",
+          "type": "category",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0226",
+          "canonicalName": "modelStatement.name",
+          "type": "string",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0224",
+          "canonicalName": "modelStatement.languageConstruct",
+          "type": "category",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0032",
+          "canonicalName": "modelElement.name",
+          "type": "string",
+          "cardinality": "1"
+        }
+      ],
+      "proposedTreatment": "Shared native construct metadata where valid; note name separate.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-033",
+      "kind": "retain_distinct",
+      "title": "Issue and change rationale",
+      "why": "Related narratives can differ in purpose and ownership.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0005",
+          "canonicalName": "issue.description",
+          "type": "text",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0391",
+          "canonicalName": "changeRequest.problemStatement",
+          "type": "text",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0398",
+          "canonicalName": "change.reasonStatement",
+          "type": "text",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0047",
+          "canonicalName": "flow.drivingReasonStatement",
+          "type": "text",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0403",
+          "canonicalName": "change.scopeStatement",
+          "type": "text",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Bound edit only when explicitly targeting same record field; otherwise reference original, not auto-copy.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-034",
+      "kind": "projection",
+      "title": "Evidence relationships",
+      "why": "Common evidence association can supply lists of artifacts.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0012",
+          "canonicalName": "issue.evidenceReferences",
+          "type": "recordReference",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0366",
+          "canonicalName": "evidenceAssociation.artifactReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0367",
+          "canonicalName": "evidenceAssociation.subjectReference",
+          "type": "recordReference",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0368",
+          "canonicalName": "evidenceAssociation.testStepReference",
+          "type": "recordReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0453",
+          "canonicalName": "changeAction.completionEvidenceReferences",
+          "type": "recordReference",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0550",
+          "canonicalName": "approvalDecision.evidenceReferences",
+          "type": "recordReference",
+          "cardinality": "0..*"
+        }
+      ],
+      "proposedTreatment": "Use shared evidence relation/query when appropriate; preserve distinct evidence types and role, no loss of historical links.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-035",
+      "kind": "retain_distinct",
+      "title": "Capture versus acquisition",
+      "why": "Attachment addition timestamp not physical capture time.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0370",
+          "canonicalName": "evidenceAssociation.capturedAt",
+          "type": "timestamp",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0715",
+          "canonicalName": "supplierObservation.observedAt",
+          "type": "timestamp",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0716",
+          "canonicalName": "supplierObservation.providerReportedAt",
+          "type": "timestamp",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Rename addition timestamp candidate after audit; do not infer capture.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-036",
+      "kind": "retain_distinct",
+      "title": "Selection versus execution",
+      "why": "Selection, planned run and actual outcome distinct.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0296",
+          "canonicalName": "testPlanItem.isIncluded",
+          "type": "boolean",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0297",
+          "canonicalName": "testPlanItem.isExecutionPlanned",
+          "type": "boolean",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0339",
+          "canonicalName": "testReport.executionState",
+          "type": "category",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0340",
+          "canonicalName": "testReport.overallResult",
+          "type": "category",
+          "cardinality": "1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0430",
+          "canonicalName": "changeImpact.isIncludedInChange",
+          "type": "boolean",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Reuse boolean type; preserve separate intent.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-037",
+      "kind": "shared_type",
+      "title": "Quantity units",
+      "why": "Shared dimensional catalog; commercial and engineering quantities retain context.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0169",
+          "canonicalName": "billOfMaterialsOccurrence.quantityUnitReference",
+          "type": "catalogReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0140",
+          "canonicalName": "partRevision.stockingUnitReference",
+          "type": "catalogReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0354",
+          "canonicalName": "measurement.unitReference",
+          "type": "catalogReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0712",
+          "canonicalName": "supplierOffer.orderUnitReference",
+          "type": "catalogReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0719",
+          "canonicalName": "supplierObservation.stockUnitReference",
+          "type": "catalogReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0734",
+          "canonicalName": "supplierPriceBreak.pricingUnitReference",
+          "type": "catalogReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0748",
+          "canonicalName": "costObservation.unitReference",
+          "type": "catalogReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0756",
+          "canonicalName": "inventoryObservation.unitReference",
+          "type": "catalogReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0809",
+          "canonicalName": "componentDemand.quantityUnitReference",
+          "type": "catalogReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0786",
+          "canonicalName": "analysisResult.unitReference",
+          "type": "catalogReference",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Use scoped compatible unit catalog and conversion rules, not a universal unvalidated unit list.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-038",
+      "kind": "retain_distinct",
+      "title": "Supplier stock and aggregate risk",
+      "why": "Reported supplier stock differs from internal inventory and calculated availability.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0718",
+          "canonicalName": "supplierObservation.availableQuantity",
+          "type": "decimal",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0754",
+          "canonicalName": "inventoryObservation.quantity",
+          "type": "decimal",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0842",
+          "canonicalName": "supplyRiskAssessment.availableQuantity",
+          "type": "decimal",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0814",
+          "canonicalName": "componentDemand.grossDemandQuantity",
+          "type": "decimal",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Distinct quantities, source/time/basis; avoid double counting.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-039",
+      "kind": "retain_distinct",
+      "title": "Qualification and requests",
+      "why": "Candidate selection not approval.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0521",
+          "canonicalName": "optionAssessment.selectedCandidateReference",
+          "type": "recordReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0523",
+          "canonicalName": "optionAssessment.isAlternateAuthorizationRequested",
+          "type": "boolean",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0160",
+          "canonicalName": "alternatePartAssociation.authorizationReference",
+          "type": "recordReference",
+          "cardinality": "0..1"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0156",
+          "canonicalName": "manufacturerAssociation.qualificationEvidenceReferences",
+          "type": "recordReference",
+          "cardinality": "0..*"
+        }
+      ],
+      "proposedTreatment": "Maintain explicit qualification/authorization context.",
+      "reviewState": "draft"
+    },
+    {
+      "id": "SEM-040",
+      "kind": "projection",
+      "title": "Drawing context",
+      "why": "Retrieved document context not editable master.",
+      "members": [
+        {
+          "fieldId": "MDSE-FIELD-0475",
+          "canonicalName": "deviationView.drawingRevision",
+          "type": "object",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0476",
+          "canonicalName": "deviationView.drawingStatus",
+          "type": "object",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0477",
+          "canonicalName": "deviationView.documentedPart",
+          "type": "object",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0478",
+          "canonicalName": "deviationView.drawingType",
+          "type": "object",
+          "cardinality": "0..*"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0661",
+          "canonicalName": "releaseDocumentCheck.documentLabel",
+          "type": "string",
+          "cardinality": "0..1"
+        }
+      ],
+      "proposedTreatment": "Reusable controlled-document query; reported checks remain separate.",
+      "reviewState": "draft"
+    }
+  ]
+}
