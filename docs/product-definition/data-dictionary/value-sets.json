@@ -1,6 +1,6 @@
 {
   "schema": "mdse-value-sets/0.1",
-  "sourceCommit": "b9cca46d3d46a88a596dc977e56fcae689e82502",
+  "sourceCommit": "63ab375c58e3c9b6b33d3ea9193e8a1fe6fad97e",
   "sets": [
     {
       "id": "booleanAssertion",
@@ -617,7 +617,7 @@
     {
       "id": "quantityUnit",
       "definition": "Existing stocking units; conversion policy separate.",
-      "type": "category",
+      "type": "catalog",
       "status": "proposed",
       "values": [
         {
@@ -802,6 +802,1559 @@
           "definition": "Compatibility subject to stated conditions.",
           "aliases": [
             "With conditions"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "businessLine",
+      "definition": "Existing business-line classification; organizational catalog, preserve existing codes and verify current definitions.",
+      "type": "catalog",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "ipc",
+          "label": "IPC",
+          "definition": "Existing IPC classification; governed meaning and current scope require owner confirmation.",
+          "aliases": [
+            "IPC"
+          ]
+        },
+        {
+          "code": "gse",
+          "label": "GSE",
+          "definition": "Ground support equipment business line.",
+          "aliases": [
+            "GSE"
+          ]
+        },
+        {
+          "code": "mhe",
+          "label": "MHE",
+          "definition": "Material handling equipment business line.",
+          "aliases": [
+            "MHE"
+          ]
+        },
+        {
+          "code": "bmid",
+          "label": "BMID",
+          "definition": "Battery monitoring device business line.",
+          "aliases": [
+            "BMID"
+          ]
+        },
+        {
+          "code": "pd",
+          "label": "PD",
+          "definition": "Existing PD business-line code; expansion and scope require owner confirmation.",
+          "aliases": [
+            "PD"
+          ]
+        },
+        {
+          "code": "rv",
+          "label": "RV",
+          "definition": "Existing RV business-line code; expansion and scope require owner confirmation.",
+          "aliases": [
+            "RV"
+          ]
+        },
+        {
+          "code": "pt",
+          "label": "PT",
+          "definition": "Existing PT business-line code; expansion and scope require owner confirmation.",
+          "aliases": [
+            "PT"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "drivingReasonType",
+      "definition": "Category of the reason work was initiated, not issue severity or resolution.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "requirement_change",
+          "label": "Requirement change",
+          "definition": "A requirement is added, removed or revised.",
+          "aliases": [
+            "Requirement change"
+          ]
+        },
+        {
+          "code": "issue_or_defect",
+          "label": "Issue or defect",
+          "definition": "Work addresses a reported issue or defect.",
+          "aliases": [
+            "Issue or defect"
+          ]
+        },
+        {
+          "code": "test_result",
+          "label": "Test result",
+          "definition": "Work is driven by a verification result.",
+          "aliases": [
+            "Test result"
+          ]
+        },
+        {
+          "code": "customer_or_field_feedback",
+          "label": "Customer or field feedback",
+          "definition": "Work responds to customer or field information.",
+          "aliases": [
+            "Customer or field feedback"
+          ]
+        },
+        {
+          "code": "supplier_or_sourcing",
+          "label": "Supplier or sourcing",
+          "definition": "Work responds to supply or sourcing concerns.",
+          "aliases": [
+            "Supplier or sourcing"
+          ]
+        },
+        {
+          "code": "regulatory_or_compliance",
+          "label": "Regulatory or compliance",
+          "definition": "Work addresses a regulatory or compliance concern.",
+          "aliases": [
+            "Regulatory or compliance"
+          ]
+        },
+        {
+          "code": "obsolescence",
+          "label": "Obsolescence",
+          "definition": "Work responds to anticipated or actual obsolescence.",
+          "aliases": [
+            "Obsolescence"
+          ]
+        },
+        {
+          "code": "process_improvement",
+          "label": "Process improvement",
+          "definition": "Work improves an organizational or production process.",
+          "aliases": [
+            "Process improvement"
+          ]
+        },
+        {
+          "code": "other",
+          "label": "Other",
+          "definition": "Reason not covered by available categories; retain explanation.",
+          "aliases": [
+            "Other"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "changeAssociationMode",
+      "definition": "How a Flow is associated with a change record.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "associate_existing_change",
+          "label": "Associate with existing ECO",
+          "definition": "Associate with an existing engineering change order.",
+          "aliases": [
+            "Add to an existing ECO"
+          ]
+        },
+        {
+          "code": "create_new_change",
+          "label": "Start new ECO",
+          "definition": "Initiate a new change record.",
+          "aliases": [
+            "Start a new ECO"
+          ]
+        },
+        {
+          "code": "standalone",
+          "label": "Standalone",
+          "definition": "No change association at initiation.",
+          "aliases": [
+            "Standalone (no ECO)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "changeRequestOrigin",
+      "definition": "Context from which a change request originated.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "field_feedback",
+          "label": "Field feedback",
+          "definition": "Information from field use.",
+          "aliases": [
+            "Field feedback"
+          ]
+        },
+        {
+          "code": "production_feedback",
+          "label": "Production feedback",
+          "definition": "Information from manufacturing.",
+          "aliases": [
+            "Production feedback"
+          ]
+        },
+        {
+          "code": "design_review",
+          "label": "Design review",
+          "definition": "Finding from design review.",
+          "aliases": [
+            "Design review"
+          ]
+        },
+        {
+          "code": "series_maintenance",
+          "label": "Series maintenance",
+          "definition": "Sustaining engineering of an existing product.",
+          "aliases": [
+            "Series maintenance"
+          ]
+        },
+        {
+          "code": "value_engineering",
+          "label": "Value engineering",
+          "definition": "Work initiated to improve value.",
+          "aliases": [
+            "Value engineering"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "changeEffectivityMode",
+      "definition": "Proposed event defining applicability; not the actual effective date or release.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "next_build",
+          "label": "Next build",
+          "definition": "Proposed application to next identified build.",
+          "aliases": [
+            "Next build"
+          ]
+        },
+        {
+          "code": "serial_or_lot",
+          "label": "From serial or lot",
+          "definition": "Proposed application from identified serial or lot boundary.",
+          "aliases": [
+            "From serial or lot"
+          ]
+        },
+        {
+          "code": "on_approval",
+          "label": "On approval",
+          "definition": "Proposed effectivity tied to approval; actual authorization rules remain separate.",
+          "aliases": [
+            "On approval"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "objectSubtype",
+      "definition": "Existing object subtype selection; governed class constraints remain authoritative.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "mechanical",
+          "label": "Mechanical",
+          "definition": "Mechanical object.",
+          "aliases": [
+            "mechanical"
+          ]
+        },
+        {
+          "code": "electrical",
+          "label": "Electrical",
+          "definition": "Electrical object.",
+          "aliases": [
+            "electrical"
+          ]
+        },
+        {
+          "code": "circuit",
+          "label": "Circuit",
+          "definition": "Electronic circuit or board object.",
+          "aliases": [
+            "circuit"
+          ]
+        },
+        {
+          "code": "software",
+          "label": "Software",
+          "definition": "Software object.",
+          "aliases": [
+            "software"
+          ]
+        },
+        {
+          "code": "firmware",
+          "label": "Firmware",
+          "definition": "Embedded firmware object.",
+          "aliases": [
+            "firmware"
+          ]
+        },
+        {
+          "code": "part",
+          "label": "Part",
+          "definition": "Part subtype in existing classification.",
+          "aliases": [
+            "part"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "materialCatalog",
+      "definition": "Material designation; entries are seed references, not complete specifications.",
+      "type": "catalog",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "aluminum_6061",
+          "label": "Aluminum 6061",
+          "definition": "Aluminum alloy 6061; temper and specification must be recorded separately.",
+          "aliases": [
+            "Aluminum 6061"
+          ]
+        },
+        {
+          "code": "mild_steel",
+          "label": "Mild steel",
+          "definition": "Generic mild steel; grade and standard may be needed.",
+          "aliases": [
+            "Steel, mild"
+          ]
+        },
+        {
+          "code": "stainless_steel_304",
+          "label": "Stainless steel 304",
+          "definition": "304 stainless steel designation; specific standard and condition separate.",
+          "aliases": [
+            "Stainless steel 304"
+          ]
+        },
+        {
+          "code": "abs",
+          "label": "ABS",
+          "definition": "Acrylonitrile butadiene styrene polymer; grade separate.",
+          "aliases": [
+            "ABS"
+          ]
+        },
+        {
+          "code": "polycarbonate",
+          "label": "Polycarbonate",
+          "definition": "Polycarbonate polymer; grade separate.",
+          "aliases": [
+            "Polycarbonate"
+          ]
+        },
+        {
+          "code": "nylon_6_6",
+          "label": "Nylon 6/6",
+          "definition": "Polyamide 66; grade separate.",
+          "aliases": [
+            "Nylon 6/6"
+          ]
+        },
+        {
+          "code": "other",
+          "label": "Other",
+          "definition": "Material not in catalog; specify in notes and review for catalog addition.",
+          "aliases": [
+            "Other (specify in notes)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishCatalog",
+      "definition": "Surface finish or treatment category; exact process requirements separate.",
+      "type": "catalog",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "none",
+          "label": "None",
+          "definition": "No separate finish specified; not an unknown finish.",
+          "aliases": [
+            "None"
+          ]
+        },
+        {
+          "code": "as_machined",
+          "label": "As machined",
+          "definition": "Machined surface retained without additional finish.",
+          "aliases": [
+            "As machined"
+          ]
+        },
+        {
+          "code": "anodized",
+          "label": "Anodized",
+          "definition": "Anodic surface treatment; type and thickness separate.",
+          "aliases": [
+            "Anodized"
+          ]
+        },
+        {
+          "code": "powder_coat",
+          "label": "Powder coat",
+          "definition": "Powder coating process; specification separate.",
+          "aliases": [
+            "Powder coat"
+          ]
+        },
+        {
+          "code": "painted",
+          "label": "Painted",
+          "definition": "Paint finish; specification separate.",
+          "aliases": [
+            "Painted"
+          ]
+        },
+        {
+          "code": "plated",
+          "label": "Plated",
+          "definition": "Plating treatment; material and thickness separate.",
+          "aliases": [
+            "Plated"
+          ]
+        },
+        {
+          "code": "molded_texture",
+          "label": "Molded texture",
+          "definition": "Texture formed during molding.",
+          "aliases": [
+            "Textured (molded)"
+          ]
+        },
+        {
+          "code": "other",
+          "label": "Other",
+          "definition": "Finish outside current catalog; specify in notes.",
+          "aliases": [
+            "Other (specify in notes)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "colorCatalog",
+      "definition": "Nominal color designation; exact color standard separate.",
+      "type": "catalog",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "black",
+          "label": "Black",
+          "definition": "Nominal black color.",
+          "aliases": [
+            "Black"
+          ]
+        },
+        {
+          "code": "white",
+          "label": "White",
+          "definition": "Nominal white color.",
+          "aliases": [
+            "White"
+          ]
+        },
+        {
+          "code": "gray",
+          "label": "Gray",
+          "definition": "Nominal gray color.",
+          "aliases": [
+            "Gray"
+          ]
+        },
+        {
+          "code": "natural",
+          "label": "Natural",
+          "definition": "Natural material color.",
+          "aliases": [
+            "Natural"
+          ]
+        },
+        {
+          "code": "safety_yellow",
+          "label": "Safety yellow",
+          "definition": "Nominal safety yellow; does not establish compliance with a color standard.",
+          "aliases": [
+            "Safety yellow"
+          ]
+        },
+        {
+          "code": "other",
+          "label": "Other",
+          "definition": "Color outside catalog; specify in notes.",
+          "aliases": [
+            "Other (specify in notes)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "partCreationMode",
+      "definition": "Starting context for a new part.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "blank_part",
+          "label": "Blank part",
+          "definition": "Start without copying an existing part.",
+          "aliases": [
+            "Blank part"
+          ]
+        },
+        {
+          "code": "existing_part_or_assembly",
+          "label": "Existing part or assembly",
+          "definition": "Start from a selected existing record.",
+          "aliases": [
+            "Existing part or assembly"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "partOriginRelationship",
+      "definition": "Proposed relationship to source part; not automatic native SysML relationship.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "derived_from",
+          "label": "Derived from",
+          "definition": "Design originates from an existing part.",
+          "aliases": [
+            "Derived from"
+          ]
+        },
+        {
+          "code": "variant_of",
+          "label": "Variant of",
+          "definition": "Part is a proposed variation of existing part.",
+          "aliases": [
+            "Variant of"
+          ]
+        },
+        {
+          "code": "replaces",
+          "label": "Replaces",
+          "definition": "Part is proposed as a replacement; applicability separate.",
+          "aliases": [
+            "Replaces"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "conceptReviewDecision",
+      "definition": "Outcome of concept review, not formal release authorization.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "pending",
+          "label": "Pending",
+          "definition": "Concept review outcome not recorded.",
+          "aliases": [
+            "Pending"
+          ]
+        },
+        {
+          "code": "approved",
+          "label": "Approved",
+          "definition": "Concept accepted at this review stage.",
+          "aliases": [
+            "Approved"
+          ]
+        },
+        {
+          "code": "rework",
+          "label": "Rework",
+          "definition": "Concept needs further development.",
+          "aliases": [
+            "Rework"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "redlineReason",
+      "definition": "Context initiating a redline.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "production_issue",
+          "label": "Production issue",
+          "definition": "Finding in production.",
+          "aliases": [
+            "Production issue"
+          ]
+        },
+        {
+          "code": "inspection_finding",
+          "label": "Inspection finding",
+          "definition": "Finding from inspection.",
+          "aliases": [
+            "Inspection finding"
+          ]
+        },
+        {
+          "code": "supplier_question",
+          "label": "Supplier question",
+          "definition": "Question from supplier.",
+          "aliases": [
+            "Supplier question"
+          ]
+        },
+        {
+          "code": "assembly_issue",
+          "label": "Assembly issue",
+          "definition": "Finding in assembly.",
+          "aliases": [
+            "Assembly issue"
+          ]
+        },
+        {
+          "code": "design_review",
+          "label": "Design review",
+          "definition": "Finding from design review.",
+          "aliases": [
+            "Design review"
+          ]
+        },
+        {
+          "code": "other",
+          "label": "Other",
+          "definition": "Reason outside categories; retain explanation.",
+          "aliases": [
+            "Other"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "redlineUrgency",
+      "definition": "Requested operational urgency, not authorization to stop or resume production.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "routine",
+          "label": "Routine",
+          "definition": "Normal processing urgency.",
+          "aliases": [
+            "Routine"
+          ]
+        },
+        {
+          "code": "before_next_build",
+          "label": "Before next build",
+          "definition": "Resolution requested before next build.",
+          "aliases": [
+            "Before next build"
+          ]
+        },
+        {
+          "code": "stop_build",
+          "label": "Stop build",
+          "definition": "Issue indicates build should stop under applicable authority.",
+          "aliases": [
+            "Stop build"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "markupTool",
+      "definition": "Tool used for markup.",
+      "type": "catalog",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "inkling",
+          "label": "Inkling",
+          "definition": "Inkling markup tool.",
+          "aliases": [
+            "Inkling"
+          ]
+        },
+        {
+          "code": "other",
+          "label": "Other markup tool",
+          "definition": "Another identified markup tool.",
+          "aliases": [
+            "Other markup tool"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "markupFileFormat",
+      "definition": "Format of markup artifact.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "pdf",
+          "label": "PDF",
+          "definition": "Portable Document Format.",
+          "aliases": [
+            "PDF"
+          ]
+        },
+        {
+          "code": "png",
+          "label": "PNG",
+          "definition": "Portable Network Graphics image.",
+          "aliases": [
+            "PNG"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "deviationApplicabilityMode",
+      "definition": "Temporal or production scope of proposed deviation.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "build_or_lot",
+          "label": "This build or lot only",
+          "definition": "Limited to identified build or lot.",
+          "aliases": [
+            "This build or lot only"
+          ]
+        },
+        {
+          "code": "until_incorporated",
+          "label": "Until incorporated",
+          "definition": "Proposed validity until incorporation in controlled definition.",
+          "aliases": [
+            "Until incorporated"
+          ]
+        },
+        {
+          "code": "until_date",
+          "label": "Until a date",
+          "definition": "Limited to a specified expiration date.",
+          "aliases": [
+            "Until a date"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "deviationItemType",
+      "definition": "Category of changed drawing or document information.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "dimension",
+          "label": "Dimension",
+          "definition": "Dimensional value.",
+          "aliases": [
+            "Dimension"
+          ]
+        },
+        {
+          "code": "tolerance",
+          "label": "Tolerance",
+          "definition": "Permitted variation.",
+          "aliases": [
+            "Tolerance"
+          ]
+        },
+        {
+          "code": "note",
+          "label": "Note",
+          "definition": "Drawing note or instruction.",
+          "aliases": [
+            "Note"
+          ]
+        },
+        {
+          "code": "material",
+          "label": "Material",
+          "definition": "Material designation.",
+          "aliases": [
+            "Material"
+          ]
+        },
+        {
+          "code": "color",
+          "label": "Color",
+          "definition": "Color designation.",
+          "aliases": [
+            "Color"
+          ]
+        },
+        {
+          "code": "finish",
+          "label": "Finish",
+          "definition": "Surface finish.",
+          "aliases": [
+            "Finish"
+          ]
+        },
+        {
+          "code": "bom_or_part_number",
+          "label": "BOM or part number",
+          "definition": "Bill of materials or part identifier.",
+          "aliases": [
+            "BOM or part number"
+          ]
+        },
+        {
+          "code": "title_block",
+          "label": "Title block",
+          "definition": "Drawing identification block.",
+          "aliases": [
+            "Title block"
+          ]
+        },
+        {
+          "code": "other",
+          "label": "Other",
+          "definition": "Other item category; retain description.",
+          "aliases": [
+            "Other"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "distributionRecipientCategory",
+      "definition": "Category of intended recipient, not identity of actual recipient.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "supplier",
+          "label": "Supplier",
+          "definition": "External supplier.",
+          "aliases": [
+            "Supplier"
+          ]
+        },
+        {
+          "code": "manufacturing",
+          "label": "Manufacturing",
+          "definition": "Manufacturing function.",
+          "aliases": [
+            "Manufacturing"
+          ]
+        },
+        {
+          "code": "internal_team",
+          "label": "Internal team",
+          "definition": "Internal organizational team.",
+          "aliases": [
+            "Internal team"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "distributionMethod",
+      "definition": "Method used to distribute information.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "email",
+          "label": "Email",
+          "definition": "Electronic mail.",
+          "aliases": [
+            "Email"
+          ]
+        },
+        {
+          "code": "supplier_portal",
+          "label": "Supplier portal",
+          "definition": "Supplier portal transfer.",
+          "aliases": [
+            "Supplier portal"
+          ]
+        },
+        {
+          "code": "shared_folder",
+          "label": "Shared folder",
+          "definition": "Shared storage location.",
+          "aliases": [
+            "Shared folder"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "deviationDisposition",
+      "definition": "Proposed or reviewed deviation disposition.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "undecided",
+          "label": "Undecided",
+          "definition": "No disposition selected.",
+          "aliases": [
+            "Undecided"
+          ]
+        },
+        {
+          "code": "incorporate",
+          "label": "Incorporate",
+          "definition": "Propose incorporating deviation through controlled change.",
+          "aliases": [
+            "Incorporate",
+            "Incorporate (start a change)"
+          ]
+        },
+        {
+          "code": "cancel",
+          "label": "Cancel",
+          "definition": "Propose cancellation of deviation.",
+          "aliases": [
+            "Cancel"
+          ]
+        },
+        {
+          "code": "keep_open",
+          "label": "Keep open",
+          "definition": "Retain deviation open for further disposition.",
+          "aliases": [
+            "Keep open"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "issueDiscoveryContext",
+      "definition": "Context in which issue was discovered.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "design_review",
+          "label": "Design review",
+          "definition": "Discovered during design review.",
+          "aliases": [
+            "Design review"
+          ]
+        },
+        {
+          "code": "test",
+          "label": "Test",
+          "definition": "Discovered during testing.",
+          "aliases": [
+            "Test"
+          ]
+        },
+        {
+          "code": "production",
+          "label": "Production",
+          "definition": "Discovered in production.",
+          "aliases": [
+            "Production"
+          ]
+        },
+        {
+          "code": "field",
+          "label": "Field",
+          "definition": "Discovered during field use.",
+          "aliases": [
+            "Field"
+          ]
+        },
+        {
+          "code": "supplier",
+          "label": "Supplier",
+          "definition": "Discovered through supplier information.",
+          "aliases": [
+            "Supplier"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "issueRiskCategory",
+      "definition": "Risk dimension associated with issue, not severity or probability.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "safety",
+          "label": "Safety",
+          "definition": "Potential impact on safety.",
+          "aliases": [
+            "Safety"
+          ]
+        },
+        {
+          "code": "compliance",
+          "label": "Compliance",
+          "definition": "Potential impact on compliance.",
+          "aliases": [
+            "Compliance"
+          ]
+        },
+        {
+          "code": "quality",
+          "label": "Quality",
+          "definition": "Potential impact on conformance or quality.",
+          "aliases": [
+            "Quality"
+          ]
+        },
+        {
+          "code": "reliability",
+          "label": "Reliability",
+          "definition": "Potential impact on reliable operation.",
+          "aliases": [
+            "Reliability"
+          ]
+        },
+        {
+          "code": "schedule",
+          "label": "Schedule",
+          "definition": "Potential impact on planned timing.",
+          "aliases": [
+            "Schedule"
+          ]
+        },
+        {
+          "code": "supportability",
+          "label": "Supportability",
+          "definition": "Potential impact on service or support.",
+          "aliases": [
+            "Supportability"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "issueResolutionType",
+      "definition": "Proposed resolution approach, not closure or approval.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "fix_design",
+          "label": "Fix the design",
+          "definition": "Propose design correction.",
+          "aliases": [
+            "Fix the design"
+          ]
+        },
+        {
+          "code": "workaround",
+          "label": "Workaround",
+          "definition": "Propose alternative means to mitigate issue.",
+          "aliases": [
+            "Workaround"
+          ]
+        },
+        {
+          "code": "accept_as_is",
+          "label": "Accept as is",
+          "definition": "Propose acceptance without correction; authority separate.",
+          "aliases": [
+            "Accept as is"
+          ]
+        },
+        {
+          "code": "defer",
+          "label": "Defer",
+          "definition": "Propose postponement.",
+          "aliases": [
+            "Defer"
+          ]
+        },
+        {
+          "code": "not_an_issue",
+          "label": "Not an issue",
+          "definition": "Propose disposition that reported issue is not substantiated.",
+          "aliases": [
+            "Not an issue"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reviewDiscipline",
+      "definition": "Existing discipline selections; future roles resolved from organization catalog.",
+      "type": "catalog",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "mechanical",
+          "label": "Mechanical",
+          "definition": "Mechanical engineering review.",
+          "aliases": [
+            "Mechanical"
+          ]
+        },
+        {
+          "code": "electrical",
+          "label": "Electrical",
+          "definition": "Electrical engineering review.",
+          "aliases": [
+            "Electrical"
+          ]
+        },
+        {
+          "code": "systems",
+          "label": "Systems",
+          "definition": "Systems engineering review.",
+          "aliases": [
+            "Systems"
+          ]
+        },
+        {
+          "code": "validation",
+          "label": "Validation",
+          "definition": "Validation review.",
+          "aliases": [
+            "Validation"
+          ]
+        },
+        {
+          "code": "software",
+          "label": "Software",
+          "definition": "Software engineering review.",
+          "aliases": [
+            "Software"
+          ]
+        },
+        {
+          "code": "product",
+          "label": "Product",
+          "definition": "Product function review.",
+          "aliases": [
+            "Product"
+          ]
+        },
+        {
+          "code": "manufacturing",
+          "label": "Manufacturing",
+          "definition": "Manufacturing review.",
+          "aliases": [
+            "Manufacturing"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "substitutionScope",
+      "definition": "Proposed applicability of substitute.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "all_uses",
+          "label": "All uses",
+          "definition": "All applicable identified usages; verify each configuration.",
+          "aliases": [
+            "All uses"
+          ]
+        },
+        {
+          "code": "one_assembly",
+          "label": "One assembly only",
+          "definition": "Limited to identified assembly.",
+          "aliases": [
+            "One assembly only"
+          ]
+        },
+        {
+          "code": "one_build_or_lot",
+          "label": "One build or lot only",
+          "definition": "Limited to identified build or lot.",
+          "aliases": [
+            "One build or lot only"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "optionSelectionMode",
+      "definition": "Special selection action; actual option selection requires dynamic candidate reference.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "retain_current_part",
+          "label": "Keep the current part",
+          "definition": "Select retention of current part rather than a replacement.",
+          "aliases": [
+            "Keep the current part"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "optionFollowUpAction",
+      "definition": "Proposed next work after option selection.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "change_flow",
+          "label": "Change flow",
+          "definition": "Initiate or associate change workflow.",
+          "aliases": [
+            "Change flow"
+          ]
+        },
+        {
+          "code": "new_part_flow",
+          "label": "New part flow",
+          "definition": "Initiate or associate new-part workflow.",
+          "aliases": [
+            "New part flow"
+          ]
+        },
+        {
+          "code": "none_yet",
+          "label": "Nothing yet",
+          "definition": "No follow-up action selected at this time.",
+          "aliases": [
+            "Nothing yet"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "interfaceCategory",
+      "definition": "Interface classification; native SysML typing remains separate.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "electrical",
+          "label": "Electrical",
+          "definition": "Electrical interface.",
+          "aliases": [
+            "Electrical"
+          ]
+        },
+        {
+          "code": "mechanical",
+          "label": "Mechanical",
+          "definition": "Mechanical interface.",
+          "aliases": [
+            "Mechanical"
+          ]
+        },
+        {
+          "code": "radio",
+          "label": "Radio",
+          "definition": "Radio-frequency interface.",
+          "aliases": [
+            "Radio"
+          ]
+        },
+        {
+          "code": "software",
+          "label": "Software",
+          "definition": "Software interface.",
+          "aliases": [
+            "Software"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "networkProtocolCatalog",
+      "definition": "Protocol and version reference; catalog can grow.",
+      "type": "catalog",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "thread_1_3",
+          "label": "Thread 1.3",
+          "definition": "Thread protocol version 1.3.",
+          "aliases": [
+            "thread-1.3"
+          ]
+        },
+        {
+          "code": "thread_1_4",
+          "label": "Thread 1.4",
+          "definition": "Thread protocol version 1.4.",
+          "aliases": [
+            "thread-1.4"
+          ]
+        },
+        {
+          "code": "none",
+          "label": "None",
+          "definition": "No protocol selected as applicable; distinct from unknown.",
+          "aliases": [
+            "none"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "firmwareDeliveryMethod",
+      "definition": "Means by which firmware is deployed.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "over_the_air",
+          "label": "Over the air",
+          "definition": "Remote over-the-air deployment.",
+          "aliases": [
+            "Over the air"
+          ]
+        },
+        {
+          "code": "service_tool",
+          "label": "Service tool",
+          "definition": "Deployment using service tool.",
+          "aliases": [
+            "Service tool"
+          ]
+        },
+        {
+          "code": "factory_only",
+          "label": "Factory only",
+          "definition": "Deployment limited to factory process.",
+          "aliases": [
+            "Factory only"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "testSetupCategory",
+      "definition": "Setup category, not a complete setup definition or equipment record.",
+      "type": "catalog",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "bench_supply_and_load",
+          "label": "Bench: supply and load",
+          "definition": "Bench setup using supply and load.",
+          "aliases": [
+            "Bench: supply and load"
+          ]
+        },
+        {
+          "code": "thermal_chamber",
+          "label": "Thermal chamber",
+          "definition": "Environmental chamber setup.",
+          "aliases": [
+            "Thermal chamber"
+          ]
+        },
+        {
+          "code": "hardware_in_the_loop",
+          "label": "Hardware in the loop",
+          "definition": "Hardware-in-the-loop setup.",
+          "aliases": [
+            "Hardware in the loop"
+          ]
+        },
+        {
+          "code": "emc_lab",
+          "label": "EMC lab",
+          "definition": "Electromagnetic compatibility laboratory setup.",
+          "aliases": [
+            "EMC lab"
+          ]
+        },
+        {
+          "code": "field_site",
+          "label": "Field site",
+          "definition": "Field test location.",
+          "aliases": [
+            "Field site"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "testPlanLevel",
+      "definition": "System decomposition level of planned test.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "component",
+          "label": "Component",
+          "definition": "Component-level test.",
+          "aliases": [
+            "Component"
+          ]
+        },
+        {
+          "code": "subsystem",
+          "label": "Subsystem",
+          "definition": "Subsystem-level test.",
+          "aliases": [
+            "Subsystem"
+          ]
+        },
+        {
+          "code": "system",
+          "label": "System",
+          "definition": "System-level test.",
+          "aliases": [
+            "System"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "documentTiming",
+      "definition": "Proposed timing relative to release.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "before_release",
+          "label": "Before release",
+          "definition": "Required before applicable release.",
+          "aliases": [
+            "Before release"
+          ]
+        },
+        {
+          "code": "at_release",
+          "label": "At release",
+          "definition": "Required at applicable release.",
+          "aliases": [
+            "At release"
+          ]
+        },
+        {
+          "code": "after_release",
+          "label": "After release",
+          "definition": "Planned after applicable release; authorization constraints separate.",
+          "aliases": [
+            "After release"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "documentTypeCatalog",
+      "definition": "Document classification, not file format.",
+      "type": "catalog",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "drawing",
+          "label": "Drawing",
+          "definition": "Engineering drawing.",
+          "aliases": [
+            "Drawing"
+          ]
+        },
+        {
+          "code": "work_instruction",
+          "label": "Work instruction",
+          "definition": "Instructions for performing work.",
+          "aliases": [
+            "Work instruction"
+          ]
+        },
+        {
+          "code": "test_procedure",
+          "label": "Test procedure",
+          "definition": "Procedure for executing test.",
+          "aliases": [
+            "Test procedure"
+          ]
+        },
+        {
+          "code": "datasheet",
+          "label": "Datasheet",
+          "definition": "Technical characteristics document.",
+          "aliases": [
+            "Datasheet"
+          ]
+        },
+        {
+          "code": "service_manual",
+          "label": "Service manual",
+          "definition": "Service and maintenance guidance.",
+          "aliases": [
+            "Service manual"
+          ]
+        },
+        {
+          "code": "user_manual",
+          "label": "User manual",
+          "definition": "Instructions for end users.",
+          "aliases": [
+            "User manual"
+          ]
+        },
+        {
+          "code": "release_notes",
+          "label": "Release notes",
+          "definition": "Description of release changes.",
+          "aliases": [
+            "Release notes"
+          ]
+        },
+        {
+          "code": "label",
+          "label": "Label",
+          "definition": "Label content or definition.",
+          "aliases": [
+            "Label"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "documentReleaseAssociation",
+      "definition": "Proposed release association.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "associated_change",
+          "label": "The ECO",
+          "definition": "Release associated with specified change.",
+          "aliases": [
+            "The ECO"
+          ]
+        },
+        {
+          "code": "independent_release",
+          "label": "Its own release",
+          "definition": "Separate document release.",
+          "aliases": [
+            "Its own release"
           ]
         }
       ]

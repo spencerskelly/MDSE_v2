@@ -1,0 +1,1292 @@
+{
+  "schema": "mdse-field-value-subsets/0.1",
+  "sourceCommit": "63ab375c58e3c9b6b33d3ea9193e8a1fe6fad97e",
+  "rows": [
+    {
+      "sourceField": "flow.CHG.cr.source",
+      "valueSet": "changeRequestOrigin",
+      "allowedCandidateValues": [
+        "field_feedback",
+        "production_feedback",
+        "design_review",
+        "series_maintenance",
+        "value_engineering"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.CHG.eco.eff",
+      "valueSet": "changeEffectivityMode",
+      "allowedCandidateValues": [
+        "next_build",
+        "serial_or_lot",
+        "on_approval"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.CHG.eco.fff",
+      "valueSet": "formFitFunctionImpact",
+      "allowedCandidateValues": [
+        "affected",
+        "not_affected",
+        "review_required"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.CHG.m.col",
+      "valueSet": "colorCatalog",
+      "allowedCandidateValues": [
+        "black",
+        "white",
+        "gray",
+        "natural",
+        "safety_yellow",
+        "other"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.CHG.m.fin",
+      "valueSet": "finishCatalog",
+      "allowedCandidateValues": [
+        "none",
+        "as_machined",
+        "anodized",
+        "powder_coat",
+        "painted",
+        "plated",
+        "molded_texture",
+        "other"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.CHG.m.mat",
+      "valueSet": "materialCatalog",
+      "allowedCandidateValues": [
+        "aluminum_6061",
+        "mild_steel",
+        "stainless_steel_304",
+        "abs",
+        "polycarbonate",
+        "nylon_6_6",
+        "other"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.CHG.o.line",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.CHG.o.sup",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.CHG.p.cert",
+      "valueSet": "certificationImpact",
+      "allowedCandidateValues": [
+        "none",
+        "review_required",
+        "recertification_required"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.CHG.p.mb",
+      "valueSet": "makeOrBuy",
+      "allowedCandidateValues": [
+        "make",
+        "buy"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.CHG.p.sub",
+      "valueSet": "objectSubtype",
+      "allowedCandidateValues": [
+        "mechanical",
+        "electrical",
+        "circuit",
+        "software",
+        "firmware",
+        "part"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.CHG.p.type",
+      "valueSet": "partHierarchyLevel",
+      "allowedCandidateValues": [
+        "part",
+        "assembly"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.CHG.p.uom",
+      "valueSet": "quantityUnit",
+      "allowedCandidateValues": [
+        "each",
+        "metre",
+        "kilogram"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.CHG.rel.dec",
+      "valueSet": "approvalDecision",
+      "allowedCandidateValues": [
+        "pending",
+        "approved",
+        "rejected"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.CHG.table.appr.n",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.CHG.table.bom.mb",
+      "valueSet": "makeOrBuy",
+      "allowedCandidateValues": [
+        "make",
+        "buy"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.CHG.table.docs.p",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.CHG.table.eca.s",
+      "valueSet": "taskProgressState",
+      "allowedCandidateValues": [
+        "open",
+        "in_progress",
+        "done"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.CHG.table.imp.inc",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.CHG.table.tests.r",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.CHG.v.pre",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.CHG.v.reg",
+      "valueSet": "regressionScope",
+      "allowedCandidateValues": [
+        "targeted",
+        "full"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.COMMON.rs.eco",
+      "valueSet": "changeAssociationMode",
+      "allowedCandidateValues": [
+        "associate_existing_change",
+        "create_new_change",
+        "standalone"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.COMMON.rs.type",
+      "valueSet": "drivingReasonType",
+      "allowedCandidateValues": [
+        "requirement_change",
+        "issue_or_defect",
+        "test_result",
+        "customer_or_field_feedback",
+        "supplier_or_sourcing",
+        "regulatory_or_compliance",
+        "obsolescence",
+        "process_improvement",
+        "other"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.DOC.d.when",
+      "valueSet": "documentTiming",
+      "allowedCandidateValues": [
+        "before_release",
+        "at_release",
+        "after_release"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.DOC.r.rel",
+      "valueSet": "documentReleaseAssociation",
+      "allowedCandidateValues": [
+        "associated_change",
+        "independent_release"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.DOC.table.existing.act",
+      "valueSet": "documentChangeAction",
+      "allowedCandidateValues": [
+        "no_change",
+        "update",
+        "retire",
+        "uncertain"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.DOC.table.new.act",
+      "valueSet": "documentCreationAction",
+      "allowedCandidateValues": [
+        "new",
+        "revise"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.DOC.table.new.type",
+      "valueSet": "documentTypeCatalog",
+      "allowedCandidateValues": [
+        "drawing",
+        "work_instruction",
+        "test_procedure",
+        "datasheet",
+        "service_manual",
+        "user_manual",
+        "release_notes",
+        "label"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.FWC.c.back",
+      "valueSet": "firmwareCompatibilityAssessment",
+      "allowedCandidateValues": [
+        "compatible",
+        "incompatible",
+        "conditional"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.FWC.c.method",
+      "valueSet": "firmwareDeliveryMethod",
+      "allowedCandidateValues": [
+        "over_the_air",
+        "service_tool",
+        "factory_only"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.FWC.c.roll",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.FWC.f.log",
+      "valueSet": "firmwareLogLevel",
+      "allowedCandidateValues": [
+        "error",
+        "warn",
+        "info",
+        "debug"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.FWC.f.ota",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.FWC.f.proto",
+      "valueSet": "networkProtocolCatalog",
+      "allowedCandidateValues": [
+        "thread_1_3",
+        "thread_1_4",
+        "none"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.FWC.f.wlm",
+      "valueSet": "firmwareFeatureState",
+      "allowedCandidateValues": [
+        "enabled",
+        "disabled"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.ISS.c.status",
+      "valueSet": "issueDispositionState",
+      "allowedCandidateValues": [
+        "open",
+        "resolved",
+        "verified",
+        "closed"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.ISS.d.risk",
+      "valueSet": "issueRiskCategory",
+      "allowedCandidateValues": [
+        "safety",
+        "compliance",
+        "quality",
+        "reliability",
+        "schedule",
+        "supportability"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.ISS.d.sev",
+      "valueSet": "issueSeverity",
+      "allowedCandidateValues": [
+        "critical",
+        "major",
+        "minor"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.ISS.i.where",
+      "valueSet": "issueDiscoveryContext",
+      "allowedCandidateValues": [
+        "design_review",
+        "test",
+        "production",
+        "field",
+        "supplier"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.ISS.r.type",
+      "valueSet": "issueResolutionType",
+      "allowedCandidateValues": [
+        "fix_design",
+        "workaround",
+        "accept_as_is",
+        "defer",
+        "not_an_issue"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.ISS.r.ver",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.ISS.table.follow.need",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.c.rev",
+      "valueSet": "conceptReviewDecision",
+      "allowedCandidateValues": [
+        "pending",
+        "approved",
+        "rework"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.m.col",
+      "valueSet": "colorCatalog",
+      "allowedCandidateValues": [
+        "black",
+        "white",
+        "gray",
+        "natural",
+        "safety_yellow",
+        "other"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.m.fin",
+      "valueSet": "finishCatalog",
+      "allowedCandidateValues": [
+        "none",
+        "as_machined",
+        "anodized",
+        "powder_coat",
+        "painted",
+        "plated",
+        "molded_texture",
+        "other"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.m.mat",
+      "valueSet": "materialCatalog",
+      "allowedCandidateValues": [
+        "aluminum_6061",
+        "mild_steel",
+        "stainless_steel_304",
+        "abs",
+        "polycarbonate",
+        "nylon_6_6",
+        "other"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.n.cert",
+      "valueSet": "certificationImpact",
+      "allowedCandidateValues": [
+        "none",
+        "review_required",
+        "recertification_required"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.n.dfmea",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.n.mb",
+      "valueSet": "makeOrBuy",
+      "allowedCandidateValues": [
+        "make",
+        "buy"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.n.sub",
+      "valueSet": "objectSubtype",
+      "allowedCandidateValues": [
+        "mechanical",
+        "electrical",
+        "circuit",
+        "software",
+        "firmware",
+        "part"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.n.type",
+      "valueSet": "partHierarchyLevel",
+      "allowedCandidateValues": [
+        "part",
+        "assembly"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.n.uom",
+      "valueSet": "quantityUnit",
+      "allowedCandidateValues": [
+        "each",
+        "metre",
+        "kilogram"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.n.used",
+      "valueSet": "businessLine",
+      "allowedCandidateValues": [
+        "ipc",
+        "gse",
+        "mhe",
+        "bmid",
+        "pd",
+        "rv",
+        "pt"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.o.line",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.o.sup",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.rel.dec",
+      "valueSet": "approvalDecision",
+      "allowedCandidateValues": [
+        "pending",
+        "approved",
+        "rejected"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.start.c.bom",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.start.c.def",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.start.c.docs",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.start.c.req",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.start.c.tests",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.start.mode",
+      "valueSet": "partCreationMode",
+      "allowedCandidateValues": [
+        "blank_part",
+        "existing_part_or_assembly"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.start.rel",
+      "valueSet": "partOriginRelationship",
+      "allowedCandidateValues": [
+        "derived_from",
+        "variant_of",
+        "replaces"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.table.bom.mb",
+      "valueSet": "makeOrBuy",
+      "allowedCandidateValues": [
+        "make",
+        "buy"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.table.docs.p",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.table.req.t",
+      "valueSet": "requirementSubtype",
+      "allowedCandidateValues": [
+        "functional",
+        "design",
+        "standard",
+        "stakeholder",
+        "engineering"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.table.req.v",
+      "valueSet": "verificationMethod",
+      "allowedCandidateValues": [
+        "test",
+        "analysis",
+        "inspection",
+        "demonstration"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.table.tests.m",
+      "valueSet": "verificationMethod",
+      "allowedCandidateValues": [
+        "test",
+        "analysis",
+        "inspection",
+        "demonstration"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.table.tests.r",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.NEW.v.pre",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.OPT.o.scope",
+      "valueSet": "substitutionScope",
+      "allowedCandidateValues": [
+        "all_uses",
+        "one_assembly",
+        "one_build_or_lot"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.OPT.s.alt",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.OPT.s.next",
+      "valueSet": "optionFollowUpAction",
+      "allowedCandidateValues": [
+        "change_flow",
+        "new_part_flow",
+        "none_yet"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.OPT.s.pick",
+      "valueSet": "optionSelectionMode",
+      "allowedCandidateValues": [
+        "retain_current_part"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.OPT.table.cand.fff",
+      "valueSet": "assessmentCompleteness",
+      "allowedCandidateValues": [
+        "yes",
+        "partly",
+        "no"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.OPT.table.cand.meets",
+      "valueSet": "assessmentCompleteness",
+      "allowedCandidateValues": [
+        "yes",
+        "partly",
+        "no"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.OPT.table.cand.type",
+      "valueSet": "partHierarchyLevel",
+      "allowedCandidateValues": [
+        "part",
+        "assembly"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.RDL.d.applies",
+      "valueSet": "deviationApplicabilityMode",
+      "allowedCandidateValues": [
+        "build_or_lot",
+        "until_incorporated",
+        "until_date"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.RDL.d.fff",
+      "valueSet": "formFitFunctionImpact",
+      "allowedCandidateValues": [
+        "not_affected",
+        "affected",
+        "review_required"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.RDL.l.notify",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.RDL.l.plan",
+      "valueSet": "deviationDisposition",
+      "allowedCandidateValues": [
+        "undecided",
+        "incorporate",
+        "cancel"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.RDL.m.fmt",
+      "valueSet": "markupFileFormat",
+      "allowedCandidateValues": [
+        "pdf",
+        "png"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.RDL.m.tool",
+      "valueSet": "markupTool",
+      "allowedCandidateValues": [
+        "inkling",
+        "other"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.RDL.r.reason",
+      "valueSet": "redlineReason",
+      "allowedCandidateValues": [
+        "production_issue",
+        "inspection_finding",
+        "supplier_question",
+        "assembly_issue",
+        "design_review",
+        "other"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.RDL.r.urg",
+      "valueSet": "redlineUrgency",
+      "allowedCandidateValues": [
+        "routine",
+        "before_next_build",
+        "stop_build"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.RDL.s.dec",
+      "valueSet": "approvalDecision",
+      "allowedCandidateValues": [
+        "pending",
+        "approved",
+        "rejected"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.RDL.s.method",
+      "valueSet": "distributionMethod",
+      "allowedCandidateValues": [
+        "email",
+        "supplier_portal",
+        "shared_folder"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.RDL.s.to",
+      "valueSet": "distributionRecipientCategory",
+      "allowedCandidateValues": [
+        "supplier",
+        "manufacturing",
+        "internal_team"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.RDL.table.decide.dec",
+      "valueSet": "deviationDisposition",
+      "allowedCandidateValues": [
+        "undecided",
+        "incorporate",
+        "cancel",
+        "keep_open"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.RDL.table.items.type",
+      "valueSet": "deviationItemType",
+      "allowedCandidateValues": [
+        "dimension",
+        "tolerance",
+        "note",
+        "material",
+        "color",
+        "finish",
+        "bom_or_part_number",
+        "title_block",
+        "other"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.REV.a.final",
+      "valueSet": "approvalDecision",
+      "allowedCandidateValues": [
+        "pending",
+        "approved",
+        "approved_with_comments",
+        "rejected"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.REV.table.appr.dec",
+      "valueSet": "approvalDecision",
+      "allowedCandidateValues": [
+        "pending",
+        "approved",
+        "approved_with_comments",
+        "rejected"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.REV.v.read",
+      "valueSet": "assessmentCompleteness",
+      "allowedCandidateValues": [
+        "yes",
+        "partly",
+        "no"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.REV.v.role",
+      "valueSet": "reviewDiscipline",
+      "allowedCandidateValues": [
+        "mechanical",
+        "electrical",
+        "systems",
+        "validation",
+        "software",
+        "product",
+        "manufacturing"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.SPC.q.one",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.SPC.q.trace",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.SPC.q.ver",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.SPC.table.ifc.type",
+      "valueSet": "interfaceCategory",
+      "allowedCandidateValues": [
+        "electrical",
+        "mechanical",
+        "radio",
+        "software"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.SPC.table.reqs.sub",
+      "valueSet": "requirementSubtype",
+      "allowedCandidateValues": [
+        "functional",
+        "design",
+        "standard",
+        "stakeholder",
+        "engineering"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.SPC.table.reqs.vm",
+      "valueSet": "verificationMethod",
+      "allowedCandidateValues": [
+        "test",
+        "analysis",
+        "inspection",
+        "demonstration"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.TPL.is.status",
+      "valueSet": "testPlanState",
+      "allowedCandidateValues": [
+        "draft",
+        "issued"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.TPL.pl.level",
+      "valueSet": "testPlanLevel",
+      "allowedCandidateValues": [
+        "component",
+        "subsystem",
+        "system"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.TPL.table.cases.inc",
+      "valueSet": "booleanAssertion",
+      "allowedCandidateValues": [
+        true,
+        false
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.TPL.table.cases.setup",
+      "valueSet": "testSetupCategory",
+      "allowedCandidateValues": [
+        "bench_supply_and_load",
+        "thermal_chamber",
+        "hardware_in_the_loop",
+        "emc_lab",
+        "field_site"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.TPL.table.cases.vt",
+      "valueSet": "verificationMethod",
+      "allowedCandidateValues": [
+        "test",
+        "analysis",
+        "inspection",
+        "demonstration"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.TRP.k.res",
+      "valueSet": "testOutcome",
+      "allowedCandidateValues": [
+        "pass",
+        "fail",
+        "incomplete"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "flow.TRP.table.steps.res",
+      "valueSet": "testStepOutcome",
+      "allowedCandidateValues": [
+        "pass",
+        "fail",
+        "not_run"
+      ],
+      "hasLegacyBlank": true,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "note.businessLine",
+      "valueSet": "businessLine",
+      "allowedCandidateValues": [
+        "ipc",
+        "gse",
+        "mhe",
+        "bmid",
+        "pd",
+        "rv",
+        "pt"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "note.level",
+      "valueSet": "partHierarchyLevel",
+      "allowedCandidateValues": [
+        "product",
+        "assembly",
+        "part"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "note.makeBuy",
+      "valueSet": "makeOrBuy",
+      "allowedCandidateValues": [
+        "make",
+        "buy",
+        "other"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "note.salesRole",
+      "valueSet": "salesRole",
+      "allowedCandidateValues": [
+        "product",
+        "spare",
+        "part_in_assembly"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    },
+    {
+      "sourceField": "note.sourcing",
+      "valueSet": "sourcingDesignOrigin",
+      "allowedCandidateValues": [
+        "designed",
+        "standard_hardware",
+        "off_the_shelf"
+      ],
+      "hasLegacyBlank": false,
+      "status": "proposed; preserve existing subset"
+    }
+  ]
+}
