@@ -157,3 +157,7 @@ Owner direction: standard names and values understandable by people and AI. [Nom
 ## Pass 24 — actual implementation and persistence audit
 
 [Source audit](ADAPTER_IMPLEMENTATION_AUDIT.md) and [gap register](adapter-gap-register.csv) document 17 candidate findings, source anchors, proposed priorities, foundation dependencies and acceptance tests. Four P0 risk candidates include stale drafts, BOM apply safeguards, rollback conflicts and database save acknowledgment. Source review only; runtime failure reproduction, approved fixes and service implementation remain open. Next: common service contracts.
+
+## Pass 25 — common foundation service specifications
+
+[Service specification](COMMON_SERVICE_SPECIFICATIONS.md) and [machine-readable service register](common-service-contracts.json) propose 10 logical services, 23 error codes, 25 acceptance candidates, and trace all 17 adapter findings. Contracts cover exact identity and original source version, field access, guarded transaction and recovery, acknowledged drafts/checkpoints, adapter capabilities, authority, events and query. No executable API, schema, migration, physical store, authentication provider or governance changes. Next: consolidated owner review.
