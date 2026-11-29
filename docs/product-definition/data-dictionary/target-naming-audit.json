@@ -1,0 +1,49 @@
+{
+  "sourceCommit": "70b2b029de1ff4e1a40401329f802233aeb9d4ec",
+  "fieldsChecked": 858,
+  "lexicalInvalid": [],
+  "proposals": [
+    {
+      "fieldId": "MDSE-FIELD-0019",
+      "oldName": "issue.resolution.implementedRevisionReference",
+      "proposedName": "issue.resolution.implementedRevisionReferences",
+      "reason": "Plural collection",
+      "status": "draft"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0048",
+      "oldName": "flow.drivingReasonSourceReference",
+      "proposedName": "flow.drivingReasonSourceReferences",
+      "reason": "Plural collection",
+      "status": "draft"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0261",
+      "oldName": "requirementProposal.sourceReference",
+      "proposedName": "requirementProposal.sourceReferences",
+      "reason": "Plural collection",
+      "status": "draft"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0029",
+      "oldName": "issueInvestigation.subject.whereUsed",
+      "proposedName": "issueInvestigation.subject.whereUsedReferences",
+      "reason": "Typed reference collection; query naming review",
+      "status": "draft"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0370",
+      "oldName": "evidenceAssociation.capturedAt",
+      "proposedName": "evidenceAssociation.addedAt",
+      "reason": "Existing source is addition time, not physical capture time",
+      "status": "draft"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0372",
+      "oldName": "evidenceAssociation.captureMethod",
+      "proposedName": "evidenceAssociation.ingestionChannel",
+      "reason": "Existing channel is ingestion, not capture",
+      "status": "draft"
+    }
+  ]
+}

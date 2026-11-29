@@ -1,0 +1,1364 @@
+{
+  "schema": "mdse-lifecycle-value-proposals/0.1",
+  "sourceCommit": "70b2b029de1ff4e1a40401329f802233aeb9d4ec",
+  "sets": [
+    {
+      "id": "modelDefinitionState",
+      "definition": "Maturity/use state of model note under existing governance",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "draft",
+          "label": "Draft",
+          "definition": "Definition being developed.",
+          "legacyAliases": [
+            "Draft"
+          ]
+        },
+        {
+          "code": "active",
+          "label": "Active",
+          "definition": "Existing model designated active; not necessarily released product.",
+          "legacyAliases": [
+            "Active"
+          ]
+        },
+        {
+          "code": "retired",
+          "label": "Retired",
+          "definition": "Definition no longer intended for current use.",
+          "legacyAliases": [
+            "Retired"
+          ]
+        }
+      ],
+      "notes": "Preserve current meaning; do not infer authorization."
+    },
+    {
+      "id": "flowProgressState",
+      "definition": "Operational Flow progress",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "open",
+          "label": "Open",
+          "definition": "Flow not recorded complete.",
+          "legacyAliases": [
+            "open"
+          ]
+        },
+        {
+          "code": "complete",
+          "label": "Complete",
+          "definition": "Applicable operational completion recorded.",
+          "legacyAliases": [
+            "complete"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "flowSectionSubmissionState",
+      "definition": "Computed submission condition",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "open",
+          "label": "Open",
+          "definition": "No current submission recorded.",
+          "legacyAliases": [
+            "open"
+          ]
+        },
+        {
+          "code": "submitted",
+          "label": "Submitted",
+          "definition": "Current content matches recorded submission fingerprint.",
+          "legacyAliases": [
+            "submitted"
+          ]
+        },
+        {
+          "code": "stale",
+          "label": "Edited since submission",
+          "definition": "Current content differs from submitted fingerprint.",
+          "legacyAliases": [
+            "stale"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "flowEventType",
+      "definition": "Existing operational Flow event",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "created",
+          "label": "Created",
+          "definition": "Flow creation recorded.",
+          "legacyAliases": [
+            "created"
+          ]
+        },
+        {
+          "code": "section_submitted",
+          "label": "Section submitted",
+          "definition": "Section submission recorded.",
+          "legacyAliases": [
+            "section_submitted"
+          ]
+        },
+        {
+          "code": "reopened",
+          "label": "Reopened",
+          "definition": "Reopen event recorded.",
+          "legacyAliases": [
+            "reopened"
+          ]
+        },
+        {
+          "code": "completed",
+          "label": "Completed",
+          "definition": "Flow completion recorded.",
+          "legacyAliases": [
+            "completed"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "accountEligibilityState",
+      "definition": "Administrative eligibility, not authentication",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "eligible",
+          "label": "Eligible",
+          "definition": "Explicitly permitted to seek access under policy.",
+          "legacyAliases": []
+        },
+        {
+          "code": "suspended",
+          "label": "Suspended",
+          "definition": "Eligibility temporarily withheld.",
+          "legacyAliases": []
+        },
+        {
+          "code": "ineligible",
+          "label": "Ineligible",
+          "definition": "Eligibility explicitly withheld.",
+          "legacyAliases": []
+        }
+      ],
+      "notes": "Provider/authority review; missing is unknown."
+    },
+    {
+      "id": "organizationalUnitType",
+      "definition": "Managed organizational unit taxonomy",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "division",
+          "label": "Division",
+          "definition": "Organizational division.",
+          "legacyAliases": []
+        },
+        {
+          "code": "department",
+          "label": "Department",
+          "definition": "Organizational department.",
+          "legacyAliases": []
+        },
+        {
+          "code": "team",
+          "label": "Team",
+          "definition": "Organizational team.",
+          "legacyAliases": []
+        }
+      ],
+      "notes": "Candidate managed catalog, not exhaustive."
+    },
+    {
+      "id": "reportingRelationshipType",
+      "definition": "Reporting context",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "primary",
+          "label": "Primary",
+          "definition": "Primary reporting relationship.",
+          "legacyAliases": []
+        },
+        {
+          "code": "functional",
+          "label": "Functional",
+          "definition": "Functional reporting relationship distinct from primary.",
+          "legacyAliases": []
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "authorshipResolutionMethod",
+      "definition": "Existing attribution resolution method",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "mapped",
+          "label": "Mapped",
+          "definition": "Resolved through configured mapping.",
+          "legacyAliases": [
+            "map"
+          ]
+        },
+        {
+          "code": "fallback",
+          "label": "Fallback",
+          "definition": "Fallback code used.",
+          "legacyAliases": [
+            "fallback"
+          ]
+        },
+        {
+          "code": "derived",
+          "label": "Derived",
+          "definition": "Code derived from source.",
+          "legacyAliases": [
+            "derived"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "bomGraphRole",
+      "definition": "Dataset-scoped structural role",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "final",
+          "label": "Top-level assembly",
+          "definition": "Has children and no observed parent.",
+          "legacyAliases": [
+            "final"
+          ]
+        },
+        {
+          "code": "subassembly",
+          "label": "Subassembly",
+          "definition": "Has children and observed parent.",
+          "legacyAliases": [
+            "sub"
+          ]
+        },
+        {
+          "code": "component",
+          "label": "Used component",
+          "definition": "No children and observed parent.",
+          "legacyAliases": [
+            "part"
+          ]
+        },
+        {
+          "code": "unused",
+          "label": "Unused in dataset",
+          "definition": "Neither children nor observed parent.",
+          "legacyAliases": [
+            "unused"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "modelBindingScope",
+      "definition": "Physical identity level of binding",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "part_master",
+          "label": "Part general",
+          "definition": "Association to base part identity.",
+          "legacyAliases": []
+        },
+        {
+          "code": "part_revision",
+          "label": "Revision specific",
+          "definition": "Association to exact part revision.",
+          "legacyAliases": []
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "configurationApplicabilityDisposition",
+      "definition": "Reviewed applicability assertion",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "applicable",
+          "label": "Applicable",
+          "definition": "Explicitly applicable within defined scope.",
+          "legacyAliases": []
+        },
+        {
+          "code": "not_applicable",
+          "label": "Not applicable",
+          "definition": "Explicitly excluded within defined scope.",
+          "legacyAliases": []
+        },
+        {
+          "code": "review_required",
+          "label": "Review required",
+          "definition": "Applicability not yet determined.",
+          "legacyAliases": []
+        }
+      ],
+      "notes": "Not lifecycle state; no default."
+    },
+    {
+      "id": "testReportExecutionState",
+      "definition": "Existing report preparation/submission state",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "in_progress",
+          "label": "In progress",
+          "definition": "Report remains in preparation.",
+          "legacyAliases": [
+            "in progress"
+          ]
+        },
+        {
+          "code": "submitted",
+          "label": "Submitted",
+          "definition": "Report recorded submitted.",
+          "legacyAliases": [
+            "submitted"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "artifactMediaCategory",
+      "definition": "Existing coarse artifact media classification",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "image",
+          "label": "Image",
+          "definition": "Image category.",
+          "legacyAliases": [
+            "image"
+          ]
+        },
+        {
+          "code": "csv",
+          "label": "Delimited data",
+          "definition": "CSV/TSV category.",
+          "legacyAliases": [
+            "csv"
+          ]
+        },
+        {
+          "code": "file",
+          "label": "Other file",
+          "definition": "Other file category.",
+          "legacyAliases": [
+            "file"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "evidenceIngestionChannel",
+      "definition": "Existing evidence ingestion channel",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "drop",
+          "label": "Drag and drop",
+          "definition": "Added by drop.",
+          "legacyAliases": [
+            "drop"
+          ]
+        },
+        {
+          "code": "inbox",
+          "label": "Inbox",
+          "definition": "Added via inbox.",
+          "legacyAliases": [
+            "inbox"
+          ]
+        },
+        {
+          "code": "phone",
+          "label": "Phone",
+          "definition": "Added via phone channel.",
+          "legacyAliases": [
+            "phone"
+          ]
+        },
+        {
+          "code": "pick",
+          "label": "File picker",
+          "definition": "Selected via picker.",
+          "legacyAliases": [
+            "pick"
+          ]
+        }
+      ],
+      "notes": "Ingestion channel, not physical capture method."
+    },
+    {
+      "id": "testReportEventType",
+      "definition": "Existing execution event",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "created",
+          "label": "Created",
+          "definition": "Run creation recorded.",
+          "legacyAliases": [
+            "created"
+          ]
+        },
+        {
+          "code": "saved",
+          "label": "Saved",
+          "definition": "Run save recorded.",
+          "legacyAliases": [
+            "saved"
+          ]
+        },
+        {
+          "code": "submitted",
+          "label": "Submitted",
+          "definition": "Run submission recorded.",
+          "legacyAliases": [
+            "submitted"
+          ]
+        },
+        {
+          "code": "reopened",
+          "label": "Reopened",
+          "definition": "Reopen event recorded.",
+          "legacyAliases": [
+            "reopened"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "changeItemActionType",
+      "definition": "Existing ECO proposal action",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "alter_cl1",
+          "label": "Alter CL1",
+          "definition": "Proposed CL1 alteration.",
+          "legacyAliases": [
+            "alter-cl1"
+          ]
+        },
+        {
+          "code": "alter_cl2",
+          "label": "Alter CL2",
+          "definition": "Proposed CL2 alteration.",
+          "legacyAliases": [
+            "alter-cl2"
+          ]
+        },
+        {
+          "code": "adjust_usage",
+          "label": "Adjust usage",
+          "definition": "Proposed usage adjustment.",
+          "legacyAliases": [
+            "adjust-usage"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "workScopeType",
+      "definition": "Explicit active work scope role",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "primary_subject",
+          "label": "Primary subject",
+          "definition": "Originating subject of work.",
+          "legacyAliases": []
+        },
+        {
+          "code": "direct_edit",
+          "label": "Direct edit",
+          "definition": "Record explicitly in modification scope.",
+          "legacyAliases": []
+        },
+        {
+          "code": "coordination",
+          "label": "Coordination",
+          "definition": "Record included for coordinated work.",
+          "legacyAliases": []
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "impactDisposition",
+      "definition": "Review determination of candidate impact",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "potential",
+          "label": "Potential",
+          "definition": "Candidate impact not yet resolved.",
+          "legacyAliases": []
+        },
+        {
+          "code": "confirmed",
+          "label": "Confirmed",
+          "definition": "Reviewed and confirmed impact.",
+          "legacyAliases": []
+        },
+        {
+          "code": "excluded",
+          "label": "Excluded",
+          "definition": "Reviewed and excluded from applicable impact.",
+          "legacyAliases": []
+        }
+      ],
+      "notes": "Alignment required is separate action/flag candidate, not mutually exclusive with confirmed; review proposed split."
+    },
+    {
+      "id": "validationSeverity",
+      "definition": "Generated validation finding severity",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "error",
+          "label": "Error",
+          "definition": "Blocking or invalid finding per validator.",
+          "legacyAliases": [
+            "error"
+          ]
+        },
+        {
+          "code": "warning",
+          "label": "Warning",
+          "definition": "Non-error diagnostic requiring attention.",
+          "legacyAliases": [
+            "warn"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "releaseEventType",
+      "definition": "Proposed controlled release event vocabulary",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "authorized",
+          "label": "Authorized",
+          "definition": "Release authorization recorded by authority.",
+          "legacyAliases": []
+        },
+        {
+          "code": "withdrawn",
+          "label": "Withdrawn",
+          "definition": "Authorization withdrawn under policy.",
+          "legacyAliases": []
+        },
+        {
+          "code": "effectivity_changed",
+          "label": "Effectivity changed",
+          "definition": "Controlled applicability change recorded.",
+          "legacyAliases": []
+        }
+      ],
+      "notes": "No runtime implementation; withdrawal policy open."
+    },
+    {
+      "id": "salesInclusionDisposition",
+      "definition": "Line inclusion in sales calculation",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "counted",
+          "label": "Counted",
+          "definition": "Included in declared calculation.",
+          "legacyAliases": []
+        },
+        {
+          "code": "excluded_intercompany",
+          "label": "Intercompany excluded",
+          "definition": "Excluded by intercompany policy.",
+          "legacyAliases": []
+        },
+        {
+          "code": "excluded_non_part",
+          "label": "Non-part excluded",
+          "definition": "Excluded by part identification policy.",
+          "legacyAliases": []
+        },
+        {
+          "code": "excluded_account",
+          "label": "Account excluded",
+          "definition": "Excluded by account filter.",
+          "legacyAliases": []
+        },
+        {
+          "code": "invalid_numeric",
+          "label": "Invalid numeric",
+          "definition": "Excluded due to invalid numeric input.",
+          "legacyAliases": []
+        }
+      ],
+      "notes": "Invalid period is separate diagnostic; blank numeric legacy behavior unchanged."
+    },
+    {
+      "id": "salesProductFamily",
+      "definition": "Existing heuristic sales family",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "charger",
+          "label": "Charger",
+          "definition": "Description-derived charger family.",
+          "legacyAliases": [
+            "Charger"
+          ]
+        },
+        {
+          "code": "bmid",
+          "label": "BMID",
+          "definition": "Description-derived BMID family.",
+          "legacyAliases": [
+            "BMID"
+          ]
+        },
+        {
+          "code": "kit",
+          "label": "Kit",
+          "definition": "Description-derived kit family.",
+          "legacyAliases": [
+            "Kit"
+          ]
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "costType",
+      "definition": "Cost observation basis",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "standard",
+          "label": "Standard cost",
+          "definition": "Accounting standard cost.",
+          "legacyAliases": []
+        },
+        {
+          "code": "actual_purchase",
+          "label": "Actual purchase cost",
+          "definition": "Recorded procurement transaction cost.",
+          "legacyAliases": []
+        },
+        {
+          "code": "quoted",
+          "label": "Quoted cost",
+          "definition": "Supplier quote basis.",
+          "legacyAliases": []
+        },
+        {
+          "code": "estimated",
+          "label": "Estimated cost",
+          "definition": "Explicit estimate basis.",
+          "legacyAliases": []
+        }
+      ],
+      "notes": "Estimate may use scenario policy; review field-specific subset and mixed basis rules."
+    },
+    {
+      "id": "inventoryQuantityBasis",
+      "definition": "Inventory quantity meaning",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "on_hand",
+          "label": "On hand",
+          "definition": "Reported physical/accounted on-hand quantity.",
+          "legacyAliases": []
+        },
+        {
+          "code": "available",
+          "label": "Available",
+          "definition": "Reported available quantity under source policy.",
+          "legacyAliases": []
+        },
+        {
+          "code": "reserved",
+          "label": "Reserved",
+          "definition": "Reported reserved quantity.",
+          "legacyAliases": []
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analysisExecutionState",
+      "definition": "Calculation run progress",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "queued",
+          "label": "Queued",
+          "definition": "Run requested but not started.",
+          "legacyAliases": []
+        },
+        {
+          "code": "running",
+          "label": "Running",
+          "definition": "Calculation in progress.",
+          "legacyAliases": []
+        },
+        {
+          "code": "complete",
+          "label": "Complete",
+          "definition": "Execution completed; quality separate.",
+          "legacyAliases": []
+        },
+        {
+          "code": "failed",
+          "label": "Failed",
+          "definition": "Execution failed.",
+          "legacyAliases": []
+        },
+        {
+          "code": "cancelled",
+          "label": "Cancelled",
+          "definition": "Execution cancelled.",
+          "legacyAliases": []
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analysisCompletenessState",
+      "definition": "Completeness against declared eligible scope",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "complete",
+          "label": "Complete",
+          "definition": "All required inputs resolved and evaluated.",
+          "legacyAliases": []
+        },
+        {
+          "code": "partial",
+          "label": "Partial",
+          "definition": "Only part of required scope evaluated.",
+          "legacyAliases": []
+        },
+        {
+          "code": "unavailable",
+          "label": "Unavailable",
+          "definition": "No usable result established.",
+          "legacyAliases": []
+        }
+      ],
+      "notes": "Run and result values independent."
+    },
+    {
+      "id": "analysisInputResolutionState",
+      "definition": "Resolution of declared analysis input",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "resolved",
+          "label": "Resolved",
+          "definition": "Input identity and applicable version resolved.",
+          "legacyAliases": []
+        },
+        {
+          "code": "ambiguous",
+          "label": "Ambiguous",
+          "definition": "Multiple plausible unresolved input matches.",
+          "legacyAliases": []
+        },
+        {
+          "code": "missing",
+          "label": "Missing",
+          "definition": "Required input unavailable.",
+          "legacyAliases": []
+        },
+        {
+          "code": "excluded",
+          "label": "Excluded",
+          "definition": "Input outside declared policy/scope.",
+          "legacyAliases": []
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analysisFreshnessState",
+      "definition": "Currentness against policy and input versions",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "current",
+          "label": "Current",
+          "definition": "Meets declared freshness policy.",
+          "legacyAliases": []
+        },
+        {
+          "code": "stale",
+          "label": "Stale",
+          "definition": "Known input/version/age invalidation.",
+          "legacyAliases": []
+        },
+        {
+          "code": "unknown",
+          "label": "Unknown",
+          "definition": "Freshness cannot be determined.",
+          "legacyAliases": []
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analysisRefreshTrigger",
+      "definition": "Calculation initiation trigger",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "source_change",
+          "label": "Source change",
+          "definition": "Relevant source modification detected.",
+          "legacyAliases": []
+        },
+        {
+          "code": "scheduled",
+          "label": "Scheduled",
+          "definition": "Scheduled invocation.",
+          "legacyAliases": []
+        },
+        {
+          "code": "on_demand",
+          "label": "On demand",
+          "definition": "Explicit requested invocation.",
+          "legacyAliases": []
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "demandVolumeBasis",
+      "definition": "Volume source used for demand scenario",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "actual_build",
+          "label": "Actual builds",
+          "definition": "Recorded manufacturing quantity.",
+          "legacyAliases": []
+        },
+        {
+          "code": "forecast",
+          "label": "Forecast",
+          "definition": "Explicit forecast quantity.",
+          "legacyAliases": []
+        },
+        {
+          "code": "historical_sales_proxy",
+          "label": "Historical sales proxy",
+          "definition": "Historical sales used as proxy.",
+          "legacyAliases": []
+        },
+        {
+          "code": "scenario",
+          "label": "Scenario",
+          "definition": "User-defined scenario quantity.",
+          "legacyAliases": []
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "commonalityMatchingBasis",
+      "definition": "Identity granularity used for matching",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "part_master",
+          "label": "Part master",
+          "definition": "Base internal part identity.",
+          "legacyAliases": []
+        },
+        {
+          "code": "part_revision",
+          "label": "Part revision",
+          "definition": "Exact internal revision identity.",
+          "legacyAliases": []
+        },
+        {
+          "code": "manufacturer_part",
+          "label": "Manufacturer part",
+          "definition": "Exact manufacturer component identity.",
+          "legacyAliases": []
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "revenueExposureBasis",
+      "definition": "Revenue evaluation basis",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "historical_actual",
+          "label": "Historical actual",
+          "definition": "Observed historical revenue.",
+          "legacyAliases": []
+        },
+        {
+          "code": "scenario",
+          "label": "Scenario",
+          "definition": "Explicit modeled revenue scenario.",
+          "legacyAliases": []
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "readinessCheckOutcome",
+      "definition": "Outcome of prerequisite evaluation",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "met",
+          "label": "Met",
+          "definition": "Defined prerequisite satisfied.",
+          "legacyAliases": []
+        },
+        {
+          "code": "unmet",
+          "label": "Unmet",
+          "definition": "Defined prerequisite not satisfied.",
+          "legacyAliases": []
+        },
+        {
+          "code": "unknown",
+          "label": "Unknown",
+          "definition": "Insufficient evidence to evaluate.",
+          "legacyAliases": []
+        },
+        {
+          "code": "not_applicable",
+          "label": "Not applicable",
+          "definition": "Prerequisite explicitly outside applicable scope.",
+          "legacyAliases": []
+        }
+      ],
+      "notes": "Evaluated alone is not met."
+    }
+  ],
+  "bindings": [
+    {
+      "fieldId": "MDSE-FIELD-0036",
+      "canonicalName": "modelElement.definitionState",
+      "valueSet": "modelDefinitionState",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0045",
+      "canonicalName": "flow.progressState",
+      "valueSet": "flowProgressState",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0060",
+      "canonicalName": "flowSection.submissionState",
+      "valueSet": "flowSectionSubmissionState",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0068",
+      "canonicalName": "flowEvent.eventType",
+      "valueSet": "flowEventType",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0083",
+      "canonicalName": "person.accountEligibilityState",
+      "valueSet": "accountEligibilityState",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0091",
+      "canonicalName": "organizationalUnit.unitType",
+      "valueSet": "organizationalUnitType",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0104",
+      "canonicalName": "reportingRelationship.relationshipType",
+      "valueSet": "reportingRelationshipType",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0123",
+      "canonicalName": "authorshipAttribution.resolutionMethod",
+      "valueSet": "authorshipResolutionMethod",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0135",
+      "canonicalName": "partClassification.billOfMaterialsRole",
+      "valueSet": "bomGraphRole",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0180",
+      "canonicalName": "modelBinding.bindingScope",
+      "valueSet": "modelBindingScope",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0198",
+      "canonicalName": "configurationApplicability.disposition",
+      "valueSet": "configurationApplicabilityDisposition",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0339",
+      "canonicalName": "testReport.executionState",
+      "valueSet": "testReportExecutionState",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0365",
+      "canonicalName": "artifact.mediaCategory",
+      "valueSet": "artifactMediaCategory",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0372",
+      "canonicalName": "evidenceAssociation.captureMethod",
+      "valueSet": "evidenceIngestionChannel",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0376",
+      "canonicalName": "testReportEvent.eventType",
+      "valueSet": "testReportEventType",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0409",
+      "canonicalName": "changeItem.actionType",
+      "valueSet": "changeItemActionType",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0419",
+      "canonicalName": "workScope.scopeType",
+      "valueSet": "workScopeType",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0431",
+      "canonicalName": "changeImpact.disposition",
+      "valueSet": "impactDisposition",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0442",
+      "canonicalName": "changeValidation.severity",
+      "valueSet": "validationSeverity",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0596",
+      "canonicalName": "releaseEvent.eventType",
+      "valueSet": "releaseEventType",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0691",
+      "canonicalName": "salesLedgerObservation.inclusionDisposition",
+      "valueSet": "salesInclusionDisposition",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0703",
+      "canonicalName": "salesMetric.productFamily",
+      "valueSet": "salesProductFamily",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0744",
+      "canonicalName": "costObservation.costType",
+      "valueSet": "costType",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0823",
+      "canonicalName": "bomCostEstimate.costBasis",
+      "valueSet": "costType",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0755",
+      "canonicalName": "inventoryObservation.quantityBasis",
+      "valueSet": "inventoryQuantityBasis",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0771",
+      "canonicalName": "analysisRun.executionState",
+      "valueSet": "analysisExecutionState",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0772",
+      "canonicalName": "analysisRun.completenessState",
+      "valueSet": "analysisCompletenessState",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0790",
+      "canonicalName": "analysisResult.completenessState",
+      "valueSet": "analysisCompletenessState",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0781",
+      "canonicalName": "analysisInput.resolutionState",
+      "valueSet": "analysisInputResolutionState",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0795",
+      "canonicalName": "analysisResult.freshnessState",
+      "valueSet": "analysisFreshnessState",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0797",
+      "canonicalName": "analysisRefreshPolicy.triggerType",
+      "valueSet": "analysisRefreshTrigger",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0811",
+      "canonicalName": "componentDemand.volumeBasis",
+      "valueSet": "demandVolumeBasis",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0817",
+      "canonicalName": "partCommonality.matchingBasis",
+      "valueSet": "commonalityMatchingBasis",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0833",
+      "canonicalName": "commercialExposure.revenueBasis",
+      "valueSet": "revenueExposureBasis",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0856",
+      "canonicalName": "readinessAssessment.checkOutcome",
+      "valueSet": "readinessCheckOutcome",
+      "disposition": "candidate scoped value set; review before migration"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0034",
+      "canonicalName": "modelElement.elementType",
+      "valueSet": null,
+      "disposition": "governance/schemas/element-types.yaml"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0035",
+      "canonicalName": "modelElement.elementSubtype",
+      "valueSet": null,
+      "disposition": "governance/schemas/element-types.yaml (context-specific)"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0203",
+      "canonicalName": "modelDefinition.languageConstruct",
+      "valueSet": null,
+      "disposition": "governance/language/catalog.json; native grammar"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0209",
+      "canonicalName": "modelUsage.languageConstruct",
+      "valueSet": null,
+      "disposition": "governance/language/catalog.json; native grammar"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0224",
+      "canonicalName": "modelStatement.languageConstruct",
+      "valueSet": null,
+      "disposition": "governance/language/catalog.json; native grammar"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0213",
+      "canonicalName": "modelUsage.direction",
+      "valueSet": null,
+      "disposition": "native SysML v2 grammar; do not duplicate"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0116",
+      "canonicalName": "authorityGrant.actionCode",
+      "valueSet": null,
+      "disposition": "F09 authority action policy/catalog pending"
+    },
+    {
+      "fieldId": "MDSE-FIELD-0139",
+      "canonicalName": "partRevision.lifecycleState",
+      "valueSet": null,
+      "disposition": "legacy source lifecycle composite; split authorization/applicability/operational dimension after review"
+    }
+  ],
+  "lifecycle": {
+    "status": "draft",
+    "dimensions": [
+      {
+        "id": "informationMaturity",
+        "values": [
+          [
+            "draft",
+            "Editable working content"
+          ],
+          [
+            "in_review",
+            "Submitted for review"
+          ],
+          [
+            "reviewed",
+            "Review completed; not authorization"
+          ]
+        ],
+        "appliesTo": "modification versions and controlled information where applicable"
+      },
+      {
+        "id": "revisionAuthorization",
+        "values": [
+          [
+            "unreleased",
+            "No release established"
+          ],
+          [
+            "released",
+            "Authorized exact revision for defined use"
+          ],
+          [
+            "withdrawn",
+            "Release authorization withdrawn under policy"
+          ]
+        ],
+        "appliesTo": "controlled revision baseline"
+      },
+      {
+        "id": "operationalLifecycle",
+        "values": [
+          [
+            "active",
+            "In intended operational use"
+          ],
+          [
+            "deprecated",
+            "New use discouraged; existing use may continue"
+          ],
+          [
+            "retired",
+            "Removed from intended current use"
+          ],
+          [
+            "decommissioned",
+            "Formally removed from operational service"
+          ]
+        ],
+        "appliesTo": "product or asset where applicable"
+      },
+      {
+        "id": "applicability",
+        "values": [
+          [
+            "applicable",
+            "Applies to defined scope"
+          ],
+          [
+            "not_applicable",
+            "Explicitly outside scope"
+          ],
+          [
+            "review_required",
+            "Applicability requires evaluation"
+          ]
+        ],
+        "appliesTo": "configuration and effectivity assertion"
+      }
+    ],
+    "rules": [
+      "Approved is approval decision, not universal maturity state.",
+      "Separate modification version from released baseline.",
+      "No automatic retirement or supersession on new release.",
+      "No default released/active from unknown.",
+      "Decommissioned applies to operational assets/products only when appropriate.",
+      "Preserve raw legacy status; one legacy value may require multiple independently evidenced assertions."
+    ],
+    "legacy": [
+      {
+        "source": "In design",
+        "candidate": "draft maturity only if source context confirms",
+        "authorization": "unknown"
+      },
+      {
+        "source": "Released",
+        "candidate": "released authorization only if authoritative source confirms",
+        "applicability": "unknown"
+      },
+      {
+        "source": "Phase out",
+        "candidate": "deprecated or phase-out operational policy; needs source review"
+      },
+      {
+        "source": "Obsolete",
+        "candidate": "retired/obsolete meaning depends on source; not automatically decommissioned"
+      }
+    ],
+    "transitionReview": [
+      "draft -> in_review requires identified version and submission",
+      "in_review -> draft for rework preserves history",
+      "release requires exact baseline and applicable authorization; no assumed approval from review",
+      "withdrawal or retirement requires authority, reason, effective time and retained evidence",
+      "applicability independent of newer revision release"
+    ],
+    "missingPolicy": {
+      "null": "not recorded; distinguish reason if known",
+      "unknown": "explicitly assessed but undetermined",
+      "not_applicable": "explicitly outside scope",
+      "not_evaluated": "evaluation not performed",
+      "zero": "valid measured/count value only",
+      "false": "explicit negative assertion only"
+    }
+  }
+}
