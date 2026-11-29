@@ -153,3 +153,7 @@ Owner direction: standard names and values understandable by people and AI. [Nom
 ## Pass 23 — authority, storage and editing contract audit
 
 [Authority/storage map](authority-storage-map.csv) assigns all 858 stable field IDs a preliminary authority family, source candidate, durable-storage candidate, edit contract and review flags, as a joinable overlay rather than a new field register. [Taxonomy and counts](authority-storage-taxonomy.json) explain provisional classifications. [Review](AUTHORITY_STORAGE_REVIEW.md) separates native SysML, governed notes, controlled PDM/Jira, durable operating records, observations, analysis projections and drafts; it also covers one-panel Workbench access, transaction safeguards, acceptance tests and unresolved decisions. Lexical mapping coverage is not owner approval, parser proof or actual database inspection. No runtime, governed schema, external authority, lifecycle values or migrations changed. Next: adapter and bound-edit contract audit.
+
+## Pass 24 — actual implementation and persistence audit
+
+[Source audit](ADAPTER_IMPLEMENTATION_AUDIT.md) and [gap register](adapter-gap-register.csv) document 17 candidate findings, source anchors, proposed priorities, foundation dependencies and acceptance tests. Four P0 risk candidates include stale drafts, BOM apply safeguards, rollback conflicts and database save acknowledgment. Source review only; runtime failure reproduction, approved fixes and service implementation remain open. Next: common service contracts.
