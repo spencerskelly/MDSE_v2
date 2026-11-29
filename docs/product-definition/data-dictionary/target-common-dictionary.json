@@ -1,0 +1,2045 @@
+{
+  "schema": "mdse-target-dictionary/0.1",
+  "status": "draft_for_owner_review",
+  "sourceCommit": "11127a18bd9112879ea31064db424f5b21b824e9",
+  "scope": "Common record and Flow envelope, driving reason, events, submissions, draft/projection fields",
+  "fields": [
+    {
+      "fieldId": "MDSE-FIELD-0030",
+      "canonicalName": "record.permanentIdentifier",
+      "displayLabel": "Permanent record identifier",
+      "definition": "Immutable internal identity of a record, independent of path or human-readable identifier.",
+      "ownerRecord": "Record",
+      "type": "identifier",
+      "cardinality": "1",
+      "requiredAt": [
+        "creation"
+      ],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "record of origin; existing UID or GUID",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "permanentIdentifier",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [
+        "Preserve existing identifiers; detect collisions; no regeneration on rename"
+      ],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "note.uid",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.workbench.flows.FlowRecord.guid",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.flows.guid",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.drafts.guid",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Shared definition inherited by model and Flow; Issue MDSE-FIELD-0001 is specialization, not another stored value."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0031",
+      "canonicalName": "record.displayIdentifier",
+      "displayLabel": "Display identifier",
+      "definition": "Readable record identifier; not a stable foreign key.",
+      "ownerRecord": "Record",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "record of origin",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "displayIdentifier",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "note.id",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.workbench.flows.FlowRecord.flowId",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.flows.flow_id",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.drafts.flow_id",
+          "mode": "draft_metadata",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Existing note.id never reused; Flow display IDs may collide across branches. Issue MDSE-FIELD-0002 should inherit read-only behavior pending review."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0032",
+      "canonicalName": "modelElement.name",
+      "displayLabel": "Element name",
+      "definition": "Current human-readable name of the element.",
+      "ownerRecord": "ModelElement",
+      "type": "string",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing governed model note",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "name",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "bound_edit"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "note.name",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0033",
+      "canonicalName": "modelElement.aliases",
+      "displayLabel": "Element aliases",
+      "definition": "Alternative names and former names used for recognition and search.",
+      "ownerRecord": "ModelElement",
+      "type": "string",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing governed model note",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "aliases",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "bound_edit"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "note.aliases",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0034",
+      "canonicalName": "modelElement.elementType",
+      "displayLabel": "Element type",
+      "definition": "Governed class of the model element.",
+      "ownerRecord": "ModelElement",
+      "type": "category",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing governed model note",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "elementType",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [
+        "Use current element-types.yaml; native SysML classification constraints apply"
+      ],
+      "access": {
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "bound_edit"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "note.type",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0035",
+      "canonicalName": "modelElement.elementSubtype",
+      "displayLabel": "Element subtype",
+      "definition": "Governed subtype within the element class.",
+      "ownerRecord": "ModelElement",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing governed model note",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "elementSubtype",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [
+        "Subtype must be permitted by element type"
+      ],
+      "access": {
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "bound_edit"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "note.subtype",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0036",
+      "canonicalName": "modelElement.definitionState",
+      "displayLabel": "Model definition state",
+      "definition": "Existing model note status, distinct from product lifecycle, issue disposition and Flow progress.",
+      "ownerRecord": "ModelElement",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing governed model note",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "definitionState",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "bound_edit"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "note.status",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Existing Draft/Active/Retired semantics retained; F10 review deferred."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0037",
+      "canonicalName": "modelElement.tags",
+      "displayLabel": "Element tags",
+      "definition": "Existing Obsidian classification tags; not semantic relationships.",
+      "ownerRecord": "ModelElement",
+      "type": "string",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing governed model note",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "tags",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "bound_edit"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "note.tags",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0038",
+      "canonicalName": "flow.workflowType",
+      "displayLabel": "Workflow type",
+      "definition": "Definition of the workflow being executed.",
+      "ownerRecord": "Flow",
+      "type": "string",
+      "cardinality": "1",
+      "requiredAt": [
+        "creation"
+      ],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "workflowType",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [
+        "Resolve existing Flow definition; retain unknown legacy type"
+      ],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.workbench.flows.FlowRecord.flow",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.flows.flow",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.drafts.flow",
+          "mode": "draft_metadata",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0039",
+      "canonicalName": "flow.workflowLabel",
+      "displayLabel": "Workflow label",
+      "definition": "Presentation label resolved from the workflow definition.",
+      "ownerRecord": "FlowProjection",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "derived from Flow definition",
+      "workingStorage": "rebuildable index",
+      "storageKey": "workflowLabel",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection",
+        "flow": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "db.workbench.flows.name",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0040",
+      "canonicalName": "flow.schemaVersion",
+      "displayLabel": "Flow schema version",
+      "definition": "Version of the persisted Flow serialization contract.",
+      "ownerRecord": "Flow",
+      "type": "integer",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "schemaVersion",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [
+        "Use supported schema version; existing literal 1 preserved"
+      ],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.workbench.flows.FlowRecord.schema",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.flows.schema_version",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0041",
+      "canonicalName": "flow.createdByReference",
+      "displayLabel": "Flow creator",
+      "definition": "Person recorded as creating the Flow, not proof of authenticated approval.",
+      "ownerRecord": "Flow",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "createdByReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Person"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.workbench.flows.FlowRecord.author",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.flows.author",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.drafts.author",
+          "mode": "draft_metadata",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Resolve author codes; preserve raw unresolved values."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0042",
+      "canonicalName": "flow.createdAt",
+      "displayLabel": "Flow creation timestamp",
+      "definition": "Recorded instant of Flow creation.",
+      "ownerRecord": "Flow",
+      "type": "timestamp",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "createdAt",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [
+        "Preserve original timezone or uncertainty; do not invent offset"
+      ],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.workbench.flows.FlowRecord.created",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.flows.created",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0043",
+      "canonicalName": "flow.subjectReference",
+      "displayLabel": "Flow subject",
+      "definition": "Selected investigation or work subject, not automatically the originating issue subject.",
+      "ownerRecord": "Flow",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "subjectReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "ModelElement",
+        "PartRevision",
+        "Configuration",
+        "Issue",
+        "Document",
+        "Change"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "flow_owned"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.workbench.flows.FlowRecord.pick",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Resolve path to permanent identity; retain raw path"
+        },
+        {
+          "sourceKey": "db.workbench.flows.pick",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Issue subject separate; explicit association required."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0044",
+      "canonicalName": "flow.subjectTitleSnapshot",
+      "displayLabel": "Flow subject title snapshot",
+      "definition": "Human-readable selected subject title retained for historical display or unresolved navigation.",
+      "ownerRecord": "Flow",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "subjectTitleSnapshot",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.workbench.flows.FlowRecord.pickTitle",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.flows.pick_title",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.drafts.pick_title",
+          "mode": "draft_metadata",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Not authoritative current subject name."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0045",
+      "canonicalName": "flow.progressState",
+      "displayLabel": "Flow progress state",
+      "definition": "Recorded operational progression of the Flow, independent of engineering lifecycle or issue resolution.",
+      "ownerRecord": "Flow",
+      "type": "category",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "progressState",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [
+        "Existing open/complete values; completion does not close issue"
+      ],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "flow_owned"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.workbench.flows.FlowRecord.status",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.flows.status",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Proposed scoped value set flowProgressState, not yet in approved register."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0046",
+      "canonicalName": "flow.drivingReasonType",
+      "displayLabel": "Driving reason type",
+      "definition": "Category of initiating reason for the Flow.",
+      "ownerRecord": "Flow",
+      "type": "category",
+      "cardinality": "1",
+      "requiredAt": [
+        "driving reason submission"
+      ],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "drivingReasonType",
+      "valueSet": "drivingReasonType",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "flow_owned"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.COMMON.rs.type",
+          "mode": "flow_owned",
+          "existingRequiredFlag": true,
+          "existingValueSet": "drivingReasonType",
+          "existingAllowedValues": [
+            "requirement_change",
+            "issue_or_defect",
+            "test_result",
+            "customer_or_field_feedback",
+            "supplier_or_sourcing",
+            "regulatory_or_compliance",
+            "obsolescence",
+            "process_improvement",
+            "other"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.flows.reason_type",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0047",
+      "canonicalName": "flow.drivingReasonStatement",
+      "displayLabel": "Driving reason statement",
+      "definition": "Explanation of why the work was initiated.",
+      "ownerRecord": "Flow",
+      "type": "text",
+      "cardinality": "1",
+      "requiredAt": [
+        "driving reason submission"
+      ],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "drivingReasonStatement",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [
+        "Nonblank on submission"
+      ],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "flow_owned"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.COMMON.rs.stmt",
+          "mode": "flow_owned",
+          "existingRequiredFlag": true,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0048",
+      "canonicalName": "flow.drivingReasonSourceReference",
+      "displayLabel": "Driving reason source",
+      "definition": "Record or external source supporting the initiating rationale.",
+      "ownerRecord": "Flow",
+      "type": "recordReference",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "drivingReasonSourceReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Issue",
+        "Requirement",
+        "TestReport",
+        "Artifact",
+        "ExternalSource"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "flow_owned"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.COMMON.rs.src",
+          "mode": "flow_owned",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Resolve source reference; retain original text"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Multiple references proposed, legacy text retained."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0049",
+      "canonicalName": "flow.changeAssociationMode",
+      "displayLabel": "Change association mode",
+      "definition": "Whether the Flow is associated with an existing change, initiates one, or stands alone.",
+      "ownerRecord": "Flow",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "changeAssociationMode",
+      "valueSet": "changeAssociationMode",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "flow_owned"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.COMMON.rs.eco",
+          "mode": "flow_owned",
+          "existingRequiredFlag": false,
+          "existingValueSet": "changeAssociationMode",
+          "existingAllowedValues": [
+            "associate_existing_change",
+            "create_new_change",
+            "standalone"
+          ],
+          "legacyBlank": false,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0050",
+      "canonicalName": "flow.changeReference",
+      "displayLabel": "Associated change",
+      "definition": "Stable reference to the associated change record, if any.",
+      "ownerRecord": "Flow",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "changeReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Change"
+      ],
+      "validation": [
+        "Association mode must be compatible with selected reference; no implied release"
+      ],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "flow_owned"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.COMMON.rs.econo",
+          "mode": "flow_owned",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Resolve ECO identifier; retain raw text"
+        },
+        {
+          "sourceKey": "db.workbench.flows.eco",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0051",
+      "canonicalName": "flow.raisedByReference",
+      "displayLabel": "Raised by",
+      "definition": "Person reported as initiating the work, distinct from author and approver.",
+      "ownerRecord": "Flow",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "raisedByReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Person"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "flow_owned"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.COMMON.rs.by",
+          "mode": "flow_owned",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Resolve person; preserve unresolved name"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0052",
+      "canonicalName": "flow.startedAt",
+      "displayLabel": "Flow start timestamp",
+      "definition": "Derived start indicator as defined by existing Flow event logic; not automatically creation time.",
+      "ownerRecord": "FlowProjection",
+      "type": "timestamp",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "derived from Flow record",
+      "workingStorage": "rebuildable index",
+      "storageKey": "startedAt",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection",
+        "flow": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "db.workbench.flows.started",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Confirm existing exact derivation before implementation."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0053",
+      "canonicalName": "flow.completedAt",
+      "displayLabel": "Flow completion timestamp",
+      "definition": "Derived timestamp of recorded completion; reopened work may invalidate current completion indicator.",
+      "ownerRecord": "FlowProjection",
+      "type": "timestamp",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "derived from Flow events",
+      "workingStorage": "rebuildable index",
+      "storageKey": "completedAt",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection",
+        "flow": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "db.workbench.flows.completed",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Confirm reopening behavior; retain event history."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0054",
+      "canonicalName": "flow.recordPath",
+      "displayLabel": "Flow record path",
+      "definition": "Current storage locator, not permanent identity.",
+      "ownerRecord": "FlowProjection",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "vault locator index",
+      "workingStorage": "rebuildable index",
+      "storageKey": "recordPath",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection",
+        "flow": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "db.workbench.flows.record_path",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0055",
+      "canonicalName": "flow.totalSectionCount",
+      "displayLabel": "Total section count",
+      "definition": "Number of sections in applicable Flow definition.",
+      "ownerRecord": "FlowProjection",
+      "type": "integer",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "derived from Flow definition and submissions",
+      "workingStorage": "rebuildable index",
+      "storageKey": "totalSectionCount",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [
+        "Nonnegative; submitted count cannot exceed total"
+      ],
+      "access": {
+        "workbench": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection",
+        "flow": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "db.workbench.flows.sections_total",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0056",
+      "canonicalName": "flow.submittedSectionCount",
+      "displayLabel": "Submitted section count",
+      "definition": "Number of sections counted as submitted under applicable content-freshness logic.",
+      "ownerRecord": "FlowProjection",
+      "type": "integer",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "derived from Flow definition and submissions",
+      "workingStorage": "rebuildable index",
+      "storageKey": "submittedSectionCount",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [
+        "Nonnegative; submitted count cannot exceed total"
+      ],
+      "access": {
+        "workbench": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection",
+        "flow": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "db.workbench.flows.sections_submitted",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0057",
+      "canonicalName": "flowSection.flowReference",
+      "displayLabel": "Section Flow reference",
+      "definition": "Parent Flow identity for a section projection.",
+      "ownerRecord": "FlowSection",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "flowReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Flow"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "db.workbench.sections.guid",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0058",
+      "canonicalName": "flowSection.sectionIdentifier",
+      "displayLabel": "Section identifier",
+      "definition": "Identifier of the section within its Flow definition.",
+      "ownerRecord": "FlowSection",
+      "type": "string",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "sectionIdentifier",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [
+        "Unique within applicable workflow definition version"
+      ],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "db.workbench.sections.key",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0059",
+      "canonicalName": "flowSection.displayLabel",
+      "displayLabel": "Section label",
+      "definition": "Presentation label for the workflow section.",
+      "ownerRecord": "FlowSectionProjection",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "derived definition",
+      "workingStorage": "rebuildable index",
+      "storageKey": "displayLabel",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection",
+        "flow": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "db.workbench.sections.title",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0060",
+      "canonicalName": "flowSection.submissionState",
+      "displayLabel": "Section submission state",
+      "definition": "Derived indication of whether the section has a current submission or stale content.",
+      "ownerRecord": "FlowSectionProjection",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "derived from submission and current content",
+      "workingStorage": "rebuildable index",
+      "storageKey": "submissionState",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection",
+        "flow": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "db.workbench.sections.state",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Exact state vocabulary needs runtime audit."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0061",
+      "canonicalName": "flowSection.submittedAt",
+      "displayLabel": "Section submission timestamp",
+      "definition": "Recorded time at which section content was submitted.",
+      "ownerRecord": "FlowSubmission",
+      "type": "timestamp",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "submittedAt",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.workbench.flows.FlowSubmit.at",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.sections.submitted_at",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0062",
+      "canonicalName": "flowSection.submitterReference",
+      "displayLabel": "Section submitter",
+      "definition": "Person recorded as submitting the section.",
+      "ownerRecord": "FlowSubmission",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "submitterReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Person"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.workbench.flows.FlowSubmit.by",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.sections.submitted_by",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Not proof of authenticated approval."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0063",
+      "canonicalName": "flowSection.submissionFingerprint",
+      "displayLabel": "Submission content fingerprint",
+      "definition": "Existing fingerprint used to detect changed section content.",
+      "ownerRecord": "FlowSubmission",
+      "type": "string",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "submissionFingerprint",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.workbench.flows.FlowSubmit.hash",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.sections.hash",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Existing FNV fingerprint is not a cryptographic signature."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0064",
+      "canonicalName": "flowEvent.flowReference",
+      "displayLabel": "Event Flow reference",
+      "definition": "Parent Flow identity for an event.",
+      "ownerRecord": "FlowEvent",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "flowReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Flow"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "db.workbench.events.guid",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0065",
+      "canonicalName": "flowEvent.sequenceNumber",
+      "displayLabel": "Event sequence number",
+      "definition": "Ordering of events within the parent Flow projection, not a permanent event GUID.",
+      "ownerRecord": "FlowEvent",
+      "type": "integer",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "sequenceNumber",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "db.workbench.events.seq",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0066",
+      "canonicalName": "flowEvent.occurredAt",
+      "displayLabel": "Event timestamp",
+      "definition": "Recorded instant of event occurrence.",
+      "ownerRecord": "FlowEvent",
+      "type": "timestamp",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "occurredAt",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.workbench.flows.FlowEvent.at",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.events.at",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0067",
+      "canonicalName": "flowEvent.actorReference",
+      "displayLabel": "Event actor",
+      "definition": "Person recorded as performing the event.",
+      "ownerRecord": "FlowEvent",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "actorReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Person"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.workbench.flows.FlowEvent.by",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.events.by_user",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0068",
+      "canonicalName": "flowEvent.eventType",
+      "displayLabel": "Event type",
+      "definition": "Kind of operational Flow event.",
+      "ownerRecord": "FlowEvent",
+      "type": "category",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "eventType",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.workbench.flows.FlowEvent.ev",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.events.ev",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Existing created/section_submitted/reopened/completed; proposed value set pending."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0069",
+      "canonicalName": "flowEvent.sectionReference",
+      "displayLabel": "Event section",
+      "definition": "Section associated with event, when applicable.",
+      "ownerRecord": "FlowEvent",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow record; proposed logical contract",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "sectionReference",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.workbench.flows.FlowEvent.section",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.events.section",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0070",
+      "canonicalName": "flowDraft.savedAt",
+      "displayLabel": "Draft save timestamp",
+      "definition": "Instant of most recent local draft save.",
+      "ownerRecord": "FlowDraft",
+      "type": "timestamp",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "local retained draft DB",
+      "workingStorage": "local retained draft DB",
+      "storageKey": "savedAt",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "db.workbench.drafts.saved_at",
+          "mode": "draft_metadata",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0071",
+      "canonicalName": "flowDraft.payload",
+      "displayLabel": "Draft payload",
+      "definition": "Serialized unsubmitted working record, not an independent canonical copy of bound fields.",
+      "ownerRecord": "FlowDraft",
+      "type": "object",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "local retained draft DB",
+      "workingStorage": "local retained draft DB",
+      "storageKey": "payload",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "flow_owned"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "db.workbench.drafts.json",
+          "mode": "draft_payload",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Preserve through index rebuild; shared checkpoint and recovery separate."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0072",
+      "canonicalName": "flow.serialization.fieldValues",
+      "displayLabel": "Field values",
+      "definition": "Existing legacy Flow field values; serialization container, not new business field authority.",
+      "ownerRecord": "FlowSerialization",
+      "type": "object",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow serialization",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "serialization.fieldValues",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.workbench.flows.FlowRecord.vals",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Adapter contract; do not duplicate underlying business fields."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0073",
+      "canonicalName": "flow.serialization.baselineValues",
+      "displayLabel": "Baseline values",
+      "definition": "Existing baseline values used in Flow working context; serialization container, not new business field authority.",
+      "ownerRecord": "FlowSerialization",
+      "type": "object",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow serialization",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "serialization.baselineValues",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.workbench.flows.FlowRecord.base",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Adapter contract; do not duplicate underlying business fields."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0074",
+      "canonicalName": "flow.serialization.tableRows",
+      "displayLabel": "Table rows",
+      "definition": "Existing Flow table row payload; serialization container, not new business field authority.",
+      "ownerRecord": "FlowSerialization",
+      "type": "object",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow serialization",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "serialization.tableRows",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.workbench.flows.FlowRecord.rows",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Adapter contract; do not duplicate underlying business fields."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0075",
+      "canonicalName": "flow.serialization.sectionSubmissions",
+      "displayLabel": "Section submissions",
+      "definition": "Existing keyed section submissions; serialization container, not new business field authority.",
+      "ownerRecord": "FlowSerialization",
+      "type": "object",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow serialization",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "serialization.sectionSubmissions",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.workbench.flows.FlowRecord.sub",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Adapter contract; do not duplicate underlying business fields."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0076",
+      "canonicalName": "flow.serialization.events",
+      "displayLabel": "Event history",
+      "definition": "Existing ordered Flow events; serialization container, not new business field authority.",
+      "ownerRecord": "FlowSerialization",
+      "type": "object",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "existing Flow serialization",
+      "workingStorage": "local draft; durable checkpoint when shared",
+      "storageKey": "serialization.events",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference",
+        "flow": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.workbench.flows.FlowRecord.events",
+          "mode": "record_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Adapter contract; do not duplicate underlying business fields."
+    }
+  ]
+}
