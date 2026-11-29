@@ -1,0 +1,3548 @@
+{
+  "schema": "mdse-naming-candidates/0.1",
+  "sourceCommit": "56270d14fb4fc9f88c6998eb9da0008876d63dec",
+  "abbreviations": {
+    "guid": "Globally unique identifier",
+    "uid": "Existing MDSE permanent model identifier",
+    "id": "Identifier",
+    "bom": "Bill of materials",
+    "mpn": "Manufacturer part number",
+    "eco": "Engineering change order",
+    "ecr": "Engineering change request",
+    "ea": "Enterprise Architect",
+    "pdm": "Product data management",
+    "erp": "Enterprise resource planning",
+    "aoe": "Area of effect",
+    "dut": "Device under test",
+    "fw": "Firmware",
+    "hw": "Hardware",
+    "ota": "Over-the-air update",
+    "dbc": "CAN database file",
+    "cl1": "Revision class 1",
+    "cl2": "Revision class 2",
+    "sha256": "SHA-256 content hash",
+    "can": "Controller area network",
+    "dfmea": "Design failure mode and effects analysis",
+    "ots": "Off-the-shelf",
+    "pia": "Part in assembly"
+  },
+  "rows": [
+    {
+      "conceptId": "identity.record",
+      "proposedCanonicalName": "record.permanentIdentifier",
+      "displayLabel": "Permanent identity",
+      "proposedOwner": "Each record",
+      "definitionContext": "Preserve model UID; flow and run GUIDs identify different records, not equal values",
+      "legacySourceKeys": [
+        "note.uid",
+        "record.workbench.index.Note.uid",
+        "record.workbench.flows.FlowRecord.guid",
+        "record.testbench.tb_run.RunRecord.guid"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "identity.external",
+      "proposedCanonicalName": "sourceRecord.externalIdentifier",
+      "displayLabel": "External source identity",
+      "proposedOwner": "Source record",
+      "definitionContext": "EA GUID must not replace model UID",
+      "legacySourceKeys": [
+        "record.workbench.index.Note.guid",
+        "record.importer.ea_source.EaObject.guid"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "identity.display",
+      "proposedCanonicalName": "record.displayIdentifier",
+      "displayLabel": "Display identifier",
+      "proposedOwner": "Each record",
+      "definitionContext": "Distinct display IDs; never substitute for stable reference",
+      "legacySourceKeys": [
+        "note.id",
+        "record.workbench.index.Note.id",
+        "record.workbench.flows.FlowRecord.flowId",
+        "record.testbench.tb_run.RunRecord.runId"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "reference.subject",
+      "proposedCanonicalName": "record.subjectReference",
+      "displayLabel": "Selected subject",
+      "proposedOwner": "Flow or test run",
+      "definitionContext": "Resolve stable identity; preserve path/title only for navigation or snapshot",
+      "legacySourceKeys": [
+        "record.workbench.flows.FlowRecord.pick",
+        "record.workbench.flows.FlowRecord.pickTitle",
+        "record.testbench.tb_run.RunRecord.casePath",
+        "record.testbench.tb_run.RunRecord.caseId",
+        "record.testbench.tb_run.RunRecord.caseTitle"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "issue.description",
+      "proposedCanonicalName": "issue.description",
+      "displayLabel": "Issue description",
+      "proposedOwner": "Issue",
+      "definitionContext": "Issue description distinct from reproduction and resolution",
+      "legacySourceKeys": [
+        "flow.ISS.d.desc"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "issue.severity",
+      "proposedCanonicalName": "issue.severity",
+      "displayLabel": "Issue severity",
+      "proposedOwner": "Issue",
+      "definitionContext": "Issue table is projection",
+      "legacySourceKeys": [
+        "flow.ISS.d.sev",
+        "flow.ISS.table.open.sev"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "issue.status",
+      "proposedCanonicalName": "issue.dispositionState",
+      "displayLabel": "Issue disposition state",
+      "proposedOwner": "Issue",
+      "definitionContext": "Not flow completion",
+      "legacySourceKeys": [
+        "flow.ISS.c.status",
+        "flow.ISS.table.open.status"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "activity.status",
+      "proposedCanonicalName": "flow.progressState",
+      "displayLabel": "Flow progress",
+      "proposedOwner": "Flow",
+      "definitionContext": "Process status not issue or lifecycle",
+      "legacySourceKeys": [
+        "record.workbench.flows.FlowRecord.status",
+        "db.workbench.flows.status"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "test.execution.status",
+      "proposedCanonicalName": "testReport.executionState",
+      "displayLabel": "Test execution state",
+      "proposedOwner": "Test run",
+      "definitionContext": "Submission state distinct from result",
+      "legacySourceKeys": [
+        "record.testbench.tb_run.RunRecord.status",
+        "db.testbench.runs.status"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "test.result",
+      "proposedCanonicalName": "testReport.overallResult",
+      "displayLabel": "Test outcome",
+      "proposedOwner": "Test run/report",
+      "definitionContext": "Flow should reference report not maintain duplicate results",
+      "legacySourceKeys": [
+        "flow.TRP.k.res",
+        "record.testbench.tb_run.RunRecord.overall",
+        "db.testbench.runs.result"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "test.unit.serial",
+      "proposedCanonicalName": "testReport.testUnit.serialNumber",
+      "displayLabel": "Test unit serial",
+      "proposedOwner": "Test run/report",
+      "definitionContext": "Actual physical unit tested",
+      "legacySourceKeys": [
+        "flow.TRP.u.sn",
+        "record.testbench.tb_run.RunRecord.unit.serial",
+        "db.testbench.runs.unit_serial"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "test.unit.hardware",
+      "proposedCanonicalName": "testReport.testUnit.hardwareRevision",
+      "displayLabel": "Test hardware revision",
+      "proposedOwner": "Test run/report",
+      "definitionContext": "Actual hardware not proposed target",
+      "legacySourceKeys": [
+        "flow.TRP.u.hw",
+        "record.testbench.tb_run.RunRecord.unit.hw",
+        "db.testbench.runs.hw"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "test.unit.firmware",
+      "proposedCanonicalName": "testReport.testUnit.firmwareVersion",
+      "displayLabel": "Test firmware version",
+      "proposedOwner": "Test run/report",
+      "definitionContext": "Actual firmware not proposed target",
+      "legacySourceKeys": [
+        "flow.TRP.u.fw",
+        "record.testbench.tb_run.RunRecord.unit.fw",
+        "db.testbench.runs.fw"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "test.date",
+      "proposedCanonicalName": "testReport.executionDate",
+      "displayLabel": "Test date",
+      "proposedOwner": "Test run/report",
+      "definitionContext": "Execution date not record creation",
+      "legacySourceKeys": [
+        "flow.TRP.u.date",
+        "record.testbench.tb_run.RunRecord.date",
+        "db.testbench.runs.test_date"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "test.tester",
+      "proposedCanonicalName": "testReport.testerReference",
+      "displayLabel": "Tester",
+      "proposedOwner": "Test run/report",
+      "definitionContext": "Separate authenticated actor from display name",
+      "legacySourceKeys": [
+        "flow.TRP.u.by",
+        "record.testbench.tb_run.RunRecord.testedBy",
+        "db.testbench.runs.tested_by"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "test.deviations",
+      "proposedCanonicalName": "testReport.procedureDeviations",
+      "displayLabel": "Procedure deviations",
+      "proposedOwner": "Test run/report",
+      "definitionContext": "Observed deviations not approval of deviation",
+      "legacySourceKeys": [
+        "flow.TRP.k.dev",
+        "record.testbench.tb_run.RunRecord.deviations"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "test.reviewer",
+      "proposedCanonicalName": "testReport.reviewerReference",
+      "displayLabel": "Test reviewer",
+      "proposedOwner": "Test run/report",
+      "definitionContext": "Not proof of authorization",
+      "legacySourceKeys": [
+        "flow.TRP.k.rev",
+        "record.testbench.tb_run.RunRecord.reviewedBy"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "test.issue",
+      "proposedCanonicalName": "testReport.relatedIssueReference",
+      "displayLabel": "Related issue",
+      "proposedOwner": "Test run/report",
+      "definitionContext": "Resolve issue vs investigation flow explicitly",
+      "legacySourceKeys": [
+        "flow.TRP.k.issue",
+        "record.testbench.tb_run.RunRecord.issue"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "part.description",
+      "proposedCanonicalName": "partRevision.description",
+      "displayLabel": "Part description",
+      "proposedOwner": "Part revision per applicable schema",
+      "definitionContext": "New and change flow values are candidate edits, not independent canonical copies",
+      "legacySourceKeys": [
+        "note.description",
+        "flow.CHG.p.desc",
+        "flow.NEW.n.desc",
+        "flow.CHG.table.bom.d",
+        "flow.NEW.table.bom.d"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "part.manufacturer",
+      "proposedCanonicalName": "partRevision.manufacturer",
+      "displayLabel": "Manufacturer",
+      "proposedOwner": "Part revision / source association",
+      "definitionContext": "Preserve numbered pairs and alternate qualification",
+      "legacySourceKeys": [
+        "note.manufacturer<N>",
+        "flow.CHG.p.mfr",
+        "flow.NEW.n.mfr"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "part.mpn",
+      "proposedCanonicalName": "partRevision.manufacturerPartNumber",
+      "displayLabel": "Manufacturer part number",
+      "proposedOwner": "Part revision / source association",
+      "definitionContext": "Must match associated manufacturer",
+      "legacySourceKeys": [
+        "note.mfgPn<N>",
+        "flow.CHG.p.mpn",
+        "flow.NEW.n.mpn"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "part.makeBuy",
+      "proposedCanonicalName": "partRevision.makeOrBuy",
+      "displayLabel": "Make/buy",
+      "proposedOwner": "Part per applicable schema",
+      "definitionContext": "Do not overwrite during draft",
+      "legacySourceKeys": [
+        "note.makeBuy",
+        "flow.CHG.p.mb",
+        "flow.NEW.n.mb",
+        "flow.CHG.table.bom.mb",
+        "flow.NEW.table.bom.mb"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "part.revision",
+      "proposedCanonicalName": "partRevision.revisionIdentifier",
+      "displayLabel": "Part revision",
+      "proposedOwner": "Part revision / proposed change",
+      "definitionContext": "Current and new revisions represent distinct states",
+      "legacySourceKeys": [
+        "note.revision",
+        "flow.CHG.cr.rev",
+        "flow.CHG.p.cur",
+        "flow.CHG.p.new",
+        "flow.NEW.n.rev"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "sales.volume",
+      "proposedCanonicalName": "salesAnalysis.annualizedHistoricalUnits",
+      "displayLabel": "Annualized historical units",
+      "proposedOwner": "Sales observation/calculation",
+      "definitionContext": "Not forecast; retain period and source",
+      "legacySourceKeys": [
+        "note.annualVolume",
+        "record.importer.sales.SalesProps.annualVolume"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "sales.price",
+      "proposedCanonicalName": "salesAnalysis.averageSellingPrice",
+      "displayLabel": "Historical average selling price",
+      "proposedOwner": "Sales observation/calculation",
+      "definitionContext": "USD sales price not component purchase cost",
+      "legacySourceKeys": [
+        "note.avgSalePrice",
+        "record.importer.sales.SalesProps.avgSalePrice"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "reason.statement",
+      "proposedCanonicalName": "workRecord.drivingReason",
+      "displayLabel": "Driving rationale",
+      "proposedOwner": "Flow or change record",
+      "definitionContext": "Common reason and ECO reason may differ by scope; explicit linkage not automatic equality",
+      "legacySourceKeys": [
+        "flow.COMMON.rs.stmt",
+        "flow.CHG.eco.reason",
+        "note.reason"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "test.step.n",
+      "proposedCanonicalName": "testReportStep.sequenceNumber",
+      "displayLabel": "Step sequence",
+      "proposedOwner": "Test report step",
+      "definitionContext": "Retain actual executed procedure and measured facts",
+      "legacySourceKeys": [
+        "record.testbench.tb_run.RunStep.n",
+        "db.testbench.steps.n",
+        "flow.TRP.table.steps.n"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "test.step.action",
+      "proposedCanonicalName": "testReportStep.executedAction",
+      "displayLabel": "Procedure action",
+      "proposedOwner": "Test report step",
+      "definitionContext": "Retain actual executed procedure and measured facts",
+      "legacySourceKeys": [
+        "record.testbench.tb_run.RunStep.action",
+        "db.testbench.steps.action",
+        "flow.TRP.table.steps.step"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "test.step.expected",
+      "proposedCanonicalName": "testReportStep.expectedResult",
+      "displayLabel": "Expected outcome",
+      "proposedOwner": "Test report step",
+      "definitionContext": "Retain actual executed procedure and measured facts",
+      "legacySourceKeys": [
+        "record.testbench.tb_run.RunStep.expected",
+        "db.testbench.steps.expected",
+        "flow.TRP.table.steps.exp"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "test.step.measured",
+      "proposedCanonicalName": "testReportStep.measuredValue",
+      "displayLabel": "Measured value",
+      "proposedOwner": "Test report step",
+      "definitionContext": "Retain actual executed procedure and measured facts",
+      "legacySourceKeys": [
+        "record.testbench.tb_run.RunStep.measured",
+        "db.testbench.steps.measured",
+        "flow.TRP.table.steps.val"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "test.step.unit",
+      "proposedCanonicalName": "testReportStep.measurementUnit",
+      "displayLabel": "Measurement unit",
+      "proposedOwner": "Test report step",
+      "definitionContext": "Retain actual executed procedure and measured facts",
+      "legacySourceKeys": [
+        "record.testbench.tb_run.RunStep.unit",
+        "db.testbench.steps.unit"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "test.step.result",
+      "proposedCanonicalName": "testReportStep.result",
+      "displayLabel": "Step outcome",
+      "proposedOwner": "Test report step",
+      "definitionContext": "Retain actual executed procedure and measured facts",
+      "legacySourceKeys": [
+        "record.testbench.tb_run.RunStep.result",
+        "db.testbench.steps.result",
+        "flow.TRP.table.steps.res"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "test.step.note",
+      "proposedCanonicalName": "testReportStep.observation",
+      "displayLabel": "Step observation",
+      "proposedOwner": "Test report step",
+      "definitionContext": "Execution note distinct from procedure",
+      "legacySourceKeys": [
+        "record.testbench.tb_run.RunStep.note",
+        "flow.TRP.table.steps.note"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "test.equipment.name",
+      "proposedCanonicalName": "equipment.name",
+      "displayLabel": "Equipment name",
+      "proposedOwner": "Equipment record / test snapshot",
+      "definitionContext": "Preserve calibration context at execution",
+      "legacySourceKeys": [
+        "record.testbench.tb_run.RunEquipment.name",
+        "db.testbench.equipment.name",
+        "flow.TRP.table.inst.name"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "test.equipment.id",
+      "proposedCanonicalName": "equipment.assetIdentifier",
+      "displayLabel": "Equipment identifier",
+      "proposedOwner": "Equipment record / test snapshot",
+      "definitionContext": "Preserve calibration context at execution",
+      "legacySourceKeys": [
+        "record.testbench.tb_run.RunEquipment.id",
+        "db.testbench.equipment.id",
+        "flow.TRP.table.inst.id"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "test.equipment.calDue",
+      "proposedCanonicalName": "equipment.calibrationDueDate",
+      "displayLabel": "Calibration due date",
+      "proposedOwner": "Equipment record / test snapshot",
+      "definitionContext": "Preserve calibration context at execution",
+      "legacySourceKeys": [
+        "record.testbench.tb_run.RunEquipment.calDue",
+        "db.testbench.equipment.cal_due",
+        "flow.TRP.table.inst.cal"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "evidence.file",
+      "proposedCanonicalName": "evidenceAttachment.fileReference",
+      "displayLabel": "Evidence location",
+      "proposedOwner": "Evidence attachment",
+      "definitionContext": "Hash identifies content, not unique evidence context",
+      "legacySourceKeys": [
+        "record.testbench.tb_run.RunAttachment.file",
+        "db.testbench.attachments.file",
+        "flow.TRP.table.pics.file"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "evidence.step",
+      "proposedCanonicalName": "evidenceAttachment.testStepReference",
+      "displayLabel": "Evidence step association",
+      "proposedOwner": "Evidence attachment",
+      "definitionContext": "Hash identifies content, not unique evidence context",
+      "legacySourceKeys": [
+        "record.testbench.tb_run.RunAttachment.step",
+        "db.testbench.attachments.step",
+        "flow.TRP.table.pics.step"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "evidence.kind",
+      "proposedCanonicalName": "evidenceAttachment.mediaType",
+      "displayLabel": "Evidence media kind",
+      "proposedOwner": "Evidence attachment",
+      "definitionContext": "Hash identifies content, not unique evidence context",
+      "legacySourceKeys": [
+        "record.testbench.tb_run.RunAttachment.kind",
+        "db.testbench.attachments.kind"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "evidence.caption",
+      "proposedCanonicalName": "evidenceAttachment.caption",
+      "displayLabel": "Evidence caption",
+      "proposedOwner": "Evidence attachment",
+      "definitionContext": "Hash identifies content, not unique evidence context",
+      "legacySourceKeys": [
+        "record.testbench.tb_run.RunAttachment.caption",
+        "db.testbench.attachments.caption",
+        "flow.TRP.table.pics.cap"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "evidence.sha256",
+      "proposedCanonicalName": "evidenceAttachment.contentSha256",
+      "displayLabel": "Evidence content hash",
+      "proposedOwner": "Evidence attachment",
+      "definitionContext": "Hash identifies content, not unique evidence context",
+      "legacySourceKeys": [
+        "record.testbench.tb_run.RunAttachment.sha256",
+        "db.testbench.attachments.sha256"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "evidence.bytes",
+      "proposedCanonicalName": "evidenceAttachment.fileSizeBytes",
+      "displayLabel": "Evidence size",
+      "proposedOwner": "Evidence attachment",
+      "definitionContext": "Hash identifies content, not unique evidence context",
+      "legacySourceKeys": [
+        "record.testbench.tb_run.RunAttachment.bytes",
+        "db.testbench.attachments.bytes"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "evidence.source",
+      "proposedCanonicalName": "evidenceAttachment.captureMethod",
+      "displayLabel": "Evidence acquisition method",
+      "proposedOwner": "Evidence attachment",
+      "definitionContext": "Hash identifies content, not unique evidence context",
+      "legacySourceKeys": [
+        "record.testbench.tb_run.RunAttachment.source",
+        "db.testbench.attachments.source"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "evidence.added",
+      "proposedCanonicalName": "evidenceAttachment.capturedAt",
+      "displayLabel": "Evidence capture timestamp",
+      "proposedOwner": "Evidence attachment",
+      "definitionContext": "Hash identifies content, not unique evidence context",
+      "legacySourceKeys": [
+        "record.testbench.tb_run.RunAttachment.added",
+        "db.testbench.attachments.added"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "evidence.actor",
+      "proposedCanonicalName": "evidenceAttachment.contributorReference",
+      "displayLabel": "Evidence contributor",
+      "proposedOwner": "Evidence attachment",
+      "definitionContext": "Preserve contributor independently of tester",
+      "legacySourceKeys": [
+        "record.testbench.tb_run.RunAttachment.by"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "evidence.issue.link",
+      "proposedCanonicalName": "issue.evidenceReference",
+      "displayLabel": "Issue evidence link",
+      "proposedOwner": "Issue",
+      "definitionContext": "Evidence may be a report or other artifact",
+      "legacySourceKeys": [
+        "flow.ISS.d.link"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "issue.title",
+      "proposedCanonicalName": "issue.title",
+      "displayLabel": "Issue title",
+      "proposedOwner": "Issue",
+      "definitionContext": "Title is not issue identifier",
+      "legacySourceKeys": [
+        "flow.ISS.d.title",
+        "flow.ISS.table.open.title"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "issue.resolution.owner",
+      "proposedCanonicalName": "issue.resolution.ownerReference",
+      "displayLabel": "Resolution owner",
+      "proposedOwner": "Issue / assigned action",
+      "definitionContext": "Separate ownership from investigator",
+      "legacySourceKeys": [
+        "flow.ISS.r.owner"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "issue.resolution.due",
+      "proposedCanonicalName": "issue.resolution.targetDate",
+      "displayLabel": "Resolution target date",
+      "proposedOwner": "Issue / assigned action",
+      "definitionContext": "Target not closure date",
+      "legacySourceKeys": [
+        "flow.ISS.r.due"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "issue.resolution.verification",
+      "proposedCanonicalName": "issue.resolution.verificationRequired",
+      "displayLabel": "Verification needed",
+      "proposedOwner": "Issue",
+      "definitionContext": "Not actual verification outcome",
+      "legacySourceKeys": [
+        "flow.ISS.r.ver"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "approval.actor",
+      "proposedCanonicalName": "approval.actorReference",
+      "displayLabel": "Approval participant",
+      "proposedOwner": "Approval record",
+      "definitionContext": "Role assignment and actual authenticated actor differ",
+      "legacySourceKeys": [
+        "flow.CHG.rel.who",
+        "flow.NEW.rel.who",
+        "flow.RDL.s.appr",
+        "flow.CHG.table.appr.a",
+        "flow.REV.table.appr.who",
+        "db.workbench.approvals.who",
+        "note.directorApprover",
+        "note.managerApprover",
+        "note.leadApprover",
+        "note.mechanicalApprover",
+        "note.electricalApprover",
+        "note.designApprover",
+        "note.projectApprover",
+        "note.productApprover",
+        "note.purchasingApprover",
+        "note.qualityApprover",
+        "note.regulatoryApprover",
+        "note.manufacturingApprover"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "approval.decision",
+      "proposedCanonicalName": "approval.decision",
+      "displayLabel": "Approval decision",
+      "proposedOwner": "Approval record",
+      "definitionContext": "Individual decisions differ from aggregate overall decision",
+      "legacySourceKeys": [
+        "flow.CHG.rel.dec",
+        "flow.NEW.rel.dec",
+        "flow.RDL.s.dec",
+        "flow.REV.a.final",
+        "db.workbench.approvals.decision",
+        "flow.REV.table.appr.dec"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "approval.role",
+      "proposedCanonicalName": "approval.roleReference",
+      "displayLabel": "Approval responsibility",
+      "proposedOwner": "Approval record / organization",
+      "definitionContext": "Role at decision time",
+      "legacySourceKeys": [
+        "flow.REV.v.role",
+        "db.workbench.approvals.role",
+        "flow.CHG.table.appr.d",
+        "flow.REV.table.appr.fn"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "approval.decision.date",
+      "proposedCanonicalName": "approval.decisionDate",
+      "displayLabel": "Decision date",
+      "proposedOwner": "Approval record",
+      "definitionContext": "Not release date",
+      "legacySourceKeys": [
+        "flow.REV.a.date",
+        "note.approvedOn",
+        "note.directorApprovedOn",
+        "note.managerApprovedOn",
+        "note.leadApprovedOn",
+        "note.mechanicalApprovedOn",
+        "note.electricalApprovedOn",
+        "note.designApprovedOn",
+        "note.projectApprovedOn",
+        "note.productApprovedOn",
+        "note.purchasingApprovedOn",
+        "note.qualityApprovedOn",
+        "note.regulatoryApprovedOn",
+        "note.manufacturingApprovedOn"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "release.date",
+      "proposedCanonicalName": "release.date",
+      "displayLabel": "Release date",
+      "proposedOwner": "Release record",
+      "definitionContext": "Approval is not release",
+      "legacySourceKeys": [
+        "flow.CHG.rel.date",
+        "flow.NEW.rel.date",
+        "note.issuedDate"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "activity.section.at",
+      "proposedCanonicalName": "flowSection.submittedAt",
+      "displayLabel": "Section submission time",
+      "proposedOwner": "Flow submission",
+      "definitionContext": "Existing fingerprint is stale detection, not authenticated approval",
+      "legacySourceKeys": [
+        "record.workbench.flows.FlowSubmit.at",
+        "db.workbench.sections.submitted_at"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "activity.section.by",
+      "proposedCanonicalName": "flowSection.submitterReference",
+      "displayLabel": "Section submitter",
+      "proposedOwner": "Flow submission",
+      "definitionContext": "Existing fingerprint is stale detection, not authenticated approval",
+      "legacySourceKeys": [
+        "record.workbench.flows.FlowSubmit.by",
+        "db.workbench.sections.submitted_by"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "activity.section.hash",
+      "proposedCanonicalName": "flowSection.submissionFingerprint",
+      "displayLabel": "Section content fingerprint",
+      "proposedOwner": "Flow submission",
+      "definitionContext": "Existing fingerprint is stale detection, not authenticated approval",
+      "legacySourceKeys": [
+        "record.workbench.flows.FlowSubmit.hash",
+        "db.workbench.sections.hash"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "activity.event.at",
+      "proposedCanonicalName": "flowEvent.occurredAt",
+      "displayLabel": "Activity event time",
+      "proposedOwner": "Flow event",
+      "definitionContext": "Event belongs to its originating record",
+      "legacySourceKeys": [
+        "record.workbench.flows.FlowEvent.at",
+        "db.workbench.events.at"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "activity.event.by",
+      "proposedCanonicalName": "flowEvent.actorReference",
+      "displayLabel": "Activity event actor",
+      "proposedOwner": "Flow event",
+      "definitionContext": "Event belongs to its originating record",
+      "legacySourceKeys": [
+        "record.workbench.flows.FlowEvent.by",
+        "db.workbench.events.by_user"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "activity.event.ev",
+      "proposedCanonicalName": "flowEvent.eventType",
+      "displayLabel": "Activity event type",
+      "proposedOwner": "Flow event",
+      "definitionContext": "Event belongs to its originating record",
+      "legacySourceKeys": [
+        "record.workbench.flows.FlowEvent.ev",
+        "db.workbench.events.ev"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "activity.event.section",
+      "proposedCanonicalName": "flowEvent.sectionReference",
+      "displayLabel": "Activity event section",
+      "proposedOwner": "Flow event",
+      "definitionContext": "Event belongs to its originating record",
+      "legacySourceKeys": [
+        "record.workbench.flows.FlowEvent.section",
+        "db.workbench.events.section"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "activity.scope",
+      "proposedCanonicalName": "workScope.subjectReference",
+      "displayLabel": "Direct work subject",
+      "proposedOwner": "Flow / work scope",
+      "definitionContext": "Current claim only selected path; AOE distinct",
+      "legacySourceKeys": [
+        "db.workbench.claims.element",
+        "db.workbench.flows.pick"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "part.number",
+      "proposedCanonicalName": "partMaster.partNumber",
+      "displayLabel": "Business part number",
+      "proposedOwner": "Part master",
+      "definitionContext": "Not record GUID or manufacturer PN",
+      "legacySourceKeys": [
+        "note.partNumber",
+        "flow.CHG.p.pn",
+        "flow.NEW.n.pn",
+        "record.importer.bom.ParentObs.pn",
+        "flow.CHG.table.bom.pn",
+        "flow.NEW.table.bom.pn"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "bom.parent",
+      "proposedCanonicalName": "billOfMaterialsOccurrence.parentPartNumber",
+      "displayLabel": "Parent part number",
+      "proposedOwner": "BOM occurrence / revision",
+      "definitionContext": "Exact configuration context; not generic note metadata",
+      "legacySourceKeys": [
+        "record.importer.bom.Usage.parent"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "bom.parentRev",
+      "proposedCanonicalName": "billOfMaterialsOccurrence.parentRevision",
+      "displayLabel": "Parent revision",
+      "proposedOwner": "BOM occurrence / revision",
+      "definitionContext": "Exact configuration context; not generic note metadata",
+      "legacySourceKeys": [
+        "record.importer.bom.Usage.parentRev"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "bom.child",
+      "proposedCanonicalName": "billOfMaterialsOccurrence.childPartNumber",
+      "displayLabel": "Child part number",
+      "proposedOwner": "BOM occurrence / revision",
+      "definitionContext": "Exact configuration context; not generic note metadata",
+      "legacySourceKeys": [
+        "record.importer.bom.Usage.child"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "bom.childRev",
+      "proposedCanonicalName": "billOfMaterialsOccurrence.childRevision",
+      "displayLabel": "Pinned child revision",
+      "proposedOwner": "BOM occurrence / revision",
+      "definitionContext": "Exact configuration context; not generic note metadata",
+      "legacySourceKeys": [
+        "record.importer.bom.Usage.childRev",
+        "flow.CHG.table.bom.rev",
+        "flow.NEW.table.bom.rev"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "bom.line",
+      "proposedCanonicalName": "billOfMaterialsOccurrence.lineIdentifier",
+      "displayLabel": "BOM line identity",
+      "proposedOwner": "BOM occurrence / revision",
+      "definitionContext": "Exact configuration context; not generic note metadata",
+      "legacySourceKeys": [
+        "record.importer.bom.Usage.line",
+        "flow.CHG.table.bom.f",
+        "flow.NEW.table.bom.f"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "bom.amount",
+      "proposedCanonicalName": "billOfMaterialsOccurrence.quantity",
+      "displayLabel": "BOM quantity",
+      "proposedOwner": "BOM occurrence / revision",
+      "definitionContext": "Exact configuration context; not generic note metadata",
+      "legacySourceKeys": [
+        "record.importer.bom.Usage.amount",
+        "flow.CHG.table.bom.q",
+        "flow.NEW.table.bom.q"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "bom.unit",
+      "proposedCanonicalName": "billOfMaterialsOccurrence.quantityUnit",
+      "displayLabel": "BOM quantity unit",
+      "proposedOwner": "BOM occurrence / revision",
+      "definitionContext": "Exact configuration context; not generic note metadata",
+      "legacySourceKeys": [
+        "record.importer.bom.Usage.unit",
+        "flow.CHG.table.bom.u",
+        "flow.NEW.table.bom.u"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "bom.refDes",
+      "proposedCanonicalName": "billOfMaterialsOccurrence.referenceDesignator",
+      "displayLabel": "Reference designator",
+      "proposedOwner": "BOM occurrence / revision",
+      "definitionContext": "Exact configuration context; not generic note metadata",
+      "legacySourceKeys": [
+        "record.importer.bom.Usage.refDes",
+        "flow.CHG.table.bom.rd",
+        "flow.NEW.table.bom.rd"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "bom.from",
+      "proposedCanonicalName": "billOfMaterialsOccurrence.effectivityStart",
+      "displayLabel": "Effectivity start",
+      "proposedOwner": "BOM occurrence / revision",
+      "definitionContext": "Exact configuration context; not generic note metadata",
+      "legacySourceKeys": [
+        "record.importer.bom.Usage.from"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "bom.to",
+      "proposedCanonicalName": "billOfMaterialsOccurrence.effectivityEnd",
+      "displayLabel": "Effectivity end",
+      "proposedOwner": "BOM occurrence / revision",
+      "definitionContext": "Exact configuration context; not generic note metadata",
+      "legacySourceKeys": [
+        "record.importer.bom.Usage.to"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "bom.parentCl1",
+      "proposedCanonicalName": "billOfMaterialsOccurrence.parentRevisionClass1",
+      "displayLabel": "Parent CL1",
+      "proposedOwner": "BOM occurrence / revision",
+      "definitionContext": "Exact configuration context; not generic note metadata",
+      "legacySourceKeys": [
+        "record.importer.bom.Usage.parentCl1"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "bom.parentCl2",
+      "proposedCanonicalName": "billOfMaterialsOccurrence.parentRevisionClass2",
+      "displayLabel": "Parent CL2",
+      "proposedOwner": "BOM occurrence / revision",
+      "definitionContext": "Exact configuration context; not generic note metadata",
+      "legacySourceKeys": [
+        "record.importer.bom.Usage.parentCl2"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "bom.childCl1",
+      "proposedCanonicalName": "billOfMaterialsOccurrence.childRevisionClass1",
+      "displayLabel": "Child CL1",
+      "proposedOwner": "BOM occurrence / revision",
+      "definitionContext": "Exact configuration context; not generic note metadata",
+      "legacySourceKeys": [
+        "record.importer.bom.Usage.childCl1"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "bom.childCl2",
+      "proposedCanonicalName": "billOfMaterialsOccurrence.childRevisionClass2",
+      "displayLabel": "Child CL2",
+      "proposedOwner": "BOM occurrence / revision",
+      "definitionContext": "Exact configuration context; not generic note metadata",
+      "legacySourceKeys": [
+        "record.importer.bom.Usage.childCl2"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "requirement.statement",
+      "proposedCanonicalName": "requirement.statement",
+      "displayLabel": "Requirement wording",
+      "proposedOwner": "Requirement definition",
+      "definitionContext": "Native requirement wording; table rows are views",
+      "legacySourceKeys": [
+        "flow.OPT.table.reqs.req",
+        "flow.FWC.table.reqs.req",
+        "flow.TPL.table.reqs.req",
+        "record.workbench.views.TraceRow.text",
+        "flow.SPC.table.reqs.st"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "requirement.reference",
+      "proposedCanonicalName": "requirement.reference",
+      "displayLabel": "Requirement reference",
+      "proposedOwner": "Requirement link / test configuration",
+      "definitionContext": "Preserve exact applicable requirement; display IDs not identity",
+      "legacySourceKeys": [
+        "flow.OPT.table.reqs.id",
+        "flow.FWC.table.reqs.id",
+        "flow.TPL.table.reqs.id",
+        "record.testbench.tb_run.RunRecord.requirements[].id",
+        "record.testbench.tb_run.RunRecord.requirements[].path",
+        "record.testbench.tb_run.RunRecord.requirements[].title",
+        "db.testbench.run_requirements.req_id",
+        "db.testbench.run_requirements.req_path",
+        "flow.SPC.table.reqs.id",
+        "flow.CHG.table.tests.q",
+        "flow.NEW.table.req.r"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "verification.plan",
+      "proposedCanonicalName": "testReport.testPlanReference",
+      "displayLabel": "Test plan reference",
+      "proposedOwner": "Test plan / run",
+      "definitionContext": "Plan not execution record",
+      "legacySourceKeys": [
+        "flow.CHG.v.plan",
+        "flow.FWC.n.plan",
+        "flow.TRP.t.plan",
+        "record.testbench.tb_run.RunRecord.plan"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "verification.case",
+      "proposedCanonicalName": "verificationCase.reference",
+      "displayLabel": "Test case reference",
+      "proposedOwner": "Verification case",
+      "definitionContext": "Case definition distinct from report",
+      "legacySourceKeys": [
+        "flow.TPL.table.cases.test",
+        "db.testbench.runs.case_path",
+        "db.testbench.runs.case_id",
+        "db.testbench.runs.case_title",
+        "flow.CHG.table.tests.t",
+        "flow.NEW.table.tests.t"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "verification.method",
+      "proposedCanonicalName": "verificationCase.method",
+      "displayLabel": "Verification method",
+      "proposedOwner": "Verification case / executed snapshot",
+      "definitionContext": "Preserve method used",
+      "legacySourceKeys": [
+        "flow.TRP.t.method",
+        "record.testbench.tb_run.RunRecord.method",
+        "db.testbench.runs.method",
+        "flow.CHG.table.tests.m",
+        "flow.NEW.table.tests.m",
+        "flow.TPL.table.cases.vt",
+        "flow.SPC.table.reqs.vm"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "verification.setup",
+      "proposedCanonicalName": "testSetup.reference",
+      "displayLabel": "Test setup",
+      "proposedOwner": "Setup / executed snapshot",
+      "definitionContext": "Actual setup not only planned setup",
+      "legacySourceKeys": [
+        "flow.TRP.t.setup",
+        "record.testbench.tb_run.RunRecord.setup",
+        "flow.TPL.table.cases.setup"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "document.owner",
+      "proposedCanonicalName": "documentRevision.owner",
+      "displayLabel": "Documentation responsibility",
+      "proposedOwner": "Document / assigned work",
+      "definitionContext": "Document owner may differ from flow owner",
+      "legacySourceKeys": [
+        "flow.DOC.x.by",
+        "flow.DOC.table.new.own"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "approval.required",
+      "proposedCanonicalName": "approvalRequirement.isRequired",
+      "displayLabel": "Approval required",
+      "proposedOwner": "Approval routing / requirement",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.CHG.table.appr.n",
+        "db.workbench.approvals.needed"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "approval.conditions",
+      "proposedCanonicalName": "approval.conditions",
+      "displayLabel": "Approval conditions or comments",
+      "proposedOwner": "Approval record",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.REV.a.cond",
+        "flow.REV.table.appr.note",
+        "db.workbench.approvals.note"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "approval.evidenceReviewed",
+      "proposedCanonicalName": "review.evidenceReviewed",
+      "displayLabel": "Evidence reviewed declaration",
+      "proposedOwner": "Review record",
+      "definitionContext": "Self-declaration not authenticated approval evidence.",
+      "legacySourceKeys": [
+        "flow.REV.v.read"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "change.externalTicket",
+      "proposedCanonicalName": "change.externalTicketReference",
+      "displayLabel": "External change ticket identity",
+      "proposedOwner": "Change record / Jira",
+      "definitionContext": "Jira remains approval authority under GOV-026/027; do not silently transfer authority.",
+      "legacySourceKeys": [
+        "note.jiraKey",
+        "note.jiraUrl"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "change.owner",
+      "proposedCanonicalName": "change.ownerReference",
+      "displayLabel": "Change owner",
+      "proposedOwner": "Change record",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "note.owner",
+        "flow.REV.e.owner"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "change.requestDate",
+      "proposedCanonicalName": "change.requestDate",
+      "displayLabel": "Change request date",
+      "proposedOwner": "Change record",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "note.ecrDate",
+        "flow.REV.e.opened"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "change.branch",
+      "proposedCanonicalName": "change.implementationBranch",
+      "displayLabel": "Change implementation branch",
+      "proposedOwner": "Change record",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "note.branch"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "change.scope",
+      "proposedCanonicalName": "change.scope",
+      "displayLabel": "Change scope",
+      "proposedOwner": "Change record",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.CHG.eco.scope",
+        "flow.CHG.cr.part"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "change.problem",
+      "proposedCanonicalName": "change.problem",
+      "displayLabel": "Change problem statement",
+      "proposedOwner": "Change record / linked Issue",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.CHG.cr.problem"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "change.effectivity",
+      "proposedCanonicalName": "change.effectivity",
+      "displayLabel": "Change effectivity",
+      "proposedOwner": "Change record",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.CHG.eco.eff"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "change.fff",
+      "proposedCanonicalName": "changeImpact.formFitFunctionAssessment",
+      "displayLabel": "Form fit function impact",
+      "proposedOwner": "Change or deviation assessment",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.CHG.eco.fff",
+        "flow.RDL.d.fff",
+        "flow.OPT.table.cand.fff"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "change.aoe",
+      "proposedCanonicalName": "changeImpact.inclusionDecision",
+      "displayLabel": "Impact inclusion",
+      "proposedOwner": "Change impact disposition",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.CHG.table.imp.inc"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "activity.reasonType",
+      "proposedCanonicalName": "flow.drivingReasonType",
+      "displayLabel": "Driving reason category",
+      "proposedOwner": "Flow",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.COMMON.rs.type",
+        "db.workbench.flows.reason_type"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "activity.reasonSource",
+      "proposedCanonicalName": "flow.drivingReasonSourceReference",
+      "displayLabel": "Driving source reference",
+      "proposedOwner": "Flow",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.COMMON.rs.src"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "activity.raisedBy",
+      "proposedCanonicalName": "flow.raisedByReference",
+      "displayLabel": "Raised by",
+      "proposedOwner": "Flow / issue or redline discovery",
+      "definitionContext": "Do not infer authenticated actor or issue discoverer from raised-by.",
+      "legacySourceKeys": [
+        "flow.COMMON.rs.by",
+        "flow.RDL.r.by"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "activity.changeRef",
+      "proposedCanonicalName": "flow.changeReference",
+      "displayLabel": "Associated change",
+      "proposedOwner": "Flow",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.COMMON.rs.eco",
+        "flow.COMMON.rs.econo",
+        "flow.CHG.eco.no",
+        "db.workbench.flows.eco",
+        "flow.RDL.l.eco"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "activity.sectionCount",
+      "proposedCanonicalName": "flow.submittedSectionCount",
+      "displayLabel": "Submitted section count",
+      "proposedOwner": "Flow projection",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.CHG.rel.subs",
+        "flow.NEW.rel.subs",
+        "flow.RDL.x.subs",
+        "flow.REV.table.flows.subs",
+        "db.workbench.flows.sections_submitted"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "part.material",
+      "proposedCanonicalName": "partRevision.material",
+      "displayLabel": "Material",
+      "proposedOwner": "Part revision / controlled association",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.CHG.m.mat",
+        "flow.NEW.m.mat"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "part.finish",
+      "proposedCanonicalName": "partRevision.finish",
+      "displayLabel": "Finish",
+      "proposedOwner": "Part revision / controlled association",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.CHG.m.fin",
+        "flow.NEW.m.fin"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "part.color",
+      "proposedCanonicalName": "partRevision.color",
+      "displayLabel": "Color",
+      "proposedOwner": "Part revision / controlled association",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.CHG.m.col",
+        "flow.NEW.m.col"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "part.unit",
+      "proposedCanonicalName": "partRevision.unit",
+      "displayLabel": "Part stocking unit",
+      "proposedOwner": "Part revision / controlled association",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.CHG.p.uom",
+        "flow.NEW.n.uom"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "part.alternate",
+      "proposedCanonicalName": "partRevision.alternate",
+      "displayLabel": "Approved alternate association",
+      "proposedOwner": "Part revision / controlled association",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.CHG.p.alt",
+        "flow.NEW.n.alt",
+        "flow.OPT.o.alts",
+        "flow.OPT.s.alt"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "part.drawingRef",
+      "proposedCanonicalName": "partRevision.drawingRef",
+      "displayLabel": "Drawing or specification reference",
+      "proposedOwner": "Part revision / controlled association",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.CHG.p.link",
+        "flow.NEW.n.link"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "part.drawingRevision",
+      "proposedCanonicalName": "partRevision.drawingRevision",
+      "displayLabel": "Drawing revision",
+      "proposedOwner": "Part revision / controlled association",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.CHG.p.drev",
+        "flow.NEW.n.drev",
+        "flow.RDL.r.rev"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "part.certificationImpact",
+      "proposedCanonicalName": "partRevision.certificationImpact",
+      "displayLabel": "Certification impact assessment",
+      "proposedOwner": "Part revision / controlled association",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.CHG.p.cert",
+        "flow.NEW.n.cert"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "firmware.version",
+      "proposedCanonicalName": "firmwareRevision.version",
+      "displayLabel": "Firmware version",
+      "proposedOwner": "Firmware definition / revision or change assessment",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.CHG.fw.ver",
+        "flow.NEW.fw.ver",
+        "flow.FWC.f.version"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "firmware.targetHardware",
+      "proposedCanonicalName": "firmwareRevision.targetHardware",
+      "displayLabel": "Target hardware",
+      "proposedOwner": "Firmware definition / revision or change assessment",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.CHG.fw.hw",
+        "flow.NEW.fw.hw",
+        "flow.FWC.f.hw"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "firmware.source",
+      "proposedCanonicalName": "firmwareRevision.source",
+      "displayLabel": "Firmware source reference",
+      "proposedOwner": "Firmware definition / revision or change assessment",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.CHG.fw.src",
+        "flow.NEW.fw.src"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "firmware.repo",
+      "proposedCanonicalName": "firmwareRevision.repositoryReference",
+      "displayLabel": "Firmware repository",
+      "proposedOwner": "Firmware definition / revision or change assessment",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.FWC.fw.repo"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "firmware.branch",
+      "proposedCanonicalName": "firmwareRevision.branch",
+      "displayLabel": "Firmware working branch",
+      "proposedOwner": "Firmware definition / revision or change assessment",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.FWC.fw.branch"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "firmware.bootloader",
+      "proposedCanonicalName": "firmwareRevision.bootloader",
+      "displayLabel": "Minimum bootloader",
+      "proposedOwner": "Firmware definition / revision or change assessment",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.FWC.f.boot"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "firmware.protocol",
+      "proposedCanonicalName": "firmwareRevision.protocol",
+      "displayLabel": "Network protocol",
+      "proposedOwner": "Firmware definition / revision or change assessment",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.FWC.f.proto"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "firmware.dbc",
+      "proposedCanonicalName": "firmwareRevision.canDatabaseReference",
+      "displayLabel": "CAN database reference",
+      "proposedOwner": "Firmware definition / revision or change assessment",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.FWC.f.dbc"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "firmware.schema",
+      "proposedCanonicalName": "firmwareRevision.schema",
+      "displayLabel": "Configuration schema reference",
+      "proposedOwner": "Firmware definition / revision or change assessment",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.FWC.f.schema"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "firmware.wlm",
+      "proposedCanonicalName": "firmwareRevision.wirelessLoadManagement",
+      "displayLabel": "Wireless load management",
+      "proposedOwner": "Firmware definition / revision or change assessment",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.FWC.f.wlm"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "firmware.faultLimit",
+      "proposedCanonicalName": "firmwareRevision.faultReportIntervalLimit",
+      "displayLabel": "Fault report limit",
+      "proposedOwner": "Firmware definition / revision or change assessment",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.FWC.f.fault"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "firmware.ota",
+      "proposedCanonicalName": "firmwareRevision.overTheAirUpdate",
+      "displayLabel": "OTA capability",
+      "proposedOwner": "Firmware definition / revision or change assessment",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.FWC.f.ota"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "firmware.log",
+      "proposedCanonicalName": "firmwareRevision.log",
+      "displayLabel": "Log level",
+      "proposedOwner": "Firmware definition / revision or change assessment",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.FWC.f.log"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "firmware.compatibility",
+      "proposedCanonicalName": "firmwareRevision.compatibility",
+      "displayLabel": "Backward compatibility",
+      "proposedOwner": "Firmware definition / revision or change assessment",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.FWC.c.back"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "firmware.hardwareChange",
+      "proposedCanonicalName": "firmwareRevision.hardwareChange",
+      "displayLabel": "Required hardware change",
+      "proposedOwner": "Firmware definition / revision or change assessment",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.FWC.c.hw"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "firmware.delivery",
+      "proposedCanonicalName": "firmwareRevision.delivery",
+      "displayLabel": "Deployment method",
+      "proposedOwner": "Firmware definition / revision or change assessment",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.FWC.c.method"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "firmware.rollback",
+      "proposedCanonicalName": "firmwareRevision.rollback",
+      "displayLabel": "Rollback available",
+      "proposedOwner": "Firmware definition / revision or change assessment",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.FWC.c.roll"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "firmware.releaseNotes",
+      "proposedCanonicalName": "firmwareRevision.releaseNotes",
+      "displayLabel": "Firmware release notes",
+      "proposedOwner": "Firmware definition / revision or change assessment",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.FWC.n.notes"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "firmware.tag",
+      "proposedCanonicalName": "firmwareRevision.tag",
+      "displayLabel": "Firmware release tag",
+      "proposedOwner": "Firmware definition / revision or change assessment",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.FWC.n.tag"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "issue.discoveryContext",
+      "proposedCanonicalName": "issue.discoveryContext",
+      "displayLabel": "Discovery context",
+      "proposedOwner": "Issue / resolution record",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.ISS.i.where"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "issue.risk",
+      "proposedCanonicalName": "issue.risk",
+      "displayLabel": "Lifecycle risk",
+      "proposedOwner": "Issue / resolution record",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.ISS.d.risk"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "issue.reproduction",
+      "proposedCanonicalName": "issue.reproduction",
+      "displayLabel": "Reproduction instructions",
+      "proposedOwner": "Issue / resolution record",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.ISS.d.steps"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "issue.build",
+      "proposedCanonicalName": "issue.build",
+      "displayLabel": "Discovery build or lot",
+      "proposedOwner": "Issue / resolution record",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.ISS.d.build"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "issue.discoverer",
+      "proposedCanonicalName": "issue.discoverer",
+      "displayLabel": "Discovered by",
+      "proposedOwner": "Issue / resolution record",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.ISS.d.by"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "issue.resolutionType",
+      "proposedCanonicalName": "issue.resolutionType",
+      "displayLabel": "Resolution type",
+      "proposedOwner": "Issue / resolution record",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.ISS.r.type"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "issue.resolution",
+      "proposedCanonicalName": "issue.resolution",
+      "displayLabel": "Resolution description",
+      "proposedOwner": "Issue / resolution record",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.ISS.r.desc"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "issue.resolvedRevision",
+      "proposedCanonicalName": "issue.resolvedRevision",
+      "displayLabel": "Resolved in revision",
+      "proposedOwner": "Issue / resolution record",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.ISS.c.rev"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "issue.verification",
+      "proposedCanonicalName": "issue.verification",
+      "displayLabel": "Resolution verification reference",
+      "proposedOwner": "Issue / resolution record",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.ISS.c.ver"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "issue.closedDate",
+      "proposedCanonicalName": "issue.closureDate",
+      "displayLabel": "Closure date",
+      "proposedOwner": "Issue / resolution record",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.ISS.c.date"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "verification.plan.name",
+      "proposedCanonicalName": "testPlan.name",
+      "displayLabel": "Plan name",
+      "proposedOwner": "Test plan",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.TPL.pl.name"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "verification.plan.level",
+      "proposedCanonicalName": "testPlan.level",
+      "displayLabel": "Plan level",
+      "proposedOwner": "Test plan",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.TPL.pl.level"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "verification.plan.entry",
+      "proposedCanonicalName": "testPlan.entry",
+      "displayLabel": "Entry criteria",
+      "proposedOwner": "Test plan",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.TPL.pl.entry"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "verification.plan.exit",
+      "proposedCanonicalName": "testPlan.exit",
+      "displayLabel": "Exit criteria",
+      "proposedOwner": "Test plan",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.TPL.pl.exit"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "verification.plan.start",
+      "proposedCanonicalName": "testPlan.start",
+      "displayLabel": "Planned start",
+      "proposedOwner": "Test plan",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.TPL.pl.start"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "verification.plan.end",
+      "proposedCanonicalName": "testPlan.end",
+      "displayLabel": "Planned end",
+      "proposedOwner": "Test plan",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.TPL.pl.end"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "verification.plan.owner",
+      "proposedCanonicalName": "testPlan.owner",
+      "displayLabel": "Plan owner",
+      "proposedOwner": "Test plan",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.TPL.pl.owner"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "verification.plan.status",
+      "proposedCanonicalName": "testPlan.status",
+      "displayLabel": "Plan state",
+      "proposedOwner": "Test plan",
+      "definitionContext": "Preserve existing source semantics; confirm exact field contract before migration.",
+      "legacySourceKeys": [
+        "flow.TPL.is.status"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "note.type",
+      "proposedCanonicalName": "modelElement.type",
+      "displayLabel": "type",
+      "proposedOwner": "Model note / applicable part record",
+      "definitionContext": "Class of the note (element-types.yaml).",
+      "legacySourceKeys": [
+        "note.type"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "note.subtype",
+      "proposedCanonicalName": "modelElement.subtype",
+      "displayLabel": "subtype",
+      "proposedOwner": "Model note / applicable part record",
+      "definitionContext": "Approved classification within the class.",
+      "legacySourceKeys": [
+        "note.subtype",
+        "flow.CHG.p.sub",
+        "flow.NEW.n.sub"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "note.status",
+      "proposedCanonicalName": "modelElement.status",
+      "displayLabel": "status",
+      "proposedOwner": "Model note / applicable part record",
+      "definitionContext": "Draft, Active, Retired.",
+      "legacySourceKeys": [
+        "note.status"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "note.eaType",
+      "proposedCanonicalName": "sourceRecord.enterpriseArchitectType",
+      "displayLabel": "eaType",
+      "proposedOwner": "Source provenance / import record",
+      "definitionContext": "EA stereotype or object type, temporary (MOD-035).",
+      "legacySourceKeys": [
+        "note.eaType"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "note.tags",
+      "proposedCanonicalName": "modelElement.tags",
+      "displayLabel": "tags",
+      "proposedOwner": "Model note / applicable part record",
+      "definitionContext": "Obsidian tags.",
+      "legacySourceKeys": [
+        "note.tags"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "note.name",
+      "proposedCanonicalName": "modelElement.name",
+      "displayLabel": "name",
+      "proposedOwner": "Model note / applicable part record",
+      "definitionContext": "Current name of the note (MOD-171).",
+      "legacySourceKeys": [
+        "note.name"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "note.aliases",
+      "proposedCanonicalName": "modelElement.aliases",
+      "displayLabel": "aliases",
+      "proposedOwner": "Model note / applicable part record",
+      "definitionContext": "Other names: former names, EA Alias, abbreviations (MOD-172).",
+      "legacySourceKeys": [
+        "note.aliases"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "note.bomCategory",
+      "proposedCanonicalName": "partClassification.billOfMaterialsCategory",
+      "displayLabel": "bomCategory",
+      "proposedOwner": "Model note / applicable part record",
+      "definitionContext": "The category of a BOM part: the value of the optional `category` column in the BOM file (BOM-062) or, when there is none, the category from the words of the description by the ordered rules in tools/importer/src/bom_category.ts (BOM-041, BOM-063). \"Uncategorized\" when no rule matches.",
+      "legacySourceKeys": [
+        "note.bomCategory"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "note.bomRole",
+      "proposedCanonicalName": "partClassification.billOfMaterialsRole",
+      "displayLabel": "bomRole",
+      "proposedOwner": "Part classification projection",
+      "definitionContext": "final (has child lines, no parent in the BOMs read), sub (both), part (no child lines, used somewhere), unused (neither).",
+      "legacySourceKeys": [
+        "note.bomRole"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "note.level",
+      "proposedCanonicalName": "modelElement.level",
+      "displayLabel": "level",
+      "proposedOwner": "Model note / applicable part record",
+      "definitionContext": "Level of a part: product is a top-level assembly. Filled from `bomRole` (`final` is product, `sub` is assembly, `part` and `unused` are part, BOM-042) (MOD-178).",
+      "legacySourceKeys": [
+        "note.level",
+        "flow.CHG.p.type",
+        "flow.NEW.n.type"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "note.sourcing",
+      "proposedCanonicalName": "modelElement.sourcing",
+      "displayLabel": "sourcing",
+      "proposedOwner": "Model note / applicable part record",
+      "definitionContext": "How the part is sourced: designed, standard hardware or off-the-shelf (MOD-178). Filled from the BOM where it can be; not the same as `makeBuy`. Spelling as written in MOD-178.",
+      "legacySourceKeys": [
+        "note.sourcing"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "note.businessLine",
+      "proposedCanonicalName": "partClassification.businessLine",
+      "displayLabel": "businessLine",
+      "proposedOwner": "Model note / applicable part record",
+      "definitionContext": "One business line; IPC when more than one line uses the part or assembly (MOD-188).",
+      "legacySourceKeys": [
+        "note.businessLine",
+        "flow.NEW.n.used"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "note.sourceRole",
+      "proposedCanonicalName": "modelElement.sourceRole",
+      "displayLabel": "sourceRole",
+      "proposedOwner": "Source provenance / import record",
+      "definitionContext": "authoritative-model.",
+      "legacySourceKeys": [
+        "note.sourceRole"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "note.primarySymbol",
+      "proposedCanonicalName": "modelElement.qualifiedSymbol",
+      "displayLabel": "primarySymbol",
+      "proposedOwner": "Model note / applicable part record",
+      "definitionContext": "Qualified SysML name of the note's main element.",
+      "legacySourceKeys": [
+        "note.primarySymbol"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "note.importSource",
+      "proposedCanonicalName": "importRecord.sourceFileReference",
+      "displayLabel": "importSource",
+      "proposedOwner": "Source provenance / import record",
+      "definitionContext": "File the BOM-owned content last came from (BOM-031).",
+      "legacySourceKeys": [
+        "note.importSource"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "note.importedOn",
+      "proposedCanonicalName": "importRecord.importDate",
+      "displayLabel": "importedOn",
+      "proposedOwner": "Source provenance / import record",
+      "definitionContext": "Date of the last BOM import or update.",
+      "legacySourceKeys": [
+        "note.importedOn"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "note.importHash",
+      "proposedCanonicalName": "importRecord.contentHash",
+      "displayLabel": "importHash",
+      "proposedOwner": "Source provenance / import record",
+      "definitionContext": "Hash of the BOM-owned content (D-0050).",
+      "legacySourceKeys": [
+        "note.importHash"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "note.bomOwns",
+      "proposedCanonicalName": "importRecord.billOfMaterialsOwnedFields",
+      "displayLabel": "bomOwns",
+      "proposedOwner": "Source provenance / import record",
+      "definitionContext": "Areas the BOM still owns after a merge (BOM-036).",
+      "legacySourceKeys": [
+        "note.bomOwns"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "note.abstract",
+      "proposedCanonicalName": "modelElement.abstract",
+      "displayLabel": "abstract",
+      "proposedOwner": "Model note / applicable part record",
+      "definitionContext": "Abstract definition flag, written only when true.",
+      "legacySourceKeys": [
+        "note.abstract"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "note.aliasOf",
+      "proposedCanonicalName": "modelElement.pendingMergeTargetReference",
+      "displayLabel": "aliasOf",
+      "proposedOwner": "Model note / applicable part record",
+      "definitionContext": "Same part as another note, awaiting a merge (MOD-167).",
+      "legacySourceKeys": [
+        "note.aliasOf"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "note.salesRole",
+      "proposedCanonicalName": "partClassification.salesRole",
+      "displayLabel": "salesRole",
+      "proposedOwner": "Part classification projection",
+      "definitionContext": "How the part earns its place: product (sold, top-level, in a product family), spare (any other sold part), PIA (part in assembly: not sold, used in an assembly). A top-level part that is not sold has no salesRole. Draft, NS-01.",
+      "legacySourceKeys": [
+        "note.salesRole"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "part.lifecycle",
+      "proposedCanonicalName": "partRevision.lifecycleState",
+      "displayLabel": "Part lifecycle",
+      "proposedOwner": "Part / applicable revision",
+      "definitionContext": "F10: vocabulary and defaults not approved; no inferred release state.",
+      "legacySourceKeys": [
+        "flow.CHG.p.life",
+        "flow.NEW.n.life",
+        "flow.CHG.table.bom.l",
+        "flow.NEW.table.bom.l"
+      ],
+      "namingState": "proposed"
+    },
+    {
+      "conceptId": "verification.targetRevision",
+      "proposedCanonicalName": "verificationCase.targetRevision",
+      "displayLabel": "Planned design revision under test",
+      "proposedOwner": "Verification plan",
+      "definitionContext": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "legacySourceKeys": [
+        "flow.CHG.v.rev",
+        "flow.NEW.v.rev"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "verification.dutPlan",
+      "proposedCanonicalName": "verificationCase.dutPlan",
+      "displayLabel": "Planned DUT configuration",
+      "proposedOwner": "Verification plan",
+      "definitionContext": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "legacySourceKeys": [
+        "flow.CHG.v.dut",
+        "flow.NEW.v.dut"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "verification.preCompliance",
+      "proposedCanonicalName": "verificationCase.preCompliance",
+      "displayLabel": "Pre-compliance need",
+      "proposedOwner": "Verification plan",
+      "definitionContext": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "legacySourceKeys": [
+        "flow.CHG.v.pre",
+        "flow.NEW.v.pre"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "operations.newSupplier",
+      "proposedCanonicalName": "operationsAssessment.newSupplier",
+      "displayLabel": "New supplier impact",
+      "proposedOwner": "Change or new-part operations assessment",
+      "definitionContext": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "legacySourceKeys": [
+        "flow.CHG.o.sup",
+        "flow.NEW.o.sup"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "operations.stationImpact",
+      "proposedCanonicalName": "operationsAssessment.stationImpact",
+      "displayLabel": "Production line or station impact",
+      "proposedOwner": "Operations assessment",
+      "definitionContext": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "legacySourceKeys": [
+        "flow.CHG.o.line",
+        "flow.NEW.o.line"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "operations.planningNotes",
+      "proposedCanonicalName": "operationsAssessment.planningNotes",
+      "displayLabel": "Operations planning notes",
+      "proposedOwner": "Operations assessment",
+      "definitionContext": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "legacySourceKeys": [
+        "flow.CHG.o.notes",
+        "flow.NEW.o.notes"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "document.pdmLink",
+      "proposedCanonicalName": "documentRevision.pdmLink",
+      "displayLabel": "Controlled document location",
+      "proposedOwner": "Document revision",
+      "definitionContext": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "legacySourceKeys": [
+        "flow.CHG.table.docs.l",
+        "flow.NEW.table.docs.l"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "document.revision",
+      "proposedCanonicalName": "documentRevision.revision",
+      "displayLabel": "Document revision",
+      "proposedOwner": "Document revision",
+      "definitionContext": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "legacySourceKeys": [
+        "flow.CHG.table.docs.r",
+        "flow.NEW.table.docs.r",
+        "flow.DOC.table.existing.rev"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "document.presence",
+      "proposedCanonicalName": "documentRevision.presence",
+      "displayLabel": "Document readiness check",
+      "proposedOwner": "Release checklist",
+      "definitionContext": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "legacySourceKeys": [
+        "flow.CHG.table.docs.p",
+        "flow.NEW.table.docs.p"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "export.item",
+      "proposedCanonicalName": "erpExportPreview.item",
+      "displayLabel": "ERP preview item",
+      "proposedOwner": "Export staging record",
+      "definitionContext": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "legacySourceKeys": [
+        "flow.CHG.table.csv.i",
+        "flow.NEW.table.csv.i"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "export.revision",
+      "proposedCanonicalName": "erpExportPreview.revision",
+      "displayLabel": "ERP preview revision",
+      "proposedOwner": "Export staging record",
+      "definitionContext": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "legacySourceKeys": [
+        "flow.CHG.table.csv.r",
+        "flow.NEW.table.csv.r"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "export.lines",
+      "proposedCanonicalName": "erpExportPreview.lines",
+      "displayLabel": "ERP preview BOM lines",
+      "proposedOwner": "Export staging record",
+      "definitionContext": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "legacySourceKeys": [
+        "flow.CHG.table.csv.b",
+        "flow.NEW.table.csv.b"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "export.change",
+      "proposedCanonicalName": "erpExportPreview.change",
+      "displayLabel": "ERP preview change reference",
+      "proposedOwner": "Export staging record",
+      "definitionContext": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "legacySourceKeys": [
+        "flow.CHG.table.csv.c",
+        "flow.NEW.table.csv.c"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "verification.runReference",
+      "proposedCanonicalName": "verificationCase.runReference",
+      "displayLabel": "Planned test run association",
+      "proposedOwner": "Verification plan item",
+      "definitionContext": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "legacySourceKeys": [
+        "flow.CHG.table.tests.r",
+        "flow.NEW.table.tests.r"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "document.action",
+      "proposedCanonicalName": "documentRevision.action",
+      "displayLabel": "Document change action",
+      "proposedOwner": "Document work item",
+      "definitionContext": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "legacySourceKeys": [
+        "flow.DOC.table.existing.act",
+        "flow.DOC.table.new.act"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "document.identity",
+      "proposedCanonicalName": "documentRevision.identity",
+      "displayLabel": "Document reference or candidate",
+      "proposedOwner": "Document work item",
+      "definitionContext": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "legacySourceKeys": [
+        "flow.DOC.table.existing.name",
+        "flow.DOC.table.new.name"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "document.kind",
+      "proposedCanonicalName": "documentRevision.kind",
+      "displayLabel": "Document type",
+      "proposedOwner": "Document revision / work item",
+      "definitionContext": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "legacySourceKeys": [
+        "flow.DOC.table.existing.type",
+        "flow.DOC.table.new.type"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "deviation.reference",
+      "proposedCanonicalName": "deviation.reference",
+      "displayLabel": "Deviation reference",
+      "proposedOwner": "Deviation record",
+      "definitionContext": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "legacySourceKeys": [
+        "flow.RDL.table.opendev.id",
+        "flow.RDL.table.entries.id"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "deviation.applicability",
+      "proposedCanonicalName": "deviation.applicability",
+      "displayLabel": "Deviation applicability",
+      "proposedOwner": "Deviation record",
+      "definitionContext": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "legacySourceKeys": [
+        "flow.RDL.d.applies",
+        "flow.RDL.table.opendev.applies",
+        "flow.RDL.table.entries.applies"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "deviation.status",
+      "proposedCanonicalName": "deviation.status",
+      "displayLabel": "Deviation disposition state",
+      "proposedOwner": "Deviation record",
+      "definitionContext": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "legacySourceKeys": [
+        "flow.RDL.table.opendev.status",
+        "flow.RDL.table.entries.status"
+      ],
+      "namingState": "provisional semantic review"
+    },
+    {
+      "conceptId": "candidate.chg.cr.source",
+      "proposedCanonicalName": "changeRequest.source",
+      "displayLabel": "Source",
+      "proposedOwner": "Change request",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.CHG.cr.source"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.chg.p.notes",
+      "proposedCanonicalName": "partRevisionProposal.changeNotes",
+      "displayLabel": "Change notes",
+      "proposedOwner": "Part revision proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.CHG.p.notes"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.chg.v.reg",
+      "proposedCanonicalName": "verificationPlan.regressionScope",
+      "displayLabel": "Regression scope",
+      "proposedOwner": "Verification plan",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.CHG.v.reg"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.chg.table.tests.w",
+      "proposedCanonicalName": "verificationPlanItem.whyItRuns",
+      "displayLabel": "Why it runs",
+      "proposedOwner": "Verification plan item",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.CHG.table.tests.w"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.chg.table.compat.h",
+      "proposedCanonicalName": "compatibilityAssessment.hardwareRev",
+      "displayLabel": "Hardware rev",
+      "proposedOwner": "Compatibility assessment",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.CHG.table.compat.h"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.chg.table.compat.f",
+      "proposedCanonicalName": "compatibilityAssessment.firmware",
+      "displayLabel": "Firmware",
+      "proposedOwner": "Compatibility assessment",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.CHG.table.compat.f"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.chg.table.compat.p",
+      "proposedCanonicalName": "compatibilityAssessment.productLine",
+      "displayLabel": "Product line",
+      "proposedOwner": "Compatibility assessment",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.CHG.table.compat.p"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.chg.table.compat.s",
+      "proposedCanonicalName": "compatibilityAssessment.status",
+      "displayLabel": "Status",
+      "proposedOwner": "Compatibility assessment",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.CHG.table.compat.s"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.chg.table.eca.i",
+      "proposedCanonicalName": "assignedChangeAction.affectedItem",
+      "displayLabel": "Affected item",
+      "proposedOwner": "Assigned change action",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.CHG.table.eca.i"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.chg.table.eca.a",
+      "proposedCanonicalName": "assignedChangeAction.action",
+      "displayLabel": "Action",
+      "proposedOwner": "Assigned change action",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.CHG.table.eca.a"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.chg.table.eca.o",
+      "proposedCanonicalName": "assignedChangeAction.owner",
+      "displayLabel": "Owner",
+      "proposedOwner": "Assigned change action",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.CHG.table.eca.o"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.chg.table.eca.s",
+      "proposedCanonicalName": "assignedChangeAction.status",
+      "displayLabel": "Status",
+      "proposedOwner": "Assigned change action",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.CHG.table.eca.s"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.new.start.mode",
+      "proposedCanonicalName": "creationWorkflow.startFrom",
+      "displayLabel": "Start from",
+      "proposedOwner": "Creation workflow",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.NEW.start.mode"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.new.start.rel",
+      "proposedCanonicalName": "creationWorkflow.relationshipToTheSource",
+      "displayLabel": "Relationship to the source",
+      "proposedOwner": "Creation workflow",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.NEW.start.rel"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.new.start.c.def",
+      "proposedCanonicalName": "creationWorkflow.partDefinitionFields",
+      "displayLabel": "Part definition fields",
+      "proposedOwner": "Creation workflow",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.NEW.start.c.def"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.new.start.c.bom",
+      "proposedCanonicalName": "creationWorkflow.bomLines",
+      "displayLabel": "BOM lines",
+      "proposedOwner": "Creation workflow",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.NEW.start.c.bom"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.new.start.c.req",
+      "proposedCanonicalName": "creationWorkflow.requirementLinks",
+      "displayLabel": "Requirement links",
+      "proposedOwner": "Creation workflow",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.NEW.start.c.req"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.new.start.c.tests",
+      "proposedCanonicalName": "creationWorkflow.testLinks",
+      "displayLabel": "Test links",
+      "proposedOwner": "Creation workflow",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.NEW.start.c.tests"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.new.start.c.docs",
+      "proposedCanonicalName": "creationWorkflow.documentLinks",
+      "displayLabel": "Document links",
+      "proposedOwner": "Creation workflow",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.NEW.start.c.docs"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.new.n.notes",
+      "proposedCanonicalName": "partRevisionProposal.notes",
+      "displayLabel": "Notes",
+      "proposedOwner": "Part revision proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.NEW.n.notes"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.new.c.func",
+      "proposedCanonicalName": "conceptEvaluation.functionDeliveredMdseFunction",
+      "displayLabel": "Function delivered (MDSE Function)",
+      "proposedOwner": "Concept evaluation",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.NEW.c.func"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.new.c.concept",
+      "proposedCanonicalName": "conceptEvaluation.conceptSummary",
+      "displayLabel": "Concept summary",
+      "proposedOwner": "Concept evaluation",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.NEW.c.concept"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.new.c.rev",
+      "proposedCanonicalName": "conceptEvaluation.conceptReview",
+      "displayLabel": "Concept review",
+      "proposedOwner": "Concept evaluation",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.NEW.c.rev"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.new.table.req.t",
+      "proposedCanonicalName": "requirementProposal.type",
+      "displayLabel": "Type",
+      "proposedOwner": "Requirement proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.NEW.table.req.t"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.new.table.req.v",
+      "proposedCanonicalName": "requirementProposal.verifiedBy",
+      "displayLabel": "Verified by",
+      "proposedOwner": "Requirement proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.NEW.table.req.v"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.new.n.dfmea",
+      "proposedCanonicalName": "partRevisionProposal.dfmeaReviewed",
+      "displayLabel": "DFMEA reviewed",
+      "proposedOwner": "Part revision proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.NEW.n.dfmea"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.r.reason",
+      "proposedCanonicalName": "redlineRequest.reasonForTheRedline",
+      "displayLabel": "Reason for the redline",
+      "proposedOwner": "Redline request",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.r.reason"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.r.urg",
+      "proposedCanonicalName": "redlineRequest.urgency",
+      "displayLabel": "Urgency",
+      "proposedOwner": "Redline request",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.r.urg"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.table.opendev.item",
+      "proposedCanonicalName": "deviationReference.item",
+      "displayLabel": "Item",
+      "proposedOwner": "Deviation reference",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.table.opendev.item"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.table.opendev.age",
+      "proposedCanonicalName": "deviationReference.age",
+      "displayLabel": "Age",
+      "proposedOwner": "Deviation reference",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.table.opendev.age"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.m.tool",
+      "proposedCanonicalName": "markupArtifact.markupTool",
+      "displayLabel": "Markup tool",
+      "proposedOwner": "Markup artifact",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.m.tool"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.m.link",
+      "proposedCanonicalName": "markupArtifact.markedUpFile",
+      "displayLabel": "Marked-up file",
+      "proposedOwner": "Markup artifact",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.m.link"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.m.sheets",
+      "proposedCanonicalName": "markupArtifact.sheetsMarked",
+      "displayLabel": "Sheets marked",
+      "proposedOwner": "Markup artifact",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.m.sheets"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.m.fmt",
+      "proposedCanonicalName": "markupArtifact.copyFormat",
+      "displayLabel": "Copy format",
+      "proposedOwner": "Markup artifact",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.m.fmt"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.d.summary",
+      "proposedCanonicalName": "deviationRecord.summaryOfTheRedline",
+      "displayLabel": "Summary of the redline",
+      "proposedOwner": "Deviation record",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.d.summary"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.d.eff",
+      "proposedCanonicalName": "deviationRecord.lotSerialRangeOrQuantity",
+      "displayLabel": "Lot, serial range or quantity",
+      "proposedOwner": "Deviation record",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.d.eff"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.table.items.n",
+      "proposedCanonicalName": null,
+      "displayLabel": "#",
+      "proposedOwner": "Deviation item",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.table.items.n"
+      ],
+      "namingState": "manual naming required"
+    },
+    {
+      "conceptId": "candidate.rdl.table.items.zone",
+      "proposedCanonicalName": "deviationItem.sheetAndZone",
+      "displayLabel": "Sheet and zone",
+      "proposedOwner": "Deviation item",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.table.items.zone"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.table.items.type",
+      "proposedCanonicalName": "deviationItem.type",
+      "displayLabel": "Type",
+      "proposedOwner": "Deviation item",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.table.items.type"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.table.items.what",
+      "proposedCanonicalName": "deviationItem.whatChanges",
+      "displayLabel": "What changes",
+      "proposedOwner": "Deviation item",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.table.items.what"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.table.items.from",
+      "proposedCanonicalName": "deviationItem.from",
+      "displayLabel": "From",
+      "proposedOwner": "Deviation item",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.table.items.from"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.table.items.to",
+      "proposedCanonicalName": "deviationItem.to",
+      "displayLabel": "To",
+      "proposedOwner": "Deviation item",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.table.items.to"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.s.to",
+      "proposedCanonicalName": "distributionEvent.sentTo",
+      "displayLabel": "Sent to",
+      "proposedOwner": "Distribution event",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.s.to"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.s.who",
+      "proposedCanonicalName": "distributionEvent.recipient",
+      "displayLabel": "Recipient",
+      "proposedOwner": "Distribution event",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.s.who"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.s.method",
+      "proposedCanonicalName": "distributionEvent.method",
+      "displayLabel": "Method",
+      "proposedOwner": "Distribution event",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.s.method"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.s.date",
+      "proposedCanonicalName": "distributionEvent.dateSent",
+      "displayLabel": "Date sent",
+      "proposedOwner": "Distribution event",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.s.date"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.table.entries.dwg",
+      "proposedCanonicalName": "deviationRecord.drawingAndRev",
+      "displayLabel": "Drawing and rev",
+      "proposedOwner": "Deviation record",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.table.entries.dwg"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.table.entries.items",
+      "proposedCanonicalName": "deviationRecord.items",
+      "displayLabel": "Items",
+      "proposedOwner": "Deviation record",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.table.entries.items"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.l.owner",
+      "proposedCanonicalName": "deviationDisposition.owner",
+      "displayLabel": "Owner",
+      "proposedOwner": "Deviation disposition",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.l.owner"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.l.review",
+      "proposedCanonicalName": "deviationDisposition.reviewBy",
+      "displayLabel": "Review by",
+      "proposedOwner": "Deviation disposition",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.l.review"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.l.plan",
+      "proposedCanonicalName": "deviationDisposition.plannedDisposition",
+      "displayLabel": "Planned disposition",
+      "proposedOwner": "Deviation disposition",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.l.plan"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.l.notify",
+      "proposedCanonicalName": "deviationDisposition.notifyTheTeam",
+      "displayLabel": "Notify the team",
+      "proposedOwner": "Deviation disposition",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.l.notify"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.table.decide.d",
+      "proposedCanonicalName": "deviationDisposition.deviationItem",
+      "displayLabel": "Deviation item",
+      "proposedOwner": "Deviation disposition",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.table.decide.d"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.table.decide.dec",
+      "proposedCanonicalName": "deviationDisposition.decision",
+      "displayLabel": "Decision",
+      "proposedOwner": "Deviation disposition",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.table.decide.dec"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.table.decide.why",
+      "proposedCanonicalName": "deviationDisposition.reasonOrLinkedChange",
+      "displayLabel": "Reason or linked change",
+      "proposedOwner": "Deviation disposition",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.table.decide.why"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.table.decide.by",
+      "proposedCanonicalName": "deviationDisposition.decidedBy",
+      "displayLabel": "Decided by",
+      "proposedOwner": "Deviation disposition",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.table.decide.by"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.x.who",
+      "proposedCanonicalName": "deviationReview.reviewer",
+      "displayLabel": "Reviewer",
+      "proposedOwner": "Deviation review",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.x.who"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rdl.x.date",
+      "proposedCanonicalName": "deviationReview.reviewDate",
+      "displayLabel": "Review date",
+      "proposedOwner": "Deviation review",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.RDL.x.date"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.iss.table.follow.need",
+      "proposedCanonicalName": "issueFollowUpAction.needed",
+      "displayLabel": "Needed",
+      "proposedOwner": "Issue follow-up action",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.ISS.table.follow.need"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rev.table.changes.item",
+      "proposedCanonicalName": "changeReviewItem.item",
+      "displayLabel": "Item",
+      "proposedOwner": "Change review item",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.REV.table.changes.item"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rev.table.changes.from",
+      "proposedCanonicalName": "changeReviewItem.from",
+      "displayLabel": "From",
+      "proposedOwner": "Change review item",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.REV.table.changes.from"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rev.table.changes.to",
+      "proposedCanonicalName": "changeReviewItem.to",
+      "displayLabel": "To",
+      "proposedOwner": "Change review item",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.REV.table.changes.to"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rev.table.changes.what",
+      "proposedCanonicalName": "changeReviewItem.change",
+      "displayLabel": "Change",
+      "proposedOwner": "Change review item",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.REV.table.changes.what"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rev.table.open.what",
+      "proposedCanonicalName": "openAction.openItem",
+      "displayLabel": "Open item",
+      "proposedOwner": "Open action",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.REV.table.open.what"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.rev.table.open.who",
+      "proposedCanonicalName": "openAction.owner",
+      "displayLabel": "Owner",
+      "proposedOwner": "Open action",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.REV.table.open.who"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.opt.o.scope",
+      "proposedCanonicalName": "substitutionScope.substituteAppliesTo",
+      "displayLabel": "Substitute applies to",
+      "proposedOwner": "Substitution scope",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.OPT.o.scope"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.opt.table.cand.name",
+      "proposedCanonicalName": "optionCandidate.candidate",
+      "displayLabel": "Candidate",
+      "proposedOwner": "Option candidate",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.OPT.table.cand.name"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.opt.table.cand.type",
+      "proposedCanonicalName": "optionCandidate.type",
+      "displayLabel": "Type",
+      "proposedOwner": "Option candidate",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.OPT.table.cand.type"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.opt.table.cand.meets",
+      "proposedCanonicalName": "optionCandidate.meetsRequirements",
+      "displayLabel": "Meets requirements",
+      "proposedOwner": "Option candidate",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.OPT.table.cand.meets"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.opt.table.cand.note",
+      "proposedCanonicalName": "optionCandidate.notes",
+      "displayLabel": "Notes",
+      "proposedOwner": "Option candidate",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.OPT.table.cand.note"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.opt.table.specs.spec",
+      "proposedCanonicalName": "comparisonCriterion.spec",
+      "displayLabel": "Spec",
+      "proposedOwner": "Comparison criterion",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.OPT.table.specs.spec"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.opt.table.specs.need",
+      "proposedCanonicalName": "comparisonCriterion.needed",
+      "displayLabel": "Needed",
+      "proposedOwner": "Comparison criterion",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.OPT.table.specs.need"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.opt.table.specs.cur",
+      "proposedCanonicalName": "comparisonCriterion.currentPart",
+      "displayLabel": "Current part",
+      "proposedOwner": "Comparison criterion",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.OPT.table.specs.cur"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.opt.table.specs.a",
+      "proposedCanonicalName": "comparisonCriterion.candidateA",
+      "displayLabel": "Candidate A",
+      "proposedOwner": "Comparison criterion",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.OPT.table.specs.a"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.opt.table.specs.b",
+      "proposedCanonicalName": "comparisonCriterion.candidateB",
+      "displayLabel": "Candidate B",
+      "proposedOwner": "Comparison criterion",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.OPT.table.specs.b"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.opt.s.pick",
+      "proposedCanonicalName": "optionDecision.selected",
+      "displayLabel": "Selected",
+      "proposedOwner": "Option decision",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.OPT.s.pick"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.opt.s.why",
+      "proposedCanonicalName": "optionDecision.whyThisOne",
+      "displayLabel": "Why this one",
+      "proposedOwner": "Option decision",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.OPT.s.why"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.opt.s.next",
+      "proposedCanonicalName": "optionDecision.starts",
+      "displayLabel": "Starts",
+      "proposedOwner": "Option decision",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.OPT.s.next"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.spc.f.name",
+      "proposedCanonicalName": "functionDefinitionProposal.functionName",
+      "displayLabel": "Function name",
+      "proposedOwner": "Function definition proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.SPC.f.name"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.spc.f.stmt",
+      "proposedCanonicalName": "functionDefinitionProposal.statement",
+      "displayLabel": "Statement",
+      "proposedOwner": "Function definition proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.SPC.f.stmt"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.spc.f.perf",
+      "proposedCanonicalName": "functionDefinitionProposal.performanceValueAndUnit",
+      "displayLabel": "Performance (value and unit)",
+      "proposedOwner": "Function definition proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.SPC.f.perf"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.spc.f.trig",
+      "proposedCanonicalName": "functionDefinitionProposal.triggerOrMode",
+      "displayLabel": "Trigger or mode",
+      "proposedOwner": "Function definition proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.SPC.f.trig"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.spc.f.in",
+      "proposedCanonicalName": "functionDefinitionProposal.inputs",
+      "displayLabel": "Inputs",
+      "proposedOwner": "Function definition proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.SPC.f.in"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.spc.f.out",
+      "proposedCanonicalName": "functionDefinitionProposal.outputs",
+      "displayLabel": "Outputs",
+      "proposedOwner": "Function definition proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.SPC.f.out"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.spc.d.name",
+      "proposedCanonicalName": "designDefinitionProposal.designName",
+      "displayLabel": "Design name",
+      "proposedOwner": "Design definition proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.SPC.d.name"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.spc.d.how",
+      "proposedCanonicalName": "designDefinitionProposal.designApproach",
+      "displayLabel": "Design approach",
+      "proposedOwner": "Design definition proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.SPC.d.how"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.spc.d.limit",
+      "proposedCanonicalName": "designDefinitionProposal.constraints",
+      "displayLabel": "Constraints",
+      "proposedOwner": "Design definition proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.SPC.d.limit"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.spc.table.ifc.ifc",
+      "proposedCanonicalName": "interfaceProposal.interface",
+      "displayLabel": "Interface",
+      "proposedOwner": "Interface proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.SPC.table.ifc.ifc"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.spc.table.ifc.with",
+      "proposedCanonicalName": "interfaceProposal.connectsTo",
+      "displayLabel": "Connects to",
+      "proposedOwner": "Interface proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.SPC.table.ifc.with"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.spc.table.ifc.type",
+      "proposedCanonicalName": "interfaceProposal.type",
+      "displayLabel": "Type",
+      "proposedOwner": "Interface proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.SPC.table.ifc.type"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.spc.table.ifc.proto",
+      "proposedCanonicalName": "interfaceProposal.protocol",
+      "displayLabel": "Protocol",
+      "proposedOwner": "Interface proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.SPC.table.ifc.proto"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.spc.table.reqs.sub",
+      "proposedCanonicalName": "requirementProposal.subtype",
+      "displayLabel": "Subtype",
+      "proposedOwner": "Requirement proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.SPC.table.reqs.sub"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.spc.table.reqs.src",
+      "proposedCanonicalName": "requirementProposal.source",
+      "displayLabel": "Source",
+      "proposedOwner": "Requirement proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.SPC.table.reqs.src"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.spc.q.one",
+      "proposedCanonicalName": "requirementReviewChecklist.eachRequirementIsOneTestableStatement",
+      "displayLabel": "Each requirement is one testable statement",
+      "proposedOwner": "Requirement review checklist",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.SPC.q.one"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.spc.q.ver",
+      "proposedCanonicalName": "requirementReviewChecklist.eachRequirementHasAVerificationMethod",
+      "displayLabel": "Each requirement has a verification method",
+      "proposedOwner": "Requirement review checklist",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.SPC.q.ver"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.spc.q.trace",
+      "proposedCanonicalName": "requirementReviewChecklist.eachRequirementTracesToAFunctionOrStakeholderNeed",
+      "displayLabel": "Each requirement traces to a function or stakeholder need",
+      "proposedOwner": "Requirement review checklist",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.SPC.q.trace"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.fwc.n.issue",
+      "proposedCanonicalName": "firmwareReleaseProposal.issueFixed",
+      "displayLabel": "Issue fixed",
+      "proposedOwner": "Firmware release proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.FWC.n.issue"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.tpl.table.changed.item",
+      "proposedCanonicalName": "testPlanChangeScope.item",
+      "displayLabel": "Item",
+      "proposedOwner": "Test plan change scope",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.TPL.table.changed.item"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.tpl.table.changed.rev",
+      "proposedCanonicalName": "testPlanChangeScope.rev",
+      "displayLabel": "Rev",
+      "proposedOwner": "Test plan change scope",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.TPL.table.changed.rev"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.tpl.table.changed.kind",
+      "proposedCanonicalName": "testPlanChangeScope.kind",
+      "displayLabel": "Kind",
+      "proposedOwner": "Test plan change scope",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.TPL.table.changed.kind"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.tpl.table.cases.inc",
+      "proposedCanonicalName": "testPlanCaseSelection.include",
+      "displayLabel": "Include",
+      "proposedOwner": "Test plan case selection",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.TPL.table.cases.inc"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.tpl.table.cases.why",
+      "proposedCanonicalName": "testPlanCaseSelection.why",
+      "displayLabel": "Why",
+      "proposedOwner": "Test plan case selection",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.TPL.table.cases.why"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.doc.table.existing.loc",
+      "proposedCanonicalName": "documentWorkItem.whereItLives",
+      "displayLabel": "Where it lives",
+      "proposedOwner": "Document work item",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.DOC.table.existing.loc"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.doc.d.why",
+      "proposedCanonicalName": "documentWorkScope.whatInTheChangeAffectsTheDocuments",
+      "displayLabel": "What in the change affects the documents",
+      "proposedOwner": "Document work scope",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.DOC.d.why"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.doc.d.when",
+      "proposedCanonicalName": "documentWorkScope.neededBy",
+      "displayLabel": "Needed by",
+      "proposedOwner": "Document work scope",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.DOC.d.when"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.doc.table.new.sum",
+      "proposedCanonicalName": "documentWorkItem.changeSummary",
+      "displayLabel": "Change summary",
+      "proposedOwner": "Document work item",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.DOC.table.new.sum"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.doc.r.loc",
+      "proposedCanonicalName": "documentReleaseProposal.draftLocation",
+      "displayLabel": "Draft location",
+      "proposedOwner": "Document release proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.DOC.r.loc"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.doc.r.rel",
+      "proposedCanonicalName": "documentReleaseProposal.releasedWith",
+      "displayLabel": "Released with",
+      "proposedOwner": "Document release proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.DOC.r.rel"
+      ],
+      "namingState": "provisional context review"
+    },
+    {
+      "conceptId": "candidate.doc.r.notes",
+      "proposedCanonicalName": "documentReleaseProposal.notesForTheReviewer",
+      "displayLabel": "Notes for the reviewer",
+      "proposedOwner": "Document release proposal",
+      "definitionContext": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "legacySourceKeys": [
+        "flow.DOC.r.notes"
+      ],
+      "namingState": "provisional context review"
+    }
+  ]
+}

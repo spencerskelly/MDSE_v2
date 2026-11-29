@@ -85,3 +85,7 @@ Next: resolve business-field review first, then remaining projections and proven
 - legacy relationship review: 55
 
 Next: review per-occurrence behavior (especially proposals, snapshot/reference and authorization), map read-only views and database projections, reconcile single-occurrence candidates into target field definitions, and prepare pilot identity/access implementation. No executable or governed schema changes. Lifecycle deferred.
+
+## Pass 7 — human-readable nomenclature and controlled values
+
+Owner direction: standard names and values understandable by people and AI. [Nomenclature strategy](NOMENCLATURE.md) defines proposed field identity, naming, value types, null semantics, units, aliases, validation and migration principles. [Naming candidates](naming-candidates.csv) / [JSON](naming-candidates.json) covers 298 current concepts; [Value candidates](value-candidates.csv) / [JSON](value-candidates.json) inventories 448 raw option occurrences across 117 existing explicit option fields. Names and lexical codes are proposals, not approved mappings. 0 naming candidates flagged for collision review; no runtime change. Lifecycle terminology remains deferred. Next: semantic value-set definitions, resolve candidate naming/ownership collisions, per-occurrence binding behavior and read-only/database projections. Do not infer equality from identical labels.

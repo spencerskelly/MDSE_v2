@@ -1,0 +1,4486 @@
+{
+  "schema": "mdse-value-candidates/0.1",
+  "sourceCommit": "56270d14fb4fc9f88c6998eb9da0008876d63dec",
+  "rows": [
+    {
+      "sourceField": "note.makeBuy",
+      "label": "makeBuy",
+      "legacyValue": "make",
+      "proposedCode": "make",
+      "displayLabel": "make",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "note.makeBuy"
+    },
+    {
+      "sourceField": "note.makeBuy",
+      "label": "makeBuy",
+      "legacyValue": "buy",
+      "proposedCode": "buy",
+      "displayLabel": "buy",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "note.makeBuy"
+    },
+    {
+      "sourceField": "note.makeBuy",
+      "label": "makeBuy",
+      "legacyValue": "other",
+      "proposedCode": "other",
+      "displayLabel": "other",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "note.makeBuy"
+    },
+    {
+      "sourceField": "note.level",
+      "label": "level",
+      "legacyValue": "product",
+      "proposedCode": "product",
+      "displayLabel": "product",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "note.level"
+    },
+    {
+      "sourceField": "note.level",
+      "label": "level",
+      "legacyValue": "assembly",
+      "proposedCode": "assembly",
+      "displayLabel": "assembly",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "note.level"
+    },
+    {
+      "sourceField": "note.level",
+      "label": "level",
+      "legacyValue": "part",
+      "proposedCode": "part",
+      "displayLabel": "part",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "note.level"
+    },
+    {
+      "sourceField": "note.sourcing",
+      "label": "sourcing",
+      "legacyValue": "designed",
+      "proposedCode": "designed",
+      "displayLabel": "designed",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "note.sourcing"
+    },
+    {
+      "sourceField": "note.sourcing",
+      "label": "sourcing",
+      "legacyValue": "standard hardware",
+      "proposedCode": "standard_hardware",
+      "displayLabel": "standard hardware",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "note.sourcing"
+    },
+    {
+      "sourceField": "note.sourcing",
+      "label": "sourcing",
+      "legacyValue": "OTS",
+      "proposedCode": "ots",
+      "displayLabel": "OTS",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "note.sourcing"
+    },
+    {
+      "sourceField": "note.businessLine",
+      "label": "businessLine",
+      "legacyValue": "IPC",
+      "proposedCode": "ipc",
+      "displayLabel": "IPC",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "note.businessLine"
+    },
+    {
+      "sourceField": "note.businessLine",
+      "label": "businessLine",
+      "legacyValue": "GSE",
+      "proposedCode": "gse",
+      "displayLabel": "GSE",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "note.businessLine"
+    },
+    {
+      "sourceField": "note.businessLine",
+      "label": "businessLine",
+      "legacyValue": "MHE",
+      "proposedCode": "mhe",
+      "displayLabel": "MHE",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "note.businessLine"
+    },
+    {
+      "sourceField": "note.businessLine",
+      "label": "businessLine",
+      "legacyValue": "BMID",
+      "proposedCode": "bmid",
+      "displayLabel": "BMID",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "note.businessLine"
+    },
+    {
+      "sourceField": "note.businessLine",
+      "label": "businessLine",
+      "legacyValue": "PD",
+      "proposedCode": "pd",
+      "displayLabel": "PD",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "note.businessLine"
+    },
+    {
+      "sourceField": "note.businessLine",
+      "label": "businessLine",
+      "legacyValue": "RV",
+      "proposedCode": "rv",
+      "displayLabel": "RV",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "note.businessLine"
+    },
+    {
+      "sourceField": "note.businessLine",
+      "label": "businessLine",
+      "legacyValue": "PT",
+      "proposedCode": "pt",
+      "displayLabel": "PT",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "note.businessLine"
+    },
+    {
+      "sourceField": "note.salesRole",
+      "label": "salesRole",
+      "legacyValue": "product",
+      "proposedCode": "product",
+      "displayLabel": "product",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "note.salesRole"
+    },
+    {
+      "sourceField": "note.salesRole",
+      "label": "salesRole",
+      "legacyValue": "spare",
+      "proposedCode": "spare",
+      "displayLabel": "spare",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "note.salesRole"
+    },
+    {
+      "sourceField": "note.salesRole",
+      "label": "salesRole",
+      "legacyValue": "PIA",
+      "proposedCode": "pia",
+      "displayLabel": "PIA",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "note.salesRole"
+    },
+    {
+      "sourceField": "flow.COMMON.rs.type",
+      "label": "Reason type",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.COMMON.rs.type"
+    },
+    {
+      "sourceField": "flow.COMMON.rs.type",
+      "label": "Reason type",
+      "legacyValue": "Requirement change",
+      "proposedCode": "requirement_change",
+      "displayLabel": "Requirement change",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.COMMON.rs.type"
+    },
+    {
+      "sourceField": "flow.COMMON.rs.type",
+      "label": "Reason type",
+      "legacyValue": "Issue or defect",
+      "proposedCode": "issue_or_defect",
+      "displayLabel": "Issue or defect",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.COMMON.rs.type"
+    },
+    {
+      "sourceField": "flow.COMMON.rs.type",
+      "label": "Reason type",
+      "legacyValue": "Test result",
+      "proposedCode": "test_result",
+      "displayLabel": "Test result",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.COMMON.rs.type"
+    },
+    {
+      "sourceField": "flow.COMMON.rs.type",
+      "label": "Reason type",
+      "legacyValue": "Customer or field feedback",
+      "proposedCode": "customer_or_field_feedback",
+      "displayLabel": "Customer or field feedback",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.COMMON.rs.type"
+    },
+    {
+      "sourceField": "flow.COMMON.rs.type",
+      "label": "Reason type",
+      "legacyValue": "Supplier or sourcing",
+      "proposedCode": "supplier_or_sourcing",
+      "displayLabel": "Supplier or sourcing",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.COMMON.rs.type"
+    },
+    {
+      "sourceField": "flow.COMMON.rs.type",
+      "label": "Reason type",
+      "legacyValue": "Regulatory or compliance",
+      "proposedCode": "regulatory_or_compliance",
+      "displayLabel": "Regulatory or compliance",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.COMMON.rs.type"
+    },
+    {
+      "sourceField": "flow.COMMON.rs.type",
+      "label": "Reason type",
+      "legacyValue": "Obsolescence",
+      "proposedCode": "obsolescence",
+      "displayLabel": "Obsolescence",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.COMMON.rs.type"
+    },
+    {
+      "sourceField": "flow.COMMON.rs.type",
+      "label": "Reason type",
+      "legacyValue": "Process improvement",
+      "proposedCode": "process_improvement",
+      "displayLabel": "Process improvement",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.COMMON.rs.type"
+    },
+    {
+      "sourceField": "flow.COMMON.rs.type",
+      "label": "Reason type",
+      "legacyValue": "Other",
+      "proposedCode": "other",
+      "displayLabel": "Other",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.COMMON.rs.type"
+    },
+    {
+      "sourceField": "flow.COMMON.rs.eco",
+      "label": "Part of ECO",
+      "legacyValue": "Add to an existing ECO",
+      "proposedCode": "add_to_an_existing_eco",
+      "displayLabel": "Add to an existing ECO",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.COMMON.rs.eco"
+    },
+    {
+      "sourceField": "flow.COMMON.rs.eco",
+      "label": "Part of ECO",
+      "legacyValue": "Start a new ECO",
+      "proposedCode": "start_a_new_eco",
+      "displayLabel": "Start a new ECO",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.COMMON.rs.eco"
+    },
+    {
+      "sourceField": "flow.COMMON.rs.eco",
+      "label": "Part of ECO",
+      "legacyValue": "Standalone (no ECO)",
+      "proposedCode": "standalone_no_eco",
+      "displayLabel": "Standalone (no ECO)",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.COMMON.rs.eco"
+    },
+    {
+      "sourceField": "flow.CHG.cr.source",
+      "label": "Source",
+      "legacyValue": "Field feedback",
+      "proposedCode": "field_feedback",
+      "displayLabel": "Field feedback",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.cr.source"
+    },
+    {
+      "sourceField": "flow.CHG.cr.source",
+      "label": "Source",
+      "legacyValue": "Production feedback",
+      "proposedCode": "production_feedback",
+      "displayLabel": "Production feedback",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.cr.source"
+    },
+    {
+      "sourceField": "flow.CHG.cr.source",
+      "label": "Source",
+      "legacyValue": "Design review",
+      "proposedCode": "design_review",
+      "displayLabel": "Design review",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.cr.source"
+    },
+    {
+      "sourceField": "flow.CHG.cr.source",
+      "label": "Source",
+      "legacyValue": "Series maintenance",
+      "proposedCode": "series_maintenance",
+      "displayLabel": "Series maintenance",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.cr.source"
+    },
+    {
+      "sourceField": "flow.CHG.cr.source",
+      "label": "Source",
+      "legacyValue": "Value engineering",
+      "proposedCode": "value_engineering",
+      "displayLabel": "Value engineering",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.cr.source"
+    },
+    {
+      "sourceField": "flow.CHG.table.imp.inc",
+      "label": "In this change",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.table.imp.inc"
+    },
+    {
+      "sourceField": "flow.CHG.table.imp.inc",
+      "label": "In this change",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.table.imp.inc"
+    },
+    {
+      "sourceField": "flow.CHG.eco.fff",
+      "label": "Affects form, fit or function",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.eco.fff"
+    },
+    {
+      "sourceField": "flow.CHG.eco.fff",
+      "label": "Affects form, fit or function",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.eco.fff"
+    },
+    {
+      "sourceField": "flow.CHG.eco.fff",
+      "label": "Affects form, fit or function",
+      "legacyValue": "Review needed",
+      "proposedCode": "review_needed",
+      "displayLabel": "Review needed",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.eco.fff"
+    },
+    {
+      "sourceField": "flow.CHG.eco.eff",
+      "label": "Effectivity",
+      "legacyValue": "Next build",
+      "proposedCode": "next_build",
+      "displayLabel": "Next build",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.eco.eff"
+    },
+    {
+      "sourceField": "flow.CHG.eco.eff",
+      "label": "Effectivity",
+      "legacyValue": "From serial or lot",
+      "proposedCode": "from_serial_or_lot",
+      "displayLabel": "From serial or lot",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.eco.eff"
+    },
+    {
+      "sourceField": "flow.CHG.eco.eff",
+      "label": "Effectivity",
+      "legacyValue": "On approval",
+      "proposedCode": "on_approval",
+      "displayLabel": "On approval",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.eco.eff"
+    },
+    {
+      "sourceField": "flow.CHG.table.appr.n",
+      "label": "Needed",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.table.appr.n"
+    },
+    {
+      "sourceField": "flow.CHG.table.appr.n",
+      "label": "Needed",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.table.appr.n"
+    },
+    {
+      "sourceField": "flow.CHG.p.sub",
+      "label": "Element type (MDSE Object subtype)",
+      "legacyValue": "mechanical",
+      "proposedCode": "mechanical",
+      "displayLabel": "mechanical",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.p.sub"
+    },
+    {
+      "sourceField": "flow.CHG.p.sub",
+      "label": "Element type (MDSE Object subtype)",
+      "legacyValue": "electrical",
+      "proposedCode": "electrical",
+      "displayLabel": "electrical",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.p.sub"
+    },
+    {
+      "sourceField": "flow.CHG.p.sub",
+      "label": "Element type (MDSE Object subtype)",
+      "legacyValue": "circuit",
+      "proposedCode": "circuit",
+      "displayLabel": "circuit",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.p.sub"
+    },
+    {
+      "sourceField": "flow.CHG.p.sub",
+      "label": "Element type (MDSE Object subtype)",
+      "legacyValue": "software",
+      "proposedCode": "software",
+      "displayLabel": "software",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.p.sub"
+    },
+    {
+      "sourceField": "flow.CHG.p.sub",
+      "label": "Element type (MDSE Object subtype)",
+      "legacyValue": "firmware",
+      "proposedCode": "firmware",
+      "displayLabel": "firmware",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.p.sub"
+    },
+    {
+      "sourceField": "flow.CHG.p.sub",
+      "label": "Element type (MDSE Object subtype)",
+      "legacyValue": "part",
+      "proposedCode": "part",
+      "displayLabel": "part",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.p.sub"
+    },
+    {
+      "sourceField": "flow.CHG.p.type",
+      "label": "Part type",
+      "legacyValue": "Part",
+      "proposedCode": "part",
+      "displayLabel": "Part",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.p.type"
+    },
+    {
+      "sourceField": "flow.CHG.p.type",
+      "label": "Part type",
+      "legacyValue": "Assembly",
+      "proposedCode": "assembly",
+      "displayLabel": "Assembly",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.p.type"
+    },
+    {
+      "sourceField": "flow.CHG.p.life",
+      "label": "Lifecycle state",
+      "legacyValue": "In design",
+      "proposedCode": "in_design",
+      "displayLabel": "In design",
+      "valueDefinition": null,
+      "reviewState": "deferred lifecycle review",
+      "domainScope": "flow.CHG.p.life"
+    },
+    {
+      "sourceField": "flow.CHG.p.life",
+      "label": "Lifecycle state",
+      "legacyValue": "Released",
+      "proposedCode": "released",
+      "displayLabel": "Released",
+      "valueDefinition": null,
+      "reviewState": "deferred lifecycle review",
+      "domainScope": "flow.CHG.p.life"
+    },
+    {
+      "sourceField": "flow.CHG.p.life",
+      "label": "Lifecycle state",
+      "legacyValue": "Phase out",
+      "proposedCode": "phase_out",
+      "displayLabel": "Phase out",
+      "valueDefinition": null,
+      "reviewState": "deferred lifecycle review",
+      "domainScope": "flow.CHG.p.life"
+    },
+    {
+      "sourceField": "flow.CHG.p.life",
+      "label": "Lifecycle state",
+      "legacyValue": "Obsolete",
+      "proposedCode": "obsolete",
+      "displayLabel": "Obsolete",
+      "valueDefinition": null,
+      "reviewState": "deferred lifecycle review",
+      "domainScope": "flow.CHG.p.life"
+    },
+    {
+      "sourceField": "flow.CHG.p.uom",
+      "label": "Unit of measure",
+      "legacyValue": "Each",
+      "proposedCode": "each",
+      "displayLabel": "Each",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.p.uom"
+    },
+    {
+      "sourceField": "flow.CHG.p.uom",
+      "label": "Unit of measure",
+      "legacyValue": "Meter",
+      "proposedCode": "meter",
+      "displayLabel": "Meter",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.p.uom"
+    },
+    {
+      "sourceField": "flow.CHG.p.uom",
+      "label": "Unit of measure",
+      "legacyValue": "Kilogram",
+      "proposedCode": "kilogram",
+      "displayLabel": "Kilogram",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.p.uom"
+    },
+    {
+      "sourceField": "flow.CHG.m.mat",
+      "label": "Material",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.CHG.m.mat"
+    },
+    {
+      "sourceField": "flow.CHG.m.mat",
+      "label": "Material",
+      "legacyValue": "Aluminum 6061",
+      "proposedCode": "aluminum_6061",
+      "displayLabel": "Aluminum 6061",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.m.mat"
+    },
+    {
+      "sourceField": "flow.CHG.m.mat",
+      "label": "Material",
+      "legacyValue": "Steel, mild",
+      "proposedCode": "steel_mild",
+      "displayLabel": "Steel, mild",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.m.mat"
+    },
+    {
+      "sourceField": "flow.CHG.m.mat",
+      "label": "Material",
+      "legacyValue": "Stainless steel 304",
+      "proposedCode": "stainless_steel_304",
+      "displayLabel": "Stainless steel 304",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.m.mat"
+    },
+    {
+      "sourceField": "flow.CHG.m.mat",
+      "label": "Material",
+      "legacyValue": "ABS",
+      "proposedCode": "abs",
+      "displayLabel": "ABS",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.m.mat"
+    },
+    {
+      "sourceField": "flow.CHG.m.mat",
+      "label": "Material",
+      "legacyValue": "Polycarbonate",
+      "proposedCode": "polycarbonate",
+      "displayLabel": "Polycarbonate",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.m.mat"
+    },
+    {
+      "sourceField": "flow.CHG.m.mat",
+      "label": "Material",
+      "legacyValue": "Nylon 6/6",
+      "proposedCode": "nylon_6_6",
+      "displayLabel": "Nylon 6/6",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.m.mat"
+    },
+    {
+      "sourceField": "flow.CHG.m.mat",
+      "label": "Material",
+      "legacyValue": "Other (specify in notes)",
+      "proposedCode": "other_specify_in_notes",
+      "displayLabel": "Other (specify in notes)",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.m.mat"
+    },
+    {
+      "sourceField": "flow.CHG.m.fin",
+      "label": "Finish",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.CHG.m.fin"
+    },
+    {
+      "sourceField": "flow.CHG.m.fin",
+      "label": "Finish",
+      "legacyValue": "None",
+      "proposedCode": "none",
+      "displayLabel": "None",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.m.fin"
+    },
+    {
+      "sourceField": "flow.CHG.m.fin",
+      "label": "Finish",
+      "legacyValue": "As machined",
+      "proposedCode": "as_machined",
+      "displayLabel": "As machined",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.m.fin"
+    },
+    {
+      "sourceField": "flow.CHG.m.fin",
+      "label": "Finish",
+      "legacyValue": "Anodized",
+      "proposedCode": "anodized",
+      "displayLabel": "Anodized",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.m.fin"
+    },
+    {
+      "sourceField": "flow.CHG.m.fin",
+      "label": "Finish",
+      "legacyValue": "Powder coat",
+      "proposedCode": "powder_coat",
+      "displayLabel": "Powder coat",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.m.fin"
+    },
+    {
+      "sourceField": "flow.CHG.m.fin",
+      "label": "Finish",
+      "legacyValue": "Painted",
+      "proposedCode": "painted",
+      "displayLabel": "Painted",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.m.fin"
+    },
+    {
+      "sourceField": "flow.CHG.m.fin",
+      "label": "Finish",
+      "legacyValue": "Plated",
+      "proposedCode": "plated",
+      "displayLabel": "Plated",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.m.fin"
+    },
+    {
+      "sourceField": "flow.CHG.m.fin",
+      "label": "Finish",
+      "legacyValue": "Textured (molded)",
+      "proposedCode": "textured_molded",
+      "displayLabel": "Textured (molded)",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.m.fin"
+    },
+    {
+      "sourceField": "flow.CHG.m.fin",
+      "label": "Finish",
+      "legacyValue": "Other (specify in notes)",
+      "proposedCode": "other_specify_in_notes",
+      "displayLabel": "Other (specify in notes)",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.m.fin"
+    },
+    {
+      "sourceField": "flow.CHG.m.col",
+      "label": "Color",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.CHG.m.col"
+    },
+    {
+      "sourceField": "flow.CHG.m.col",
+      "label": "Color",
+      "legacyValue": "Black",
+      "proposedCode": "black",
+      "displayLabel": "Black",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.m.col"
+    },
+    {
+      "sourceField": "flow.CHG.m.col",
+      "label": "Color",
+      "legacyValue": "White",
+      "proposedCode": "white",
+      "displayLabel": "White",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.m.col"
+    },
+    {
+      "sourceField": "flow.CHG.m.col",
+      "label": "Color",
+      "legacyValue": "Gray",
+      "proposedCode": "gray",
+      "displayLabel": "Gray",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.m.col"
+    },
+    {
+      "sourceField": "flow.CHG.m.col",
+      "label": "Color",
+      "legacyValue": "Natural",
+      "proposedCode": "natural",
+      "displayLabel": "Natural",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.m.col"
+    },
+    {
+      "sourceField": "flow.CHG.m.col",
+      "label": "Color",
+      "legacyValue": "Safety yellow",
+      "proposedCode": "safety_yellow",
+      "displayLabel": "Safety yellow",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.m.col"
+    },
+    {
+      "sourceField": "flow.CHG.m.col",
+      "label": "Color",
+      "legacyValue": "Other (specify in notes)",
+      "proposedCode": "other_specify_in_notes",
+      "displayLabel": "Other (specify in notes)",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.m.col"
+    },
+    {
+      "sourceField": "flow.CHG.p.mb",
+      "label": "Make or buy",
+      "legacyValue": "Make",
+      "proposedCode": "make",
+      "displayLabel": "Make",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.p.mb"
+    },
+    {
+      "sourceField": "flow.CHG.p.mb",
+      "label": "Make or buy",
+      "legacyValue": "Buy",
+      "proposedCode": "buy",
+      "displayLabel": "Buy",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.p.mb"
+    },
+    {
+      "sourceField": "flow.CHG.p.cert",
+      "label": "Certification impact",
+      "legacyValue": "None",
+      "proposedCode": "none",
+      "displayLabel": "None",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.p.cert"
+    },
+    {
+      "sourceField": "flow.CHG.p.cert",
+      "label": "Certification impact",
+      "legacyValue": "Review needed",
+      "proposedCode": "review_needed",
+      "displayLabel": "Review needed",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.p.cert"
+    },
+    {
+      "sourceField": "flow.CHG.p.cert",
+      "label": "Certification impact",
+      "legacyValue": "Recertify",
+      "proposedCode": "recertify",
+      "displayLabel": "Recertify",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.p.cert"
+    },
+    {
+      "sourceField": "flow.CHG.table.bom.mb",
+      "label": "Make/Buy",
+      "legacyValue": "Make",
+      "proposedCode": "make",
+      "displayLabel": "Make",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.table.bom.mb"
+    },
+    {
+      "sourceField": "flow.CHG.table.bom.mb",
+      "label": "Make/Buy",
+      "legacyValue": "Buy",
+      "proposedCode": "buy",
+      "displayLabel": "Buy",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.table.bom.mb"
+    },
+    {
+      "sourceField": "flow.CHG.table.bom.l",
+      "label": "Lifecycle",
+      "legacyValue": "In design",
+      "proposedCode": "in_design",
+      "displayLabel": "In design",
+      "valueDefinition": null,
+      "reviewState": "deferred lifecycle review",
+      "domainScope": "flow.CHG.table.bom.l"
+    },
+    {
+      "sourceField": "flow.CHG.table.bom.l",
+      "label": "Lifecycle",
+      "legacyValue": "Released",
+      "proposedCode": "released",
+      "displayLabel": "Released",
+      "valueDefinition": null,
+      "reviewState": "deferred lifecycle review",
+      "domainScope": "flow.CHG.table.bom.l"
+    },
+    {
+      "sourceField": "flow.CHG.table.bom.l",
+      "label": "Lifecycle",
+      "legacyValue": "Phase out",
+      "proposedCode": "phase_out",
+      "displayLabel": "Phase out",
+      "valueDefinition": null,
+      "reviewState": "deferred lifecycle review",
+      "domainScope": "flow.CHG.table.bom.l"
+    },
+    {
+      "sourceField": "flow.CHG.table.bom.l",
+      "label": "Lifecycle",
+      "legacyValue": "Obsolete",
+      "proposedCode": "obsolete",
+      "displayLabel": "Obsolete",
+      "valueDefinition": null,
+      "reviewState": "deferred lifecycle review",
+      "domainScope": "flow.CHG.table.bom.l"
+    },
+    {
+      "sourceField": "flow.CHG.v.reg",
+      "label": "Regression scope",
+      "legacyValue": "Targeted",
+      "proposedCode": "targeted",
+      "displayLabel": "Targeted",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.v.reg"
+    },
+    {
+      "sourceField": "flow.CHG.v.reg",
+      "label": "Regression scope",
+      "legacyValue": "Full",
+      "proposedCode": "full",
+      "displayLabel": "Full",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.v.reg"
+    },
+    {
+      "sourceField": "flow.CHG.v.pre",
+      "label": "Pre-compliance needed",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.v.pre"
+    },
+    {
+      "sourceField": "flow.CHG.v.pre",
+      "label": "Pre-compliance needed",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.v.pre"
+    },
+    {
+      "sourceField": "flow.CHG.table.tests.r",
+      "label": "Run",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.table.tests.r"
+    },
+    {
+      "sourceField": "flow.CHG.table.tests.r",
+      "label": "Run",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.table.tests.r"
+    },
+    {
+      "sourceField": "flow.CHG.o.sup",
+      "label": "New supplier",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.o.sup"
+    },
+    {
+      "sourceField": "flow.CHG.o.sup",
+      "label": "New supplier",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.o.sup"
+    },
+    {
+      "sourceField": "flow.CHG.o.line",
+      "label": "New line or station impact",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.o.line"
+    },
+    {
+      "sourceField": "flow.CHG.o.line",
+      "label": "New line or station impact",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.o.line"
+    },
+    {
+      "sourceField": "flow.CHG.table.eca.s",
+      "label": "Status",
+      "legacyValue": "Open",
+      "proposedCode": "open",
+      "displayLabel": "Open",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.table.eca.s"
+    },
+    {
+      "sourceField": "flow.CHG.table.eca.s",
+      "label": "Status",
+      "legacyValue": "In progress",
+      "proposedCode": "in_progress",
+      "displayLabel": "In progress",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.table.eca.s"
+    },
+    {
+      "sourceField": "flow.CHG.table.eca.s",
+      "label": "Status",
+      "legacyValue": "Done",
+      "proposedCode": "done",
+      "displayLabel": "Done",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.table.eca.s"
+    },
+    {
+      "sourceField": "flow.CHG.table.docs.p",
+      "label": "Present",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.table.docs.p"
+    },
+    {
+      "sourceField": "flow.CHG.table.docs.p",
+      "label": "Present",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.table.docs.p"
+    },
+    {
+      "sourceField": "flow.CHG.rel.dec",
+      "label": "Approval decision",
+      "legacyValue": "Pending",
+      "proposedCode": "pending",
+      "displayLabel": "Pending",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.rel.dec"
+    },
+    {
+      "sourceField": "flow.CHG.rel.dec",
+      "label": "Approval decision",
+      "legacyValue": "Approved",
+      "proposedCode": "approved",
+      "displayLabel": "Approved",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.rel.dec"
+    },
+    {
+      "sourceField": "flow.CHG.rel.dec",
+      "label": "Approval decision",
+      "legacyValue": "Rejected",
+      "proposedCode": "rejected",
+      "displayLabel": "Rejected",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.CHG.rel.dec"
+    },
+    {
+      "sourceField": "flow.NEW.start.mode",
+      "label": "Start from",
+      "legacyValue": "Blank part",
+      "proposedCode": "blank_part",
+      "displayLabel": "Blank part",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.start.mode"
+    },
+    {
+      "sourceField": "flow.NEW.start.mode",
+      "label": "Start from",
+      "legacyValue": "Existing part or assembly",
+      "proposedCode": "existing_part_or_assembly",
+      "displayLabel": "Existing part or assembly",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.start.mode"
+    },
+    {
+      "sourceField": "flow.NEW.start.rel",
+      "label": "Relationship to the source",
+      "legacyValue": "Derived from",
+      "proposedCode": "derived_from",
+      "displayLabel": "Derived from",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.start.rel"
+    },
+    {
+      "sourceField": "flow.NEW.start.rel",
+      "label": "Relationship to the source",
+      "legacyValue": "Variant of",
+      "proposedCode": "variant_of",
+      "displayLabel": "Variant of",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.start.rel"
+    },
+    {
+      "sourceField": "flow.NEW.start.rel",
+      "label": "Relationship to the source",
+      "legacyValue": "Replaces",
+      "proposedCode": "replaces",
+      "displayLabel": "Replaces",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.start.rel"
+    },
+    {
+      "sourceField": "flow.NEW.start.c.def",
+      "label": "Part definition fields",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.start.c.def"
+    },
+    {
+      "sourceField": "flow.NEW.start.c.def",
+      "label": "Part definition fields",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.start.c.def"
+    },
+    {
+      "sourceField": "flow.NEW.start.c.bom",
+      "label": "BOM lines",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.start.c.bom"
+    },
+    {
+      "sourceField": "flow.NEW.start.c.bom",
+      "label": "BOM lines",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.start.c.bom"
+    },
+    {
+      "sourceField": "flow.NEW.start.c.req",
+      "label": "Requirement links",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.start.c.req"
+    },
+    {
+      "sourceField": "flow.NEW.start.c.req",
+      "label": "Requirement links",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.start.c.req"
+    },
+    {
+      "sourceField": "flow.NEW.start.c.tests",
+      "label": "Test links",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.start.c.tests"
+    },
+    {
+      "sourceField": "flow.NEW.start.c.tests",
+      "label": "Test links",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.start.c.tests"
+    },
+    {
+      "sourceField": "flow.NEW.start.c.docs",
+      "label": "Document links",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.start.c.docs"
+    },
+    {
+      "sourceField": "flow.NEW.start.c.docs",
+      "label": "Document links",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.start.c.docs"
+    },
+    {
+      "sourceField": "flow.NEW.n.sub",
+      "label": "Element type (MDSE Object subtype)",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.NEW.n.sub"
+    },
+    {
+      "sourceField": "flow.NEW.n.sub",
+      "label": "Element type (MDSE Object subtype)",
+      "legacyValue": "mechanical",
+      "proposedCode": "mechanical",
+      "displayLabel": "mechanical",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.sub"
+    },
+    {
+      "sourceField": "flow.NEW.n.sub",
+      "label": "Element type (MDSE Object subtype)",
+      "legacyValue": "electrical",
+      "proposedCode": "electrical",
+      "displayLabel": "electrical",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.sub"
+    },
+    {
+      "sourceField": "flow.NEW.n.sub",
+      "label": "Element type (MDSE Object subtype)",
+      "legacyValue": "circuit",
+      "proposedCode": "circuit",
+      "displayLabel": "circuit",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.sub"
+    },
+    {
+      "sourceField": "flow.NEW.n.sub",
+      "label": "Element type (MDSE Object subtype)",
+      "legacyValue": "software",
+      "proposedCode": "software",
+      "displayLabel": "software",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.sub"
+    },
+    {
+      "sourceField": "flow.NEW.n.sub",
+      "label": "Element type (MDSE Object subtype)",
+      "legacyValue": "firmware",
+      "proposedCode": "firmware",
+      "displayLabel": "firmware",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.sub"
+    },
+    {
+      "sourceField": "flow.NEW.n.sub",
+      "label": "Element type (MDSE Object subtype)",
+      "legacyValue": "part",
+      "proposedCode": "part",
+      "displayLabel": "part",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.sub"
+    },
+    {
+      "sourceField": "flow.NEW.n.type",
+      "label": "Part type",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.NEW.n.type"
+    },
+    {
+      "sourceField": "flow.NEW.n.type",
+      "label": "Part type",
+      "legacyValue": "Part",
+      "proposedCode": "part",
+      "displayLabel": "Part",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.type"
+    },
+    {
+      "sourceField": "flow.NEW.n.type",
+      "label": "Part type",
+      "legacyValue": "Assembly",
+      "proposedCode": "assembly",
+      "displayLabel": "Assembly",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.type"
+    },
+    {
+      "sourceField": "flow.NEW.n.life",
+      "label": "Lifecycle state",
+      "legacyValue": "In design",
+      "proposedCode": "in_design",
+      "displayLabel": "In design",
+      "valueDefinition": null,
+      "reviewState": "deferred lifecycle review",
+      "domainScope": "flow.NEW.n.life"
+    },
+    {
+      "sourceField": "flow.NEW.n.life",
+      "label": "Lifecycle state",
+      "legacyValue": "Released",
+      "proposedCode": "released",
+      "displayLabel": "Released",
+      "valueDefinition": null,
+      "reviewState": "deferred lifecycle review",
+      "domainScope": "flow.NEW.n.life"
+    },
+    {
+      "sourceField": "flow.NEW.n.life",
+      "label": "Lifecycle state",
+      "legacyValue": "Phase out",
+      "proposedCode": "phase_out",
+      "displayLabel": "Phase out",
+      "valueDefinition": null,
+      "reviewState": "deferred lifecycle review",
+      "domainScope": "flow.NEW.n.life"
+    },
+    {
+      "sourceField": "flow.NEW.n.life",
+      "label": "Lifecycle state",
+      "legacyValue": "Obsolete",
+      "proposedCode": "obsolete",
+      "displayLabel": "Obsolete",
+      "valueDefinition": null,
+      "reviewState": "deferred lifecycle review",
+      "domainScope": "flow.NEW.n.life"
+    },
+    {
+      "sourceField": "flow.NEW.n.uom",
+      "label": "Unit of measure",
+      "legacyValue": "Each",
+      "proposedCode": "each",
+      "displayLabel": "Each",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.uom"
+    },
+    {
+      "sourceField": "flow.NEW.n.uom",
+      "label": "Unit of measure",
+      "legacyValue": "Meter",
+      "proposedCode": "meter",
+      "displayLabel": "Meter",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.uom"
+    },
+    {
+      "sourceField": "flow.NEW.n.uom",
+      "label": "Unit of measure",
+      "legacyValue": "Kilogram",
+      "proposedCode": "kilogram",
+      "displayLabel": "Kilogram",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.uom"
+    },
+    {
+      "sourceField": "flow.NEW.m.mat",
+      "label": "Material",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.NEW.m.mat"
+    },
+    {
+      "sourceField": "flow.NEW.m.mat",
+      "label": "Material",
+      "legacyValue": "Aluminum 6061",
+      "proposedCode": "aluminum_6061",
+      "displayLabel": "Aluminum 6061",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.m.mat"
+    },
+    {
+      "sourceField": "flow.NEW.m.mat",
+      "label": "Material",
+      "legacyValue": "Steel, mild",
+      "proposedCode": "steel_mild",
+      "displayLabel": "Steel, mild",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.m.mat"
+    },
+    {
+      "sourceField": "flow.NEW.m.mat",
+      "label": "Material",
+      "legacyValue": "Stainless steel 304",
+      "proposedCode": "stainless_steel_304",
+      "displayLabel": "Stainless steel 304",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.m.mat"
+    },
+    {
+      "sourceField": "flow.NEW.m.mat",
+      "label": "Material",
+      "legacyValue": "ABS",
+      "proposedCode": "abs",
+      "displayLabel": "ABS",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.m.mat"
+    },
+    {
+      "sourceField": "flow.NEW.m.mat",
+      "label": "Material",
+      "legacyValue": "Polycarbonate",
+      "proposedCode": "polycarbonate",
+      "displayLabel": "Polycarbonate",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.m.mat"
+    },
+    {
+      "sourceField": "flow.NEW.m.mat",
+      "label": "Material",
+      "legacyValue": "Nylon 6/6",
+      "proposedCode": "nylon_6_6",
+      "displayLabel": "Nylon 6/6",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.m.mat"
+    },
+    {
+      "sourceField": "flow.NEW.m.mat",
+      "label": "Material",
+      "legacyValue": "Other (specify in notes)",
+      "proposedCode": "other_specify_in_notes",
+      "displayLabel": "Other (specify in notes)",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.m.mat"
+    },
+    {
+      "sourceField": "flow.NEW.m.fin",
+      "label": "Finish",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.NEW.m.fin"
+    },
+    {
+      "sourceField": "flow.NEW.m.fin",
+      "label": "Finish",
+      "legacyValue": "None",
+      "proposedCode": "none",
+      "displayLabel": "None",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.m.fin"
+    },
+    {
+      "sourceField": "flow.NEW.m.fin",
+      "label": "Finish",
+      "legacyValue": "As machined",
+      "proposedCode": "as_machined",
+      "displayLabel": "As machined",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.m.fin"
+    },
+    {
+      "sourceField": "flow.NEW.m.fin",
+      "label": "Finish",
+      "legacyValue": "Anodized",
+      "proposedCode": "anodized",
+      "displayLabel": "Anodized",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.m.fin"
+    },
+    {
+      "sourceField": "flow.NEW.m.fin",
+      "label": "Finish",
+      "legacyValue": "Powder coat",
+      "proposedCode": "powder_coat",
+      "displayLabel": "Powder coat",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.m.fin"
+    },
+    {
+      "sourceField": "flow.NEW.m.fin",
+      "label": "Finish",
+      "legacyValue": "Painted",
+      "proposedCode": "painted",
+      "displayLabel": "Painted",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.m.fin"
+    },
+    {
+      "sourceField": "flow.NEW.m.fin",
+      "label": "Finish",
+      "legacyValue": "Plated",
+      "proposedCode": "plated",
+      "displayLabel": "Plated",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.m.fin"
+    },
+    {
+      "sourceField": "flow.NEW.m.fin",
+      "label": "Finish",
+      "legacyValue": "Textured (molded)",
+      "proposedCode": "textured_molded",
+      "displayLabel": "Textured (molded)",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.m.fin"
+    },
+    {
+      "sourceField": "flow.NEW.m.fin",
+      "label": "Finish",
+      "legacyValue": "Other (specify in notes)",
+      "proposedCode": "other_specify_in_notes",
+      "displayLabel": "Other (specify in notes)",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.m.fin"
+    },
+    {
+      "sourceField": "flow.NEW.m.col",
+      "label": "Color",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.NEW.m.col"
+    },
+    {
+      "sourceField": "flow.NEW.m.col",
+      "label": "Color",
+      "legacyValue": "Black",
+      "proposedCode": "black",
+      "displayLabel": "Black",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.m.col"
+    },
+    {
+      "sourceField": "flow.NEW.m.col",
+      "label": "Color",
+      "legacyValue": "White",
+      "proposedCode": "white",
+      "displayLabel": "White",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.m.col"
+    },
+    {
+      "sourceField": "flow.NEW.m.col",
+      "label": "Color",
+      "legacyValue": "Gray",
+      "proposedCode": "gray",
+      "displayLabel": "Gray",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.m.col"
+    },
+    {
+      "sourceField": "flow.NEW.m.col",
+      "label": "Color",
+      "legacyValue": "Natural",
+      "proposedCode": "natural",
+      "displayLabel": "Natural",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.m.col"
+    },
+    {
+      "sourceField": "flow.NEW.m.col",
+      "label": "Color",
+      "legacyValue": "Safety yellow",
+      "proposedCode": "safety_yellow",
+      "displayLabel": "Safety yellow",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.m.col"
+    },
+    {
+      "sourceField": "flow.NEW.m.col",
+      "label": "Color",
+      "legacyValue": "Other (specify in notes)",
+      "proposedCode": "other_specify_in_notes",
+      "displayLabel": "Other (specify in notes)",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.m.col"
+    },
+    {
+      "sourceField": "flow.NEW.n.used",
+      "label": "Product line",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.NEW.n.used"
+    },
+    {
+      "sourceField": "flow.NEW.n.used",
+      "label": "Product line",
+      "legacyValue": "IPC",
+      "proposedCode": "ipc",
+      "displayLabel": "IPC",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.used"
+    },
+    {
+      "sourceField": "flow.NEW.n.used",
+      "label": "Product line",
+      "legacyValue": "GSE",
+      "proposedCode": "gse",
+      "displayLabel": "GSE",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.used"
+    },
+    {
+      "sourceField": "flow.NEW.n.used",
+      "label": "Product line",
+      "legacyValue": "MHE",
+      "proposedCode": "mhe",
+      "displayLabel": "MHE",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.used"
+    },
+    {
+      "sourceField": "flow.NEW.n.used",
+      "label": "Product line",
+      "legacyValue": "BMID",
+      "proposedCode": "bmid",
+      "displayLabel": "BMID",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.used"
+    },
+    {
+      "sourceField": "flow.NEW.n.used",
+      "label": "Product line",
+      "legacyValue": "PD",
+      "proposedCode": "pd",
+      "displayLabel": "PD",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.used"
+    },
+    {
+      "sourceField": "flow.NEW.n.used",
+      "label": "Product line",
+      "legacyValue": "RV",
+      "proposedCode": "rv",
+      "displayLabel": "RV",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.used"
+    },
+    {
+      "sourceField": "flow.NEW.n.used",
+      "label": "Product line",
+      "legacyValue": "PT",
+      "proposedCode": "pt",
+      "displayLabel": "PT",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.used"
+    },
+    {
+      "sourceField": "flow.NEW.n.mb",
+      "label": "Make or buy",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.NEW.n.mb"
+    },
+    {
+      "sourceField": "flow.NEW.n.mb",
+      "label": "Make or buy",
+      "legacyValue": "Make",
+      "proposedCode": "make",
+      "displayLabel": "Make",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.mb"
+    },
+    {
+      "sourceField": "flow.NEW.n.mb",
+      "label": "Make or buy",
+      "legacyValue": "Buy",
+      "proposedCode": "buy",
+      "displayLabel": "Buy",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.mb"
+    },
+    {
+      "sourceField": "flow.NEW.n.cert",
+      "label": "Certification impact",
+      "legacyValue": "None",
+      "proposedCode": "none",
+      "displayLabel": "None",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.cert"
+    },
+    {
+      "sourceField": "flow.NEW.n.cert",
+      "label": "Certification impact",
+      "legacyValue": "Review needed",
+      "proposedCode": "review_needed",
+      "displayLabel": "Review needed",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.cert"
+    },
+    {
+      "sourceField": "flow.NEW.n.cert",
+      "label": "Certification impact",
+      "legacyValue": "Recertify",
+      "proposedCode": "recertify",
+      "displayLabel": "Recertify",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.cert"
+    },
+    {
+      "sourceField": "flow.NEW.c.rev",
+      "label": "Concept review",
+      "legacyValue": "Pending",
+      "proposedCode": "pending",
+      "displayLabel": "Pending",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.c.rev"
+    },
+    {
+      "sourceField": "flow.NEW.c.rev",
+      "label": "Concept review",
+      "legacyValue": "Approved",
+      "proposedCode": "approved",
+      "displayLabel": "Approved",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.c.rev"
+    },
+    {
+      "sourceField": "flow.NEW.c.rev",
+      "label": "Concept review",
+      "legacyValue": "Rework",
+      "proposedCode": "rework",
+      "displayLabel": "Rework",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.c.rev"
+    },
+    {
+      "sourceField": "flow.NEW.table.req.t",
+      "label": "Type",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.NEW.table.req.t"
+    },
+    {
+      "sourceField": "flow.NEW.table.req.t",
+      "label": "Type",
+      "legacyValue": "functional",
+      "proposedCode": "functional",
+      "displayLabel": "functional",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.table.req.t"
+    },
+    {
+      "sourceField": "flow.NEW.table.req.t",
+      "label": "Type",
+      "legacyValue": "design",
+      "proposedCode": "design",
+      "displayLabel": "design",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.table.req.t"
+    },
+    {
+      "sourceField": "flow.NEW.table.req.t",
+      "label": "Type",
+      "legacyValue": "standard",
+      "proposedCode": "standard",
+      "displayLabel": "standard",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.table.req.t"
+    },
+    {
+      "sourceField": "flow.NEW.table.req.t",
+      "label": "Type",
+      "legacyValue": "stakeholder",
+      "proposedCode": "stakeholder",
+      "displayLabel": "stakeholder",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.table.req.t"
+    },
+    {
+      "sourceField": "flow.NEW.table.req.t",
+      "label": "Type",
+      "legacyValue": "engineering",
+      "proposedCode": "engineering",
+      "displayLabel": "engineering",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.table.req.t"
+    },
+    {
+      "sourceField": "flow.NEW.table.req.v",
+      "label": "Verified by",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.NEW.table.req.v"
+    },
+    {
+      "sourceField": "flow.NEW.table.req.v",
+      "label": "Verified by",
+      "legacyValue": "test",
+      "proposedCode": "test",
+      "displayLabel": "test",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.table.req.v"
+    },
+    {
+      "sourceField": "flow.NEW.table.req.v",
+      "label": "Verified by",
+      "legacyValue": "analysis",
+      "proposedCode": "analysis",
+      "displayLabel": "analysis",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.table.req.v"
+    },
+    {
+      "sourceField": "flow.NEW.table.req.v",
+      "label": "Verified by",
+      "legacyValue": "inspection",
+      "proposedCode": "inspection",
+      "displayLabel": "inspection",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.table.req.v"
+    },
+    {
+      "sourceField": "flow.NEW.table.req.v",
+      "label": "Verified by",
+      "legacyValue": "demonstration",
+      "proposedCode": "demonstration",
+      "displayLabel": "demonstration",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.table.req.v"
+    },
+    {
+      "sourceField": "flow.NEW.n.dfmea",
+      "label": "DFMEA reviewed",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.dfmea"
+    },
+    {
+      "sourceField": "flow.NEW.n.dfmea",
+      "label": "DFMEA reviewed",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.n.dfmea"
+    },
+    {
+      "sourceField": "flow.NEW.table.bom.mb",
+      "label": "Make/Buy",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.NEW.table.bom.mb"
+    },
+    {
+      "sourceField": "flow.NEW.table.bom.mb",
+      "label": "Make/Buy",
+      "legacyValue": "Make",
+      "proposedCode": "make",
+      "displayLabel": "Make",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.table.bom.mb"
+    },
+    {
+      "sourceField": "flow.NEW.table.bom.mb",
+      "label": "Make/Buy",
+      "legacyValue": "Buy",
+      "proposedCode": "buy",
+      "displayLabel": "Buy",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.table.bom.mb"
+    },
+    {
+      "sourceField": "flow.NEW.table.bom.l",
+      "label": "Lifecycle",
+      "legacyValue": "In design",
+      "proposedCode": "in_design",
+      "displayLabel": "In design",
+      "valueDefinition": null,
+      "reviewState": "deferred lifecycle review",
+      "domainScope": "flow.NEW.table.bom.l"
+    },
+    {
+      "sourceField": "flow.NEW.table.bom.l",
+      "label": "Lifecycle",
+      "legacyValue": "Released",
+      "proposedCode": "released",
+      "displayLabel": "Released",
+      "valueDefinition": null,
+      "reviewState": "deferred lifecycle review",
+      "domainScope": "flow.NEW.table.bom.l"
+    },
+    {
+      "sourceField": "flow.NEW.table.bom.l",
+      "label": "Lifecycle",
+      "legacyValue": "Phase out",
+      "proposedCode": "phase_out",
+      "displayLabel": "Phase out",
+      "valueDefinition": null,
+      "reviewState": "deferred lifecycle review",
+      "domainScope": "flow.NEW.table.bom.l"
+    },
+    {
+      "sourceField": "flow.NEW.table.bom.l",
+      "label": "Lifecycle",
+      "legacyValue": "Obsolete",
+      "proposedCode": "obsolete",
+      "displayLabel": "Obsolete",
+      "valueDefinition": null,
+      "reviewState": "deferred lifecycle review",
+      "domainScope": "flow.NEW.table.bom.l"
+    },
+    {
+      "sourceField": "flow.NEW.v.pre",
+      "label": "Pre-compliance needed",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.v.pre"
+    },
+    {
+      "sourceField": "flow.NEW.v.pre",
+      "label": "Pre-compliance needed",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.v.pre"
+    },
+    {
+      "sourceField": "flow.NEW.table.tests.m",
+      "label": "Method",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.NEW.table.tests.m"
+    },
+    {
+      "sourceField": "flow.NEW.table.tests.m",
+      "label": "Method",
+      "legacyValue": "test",
+      "proposedCode": "test",
+      "displayLabel": "test",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.table.tests.m"
+    },
+    {
+      "sourceField": "flow.NEW.table.tests.m",
+      "label": "Method",
+      "legacyValue": "analysis",
+      "proposedCode": "analysis",
+      "displayLabel": "analysis",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.table.tests.m"
+    },
+    {
+      "sourceField": "flow.NEW.table.tests.m",
+      "label": "Method",
+      "legacyValue": "inspection",
+      "proposedCode": "inspection",
+      "displayLabel": "inspection",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.table.tests.m"
+    },
+    {
+      "sourceField": "flow.NEW.table.tests.m",
+      "label": "Method",
+      "legacyValue": "demonstration",
+      "proposedCode": "demonstration",
+      "displayLabel": "demonstration",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.table.tests.m"
+    },
+    {
+      "sourceField": "flow.NEW.table.tests.r",
+      "label": "Run",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.table.tests.r"
+    },
+    {
+      "sourceField": "flow.NEW.table.tests.r",
+      "label": "Run",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.table.tests.r"
+    },
+    {
+      "sourceField": "flow.NEW.o.sup",
+      "label": "New supplier",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.NEW.o.sup"
+    },
+    {
+      "sourceField": "flow.NEW.o.sup",
+      "label": "New supplier",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.o.sup"
+    },
+    {
+      "sourceField": "flow.NEW.o.sup",
+      "label": "New supplier",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.o.sup"
+    },
+    {
+      "sourceField": "flow.NEW.o.line",
+      "label": "New line or station impact",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.o.line"
+    },
+    {
+      "sourceField": "flow.NEW.o.line",
+      "label": "New line or station impact",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.o.line"
+    },
+    {
+      "sourceField": "flow.NEW.table.docs.p",
+      "label": "Present",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.table.docs.p"
+    },
+    {
+      "sourceField": "flow.NEW.table.docs.p",
+      "label": "Present",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.table.docs.p"
+    },
+    {
+      "sourceField": "flow.NEW.rel.dec",
+      "label": "Approval decision",
+      "legacyValue": "Pending",
+      "proposedCode": "pending",
+      "displayLabel": "Pending",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.rel.dec"
+    },
+    {
+      "sourceField": "flow.NEW.rel.dec",
+      "label": "Approval decision",
+      "legacyValue": "Approved",
+      "proposedCode": "approved",
+      "displayLabel": "Approved",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.rel.dec"
+    },
+    {
+      "sourceField": "flow.NEW.rel.dec",
+      "label": "Approval decision",
+      "legacyValue": "Rejected",
+      "proposedCode": "rejected",
+      "displayLabel": "Rejected",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.NEW.rel.dec"
+    },
+    {
+      "sourceField": "flow.RDL.r.reason",
+      "label": "Reason for the redline",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.RDL.r.reason"
+    },
+    {
+      "sourceField": "flow.RDL.r.reason",
+      "label": "Reason for the redline",
+      "legacyValue": "Production issue",
+      "proposedCode": "production_issue",
+      "displayLabel": "Production issue",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.r.reason"
+    },
+    {
+      "sourceField": "flow.RDL.r.reason",
+      "label": "Reason for the redline",
+      "legacyValue": "Inspection finding",
+      "proposedCode": "inspection_finding",
+      "displayLabel": "Inspection finding",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.r.reason"
+    },
+    {
+      "sourceField": "flow.RDL.r.reason",
+      "label": "Reason for the redline",
+      "legacyValue": "Supplier question",
+      "proposedCode": "supplier_question",
+      "displayLabel": "Supplier question",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.r.reason"
+    },
+    {
+      "sourceField": "flow.RDL.r.reason",
+      "label": "Reason for the redline",
+      "legacyValue": "Assembly issue",
+      "proposedCode": "assembly_issue",
+      "displayLabel": "Assembly issue",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.r.reason"
+    },
+    {
+      "sourceField": "flow.RDL.r.reason",
+      "label": "Reason for the redline",
+      "legacyValue": "Design review",
+      "proposedCode": "design_review",
+      "displayLabel": "Design review",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.r.reason"
+    },
+    {
+      "sourceField": "flow.RDL.r.reason",
+      "label": "Reason for the redline",
+      "legacyValue": "Other",
+      "proposedCode": "other",
+      "displayLabel": "Other",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.r.reason"
+    },
+    {
+      "sourceField": "flow.RDL.r.urg",
+      "label": "Urgency",
+      "legacyValue": "Routine",
+      "proposedCode": "routine",
+      "displayLabel": "Routine",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.r.urg"
+    },
+    {
+      "sourceField": "flow.RDL.r.urg",
+      "label": "Urgency",
+      "legacyValue": "Before next build",
+      "proposedCode": "before_next_build",
+      "displayLabel": "Before next build",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.r.urg"
+    },
+    {
+      "sourceField": "flow.RDL.r.urg",
+      "label": "Urgency",
+      "legacyValue": "Stop build",
+      "proposedCode": "stop_build",
+      "displayLabel": "Stop build",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.r.urg"
+    },
+    {
+      "sourceField": "flow.RDL.m.tool",
+      "label": "Markup tool",
+      "legacyValue": "Inkling",
+      "proposedCode": "inkling",
+      "displayLabel": "Inkling",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.m.tool"
+    },
+    {
+      "sourceField": "flow.RDL.m.tool",
+      "label": "Markup tool",
+      "legacyValue": "Other markup tool",
+      "proposedCode": "other_markup_tool",
+      "displayLabel": "Other markup tool",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.m.tool"
+    },
+    {
+      "sourceField": "flow.RDL.m.fmt",
+      "label": "Copy format",
+      "legacyValue": "PDF",
+      "proposedCode": "pdf",
+      "displayLabel": "PDF",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.m.fmt"
+    },
+    {
+      "sourceField": "flow.RDL.m.fmt",
+      "label": "Copy format",
+      "legacyValue": "PNG",
+      "proposedCode": "png",
+      "displayLabel": "PNG",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.m.fmt"
+    },
+    {
+      "sourceField": "flow.RDL.d.fff",
+      "label": "Affects form, fit or function",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.d.fff"
+    },
+    {
+      "sourceField": "flow.RDL.d.fff",
+      "label": "Affects form, fit or function",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.d.fff"
+    },
+    {
+      "sourceField": "flow.RDL.d.fff",
+      "label": "Affects form, fit or function",
+      "legacyValue": "Review needed",
+      "proposedCode": "review_needed",
+      "displayLabel": "Review needed",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.d.fff"
+    },
+    {
+      "sourceField": "flow.RDL.d.applies",
+      "label": "Applies to",
+      "legacyValue": "This build or lot only",
+      "proposedCode": "this_build_or_lot_only",
+      "displayLabel": "This build or lot only",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.d.applies"
+    },
+    {
+      "sourceField": "flow.RDL.d.applies",
+      "label": "Applies to",
+      "legacyValue": "Until incorporated",
+      "proposedCode": "until_incorporated",
+      "displayLabel": "Until incorporated",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.d.applies"
+    },
+    {
+      "sourceField": "flow.RDL.d.applies",
+      "label": "Applies to",
+      "legacyValue": "Until a date",
+      "proposedCode": "until_a_date",
+      "displayLabel": "Until a date",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.d.applies"
+    },
+    {
+      "sourceField": "flow.RDL.table.items.type",
+      "label": "Type",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.RDL.table.items.type"
+    },
+    {
+      "sourceField": "flow.RDL.table.items.type",
+      "label": "Type",
+      "legacyValue": "Dimension",
+      "proposedCode": "dimension",
+      "displayLabel": "Dimension",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.table.items.type"
+    },
+    {
+      "sourceField": "flow.RDL.table.items.type",
+      "label": "Type",
+      "legacyValue": "Tolerance",
+      "proposedCode": "tolerance",
+      "displayLabel": "Tolerance",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.table.items.type"
+    },
+    {
+      "sourceField": "flow.RDL.table.items.type",
+      "label": "Type",
+      "legacyValue": "Note",
+      "proposedCode": "note",
+      "displayLabel": "Note",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.table.items.type"
+    },
+    {
+      "sourceField": "flow.RDL.table.items.type",
+      "label": "Type",
+      "legacyValue": "Material",
+      "proposedCode": "material",
+      "displayLabel": "Material",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.table.items.type"
+    },
+    {
+      "sourceField": "flow.RDL.table.items.type",
+      "label": "Type",
+      "legacyValue": "Color",
+      "proposedCode": "color",
+      "displayLabel": "Color",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.table.items.type"
+    },
+    {
+      "sourceField": "flow.RDL.table.items.type",
+      "label": "Type",
+      "legacyValue": "Finish",
+      "proposedCode": "finish",
+      "displayLabel": "Finish",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.table.items.type"
+    },
+    {
+      "sourceField": "flow.RDL.table.items.type",
+      "label": "Type",
+      "legacyValue": "BOM or part number",
+      "proposedCode": "bom_or_part_number",
+      "displayLabel": "BOM or part number",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.table.items.type"
+    },
+    {
+      "sourceField": "flow.RDL.table.items.type",
+      "label": "Type",
+      "legacyValue": "Title block",
+      "proposedCode": "title_block",
+      "displayLabel": "Title block",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.table.items.type"
+    },
+    {
+      "sourceField": "flow.RDL.table.items.type",
+      "label": "Type",
+      "legacyValue": "Other",
+      "proposedCode": "other",
+      "displayLabel": "Other",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.table.items.type"
+    },
+    {
+      "sourceField": "flow.RDL.s.dec",
+      "label": "Approval decision",
+      "legacyValue": "Pending",
+      "proposedCode": "pending",
+      "displayLabel": "Pending",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.s.dec"
+    },
+    {
+      "sourceField": "flow.RDL.s.dec",
+      "label": "Approval decision",
+      "legacyValue": "Approved",
+      "proposedCode": "approved",
+      "displayLabel": "Approved",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.s.dec"
+    },
+    {
+      "sourceField": "flow.RDL.s.dec",
+      "label": "Approval decision",
+      "legacyValue": "Rejected",
+      "proposedCode": "rejected",
+      "displayLabel": "Rejected",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.s.dec"
+    },
+    {
+      "sourceField": "flow.RDL.s.to",
+      "label": "Sent to",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.RDL.s.to"
+    },
+    {
+      "sourceField": "flow.RDL.s.to",
+      "label": "Sent to",
+      "legacyValue": "Supplier",
+      "proposedCode": "supplier",
+      "displayLabel": "Supplier",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.s.to"
+    },
+    {
+      "sourceField": "flow.RDL.s.to",
+      "label": "Sent to",
+      "legacyValue": "Manufacturing",
+      "proposedCode": "manufacturing",
+      "displayLabel": "Manufacturing",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.s.to"
+    },
+    {
+      "sourceField": "flow.RDL.s.to",
+      "label": "Sent to",
+      "legacyValue": "Internal team",
+      "proposedCode": "internal_team",
+      "displayLabel": "Internal team",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.s.to"
+    },
+    {
+      "sourceField": "flow.RDL.s.method",
+      "label": "Method",
+      "legacyValue": "Email",
+      "proposedCode": "email",
+      "displayLabel": "Email",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.s.method"
+    },
+    {
+      "sourceField": "flow.RDL.s.method",
+      "label": "Method",
+      "legacyValue": "Supplier portal",
+      "proposedCode": "supplier_portal",
+      "displayLabel": "Supplier portal",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.s.method"
+    },
+    {
+      "sourceField": "flow.RDL.s.method",
+      "label": "Method",
+      "legacyValue": "Shared folder",
+      "proposedCode": "shared_folder",
+      "displayLabel": "Shared folder",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.s.method"
+    },
+    {
+      "sourceField": "flow.RDL.l.plan",
+      "label": "Planned disposition",
+      "legacyValue": "Undecided",
+      "proposedCode": "undecided",
+      "displayLabel": "Undecided",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.l.plan"
+    },
+    {
+      "sourceField": "flow.RDL.l.plan",
+      "label": "Planned disposition",
+      "legacyValue": "Incorporate (start a change)",
+      "proposedCode": "incorporate_start_a_change",
+      "displayLabel": "Incorporate (start a change)",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.l.plan"
+    },
+    {
+      "sourceField": "flow.RDL.l.plan",
+      "label": "Planned disposition",
+      "legacyValue": "Cancel",
+      "proposedCode": "cancel",
+      "displayLabel": "Cancel",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.l.plan"
+    },
+    {
+      "sourceField": "flow.RDL.l.notify",
+      "label": "Notify the team",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.l.notify"
+    },
+    {
+      "sourceField": "flow.RDL.l.notify",
+      "label": "Notify the team",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.l.notify"
+    },
+    {
+      "sourceField": "flow.RDL.table.decide.dec",
+      "label": "Decision",
+      "legacyValue": "Undecided",
+      "proposedCode": "undecided",
+      "displayLabel": "Undecided",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.table.decide.dec"
+    },
+    {
+      "sourceField": "flow.RDL.table.decide.dec",
+      "label": "Decision",
+      "legacyValue": "Incorporate",
+      "proposedCode": "incorporate",
+      "displayLabel": "Incorporate",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.table.decide.dec"
+    },
+    {
+      "sourceField": "flow.RDL.table.decide.dec",
+      "label": "Decision",
+      "legacyValue": "Cancel",
+      "proposedCode": "cancel",
+      "displayLabel": "Cancel",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.table.decide.dec"
+    },
+    {
+      "sourceField": "flow.RDL.table.decide.dec",
+      "label": "Decision",
+      "legacyValue": "Keep open",
+      "proposedCode": "keep_open",
+      "displayLabel": "Keep open",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.RDL.table.decide.dec"
+    },
+    {
+      "sourceField": "flow.ISS.i.where",
+      "label": "Where it was found",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.ISS.i.where"
+    },
+    {
+      "sourceField": "flow.ISS.i.where",
+      "label": "Where it was found",
+      "legacyValue": "Design review",
+      "proposedCode": "design_review",
+      "displayLabel": "Design review",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.ISS.i.where"
+    },
+    {
+      "sourceField": "flow.ISS.i.where",
+      "label": "Where it was found",
+      "legacyValue": "Test",
+      "proposedCode": "test",
+      "displayLabel": "Test",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.ISS.i.where"
+    },
+    {
+      "sourceField": "flow.ISS.i.where",
+      "label": "Where it was found",
+      "legacyValue": "Production",
+      "proposedCode": "production",
+      "displayLabel": "Production",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.ISS.i.where"
+    },
+    {
+      "sourceField": "flow.ISS.i.where",
+      "label": "Where it was found",
+      "legacyValue": "Field",
+      "proposedCode": "field",
+      "displayLabel": "Field",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.ISS.i.where"
+    },
+    {
+      "sourceField": "flow.ISS.i.where",
+      "label": "Where it was found",
+      "legacyValue": "Supplier",
+      "proposedCode": "supplier",
+      "displayLabel": "Supplier",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.ISS.i.where"
+    },
+    {
+      "sourceField": "flow.ISS.d.sev",
+      "label": "Severity",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.ISS.d.sev"
+    },
+    {
+      "sourceField": "flow.ISS.d.sev",
+      "label": "Severity",
+      "legacyValue": "Critical",
+      "proposedCode": "critical",
+      "displayLabel": "Critical",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.ISS.d.sev"
+    },
+    {
+      "sourceField": "flow.ISS.d.sev",
+      "label": "Severity",
+      "legacyValue": "Major",
+      "proposedCode": "major",
+      "displayLabel": "Major",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.ISS.d.sev"
+    },
+    {
+      "sourceField": "flow.ISS.d.sev",
+      "label": "Severity",
+      "legacyValue": "Minor",
+      "proposedCode": "minor",
+      "displayLabel": "Minor",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.ISS.d.sev"
+    },
+    {
+      "sourceField": "flow.ISS.d.risk",
+      "label": "Lifecycle risk",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.ISS.d.risk"
+    },
+    {
+      "sourceField": "flow.ISS.d.risk",
+      "label": "Lifecycle risk",
+      "legacyValue": "Safety",
+      "proposedCode": "safety",
+      "displayLabel": "Safety",
+      "valueDefinition": null,
+      "reviewState": "deferred lifecycle review",
+      "domainScope": "flow.ISS.d.risk"
+    },
+    {
+      "sourceField": "flow.ISS.d.risk",
+      "label": "Lifecycle risk",
+      "legacyValue": "Compliance",
+      "proposedCode": "compliance",
+      "displayLabel": "Compliance",
+      "valueDefinition": null,
+      "reviewState": "deferred lifecycle review",
+      "domainScope": "flow.ISS.d.risk"
+    },
+    {
+      "sourceField": "flow.ISS.d.risk",
+      "label": "Lifecycle risk",
+      "legacyValue": "Quality",
+      "proposedCode": "quality",
+      "displayLabel": "Quality",
+      "valueDefinition": null,
+      "reviewState": "deferred lifecycle review",
+      "domainScope": "flow.ISS.d.risk"
+    },
+    {
+      "sourceField": "flow.ISS.d.risk",
+      "label": "Lifecycle risk",
+      "legacyValue": "Reliability",
+      "proposedCode": "reliability",
+      "displayLabel": "Reliability",
+      "valueDefinition": null,
+      "reviewState": "deferred lifecycle review",
+      "domainScope": "flow.ISS.d.risk"
+    },
+    {
+      "sourceField": "flow.ISS.d.risk",
+      "label": "Lifecycle risk",
+      "legacyValue": "Schedule",
+      "proposedCode": "schedule",
+      "displayLabel": "Schedule",
+      "valueDefinition": null,
+      "reviewState": "deferred lifecycle review",
+      "domainScope": "flow.ISS.d.risk"
+    },
+    {
+      "sourceField": "flow.ISS.d.risk",
+      "label": "Lifecycle risk",
+      "legacyValue": "Supportability",
+      "proposedCode": "supportability",
+      "displayLabel": "Supportability",
+      "valueDefinition": null,
+      "reviewState": "deferred lifecycle review",
+      "domainScope": "flow.ISS.d.risk"
+    },
+    {
+      "sourceField": "flow.ISS.r.type",
+      "label": "Resolution",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.ISS.r.type"
+    },
+    {
+      "sourceField": "flow.ISS.r.type",
+      "label": "Resolution",
+      "legacyValue": "Fix the design",
+      "proposedCode": "fix_the_design",
+      "displayLabel": "Fix the design",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.ISS.r.type"
+    },
+    {
+      "sourceField": "flow.ISS.r.type",
+      "label": "Resolution",
+      "legacyValue": "Workaround",
+      "proposedCode": "workaround",
+      "displayLabel": "Workaround",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.ISS.r.type"
+    },
+    {
+      "sourceField": "flow.ISS.r.type",
+      "label": "Resolution",
+      "legacyValue": "Accept as is",
+      "proposedCode": "accept_as_is",
+      "displayLabel": "Accept as is",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.ISS.r.type"
+    },
+    {
+      "sourceField": "flow.ISS.r.type",
+      "label": "Resolution",
+      "legacyValue": "Defer",
+      "proposedCode": "defer",
+      "displayLabel": "Defer",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.ISS.r.type"
+    },
+    {
+      "sourceField": "flow.ISS.r.type",
+      "label": "Resolution",
+      "legacyValue": "Not an issue",
+      "proposedCode": "not_an_issue",
+      "displayLabel": "Not an issue",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.ISS.r.type"
+    },
+    {
+      "sourceField": "flow.ISS.r.ver",
+      "label": "Needs verification",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.ISS.r.ver"
+    },
+    {
+      "sourceField": "flow.ISS.r.ver",
+      "label": "Needs verification",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.ISS.r.ver"
+    },
+    {
+      "sourceField": "flow.ISS.table.follow.need",
+      "label": "Needed",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.ISS.table.follow.need"
+    },
+    {
+      "sourceField": "flow.ISS.table.follow.need",
+      "label": "Needed",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.ISS.table.follow.need"
+    },
+    {
+      "sourceField": "flow.ISS.c.status",
+      "label": "Issue status",
+      "legacyValue": "Open",
+      "proposedCode": "open",
+      "displayLabel": "Open",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.ISS.c.status"
+    },
+    {
+      "sourceField": "flow.ISS.c.status",
+      "label": "Issue status",
+      "legacyValue": "Resolved",
+      "proposedCode": "resolved",
+      "displayLabel": "Resolved",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.ISS.c.status"
+    },
+    {
+      "sourceField": "flow.ISS.c.status",
+      "label": "Issue status",
+      "legacyValue": "Verified",
+      "proposedCode": "verified",
+      "displayLabel": "Verified",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.ISS.c.status"
+    },
+    {
+      "sourceField": "flow.ISS.c.status",
+      "label": "Issue status",
+      "legacyValue": "Closed",
+      "proposedCode": "closed",
+      "displayLabel": "Closed",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.ISS.c.status"
+    },
+    {
+      "sourceField": "flow.REV.v.read",
+      "label": "I reviewed the evidence",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.REV.v.read"
+    },
+    {
+      "sourceField": "flow.REV.v.read",
+      "label": "I reviewed the evidence",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.REV.v.read"
+    },
+    {
+      "sourceField": "flow.REV.v.read",
+      "label": "I reviewed the evidence",
+      "legacyValue": "Partly",
+      "proposedCode": "partly",
+      "displayLabel": "Partly",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.REV.v.read"
+    },
+    {
+      "sourceField": "flow.REV.v.read",
+      "label": "I reviewed the evidence",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.REV.v.read"
+    },
+    {
+      "sourceField": "flow.REV.v.role",
+      "label": "Reviewing as",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.REV.v.role"
+    },
+    {
+      "sourceField": "flow.REV.v.role",
+      "label": "Reviewing as",
+      "legacyValue": "Mechanical",
+      "proposedCode": "mechanical",
+      "displayLabel": "Mechanical",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.REV.v.role"
+    },
+    {
+      "sourceField": "flow.REV.v.role",
+      "label": "Reviewing as",
+      "legacyValue": "Electrical",
+      "proposedCode": "electrical",
+      "displayLabel": "Electrical",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.REV.v.role"
+    },
+    {
+      "sourceField": "flow.REV.v.role",
+      "label": "Reviewing as",
+      "legacyValue": "Systems",
+      "proposedCode": "systems",
+      "displayLabel": "Systems",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.REV.v.role"
+    },
+    {
+      "sourceField": "flow.REV.v.role",
+      "label": "Reviewing as",
+      "legacyValue": "Validation",
+      "proposedCode": "validation",
+      "displayLabel": "Validation",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.REV.v.role"
+    },
+    {
+      "sourceField": "flow.REV.v.role",
+      "label": "Reviewing as",
+      "legacyValue": "Software",
+      "proposedCode": "software",
+      "displayLabel": "Software",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.REV.v.role"
+    },
+    {
+      "sourceField": "flow.REV.v.role",
+      "label": "Reviewing as",
+      "legacyValue": "Product",
+      "proposedCode": "product",
+      "displayLabel": "Product",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.REV.v.role"
+    },
+    {
+      "sourceField": "flow.REV.v.role",
+      "label": "Reviewing as",
+      "legacyValue": "Manufacturing",
+      "proposedCode": "manufacturing",
+      "displayLabel": "Manufacturing",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.REV.v.role"
+    },
+    {
+      "sourceField": "flow.REV.table.appr.dec",
+      "label": "Decision",
+      "legacyValue": "Pending",
+      "proposedCode": "pending",
+      "displayLabel": "Pending",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.REV.table.appr.dec"
+    },
+    {
+      "sourceField": "flow.REV.table.appr.dec",
+      "label": "Decision",
+      "legacyValue": "Approve",
+      "proposedCode": "approve",
+      "displayLabel": "Approve",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.REV.table.appr.dec"
+    },
+    {
+      "sourceField": "flow.REV.table.appr.dec",
+      "label": "Decision",
+      "legacyValue": "Approve with comments",
+      "proposedCode": "approve_with_comments",
+      "displayLabel": "Approve with comments",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.REV.table.appr.dec"
+    },
+    {
+      "sourceField": "flow.REV.table.appr.dec",
+      "label": "Decision",
+      "legacyValue": "Reject",
+      "proposedCode": "reject",
+      "displayLabel": "Reject",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.REV.table.appr.dec"
+    },
+    {
+      "sourceField": "flow.REV.a.final",
+      "label": "Overall decision",
+      "legacyValue": "Pending",
+      "proposedCode": "pending",
+      "displayLabel": "Pending",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.REV.a.final"
+    },
+    {
+      "sourceField": "flow.REV.a.final",
+      "label": "Overall decision",
+      "legacyValue": "Approve",
+      "proposedCode": "approve",
+      "displayLabel": "Approve",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.REV.a.final"
+    },
+    {
+      "sourceField": "flow.REV.a.final",
+      "label": "Overall decision",
+      "legacyValue": "Approve with comments",
+      "proposedCode": "approve_with_comments",
+      "displayLabel": "Approve with comments",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.REV.a.final"
+    },
+    {
+      "sourceField": "flow.REV.a.final",
+      "label": "Overall decision",
+      "legacyValue": "Reject",
+      "proposedCode": "reject",
+      "displayLabel": "Reject",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.REV.a.final"
+    },
+    {
+      "sourceField": "flow.OPT.o.scope",
+      "label": "Substitute applies to",
+      "legacyValue": "All uses",
+      "proposedCode": "all_uses",
+      "displayLabel": "All uses",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.OPT.o.scope"
+    },
+    {
+      "sourceField": "flow.OPT.o.scope",
+      "label": "Substitute applies to",
+      "legacyValue": "One assembly only",
+      "proposedCode": "one_assembly_only",
+      "displayLabel": "One assembly only",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.OPT.o.scope"
+    },
+    {
+      "sourceField": "flow.OPT.o.scope",
+      "label": "Substitute applies to",
+      "legacyValue": "One build or lot only",
+      "proposedCode": "one_build_or_lot_only",
+      "displayLabel": "One build or lot only",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.OPT.o.scope"
+    },
+    {
+      "sourceField": "flow.OPT.table.cand.type",
+      "label": "Type",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.OPT.table.cand.type"
+    },
+    {
+      "sourceField": "flow.OPT.table.cand.type",
+      "label": "Type",
+      "legacyValue": "Part",
+      "proposedCode": "part",
+      "displayLabel": "Part",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.OPT.table.cand.type"
+    },
+    {
+      "sourceField": "flow.OPT.table.cand.type",
+      "label": "Type",
+      "legacyValue": "Assembly",
+      "proposedCode": "assembly",
+      "displayLabel": "Assembly",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.OPT.table.cand.type"
+    },
+    {
+      "sourceField": "flow.OPT.table.cand.meets",
+      "label": "Meets requirements",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.OPT.table.cand.meets"
+    },
+    {
+      "sourceField": "flow.OPT.table.cand.meets",
+      "label": "Meets requirements",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.OPT.table.cand.meets"
+    },
+    {
+      "sourceField": "flow.OPT.table.cand.meets",
+      "label": "Meets requirements",
+      "legacyValue": "Partly",
+      "proposedCode": "partly",
+      "displayLabel": "Partly",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.OPT.table.cand.meets"
+    },
+    {
+      "sourceField": "flow.OPT.table.cand.meets",
+      "label": "Meets requirements",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.OPT.table.cand.meets"
+    },
+    {
+      "sourceField": "flow.OPT.table.cand.fff",
+      "label": "Same form, fit, function",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.OPT.table.cand.fff"
+    },
+    {
+      "sourceField": "flow.OPT.table.cand.fff",
+      "label": "Same form, fit, function",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.OPT.table.cand.fff"
+    },
+    {
+      "sourceField": "flow.OPT.table.cand.fff",
+      "label": "Same form, fit, function",
+      "legacyValue": "Partly",
+      "proposedCode": "partly",
+      "displayLabel": "Partly",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.OPT.table.cand.fff"
+    },
+    {
+      "sourceField": "flow.OPT.table.cand.fff",
+      "label": "Same form, fit, function",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.OPT.table.cand.fff"
+    },
+    {
+      "sourceField": "flow.OPT.s.pick",
+      "label": "Selected",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.OPT.s.pick"
+    },
+    {
+      "sourceField": "flow.OPT.s.pick",
+      "label": "Selected",
+      "legacyValue": "Keep the current part",
+      "proposedCode": "keep_the_current_part",
+      "displayLabel": "Keep the current part",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.OPT.s.pick"
+    },
+    {
+      "sourceField": "flow.OPT.s.alt",
+      "label": "Record as approved alternate",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.OPT.s.alt"
+    },
+    {
+      "sourceField": "flow.OPT.s.alt",
+      "label": "Record as approved alternate",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.OPT.s.alt"
+    },
+    {
+      "sourceField": "flow.OPT.s.next",
+      "label": "Starts",
+      "legacyValue": "Change flow",
+      "proposedCode": "change_flow",
+      "displayLabel": "Change flow",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.OPT.s.next"
+    },
+    {
+      "sourceField": "flow.OPT.s.next",
+      "label": "Starts",
+      "legacyValue": "New part flow",
+      "proposedCode": "new_part_flow",
+      "displayLabel": "New part flow",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.OPT.s.next"
+    },
+    {
+      "sourceField": "flow.OPT.s.next",
+      "label": "Starts",
+      "legacyValue": "Nothing yet",
+      "proposedCode": "nothing_yet",
+      "displayLabel": "Nothing yet",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.OPT.s.next"
+    },
+    {
+      "sourceField": "flow.SPC.table.ifc.type",
+      "label": "Type",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.SPC.table.ifc.type"
+    },
+    {
+      "sourceField": "flow.SPC.table.ifc.type",
+      "label": "Type",
+      "legacyValue": "Electrical",
+      "proposedCode": "electrical",
+      "displayLabel": "Electrical",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.SPC.table.ifc.type"
+    },
+    {
+      "sourceField": "flow.SPC.table.ifc.type",
+      "label": "Type",
+      "legacyValue": "Mechanical",
+      "proposedCode": "mechanical",
+      "displayLabel": "Mechanical",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.SPC.table.ifc.type"
+    },
+    {
+      "sourceField": "flow.SPC.table.ifc.type",
+      "label": "Type",
+      "legacyValue": "Radio",
+      "proposedCode": "radio",
+      "displayLabel": "Radio",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.SPC.table.ifc.type"
+    },
+    {
+      "sourceField": "flow.SPC.table.ifc.type",
+      "label": "Type",
+      "legacyValue": "Software",
+      "proposedCode": "software",
+      "displayLabel": "Software",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.SPC.table.ifc.type"
+    },
+    {
+      "sourceField": "flow.SPC.table.reqs.sub",
+      "label": "Subtype",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.SPC.table.reqs.sub"
+    },
+    {
+      "sourceField": "flow.SPC.table.reqs.sub",
+      "label": "Subtype",
+      "legacyValue": "functional",
+      "proposedCode": "functional",
+      "displayLabel": "functional",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.SPC.table.reqs.sub"
+    },
+    {
+      "sourceField": "flow.SPC.table.reqs.sub",
+      "label": "Subtype",
+      "legacyValue": "design",
+      "proposedCode": "design",
+      "displayLabel": "design",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.SPC.table.reqs.sub"
+    },
+    {
+      "sourceField": "flow.SPC.table.reqs.sub",
+      "label": "Subtype",
+      "legacyValue": "standard",
+      "proposedCode": "standard",
+      "displayLabel": "standard",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.SPC.table.reqs.sub"
+    },
+    {
+      "sourceField": "flow.SPC.table.reqs.sub",
+      "label": "Subtype",
+      "legacyValue": "stakeholder",
+      "proposedCode": "stakeholder",
+      "displayLabel": "stakeholder",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.SPC.table.reqs.sub"
+    },
+    {
+      "sourceField": "flow.SPC.table.reqs.sub",
+      "label": "Subtype",
+      "legacyValue": "engineering",
+      "proposedCode": "engineering",
+      "displayLabel": "engineering",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.SPC.table.reqs.sub"
+    },
+    {
+      "sourceField": "flow.SPC.table.reqs.vm",
+      "label": "Verify by",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.SPC.table.reqs.vm"
+    },
+    {
+      "sourceField": "flow.SPC.table.reqs.vm",
+      "label": "Verify by",
+      "legacyValue": "test",
+      "proposedCode": "test",
+      "displayLabel": "test",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.SPC.table.reqs.vm"
+    },
+    {
+      "sourceField": "flow.SPC.table.reqs.vm",
+      "label": "Verify by",
+      "legacyValue": "analysis",
+      "proposedCode": "analysis",
+      "displayLabel": "analysis",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.SPC.table.reqs.vm"
+    },
+    {
+      "sourceField": "flow.SPC.table.reqs.vm",
+      "label": "Verify by",
+      "legacyValue": "inspection",
+      "proposedCode": "inspection",
+      "displayLabel": "inspection",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.SPC.table.reqs.vm"
+    },
+    {
+      "sourceField": "flow.SPC.table.reqs.vm",
+      "label": "Verify by",
+      "legacyValue": "demonstration",
+      "proposedCode": "demonstration",
+      "displayLabel": "demonstration",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.SPC.table.reqs.vm"
+    },
+    {
+      "sourceField": "flow.SPC.q.one",
+      "label": "Each requirement is one testable statement",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.SPC.q.one"
+    },
+    {
+      "sourceField": "flow.SPC.q.one",
+      "label": "Each requirement is one testable statement",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.SPC.q.one"
+    },
+    {
+      "sourceField": "flow.SPC.q.one",
+      "label": "Each requirement is one testable statement",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.SPC.q.one"
+    },
+    {
+      "sourceField": "flow.SPC.q.ver",
+      "label": "Each requirement has a verification method",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.SPC.q.ver"
+    },
+    {
+      "sourceField": "flow.SPC.q.ver",
+      "label": "Each requirement has a verification method",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.SPC.q.ver"
+    },
+    {
+      "sourceField": "flow.SPC.q.ver",
+      "label": "Each requirement has a verification method",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.SPC.q.ver"
+    },
+    {
+      "sourceField": "flow.SPC.q.trace",
+      "label": "Each requirement traces to a function or stakeholder need",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.SPC.q.trace"
+    },
+    {
+      "sourceField": "flow.SPC.q.trace",
+      "label": "Each requirement traces to a function or stakeholder need",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.SPC.q.trace"
+    },
+    {
+      "sourceField": "flow.SPC.q.trace",
+      "label": "Each requirement traces to a function or stakeholder need",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.SPC.q.trace"
+    },
+    {
+      "sourceField": "flow.FWC.f.proto",
+      "label": "Network protocol",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.FWC.f.proto"
+    },
+    {
+      "sourceField": "flow.FWC.f.proto",
+      "label": "Network protocol",
+      "legacyValue": "thread-1.3",
+      "proposedCode": "thread_1_3",
+      "displayLabel": "thread-1.3",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.FWC.f.proto"
+    },
+    {
+      "sourceField": "flow.FWC.f.proto",
+      "label": "Network protocol",
+      "legacyValue": "thread-1.4",
+      "proposedCode": "thread_1_4",
+      "displayLabel": "thread-1.4",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.FWC.f.proto"
+    },
+    {
+      "sourceField": "flow.FWC.f.proto",
+      "label": "Network protocol",
+      "legacyValue": "none",
+      "proposedCode": "none",
+      "displayLabel": "none",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.FWC.f.proto"
+    },
+    {
+      "sourceField": "flow.FWC.f.wlm",
+      "label": "Wireless load management",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.FWC.f.wlm"
+    },
+    {
+      "sourceField": "flow.FWC.f.wlm",
+      "label": "Wireless load management",
+      "legacyValue": "enabled",
+      "proposedCode": "enabled",
+      "displayLabel": "enabled",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.FWC.f.wlm"
+    },
+    {
+      "sourceField": "flow.FWC.f.wlm",
+      "label": "Wireless load management",
+      "legacyValue": "disabled",
+      "proposedCode": "disabled",
+      "displayLabel": "disabled",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.FWC.f.wlm"
+    },
+    {
+      "sourceField": "flow.FWC.f.ota",
+      "label": "Over-the-air update",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.FWC.f.ota"
+    },
+    {
+      "sourceField": "flow.FWC.f.ota",
+      "label": "Over-the-air update",
+      "legacyValue": "true",
+      "proposedCode": "true",
+      "displayLabel": "true",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.FWC.f.ota"
+    },
+    {
+      "sourceField": "flow.FWC.f.ota",
+      "label": "Over-the-air update",
+      "legacyValue": "false",
+      "proposedCode": "false",
+      "displayLabel": "false",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.FWC.f.ota"
+    },
+    {
+      "sourceField": "flow.FWC.f.log",
+      "label": "Log level",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.FWC.f.log"
+    },
+    {
+      "sourceField": "flow.FWC.f.log",
+      "label": "Log level",
+      "legacyValue": "error",
+      "proposedCode": "error",
+      "displayLabel": "error",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.FWC.f.log"
+    },
+    {
+      "sourceField": "flow.FWC.f.log",
+      "label": "Log level",
+      "legacyValue": "warn",
+      "proposedCode": "warn",
+      "displayLabel": "warn",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.FWC.f.log"
+    },
+    {
+      "sourceField": "flow.FWC.f.log",
+      "label": "Log level",
+      "legacyValue": "info",
+      "proposedCode": "info",
+      "displayLabel": "info",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.FWC.f.log"
+    },
+    {
+      "sourceField": "flow.FWC.f.log",
+      "label": "Log level",
+      "legacyValue": "debug",
+      "proposedCode": "debug",
+      "displayLabel": "debug",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.FWC.f.log"
+    },
+    {
+      "sourceField": "flow.FWC.c.back",
+      "label": "Backward compatible",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.FWC.c.back"
+    },
+    {
+      "sourceField": "flow.FWC.c.back",
+      "label": "Backward compatible",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.FWC.c.back"
+    },
+    {
+      "sourceField": "flow.FWC.c.back",
+      "label": "Backward compatible",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.FWC.c.back"
+    },
+    {
+      "sourceField": "flow.FWC.c.back",
+      "label": "Backward compatible",
+      "legacyValue": "With conditions",
+      "proposedCode": "with_conditions",
+      "displayLabel": "With conditions",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.FWC.c.back"
+    },
+    {
+      "sourceField": "flow.FWC.c.method",
+      "label": "How it reaches units",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.FWC.c.method"
+    },
+    {
+      "sourceField": "flow.FWC.c.method",
+      "label": "How it reaches units",
+      "legacyValue": "Over the air",
+      "proposedCode": "over_the_air",
+      "displayLabel": "Over the air",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.FWC.c.method"
+    },
+    {
+      "sourceField": "flow.FWC.c.method",
+      "label": "How it reaches units",
+      "legacyValue": "Service tool",
+      "proposedCode": "service_tool",
+      "displayLabel": "Service tool",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.FWC.c.method"
+    },
+    {
+      "sourceField": "flow.FWC.c.method",
+      "label": "How it reaches units",
+      "legacyValue": "Factory only",
+      "proposedCode": "factory_only",
+      "displayLabel": "Factory only",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.FWC.c.method"
+    },
+    {
+      "sourceField": "flow.FWC.c.roll",
+      "label": "Rollback available",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.FWC.c.roll"
+    },
+    {
+      "sourceField": "flow.FWC.c.roll",
+      "label": "Rollback available",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.FWC.c.roll"
+    },
+    {
+      "sourceField": "flow.TPL.table.cases.inc",
+      "label": "Include",
+      "legacyValue": "Yes",
+      "proposedCode": "yes",
+      "displayLabel": "Yes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.TPL.table.cases.inc"
+    },
+    {
+      "sourceField": "flow.TPL.table.cases.inc",
+      "label": "Include",
+      "legacyValue": "No",
+      "proposedCode": "no",
+      "displayLabel": "No",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.TPL.table.cases.inc"
+    },
+    {
+      "sourceField": "flow.TPL.table.cases.setup",
+      "label": "Setup",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.TPL.table.cases.setup"
+    },
+    {
+      "sourceField": "flow.TPL.table.cases.setup",
+      "label": "Setup",
+      "legacyValue": "Bench: supply and load",
+      "proposedCode": "bench_supply_and_load",
+      "displayLabel": "Bench: supply and load",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.TPL.table.cases.setup"
+    },
+    {
+      "sourceField": "flow.TPL.table.cases.setup",
+      "label": "Setup",
+      "legacyValue": "Thermal chamber",
+      "proposedCode": "thermal_chamber",
+      "displayLabel": "Thermal chamber",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.TPL.table.cases.setup"
+    },
+    {
+      "sourceField": "flow.TPL.table.cases.setup",
+      "label": "Setup",
+      "legacyValue": "Hardware in the loop",
+      "proposedCode": "hardware_in_the_loop",
+      "displayLabel": "Hardware in the loop",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.TPL.table.cases.setup"
+    },
+    {
+      "sourceField": "flow.TPL.table.cases.setup",
+      "label": "Setup",
+      "legacyValue": "EMC lab",
+      "proposedCode": "emc_lab",
+      "displayLabel": "EMC lab",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.TPL.table.cases.setup"
+    },
+    {
+      "sourceField": "flow.TPL.table.cases.setup",
+      "label": "Setup",
+      "legacyValue": "Field site",
+      "proposedCode": "field_site",
+      "displayLabel": "Field site",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.TPL.table.cases.setup"
+    },
+    {
+      "sourceField": "flow.TPL.table.cases.vt",
+      "label": "Method",
+      "legacyValue": "Test",
+      "proposedCode": "test",
+      "displayLabel": "Test",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.TPL.table.cases.vt"
+    },
+    {
+      "sourceField": "flow.TPL.table.cases.vt",
+      "label": "Method",
+      "legacyValue": "Analysis",
+      "proposedCode": "analysis",
+      "displayLabel": "Analysis",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.TPL.table.cases.vt"
+    },
+    {
+      "sourceField": "flow.TPL.table.cases.vt",
+      "label": "Method",
+      "legacyValue": "Inspection",
+      "proposedCode": "inspection",
+      "displayLabel": "Inspection",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.TPL.table.cases.vt"
+    },
+    {
+      "sourceField": "flow.TPL.table.cases.vt",
+      "label": "Method",
+      "legacyValue": "Demonstration",
+      "proposedCode": "demonstration",
+      "displayLabel": "Demonstration",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.TPL.table.cases.vt"
+    },
+    {
+      "sourceField": "flow.TPL.pl.level",
+      "label": "Level",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.TPL.pl.level"
+    },
+    {
+      "sourceField": "flow.TPL.pl.level",
+      "label": "Level",
+      "legacyValue": "Component",
+      "proposedCode": "component",
+      "displayLabel": "Component",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.TPL.pl.level"
+    },
+    {
+      "sourceField": "flow.TPL.pl.level",
+      "label": "Level",
+      "legacyValue": "Subsystem",
+      "proposedCode": "subsystem",
+      "displayLabel": "Subsystem",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.TPL.pl.level"
+    },
+    {
+      "sourceField": "flow.TPL.pl.level",
+      "label": "Level",
+      "legacyValue": "System",
+      "proposedCode": "system",
+      "displayLabel": "System",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.TPL.pl.level"
+    },
+    {
+      "sourceField": "flow.TPL.is.status",
+      "label": "Plan status",
+      "legacyValue": "Draft",
+      "proposedCode": "draft",
+      "displayLabel": "Draft",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.TPL.is.status"
+    },
+    {
+      "sourceField": "flow.TPL.is.status",
+      "label": "Plan status",
+      "legacyValue": "Issued",
+      "proposedCode": "issued",
+      "displayLabel": "Issued",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.TPL.is.status"
+    },
+    {
+      "sourceField": "flow.TRP.table.steps.res",
+      "label": "Result",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.TRP.table.steps.res"
+    },
+    {
+      "sourceField": "flow.TRP.table.steps.res",
+      "label": "Result",
+      "legacyValue": "Pass",
+      "proposedCode": "pass",
+      "displayLabel": "Pass",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.TRP.table.steps.res"
+    },
+    {
+      "sourceField": "flow.TRP.table.steps.res",
+      "label": "Result",
+      "legacyValue": "Fail",
+      "proposedCode": "fail",
+      "displayLabel": "Fail",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.TRP.table.steps.res"
+    },
+    {
+      "sourceField": "flow.TRP.table.steps.res",
+      "label": "Result",
+      "legacyValue": "Not run",
+      "proposedCode": "not_run",
+      "displayLabel": "Not run",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.TRP.table.steps.res"
+    },
+    {
+      "sourceField": "flow.TRP.k.res",
+      "label": "Overall result",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.TRP.k.res"
+    },
+    {
+      "sourceField": "flow.TRP.k.res",
+      "label": "Overall result",
+      "legacyValue": "Pass",
+      "proposedCode": "pass",
+      "displayLabel": "Pass",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.TRP.k.res"
+    },
+    {
+      "sourceField": "flow.TRP.k.res",
+      "label": "Overall result",
+      "legacyValue": "Fail",
+      "proposedCode": "fail",
+      "displayLabel": "Fail",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.TRP.k.res"
+    },
+    {
+      "sourceField": "flow.TRP.k.res",
+      "label": "Overall result",
+      "legacyValue": "Incomplete",
+      "proposedCode": "incomplete",
+      "displayLabel": "Incomplete",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.TRP.k.res"
+    },
+    {
+      "sourceField": "flow.DOC.table.existing.act",
+      "label": "Action",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.DOC.table.existing.act"
+    },
+    {
+      "sourceField": "flow.DOC.table.existing.act",
+      "label": "Action",
+      "legacyValue": "No change",
+      "proposedCode": "no_change",
+      "displayLabel": "No change",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.DOC.table.existing.act"
+    },
+    {
+      "sourceField": "flow.DOC.table.existing.act",
+      "label": "Action",
+      "legacyValue": "Update",
+      "proposedCode": "update",
+      "displayLabel": "Update",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.DOC.table.existing.act"
+    },
+    {
+      "sourceField": "flow.DOC.table.existing.act",
+      "label": "Action",
+      "legacyValue": "Retire",
+      "proposedCode": "retire",
+      "displayLabel": "Retire",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.DOC.table.existing.act"
+    },
+    {
+      "sourceField": "flow.DOC.table.existing.act",
+      "label": "Action",
+      "legacyValue": "Not sure",
+      "proposedCode": "not_sure",
+      "displayLabel": "Not sure",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.DOC.table.existing.act"
+    },
+    {
+      "sourceField": "flow.DOC.d.when",
+      "label": "Needed by",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.DOC.d.when"
+    },
+    {
+      "sourceField": "flow.DOC.d.when",
+      "label": "Needed by",
+      "legacyValue": "Before release",
+      "proposedCode": "before_release",
+      "displayLabel": "Before release",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.DOC.d.when"
+    },
+    {
+      "sourceField": "flow.DOC.d.when",
+      "label": "Needed by",
+      "legacyValue": "At release",
+      "proposedCode": "at_release",
+      "displayLabel": "At release",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.DOC.d.when"
+    },
+    {
+      "sourceField": "flow.DOC.d.when",
+      "label": "Needed by",
+      "legacyValue": "After release",
+      "proposedCode": "after_release",
+      "displayLabel": "After release",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.DOC.d.when"
+    },
+    {
+      "sourceField": "flow.DOC.table.new.type",
+      "label": "Type",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.DOC.table.new.type"
+    },
+    {
+      "sourceField": "flow.DOC.table.new.type",
+      "label": "Type",
+      "legacyValue": "Drawing",
+      "proposedCode": "drawing",
+      "displayLabel": "Drawing",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.DOC.table.new.type"
+    },
+    {
+      "sourceField": "flow.DOC.table.new.type",
+      "label": "Type",
+      "legacyValue": "Work instruction",
+      "proposedCode": "work_instruction",
+      "displayLabel": "Work instruction",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.DOC.table.new.type"
+    },
+    {
+      "sourceField": "flow.DOC.table.new.type",
+      "label": "Type",
+      "legacyValue": "Test procedure",
+      "proposedCode": "test_procedure",
+      "displayLabel": "Test procedure",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.DOC.table.new.type"
+    },
+    {
+      "sourceField": "flow.DOC.table.new.type",
+      "label": "Type",
+      "legacyValue": "Datasheet",
+      "proposedCode": "datasheet",
+      "displayLabel": "Datasheet",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.DOC.table.new.type"
+    },
+    {
+      "sourceField": "flow.DOC.table.new.type",
+      "label": "Type",
+      "legacyValue": "Service manual",
+      "proposedCode": "service_manual",
+      "displayLabel": "Service manual",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.DOC.table.new.type"
+    },
+    {
+      "sourceField": "flow.DOC.table.new.type",
+      "label": "Type",
+      "legacyValue": "User manual",
+      "proposedCode": "user_manual",
+      "displayLabel": "User manual",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.DOC.table.new.type"
+    },
+    {
+      "sourceField": "flow.DOC.table.new.type",
+      "label": "Type",
+      "legacyValue": "Release notes",
+      "proposedCode": "release_notes",
+      "displayLabel": "Release notes",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.DOC.table.new.type"
+    },
+    {
+      "sourceField": "flow.DOC.table.new.type",
+      "label": "Type",
+      "legacyValue": "Label",
+      "proposedCode": "label",
+      "displayLabel": "Label",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.DOC.table.new.type"
+    },
+    {
+      "sourceField": "flow.DOC.table.new.act",
+      "label": "Action",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.DOC.table.new.act"
+    },
+    {
+      "sourceField": "flow.DOC.table.new.act",
+      "label": "Action",
+      "legacyValue": "New",
+      "proposedCode": "new",
+      "displayLabel": "New",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.DOC.table.new.act"
+    },
+    {
+      "sourceField": "flow.DOC.table.new.act",
+      "label": "Action",
+      "legacyValue": "Revise",
+      "proposedCode": "revise",
+      "displayLabel": "Revise",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.DOC.table.new.act"
+    },
+    {
+      "sourceField": "flow.DOC.r.rel",
+      "label": "Released with",
+      "legacyValue": "",
+      "proposedCode": null,
+      "displayLabel": null,
+      "valueDefinition": null,
+      "reviewState": "blank sentinel — meaning review",
+      "domainScope": "flow.DOC.r.rel"
+    },
+    {
+      "sourceField": "flow.DOC.r.rel",
+      "label": "Released with",
+      "legacyValue": "The ECO",
+      "proposedCode": "the_eco",
+      "displayLabel": "The ECO",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.DOC.r.rel"
+    },
+    {
+      "sourceField": "flow.DOC.r.rel",
+      "label": "Released with",
+      "legacyValue": "Its own release",
+      "proposedCode": "its_own_release",
+      "displayLabel": "Its own release",
+      "valueDefinition": null,
+      "reviewState": "provisional lexical code — semantic review",
+      "domainScope": "flow.DOC.r.rel"
+    }
+  ]
+}
