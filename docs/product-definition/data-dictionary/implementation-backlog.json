@@ -1,0 +1,1057 @@
+{
+  "schema": "mdse-implementation-backlog-proposal/0.1",
+  "status": "draft_for_owner_review",
+  "baseline": "a99c155c4141c621b69752300cfcbe6df9175fcb",
+  "coverage": {
+    "tasks": 37,
+    "packages": 8,
+    "findings": 17,
+    "tests": 25,
+    "services": 10,
+    "decisions": 12
+  },
+  "tasks": [
+    {
+      "id": "A-01",
+      "package": "A",
+      "title": "Reproduce stale editor overwrite",
+      "foundation": "F05/F06",
+      "serviceIds": [
+        "SVC-04",
+        "SVC-06"
+      ],
+      "findingIds": [
+        "ADP-001"
+      ],
+      "testIds": [
+        "SVC-T07"
+      ],
+      "ownerDecisionIds": [
+        "REV-07",
+        "REV-08",
+        "REV-12"
+      ],
+      "dependsOn": [],
+      "exit": "Synthetic A/B editor with refresh between commits; capture original baseline and exact bytes; reproduce or disprove.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "A-02",
+      "package": "A",
+      "title": "Reproduce BOM apply failure and collision",
+      "foundation": "F05",
+      "serviceIds": [
+        "SVC-04",
+        "SVC-07"
+      ],
+      "findingIds": [
+        "ADP-002"
+      ],
+      "testIds": [
+        "SVC-T08",
+        "SVC-T14"
+      ],
+      "ownerDecisionIds": [
+        "REV-07",
+        "REV-12"
+      ],
+      "dependsOn": [],
+      "exit": "Inject changed target, destination collision and second-write failure.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "A-03",
+      "package": "A",
+      "title": "Reproduce rollback interference",
+      "foundation": "F05",
+      "serviceIds": [
+        "SVC-04",
+        "SVC-05"
+      ],
+      "findingIds": [
+        "ADP-003"
+      ],
+      "testIds": [
+        "SVC-T09",
+        "SVC-T10"
+      ],
+      "ownerDecisionIds": [
+        "REV-07",
+        "REV-12"
+      ],
+      "dependsOn": [],
+      "exit": "Inject intervening write and interruption; record current pre/postimages.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "A-04",
+      "package": "A",
+      "title": "Reproduce failed DB save acknowledgment",
+      "foundation": "F06",
+      "serviceIds": [
+        "SVC-06",
+        "SVC-07"
+      ],
+      "findingIds": [
+        "ADP-004"
+      ],
+      "testIds": [
+        "SVC-T11"
+      ],
+      "ownerDecisionIds": [
+        "REV-07",
+        "REV-08",
+        "REV-12"
+      ],
+      "dependsOn": [],
+      "exit": "Fail host write after export and retry; test overlapping saves.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "A-05",
+      "package": "A",
+      "title": "Protect original editing baseline",
+      "foundation": "F05/F06",
+      "serviceIds": [
+        "SVC-04",
+        "SVC-06"
+      ],
+      "findingIds": [
+        "ADP-001"
+      ],
+      "testIds": [
+        "SVC-T07"
+      ],
+      "ownerDecisionIds": [
+        "REV-07",
+        "REV-08",
+        "REV-12"
+      ],
+      "dependsOn": [
+        "A-01"
+      ],
+      "exit": "Minimal compatible patch; reject stale original version and retain draft.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "A-06",
+      "package": "A",
+      "title": "Protect BOM write path",
+      "foundation": "F05",
+      "serviceIds": [
+        "SVC-04",
+        "SVC-07"
+      ],
+      "findingIds": [
+        "ADP-002"
+      ],
+      "testIds": [
+        "SVC-T08",
+        "SVC-T14"
+      ],
+      "ownerDecisionIds": [
+        "REV-07",
+        "REV-12"
+      ],
+      "dependsOn": [
+        "A-02"
+      ],
+      "exit": "Reuse verified import path with original scan expectations; do not weaken normal import.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "A-07",
+      "package": "A",
+      "title": "Guard rollback against interference",
+      "foundation": "F05",
+      "serviceIds": [
+        "SVC-04",
+        "SVC-05"
+      ],
+      "findingIds": [
+        "ADP-003"
+      ],
+      "testIds": [
+        "SVC-T09",
+        "SVC-T10"
+      ],
+      "ownerDecisionIds": [
+        "REV-07",
+        "REV-12"
+      ],
+      "dependsOn": [
+        "A-03"
+      ],
+      "exit": "Protect third-party bytes; report incomplete recovery; durable crash recovery belongs D.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "A-08",
+      "package": "A",
+      "title": "Acknowledge only persisted DB generation",
+      "foundation": "F06",
+      "serviceIds": [
+        "SVC-06",
+        "SVC-07"
+      ],
+      "findingIds": [
+        "ADP-004"
+      ],
+      "testIds": [
+        "SVC-T11"
+      ],
+      "ownerDecisionIds": [
+        "REV-07",
+        "REV-08",
+        "REV-12"
+      ],
+      "dependsOn": [
+        "A-04"
+      ],
+      "exit": "Retry failed saves, serialize overlapping exports and acknowledge exact generation.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "B-01",
+      "package": "B",
+      "title": "Specify identity and locator contract",
+      "foundation": "F03",
+      "serviceIds": [
+        "SVC-01"
+      ],
+      "findingIds": [
+        "ADP-005",
+        "ADP-010",
+        "ADP-016"
+      ],
+      "testIds": [
+        "SVC-T01",
+        "SVC-T02",
+        "SVC-T03"
+      ],
+      "ownerDecisionIds": [
+        "REV-04",
+        "REV-06"
+      ],
+      "dependsOn": [],
+      "exit": "Approve typed identity namespace, ambiguity and exact pin behavior; occurrence encoding remains open.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "B-02",
+      "package": "B",
+      "title": "Build UID/GUID lookup and collision diagnostics",
+      "foundation": "F03",
+      "serviceIds": [
+        "SVC-01"
+      ],
+      "findingIds": [
+        "ADP-005"
+      ],
+      "testIds": [
+        "SVC-T01"
+      ],
+      "ownerDecisionIds": [
+        "REV-04",
+        "REV-06"
+      ],
+      "dependsOn": [
+        "B-01"
+      ],
+      "exit": "Synthetic rename, duplicate and namespaced ID fixtures; no reallocation.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "B-03",
+      "package": "B",
+      "title": "Resolve historical identity and exact revision",
+      "foundation": "F03/F10",
+      "serviceIds": [
+        "SVC-01",
+        "SVC-02"
+      ],
+      "findingIds": [
+        "ADP-010",
+        "ADP-016"
+      ],
+      "testIds": [
+        "SVC-T02",
+        "SVC-T03"
+      ],
+      "ownerDecisionIds": [
+        "REV-04",
+        "REV-09"
+      ],
+      "dependsOn": [
+        "B-02"
+      ],
+      "exit": "Explicit redirect with historical identity intact; no latest fallback.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "B-04",
+      "package": "B",
+      "title": "Inventory adapter capabilities and limits",
+      "foundation": "F03/F04/F05",
+      "serviceIds": [
+        "SVC-07"
+      ],
+      "findingIds": [
+        "ADP-006",
+        "ADP-014"
+      ],
+      "testIds": [
+        "SVC-T21"
+      ],
+      "ownerDecisionIds": [
+        "REV-06",
+        "REV-07"
+      ],
+      "dependsOn": [
+        "B-01"
+      ],
+      "exit": "Declare actual host guarantees and tests; unsupported controlled writes fail closed.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "C-01",
+      "package": "C",
+      "title": "Define read-only authorization boundary",
+      "foundation": "F04/F09",
+      "serviceIds": [
+        "SVC-08"
+      ],
+      "findingIds": [
+        "ADP-011",
+        "ADP-015"
+      ],
+      "testIds": [
+        "SVC-T05",
+        "SVC-T19"
+      ],
+      "ownerDecisionIds": [
+        "REV-05",
+        "REV-10"
+      ],
+      "dependsOn": [
+        "B-01"
+      ],
+      "exit": "Scope synthetic/local pilot explicitly; no inferred permissions or controlled writes.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "C-02",
+      "package": "C",
+      "title": "Build immutable record read contract",
+      "foundation": "F04",
+      "serviceIds": [
+        "SVC-02",
+        "SVC-07"
+      ],
+      "findingIds": [
+        "ADP-010"
+      ],
+      "testIds": [
+        "SVC-T02",
+        "SVC-T03"
+      ],
+      "ownerDecisionIds": [
+        "REV-04",
+        "REV-05",
+        "REV-06",
+        "REV-09"
+      ],
+      "dependsOn": [
+        "B-03",
+        "B-04",
+        "C-01"
+      ],
+      "exit": "Return source/version/provenance/completeness; exact unresolved pin stays unresolved.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "C-03",
+      "package": "C",
+      "title": "Review and bind read-only Issue fields",
+      "foundation": "F02/F07",
+      "serviceIds": [
+        "SVC-03"
+      ],
+      "findingIds": [
+        "ADP-011",
+        "ADP-015"
+      ],
+      "testIds": [
+        "SVC-T04",
+        "SVC-T05",
+        "SVC-T25"
+      ],
+      "ownerDecisionIds": [
+        "REV-01",
+        "REV-02",
+        "REV-05",
+        "REV-11"
+      ],
+      "dependsOn": [
+        "C-02"
+      ],
+      "exit": "Select exact existing master IDs and source mappings with owner; no schema change.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "C-04",
+      "package": "C",
+      "title": "Build shared read/query and retryable projections",
+      "foundation": "F04/F12",
+      "serviceIds": [
+        "SVC-10"
+      ],
+      "findingIds": [
+        "ADP-009"
+      ],
+      "testIds": [
+        "SVC-T18",
+        "SVC-T19"
+      ],
+      "ownerDecisionIds": [
+        "REV-05",
+        "REV-06",
+        "REV-10"
+      ],
+      "dependsOn": [
+        "C-02",
+        "C-03"
+      ],
+      "exit": "Retry failed generation; distinguish stale, denied and missing.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "C-05",
+      "package": "C",
+      "title": "Expose contextual Information Explorer",
+      "foundation": "F04/F11",
+      "serviceIds": [
+        "SVC-10"
+      ],
+      "findingIds": [
+        "ADP-010"
+      ],
+      "testIds": [
+        "SVC-T19",
+        "SVC-T20"
+      ],
+      "ownerDecisionIds": [
+        "REV-03",
+        "REV-09",
+        "REV-11"
+      ],
+      "dependsOn": [
+        "C-04"
+      ],
+      "exit": "One panel; read/export only; show candidate AOE and unresolved scope; no confirmed-impact mutation.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "D-01",
+      "package": "D",
+      "title": "Specify durable journal and recovery adapter",
+      "foundation": "F05/F06",
+      "serviceIds": [
+        "SVC-05",
+        "SVC-07"
+      ],
+      "findingIds": [
+        "ADP-003",
+        "ADP-014"
+      ],
+      "testIds": [
+        "SVC-T09",
+        "SVC-T21"
+      ],
+      "ownerDecisionIds": [
+        "REV-06",
+        "REV-07",
+        "REV-08"
+      ],
+      "dependsOn": [
+        "B-04"
+      ],
+      "exit": "Select approved journal placement and guarantees before implementation; preserve third-party state.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "D-02",
+      "package": "D",
+      "title": "Implement guarded transaction orchestration",
+      "foundation": "F05",
+      "serviceIds": [
+        "SVC-04",
+        "SVC-05",
+        "SVC-07"
+      ],
+      "findingIds": [
+        "ADP-003",
+        "ADP-006",
+        "ADP-007",
+        "ADP-014"
+      ],
+      "testIds": [
+        "SVC-T08",
+        "SVC-T09",
+        "SVC-T10",
+        "SVC-T21"
+      ],
+      "ownerDecisionIds": [
+        "REV-06",
+        "REV-07",
+        "REV-10"
+      ],
+      "dependsOn": [
+        "D-01",
+        "A-05",
+        "A-06",
+        "A-07",
+        "C-01"
+      ],
+      "exit": "Unify eligible paths; exact compare, verified readback, per-step journal; no unsupported atomicity claim.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "D-03",
+      "package": "D",
+      "title": "Implement draft recovery and corruption quarantine",
+      "foundation": "F06",
+      "serviceIds": [
+        "SVC-05",
+        "SVC-06",
+        "SVC-07"
+      ],
+      "findingIds": [
+        "ADP-008",
+        "ADP-017"
+      ],
+      "testIds": [
+        "SVC-T11",
+        "SVC-T12"
+      ],
+      "ownerDecisionIds": [
+        "REV-07",
+        "REV-08"
+      ],
+      "dependsOn": [
+        "A-08",
+        "B-04"
+      ],
+      "exit": "Preserve unreadable bytes and kept rows; shared host contract without wholesale DB sync.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "D-04",
+      "package": "D",
+      "title": "Specify and pilot explicit shared checkpoint",
+      "foundation": "F06",
+      "serviceIds": [
+        "SVC-06",
+        "SVC-08"
+      ],
+      "findingIds": [
+        "ADP-001",
+        "ADP-017"
+      ],
+      "testIds": [
+        "SVC-T13",
+        "SVC-T24"
+      ],
+      "ownerDecisionIds": [
+        "REV-08",
+        "REV-10"
+      ],
+      "dependsOn": [
+        "D-03",
+        "C-01",
+        "D-01"
+      ],
+      "exit": "Requires selected shared topology and access policy; cross-host resume retains original baseline.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "D-05",
+      "package": "D",
+      "title": "Implement idempotent event receipt",
+      "foundation": "F05/F06",
+      "serviceIds": [
+        "SVC-09",
+        "SVC-07"
+      ],
+      "findingIds": [
+        "ADP-003",
+        "ADP-012"
+      ],
+      "testIds": [
+        "SVC-T16",
+        "SVC-T23"
+      ],
+      "ownerDecisionIds": [
+        "REV-07",
+        "REV-10"
+      ],
+      "dependsOn": [
+        "D-01"
+      ],
+      "exit": "Separate source commit from event receipt; no signature claim.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "D-06",
+      "package": "D",
+      "title": "Integrate guarded field write adapter",
+      "foundation": "F05/F07",
+      "serviceIds": [
+        "SVC-03",
+        "SVC-04",
+        "SVC-08",
+        "SVC-09"
+      ],
+      "findingIds": [
+        "ADP-011",
+        "ADP-015"
+      ],
+      "testIds": [
+        "SVC-T04",
+        "SVC-T06",
+        "SVC-T07",
+        "SVC-T23",
+        "SVC-T25"
+      ],
+      "ownerDecisionIds": [
+        "REV-01",
+        "REV-05",
+        "REV-07",
+        "REV-10"
+      ],
+      "dependsOn": [
+        "C-03",
+        "D-02",
+        "D-05",
+        "G-01"
+      ],
+      "exit": "Only reviewed fields; enforce actual authority; native syntax separate parser gate.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "E-01",
+      "package": "E",
+      "title": "Adjudicate Issue pilot field definitions",
+      "foundation": "F02/F07",
+      "serviceIds": [
+        "SVC-03"
+      ],
+      "findingIds": [
+        "ADP-011",
+        "ADP-015"
+      ],
+      "testIds": [
+        "SVC-T04",
+        "SVC-T05",
+        "SVC-T25"
+      ],
+      "ownerDecisionIds": [
+        "REV-01",
+        "REV-02",
+        "REV-05",
+        "REV-11"
+      ],
+      "dependsOn": [
+        "C-03"
+      ],
+      "exit": "Review ISS-D01–10; exact master IDs, legacy bindings, scoped values and defaults.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "E-02",
+      "package": "E",
+      "title": "Implement Issue investigation in context",
+      "foundation": "F07/F11",
+      "serviceIds": [
+        "SVC-03",
+        "SVC-06",
+        "SVC-10"
+      ],
+      "findingIds": [
+        "ADP-001",
+        "ADP-011",
+        "ADP-017"
+      ],
+      "testIds": [
+        "SVC-T04",
+        "SVC-T07",
+        "SVC-T24"
+      ],
+      "ownerDecisionIds": [
+        "REV-03",
+        "REV-05",
+        "REV-08",
+        "REV-11"
+      ],
+      "dependsOn": [
+        "E-01",
+        "D-03",
+        "D-06",
+        "C-05"
+      ],
+      "exit": "One panel; local draft, shared canonical fields, no automatic closure.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "E-03",
+      "package": "E",
+      "title": "Test Issue end-to-end and migration preview",
+      "foundation": "F02/F07",
+      "serviceIds": [
+        "SVC-03",
+        "SVC-04",
+        "SVC-10"
+      ],
+      "findingIds": [
+        "ADP-005",
+        "ADP-011",
+        "ADP-015"
+      ],
+      "testIds": [
+        "SVC-T04",
+        "SVC-T07",
+        "SVC-T08",
+        "SVC-T09",
+        "SVC-T10",
+        "SVC-T19",
+        "SVC-T25"
+      ],
+      "ownerDecisionIds": [
+        "REV-05",
+        "REV-07",
+        "REV-11"
+      ],
+      "dependsOn": [
+        "E-02"
+      ],
+      "exit": "Synthetic legacy raw values retained, stale conflict, undo and read/export; no broad migration.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "F-01",
+      "package": "F",
+      "title": "Review exact verification/configuration identity",
+      "foundation": "F10",
+      "serviceIds": [
+        "SVC-01",
+        "SVC-02"
+      ],
+      "findingIds": [
+        "ADP-010",
+        "ADP-016"
+      ],
+      "testIds": [
+        "SVC-T02",
+        "SVC-T03"
+      ],
+      "ownerDecisionIds": [
+        "REV-04",
+        "REV-09",
+        "REV-11"
+      ],
+      "dependsOn": [
+        "B-03",
+        "E-01"
+      ],
+      "exit": "Reconcile Flow/Testbench identity; actual vs planned configuration and step snapshot.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "F-02",
+      "package": "F",
+      "title": "Implement evidence association and recovery pilot",
+      "foundation": "F05/F06/F10",
+      "serviceIds": [
+        "SVC-05",
+        "SVC-07",
+        "SVC-09"
+      ],
+      "findingIds": [
+        "ADP-013"
+      ],
+      "testIds": [
+        "SVC-T17"
+      ],
+      "ownerDecisionIds": [
+        "REV-07",
+        "REV-08",
+        "REV-09"
+      ],
+      "dependsOn": [
+        "D-01",
+        "D-05",
+        "F-01"
+      ],
+      "exit": "Approve retention/original policy first; distinct associations, hashes and recoverable orphan.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "F-03",
+      "package": "F",
+      "title": "Implement controlled correction and snapshot pilot",
+      "foundation": "F09/F10",
+      "serviceIds": [
+        "SVC-04",
+        "SVC-08",
+        "SVC-09"
+      ],
+      "findingIds": [
+        "ADP-012"
+      ],
+      "testIds": [
+        "SVC-T15",
+        "SVC-T16"
+      ],
+      "ownerDecisionIds": [
+        "REV-09",
+        "REV-10",
+        "REV-11"
+      ],
+      "dependsOn": [
+        "F-01",
+        "D-06",
+        "G-02"
+      ],
+      "exit": "Original submitted record preserved; authorized correction with rationale; no implied release.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "F-04",
+      "package": "F",
+      "title": "Verify cross-tool report and configuration workflow",
+      "foundation": "F07/F10",
+      "serviceIds": [
+        "SVC-02",
+        "SVC-03",
+        "SVC-06"
+      ],
+      "findingIds": [
+        "ADP-010",
+        "ADP-017"
+      ],
+      "testIds": [
+        "SVC-T03",
+        "SVC-T06",
+        "SVC-T13",
+        "SVC-T16",
+        "SVC-T17"
+      ],
+      "ownerDecisionIds": [
+        "REV-08",
+        "REV-09",
+        "REV-11"
+      ],
+      "dependsOn": [
+        "F-02",
+        "F-03",
+        "D-04",
+        "E-03"
+      ],
+      "exit": "Actual tested revision and executed criteria, legacy history and cross-host resume.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "G-01",
+      "package": "G",
+      "title": "Establish scoped pilot write authorization",
+      "foundation": "F08/F09",
+      "serviceIds": [
+        "SVC-08"
+      ],
+      "findingIds": [
+        "ADP-011",
+        "ADP-015"
+      ],
+      "testIds": [
+        "SVC-T05",
+        "SVC-T15",
+        "SVC-T19"
+      ],
+      "ownerDecisionIds": [
+        "REV-10"
+      ],
+      "dependsOn": [
+        "C-01"
+      ],
+      "exit": "Explicit owner-approved scope and evidence; no controlled approval if authentication unavailable.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "G-02",
+      "package": "G",
+      "title": "Review organization and authenticated authority policy",
+      "foundation": "F08/F09",
+      "serviceIds": [
+        "SVC-08",
+        "SVC-09"
+      ],
+      "findingIds": [
+        "ADP-012"
+      ],
+      "testIds": [
+        "SVC-T15",
+        "SVC-T16"
+      ],
+      "ownerDecisionIds": [
+        "REV-10"
+      ],
+      "dependsOn": [
+        "G-01"
+      ],
+      "exit": "ORG/AUTH/REL decisions and provider approval; retain Jira/PDM authority.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "G-03",
+      "package": "G",
+      "title": "Implement and test authority enforcement",
+      "foundation": "F09",
+      "serviceIds": [
+        "SVC-08",
+        "SVC-09"
+      ],
+      "findingIds": [
+        "ADP-011",
+        "ADP-012"
+      ],
+      "testIds": [
+        "SVC-T15",
+        "SVC-T19",
+        "SVC-T23"
+      ],
+      "ownerDecisionIds": [
+        "REV-10"
+      ],
+      "dependsOn": [
+        "G-02",
+        "D-05"
+      ],
+      "exit": "Verify identity, scope, version and revocation; no unapproved external writes.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "H-01",
+      "package": "H",
+      "title": "Validate exact configuration AOE traversal",
+      "foundation": "F11",
+      "serviceIds": [
+        "SVC-02",
+        "SVC-10"
+      ],
+      "findingIds": [
+        "ADP-010"
+      ],
+      "testIds": [
+        "SVC-T03",
+        "SVC-T20"
+      ],
+      "ownerDecisionIds": [
+        "REV-03",
+        "REV-09",
+        "REV-11"
+      ],
+      "dependsOn": [
+        "C-05",
+        "F-01"
+      ],
+      "exit": "Candidate paths, exclusions and confirmed impacts separate; recomputation flags staleness.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "H-02",
+      "package": "H",
+      "title": "Benchmark representative synthetic scale",
+      "foundation": "F12",
+      "serviceIds": [
+        "SVC-01",
+        "SVC-10"
+      ],
+      "findingIds": [
+        "ADP-009"
+      ],
+      "testIds": [
+        "SVC-T18",
+        "SVC-T22"
+      ],
+      "ownerDecisionIds": [
+        "REV-06",
+        "REV-11"
+      ],
+      "dependsOn": [
+        "C-04"
+      ],
+      "exit": "Measure 100k-note fixture memory, timing and cancellation; thresholds require review.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "H-03",
+      "package": "H",
+      "title": "Specify reproducible analysis and processing",
+      "foundation": "F12/F13",
+      "serviceIds": [
+        "SVC-10"
+      ],
+      "findingIds": [
+        "ADP-009"
+      ],
+      "testIds": [
+        "SVC-T18",
+        "SVC-T22"
+      ],
+      "ownerDecisionIds": [
+        "REV-05",
+        "REV-06",
+        "REV-11"
+      ],
+      "dependsOn": [
+        "H-01",
+        "H-02"
+      ],
+      "exit": "Method/version, input fingerprints, completeness and freshness; scheduler not selected.",
+      "status": "proposed_blocked_pending_owner_scope"
+    },
+    {
+      "id": "H-04",
+      "package": "H",
+      "title": "Define external acquisition pilot",
+      "foundation": "F14",
+      "serviceIds": [
+        "SVC-07",
+        "SVC-10"
+      ],
+      "findingIds": [],
+      "testIds": [
+        "SVC-T19",
+        "SVC-T22"
+      ],
+      "ownerDecisionIds": [
+        "REV-05",
+        "REV-10",
+        "REV-11"
+      ],
+      "dependsOn": [
+        "H-03",
+        "G-02"
+      ],
+      "exit": "Provider permissions, credentials outside vault, observation history and retention; no connector until approved.",
+      "status": "proposed_blocked_pending_owner_scope"
+    }
+  ],
+  "notes": [
+    "A–H retain Pass 26 package identifiers.",
+    "Task references are proposed traceability, not approved requirements or test results.",
+    "All tasks blocked pending explicit scoped owner approval; implementation dependencies are necessary but not sufficient.",
+    "G-01 is restricted pilot permission gate, not production approval. G-03 required before controlled approval.",
+    "D-01/D-04/F-02/G-02/H-04 require unresolved physical topology, retention, identity or provider decisions before implementation."
+  ]
+}
