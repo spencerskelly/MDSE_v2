@@ -109,3 +109,7 @@ Owner direction: standard names and values understandable by people and AI. [Nom
 ## Pass 12 — people and organization
 
 [Organization target dictionary](target-organization-dictionary.json) / [CSV](target-organization-dictionary.csv) adds 48 draft definitions in 10 record families. Combined target definitions: 124. [Organization review](ORGANIZATION_REVIEW.md) records source evidence, open decisions and acceptance candidates. Existing attribution is not authentication; organization and authority remain separate. Exact person-note writer and physical mappings require audit. No runtime/governance changes. Next: part and configuration.
+
+## Pass 13 — parts and physical configuration
+
+[Configuration target dictionary](target-configuration-dictionary.json) / [CSV](target-configuration-dictionary.csv) adds 75 draft definitions across 15 logical record families, with 122 inventoried source occurrences mapped. Combined target definitions: 199. [Configuration review](CONFIGURATION_REVIEW.md) preserves PN+CL1 naming, raw CL1/CL2 pins, optional model bindings, multiple applicable revisions, current PDM authority and explicit unresolved states. No runtime/schema/governance changes; lifecycle deferred. Next: engineering definition.
