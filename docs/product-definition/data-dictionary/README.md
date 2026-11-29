@@ -121,3 +121,7 @@ Owner direction: standard names and values understandable by people and AI. [Nom
 ## Pass 15 continuation — verification and evidence
 
 [Verification target dictionary](target-verification-dictionary.json) / [CSV](target-verification-dictionary.csv) adds 118 draft definitions mapping all 171 explicitly scoped source occurrences. Combined target definitions: 388. Source counts: Change/New Part verification 19; Test Plan 23; Test Report 26; Testbench database 48; Testbench record 55. [Verification review](VERIFICATION_REVIEW.md) documents report identity, exact configuration, procedure snapshots, value differences, evidence associations and 14 acceptance candidates. No runtime/schema/governance changes. Next: change and deviation.
+
+## Pass 16 — change and deviation
+
+[Change target dictionary](target-change-dictionary.json) / [CSV](target-change-dictionary.csv) adds 144 draft definitions mapping 142 source occurrences across 25 logical record families. Combined target definitions: 532. [Source coverage](change-source-coverage.json) accounts for 199 scoped occurrences with 64 explicitly assigned to other slices or review. [Review](CHANGE_REVIEW.md) defines work scope/AOE, deviation and option distinctions and 14 acceptance candidates. Existing Jira/PDM authority retained; no runtime/schema/governance changes. Next: approval and release, including remaining firmware/document/export contracts.
