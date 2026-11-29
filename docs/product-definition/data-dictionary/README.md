@@ -117,3 +117,7 @@ Owner direction: standard names and values understandable by people and AI. [Nom
 ## Pass 14 — engineering definition
 
 [Engineering target dictionary](target-engineering-dictionary.json) / [CSV](target-engineering-dictionary.csv) adds 71 draft definitions mapping 88 source occurrences, including all 33 Specify and New Part concept/requirement fields. Combined target definitions: 270. [Language coverage](engineering-language-coverage.json) accounts for 123 native catalog entries, 38 linked to draft accessors/proposals; remaining entries retain native governance. [Engineering review](ENGINEERING_REVIEW.md) documents authority, proposal and projection distinctions. No executable, schema or governance changes. Next: verification and evidence.
+
+## Pass 15 continuation — verification and evidence
+
+[Verification target dictionary](target-verification-dictionary.json) / [CSV](target-verification-dictionary.csv) adds 118 draft definitions mapping all 171 explicitly scoped source occurrences. Combined target definitions: 388. Source counts: Change/New Part verification 19; Test Plan 23; Test Report 26; Testbench database 48; Testbench record 55. [Verification review](VERIFICATION_REVIEW.md) documents report identity, exact configuration, procedure snapshots, value differences, evidence associations and 14 acceptance candidates. No runtime/schema/governance changes. Next: change and deviation.
