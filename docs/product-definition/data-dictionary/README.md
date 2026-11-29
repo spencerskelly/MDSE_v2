@@ -129,3 +129,7 @@ Owner direction: standard names and values understandable by people and AI. [Nom
 ## Pass 17 — approval and release
 
 [Release target dictionary](target-release-dictionary.json) / [CSV](target-release-dictionary.csv) adds 139 draft field definitions in 27 record families mapping 140 source occurrences. Combined target definitions: 671. [Source coverage](release-source-coverage.json) accounts for 142 scoped occurrences; 2 already handled in change slice. [Release review](RELEASE_REVIEW.md) documents approval authority, exact manifests, firmware/documents, readiness and exports. No runtime/schema/governance changes. Next: commercial information.
+
+## Pass 18 — commercial information
+
+[Commercial target dictionary](target-commercial-dictionary.json) / [CSV](target-commercial-dictionary.csv) adds 87 draft definitions in 11 record families mapping 25 existing source occurrences. Combined target definitions: 758. [Commercial review](COMMERCIAL_REVIEW.md) records exact current sales calculation basis, source/privacy constraints, supplier observation and pricing proposals, cost and inventory distinctions, and 14 review/acceptance topics. No provider integration, production data, runtime/schema/governance changes. Next: calculated information and consolidated audit.
