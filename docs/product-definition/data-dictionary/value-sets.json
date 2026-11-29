@@ -1,0 +1,810 @@
+{
+  "schema": "mdse-value-sets/0.1",
+  "sourceCommit": "b9cca46d3d46a88a596dc977e56fcae689e82502",
+  "sets": [
+    {
+      "id": "booleanAssertion",
+      "definition": "Binary assertion about the explicitly named field; no assertion when unentered.",
+      "type": "boolean",
+      "status": "proposed",
+      "values": [
+        {
+          "code": true,
+          "label": "Yes",
+          "definition": "The named assertion is affirmed.",
+          "aliases": [
+            "Yes",
+            "true"
+          ]
+        },
+        {
+          "code": false,
+          "label": "No",
+          "definition": "The named assertion is denied.",
+          "aliases": [
+            "No",
+            "false"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "makeOrBuy",
+      "definition": "Sourcing responsibility classification.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "make",
+          "label": "Make",
+          "definition": "Classified as manufactured by the organization.",
+          "aliases": [
+            "make",
+            "Make"
+          ]
+        },
+        {
+          "code": "buy",
+          "label": "Buy",
+          "definition": "Classified as externally purchased.",
+          "aliases": [
+            "buy",
+            "Buy"
+          ]
+        },
+        {
+          "code": "other",
+          "label": "Other",
+          "definition": "Neither existing make nor buy classification is applicable; explanation required.",
+          "aliases": [
+            "other"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "partHierarchyLevel",
+      "definition": "Position in the product structure.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "product",
+          "label": "Product",
+          "definition": "Top-level product assembly.",
+          "aliases": [
+            "product"
+          ]
+        },
+        {
+          "code": "assembly",
+          "label": "Assembly",
+          "definition": "Component grouping with constituent parts.",
+          "aliases": [
+            "assembly",
+            "Assembly"
+          ]
+        },
+        {
+          "code": "part",
+          "label": "Part",
+          "definition": "Individual part classification.",
+          "aliases": [
+            "part",
+            "Part"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sourcingDesignOrigin",
+      "definition": "Design origin or sourcing classification, not make/buy.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "designed",
+          "label": "Designed",
+          "definition": "Design is defined for the organization.",
+          "aliases": [
+            "designed"
+          ]
+        },
+        {
+          "code": "standard_hardware",
+          "label": "Standard hardware",
+          "definition": "Standard hardware item.",
+          "aliases": [
+            "standard hardware"
+          ]
+        },
+        {
+          "code": "off_the_shelf",
+          "label": "Off-the-shelf",
+          "definition": "Commercially available standard product.",
+          "aliases": [
+            "OTS"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "salesRole",
+      "definition": "Historical sales-based part classification, not demand forecast.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "product",
+          "label": "Product",
+          "definition": "Sold top-level part in a product family.",
+          "aliases": [
+            "product"
+          ]
+        },
+        {
+          "code": "spare",
+          "label": "Spare",
+          "definition": "Other sold part.",
+          "aliases": [
+            "spare"
+          ]
+        },
+        {
+          "code": "part_in_assembly",
+          "label": "Part in assembly",
+          "definition": "Not sold directly, used in an assembly.",
+          "aliases": [
+            "PIA"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "formFitFunctionImpact",
+      "definition": "Whether a change affects form, fit or function.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "affected",
+          "label": "Affected",
+          "definition": "At least one of form, fit or function is affected.",
+          "aliases": [
+            "Yes"
+          ]
+        },
+        {
+          "code": "not_affected",
+          "label": "Not affected",
+          "definition": "Assessment indicates none are affected.",
+          "aliases": [
+            "No"
+          ]
+        },
+        {
+          "code": "review_required",
+          "label": "Review required",
+          "definition": "Assessment is not yet conclusive.",
+          "aliases": [
+            "Review needed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "certificationImpact",
+      "definition": "Disposition of certification impact assessment.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "none",
+          "label": "None",
+          "definition": "No certification impact identified.",
+          "aliases": [
+            "None"
+          ]
+        },
+        {
+          "code": "review_required",
+          "label": "Review required",
+          "definition": "Certification impact needs evaluation.",
+          "aliases": [
+            "Review needed"
+          ]
+        },
+        {
+          "code": "recertification_required",
+          "label": "Recertification required",
+          "definition": "Assessment calls for recertification.",
+          "aliases": [
+            "Recertify"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "verificationMethod",
+      "definition": "Method used to establish requirement satisfaction.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "test",
+          "label": "Test",
+          "definition": "Execute defined conditions and observe results.",
+          "aliases": [
+            "test",
+            "Test"
+          ]
+        },
+        {
+          "code": "analysis",
+          "label": "Analysis",
+          "definition": "Evaluate using analytical reasoning or models.",
+          "aliases": [
+            "analysis",
+            "Analysis"
+          ]
+        },
+        {
+          "code": "inspection",
+          "label": "Inspection",
+          "definition": "Examine the item or its records against criteria.",
+          "aliases": [
+            "inspection",
+            "Inspection"
+          ]
+        },
+        {
+          "code": "demonstration",
+          "label": "Demonstration",
+          "definition": "Observe performance of the intended function.",
+          "aliases": [
+            "demonstration",
+            "Demonstration"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "requirementSubtype",
+      "definition": "Existing governed requirement classification; not new rule.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "functional",
+          "label": "Functional",
+          "definition": "Required behavior or capability.",
+          "aliases": [
+            "functional"
+          ]
+        },
+        {
+          "code": "design",
+          "label": "Design",
+          "definition": "Required design characteristic or constraint.",
+          "aliases": [
+            "design"
+          ]
+        },
+        {
+          "code": "standard",
+          "label": "Standard",
+          "definition": "Requirement originating in an applicable standard or regulation.",
+          "aliases": [
+            "standard"
+          ]
+        },
+        {
+          "code": "stakeholder",
+          "label": "Stakeholder",
+          "definition": "Requirement expressing stakeholder need.",
+          "aliases": [
+            "stakeholder"
+          ]
+        },
+        {
+          "code": "engineering",
+          "label": "Engineering",
+          "definition": "Engineering requirement in existing subtype vocabulary.",
+          "aliases": [
+            "engineering"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "approvalDecision",
+      "definition": "Decision recorded by an approval context; does not confer authority.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "pending",
+          "label": "Pending",
+          "definition": "No final decision recorded.",
+          "aliases": [
+            "Pending"
+          ]
+        },
+        {
+          "code": "approved",
+          "label": "Approved",
+          "definition": "Approval recorded for the stated subject.",
+          "aliases": [
+            "Approved",
+            "Approve"
+          ]
+        },
+        {
+          "code": "approved_with_comments",
+          "label": "Approved with comments",
+          "definition": "Approval recorded with comments; distinguish conditions from commentary.",
+          "aliases": [
+            "Approve with comments"
+          ]
+        },
+        {
+          "code": "rejected",
+          "label": "Rejected",
+          "definition": "Approval denied for the stated subject.",
+          "aliases": [
+            "Rejected",
+            "Reject"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "testStepOutcome",
+      "definition": "Outcome of an individual executed test step.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "pass",
+          "label": "Pass",
+          "definition": "Applicable step acceptance criteria satisfied.",
+          "aliases": [
+            "Pass"
+          ]
+        },
+        {
+          "code": "fail",
+          "label": "Fail",
+          "definition": "Applicable step acceptance criteria not satisfied.",
+          "aliases": [
+            "Fail"
+          ]
+        },
+        {
+          "code": "not_run",
+          "label": "Not run",
+          "definition": "Step execution has not occurred.",
+          "aliases": [
+            "Not run"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "testOutcome",
+      "definition": "Overall reported test outcome, not approval.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "pass",
+          "label": "Pass",
+          "definition": "Applicable acceptance criteria satisfied.",
+          "aliases": [
+            "Pass"
+          ]
+        },
+        {
+          "code": "fail",
+          "label": "Fail",
+          "definition": "At least one applicable acceptance criterion not satisfied.",
+          "aliases": [
+            "Fail"
+          ]
+        },
+        {
+          "code": "incomplete",
+          "label": "Incomplete",
+          "definition": "Execution or evidence insufficient for a completed outcome.",
+          "aliases": [
+            "Incomplete"
+          ]
+        },
+        {
+          "code": "pass_with_deviations",
+          "label": "Pass with deviations",
+          "definition": "Pass reported with documented deviations; does not authorize deviations.",
+          "aliases": [
+            "Pass with deviations"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "issueDispositionState",
+      "definition": "Existing issue resolution progression; lifecycle review separate.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "open",
+          "label": "Open",
+          "definition": "Issue remains under consideration.",
+          "aliases": [
+            "Open"
+          ]
+        },
+        {
+          "code": "resolved",
+          "label": "Resolved",
+          "definition": "Resolution has been identified or applied, verification not necessarily complete.",
+          "aliases": [
+            "Resolved"
+          ]
+        },
+        {
+          "code": "verified",
+          "label": "Verified",
+          "definition": "Resolution verification recorded.",
+          "aliases": [
+            "Verified"
+          ]
+        },
+        {
+          "code": "closed",
+          "label": "Closed",
+          "definition": "Issue disposition has been finalized.",
+          "aliases": [
+            "Closed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "issueSeverity",
+      "definition": "Existing severity labels; quantitative thresholds require owner decision.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "critical",
+          "label": "Critical",
+          "definition": "Highest existing severity category; escalation criteria not yet defined.",
+          "aliases": [
+            "Critical"
+          ]
+        },
+        {
+          "code": "major",
+          "label": "Major",
+          "definition": "Intermediate existing severity category; thresholds not yet defined.",
+          "aliases": [
+            "Major"
+          ]
+        },
+        {
+          "code": "minor",
+          "label": "Minor",
+          "definition": "Lowest existing severity category; thresholds not yet defined.",
+          "aliases": [
+            "Minor"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "assessmentCompleteness",
+      "definition": "Extent to which the named assessment is satisfied.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "yes",
+          "label": "Yes",
+          "definition": "Named assessment fully satisfied.",
+          "aliases": [
+            "Yes"
+          ]
+        },
+        {
+          "code": "partly",
+          "label": "Partly",
+          "definition": "Named assessment only partially satisfied.",
+          "aliases": [
+            "Partly"
+          ]
+        },
+        {
+          "code": "no",
+          "label": "No",
+          "definition": "Named assessment not satisfied.",
+          "aliases": [
+            "No"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "taskProgressState",
+      "definition": "Progress of an assigned action, not issue disposition.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "open",
+          "label": "Open",
+          "definition": "Action not yet completed.",
+          "aliases": [
+            "Open"
+          ]
+        },
+        {
+          "code": "in_progress",
+          "label": "In progress",
+          "definition": "Action execution underway.",
+          "aliases": [
+            "In progress"
+          ]
+        },
+        {
+          "code": "done",
+          "label": "Done",
+          "definition": "Action execution reported complete.",
+          "aliases": [
+            "Done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "testPlanState",
+      "definition": "Issuance state of a test plan, not test execution.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "draft",
+          "label": "Draft",
+          "definition": "Plan is being prepared.",
+          "aliases": [
+            "Draft"
+          ]
+        },
+        {
+          "code": "issued",
+          "label": "Issued",
+          "definition": "Plan has been issued.",
+          "aliases": [
+            "Issued"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "regressionScope",
+      "definition": "Breadth of planned regression evaluation.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "targeted",
+          "label": "Targeted",
+          "definition": "Selected affected behavior or tests evaluated.",
+          "aliases": [
+            "Targeted"
+          ]
+        },
+        {
+          "code": "full",
+          "label": "Full",
+          "definition": "Entire applicable regression scope evaluated.",
+          "aliases": [
+            "Full"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quantityUnit",
+      "definition": "Existing stocking units; conversion policy separate.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "each",
+          "label": "Each",
+          "definition": "Count of individual items.",
+          "aliases": [
+            "Each"
+          ]
+        },
+        {
+          "code": "metre",
+          "label": "Metre",
+          "definition": "Length in metres.",
+          "aliases": [
+            "Meter"
+          ]
+        },
+        {
+          "code": "kilogram",
+          "label": "Kilogram",
+          "definition": "Mass in kilograms.",
+          "aliases": [
+            "Kilogram"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "documentChangeAction",
+      "definition": "Proposed disposition of an existing document.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "no_change",
+          "label": "No change",
+          "definition": "Retain current document.",
+          "aliases": [
+            "No change"
+          ]
+        },
+        {
+          "code": "update",
+          "label": "Update",
+          "definition": "Revise document.",
+          "aliases": [
+            "Update"
+          ]
+        },
+        {
+          "code": "retire",
+          "label": "Retire",
+          "definition": "Propose withdrawal from applicable use.",
+          "aliases": [
+            "Retire"
+          ]
+        },
+        {
+          "code": "uncertain",
+          "label": "Not sure",
+          "definition": "Disposition not yet determined.",
+          "aliases": [
+            "Not sure"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "documentCreationAction",
+      "definition": "Proposed creation or revision.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "new",
+          "label": "New",
+          "definition": "Create a new document.",
+          "aliases": [
+            "New"
+          ]
+        },
+        {
+          "code": "revise",
+          "label": "Revise",
+          "definition": "Create an updated document revision.",
+          "aliases": [
+            "Revise"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "firmwareLogLevel",
+      "definition": "Configured logging threshold; implementation details may vary.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "error",
+          "label": "Error",
+          "definition": "Error-level logging.",
+          "aliases": [
+            "error"
+          ]
+        },
+        {
+          "code": "warn",
+          "label": "Warning",
+          "definition": "Warning-level logging.",
+          "aliases": [
+            "warn"
+          ]
+        },
+        {
+          "code": "info",
+          "label": "Information",
+          "definition": "Informational logging.",
+          "aliases": [
+            "info"
+          ]
+        },
+        {
+          "code": "debug",
+          "label": "Debug",
+          "definition": "Diagnostic debug logging.",
+          "aliases": [
+            "debug"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "firmwareFeatureState",
+      "definition": "Configured feature enablement.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "enabled",
+          "label": "Enabled",
+          "definition": "Feature configured to be enabled.",
+          "aliases": [
+            "enabled"
+          ]
+        },
+        {
+          "code": "disabled",
+          "label": "Disabled",
+          "definition": "Feature configured to be disabled.",
+          "aliases": [
+            "disabled"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "firmwareCompatibilityAssessment",
+      "definition": "Compatibility assessment with existing configuration.",
+      "type": "category",
+      "status": "proposed",
+      "values": [
+        {
+          "code": "compatible",
+          "label": "Compatible",
+          "definition": "Backward compatibility affirmed.",
+          "aliases": [
+            "Yes"
+          ]
+        },
+        {
+          "code": "incompatible",
+          "label": "Incompatible",
+          "definition": "Backward compatibility denied.",
+          "aliases": [
+            "No"
+          ]
+        },
+        {
+          "code": "conditional",
+          "label": "Conditional",
+          "definition": "Compatibility subject to stated conditions.",
+          "aliases": [
+            "With conditions"
+          ]
+        }
+      ]
+    }
+  ]
+}
