@@ -1,0 +1,717 @@
+{
+  "schema": "mdse-engineering-language-coverage/0.1",
+  "sourceCommit": "695a19aba28c0c0f99687c87b0fc109a16f0e610",
+  "rows": [
+    {
+      "languageKey": "language.part-def",
+      "fieldReferences": [
+        "MDSE-FIELD-0200",
+        "MDSE-FIELD-0201",
+        "MDSE-FIELD-0203"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.part-usage",
+      "fieldReferences": [
+        "MDSE-FIELD-0206",
+        "MDSE-FIELD-0208",
+        "MDSE-FIELD-0209"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.attribute-def",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.attribute-usage",
+      "fieldReferences": [
+        "MDSE-FIELD-0221"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.item-def",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.item-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.port-def",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.port-usage",
+      "fieldReferences": [
+        "MDSE-FIELD-0209"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.connection-def",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.connection-usage",
+      "fieldReferences": [
+        "MDSE-FIELD-0215",
+        "MDSE-FIELD-0231"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.interface-def",
+      "fieldReferences": [
+        "MDSE-FIELD-0253"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.interface-usage",
+      "fieldReferences": [
+        "MDSE-FIELD-0231",
+        "MDSE-FIELD-0253"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.allocation-def",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.allocation-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.flow-def",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.flow-usage",
+      "fieldReferences": [
+        "MDSE-FIELD-0246",
+        "MDSE-FIELD-0247"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.occurrence-def",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.occurrence-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.individual-def",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.individual-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.action-def",
+      "fieldReferences": [
+        "MDSE-FIELD-0203",
+        "MDSE-FIELD-0242"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.action-usage",
+      "fieldReferences": [
+        "MDSE-FIELD-0209",
+        "MDSE-FIELD-0242"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.state-def",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.state-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.constraint-def",
+      "fieldReferences": [
+        "MDSE-FIELD-0250"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.constraint-usage",
+      "fieldReferences": [
+        "MDSE-FIELD-0250"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.requirement-def",
+      "fieldReferences": [
+        "MDSE-FIELD-0203",
+        "MDSE-FIELD-0257"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.requirement-usage",
+      "fieldReferences": [
+        "MDSE-FIELD-0257"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.concern-def",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.concern-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.calc-def",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.calc-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.case-def",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.case-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.analysis-def",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.analysis-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.verification-def",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.verification-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.use-case-def",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.use-case-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.view-def",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.view-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.viewpoint-def",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.viewpoint-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.rendering-def",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.rendering-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.metadata-def",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.metadata-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.enum-def",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.enum-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.specialization",
+      "fieldReferences": [
+        "MDSE-FIELD-0205"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.feature-typing",
+      "fieldReferences": [
+        "MDSE-FIELD-0211"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.subsetting",
+      "fieldReferences": [
+        "MDSE-FIELD-0217"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.redefinition",
+      "fieldReferences": [
+        "MDSE-FIELD-0218"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.reference-subsetting",
+      "fieldReferences": [
+        "MDSE-FIELD-0217"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.cross-subsetting",
+      "fieldReferences": [
+        "MDSE-FIELD-0217"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.conjugation",
+      "fieldReferences": [
+        "MDSE-FIELD-0214"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.dependency",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.import-membership",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.import-namespace",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.alias",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.filter",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.package",
+      "fieldReferences": [
+        "MDSE-FIELD-0200",
+        "MDSE-FIELD-0202"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.library-package",
+      "fieldReferences": [
+        "MDSE-FIELD-0202"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.comment",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.documentation",
+      "fieldReferences": [
+        "MDSE-FIELD-0204",
+        "MDSE-FIELD-0220",
+        "MDSE-FIELD-0228"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.textual-representation",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.prefix-metadata",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.metadata-feature",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.visibility",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.modifiers",
+      "fieldReferences": [
+        "MDSE-FIELD-0219"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.multiplicity",
+      "fieldReferences": [
+        "MDSE-FIELD-0212"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.value",
+      "fieldReferences": [
+        "MDSE-FIELD-0222"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.variation",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.reference-usage",
+      "fieldReferences": [
+        "MDSE-FIELD-0216"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.parameter",
+      "fieldReferences": [
+        "MDSE-FIELD-0213",
+        "MDSE-FIELD-0246"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.return",
+      "fieldReferences": [
+        "MDSE-FIELD-0213",
+        "MDSE-FIELD-0247"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.event-occurrence-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.snapshot-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.timeslice-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.actor-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.stakeholder-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.subject-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.objective-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.assert-constraint-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.require-constraint-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.framed-concern-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.expose",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.render",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.perform-action-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.exhibit-state-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.include-use-case-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.satisfy-requirement-usage",
+      "fieldReferences": [
+        "MDSE-FIELD-0224"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.verify-requirement-usage",
+      "fieldReferences": [
+        "MDSE-FIELD-0224"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.bind",
+      "fieldReferences": [
+        "MDSE-FIELD-0224",
+        "MDSE-FIELD-0231"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.succession",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.transition-usage",
+      "fieldReferences": [
+        "MDSE-FIELD-0224",
+        "MDSE-FIELD-0232",
+        "MDSE-FIELD-0233",
+        "MDSE-FIELD-0234"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.succession-flow-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.message",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.accept-action-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.send-action-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.assign-action-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.decision-node",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.if-action-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.loop-action-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.terminate-action-usage",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.state-action",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.expression",
+      "fieldReferences": [
+        "MDSE-FIELD-0222"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.conditional-succession",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.derivation-connection",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.causation-connection",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.multicausation-connection",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.trade-study",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.verdict-kind",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.verification-method",
+      "fieldReferences": [
+        "MDSE-FIELD-0260"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.quantity-unit",
+      "fieldReferences": [
+        "MDSE-FIELD-0222"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    },
+    {
+      "languageKey": "language.rationale-metadata",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.issue-metadata",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.status-info-metadata",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.refinement-metadata",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.shape-items",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.requirement-decomposition",
+      "fieldReferences": [],
+      "disposition": "retain governed native vocabulary; no independent business field proposed in this slice"
+    },
+    {
+      "languageKey": "language.ownership-vs-reference",
+      "fieldReferences": [
+        "MDSE-FIELD-0206",
+        "MDSE-FIELD-0210"
+      ],
+      "disposition": "linked to draft accessor/proposal; native semantics remain authoritative"
+    }
+  ]
+}

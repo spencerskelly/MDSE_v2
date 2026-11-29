@@ -113,3 +113,7 @@ Owner direction: standard names and values understandable by people and AI. [Nom
 ## Pass 13 — parts and physical configuration
 
 [Configuration target dictionary](target-configuration-dictionary.json) / [CSV](target-configuration-dictionary.csv) adds 75 draft definitions across 15 logical record families, with 122 inventoried source occurrences mapped. Combined target definitions: 199. [Configuration review](CONFIGURATION_REVIEW.md) preserves PN+CL1 naming, raw CL1/CL2 pins, optional model bindings, multiple applicable revisions, current PDM authority and explicit unresolved states. No runtime/schema/governance changes; lifecycle deferred. Next: engineering definition.
+
+## Pass 14 — engineering definition
+
+[Engineering target dictionary](target-engineering-dictionary.json) / [CSV](target-engineering-dictionary.csv) adds 71 draft definitions mapping 88 source occurrences, including all 33 Specify and New Part concept/requirement fields. Combined target definitions: 270. [Language coverage](engineering-language-coverage.json) accounts for 123 native catalog entries, 38 linked to draft accessors/proposals; remaining entries retain native governance. [Engineering review](ENGINEERING_REVIEW.md) documents authority, proposal and projection distinctions. No executable, schema or governance changes. Next: verification and evidence.
