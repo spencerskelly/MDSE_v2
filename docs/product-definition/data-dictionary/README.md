@@ -137,3 +137,7 @@ Owner direction: standard names and values understandable by people and AI. [Nom
 ## Pass 19 — calculated information
 
 [Analysis target dictionary](target-analysis-dictionary.json) / [CSV](target-analysis-dictionary.csv) adds 100 draft definitions across 13 logical record families. Combined target definitions: 858. [View disposition](analysis-view-disposition.json) classifies 262 existing view inventory occurrences as runtime projections, pending adapter audit. [Review](ANALYSIS_REVIEW.md) documents current BOM/compare limitations and 14 review/acceptance topics. No runtime/schema/governance changes. Next: consolidated dictionary audit, not further domain expansion.
+
+## Pass 20 — master assembly and lifecycle terminology proposal
+
+[Master dictionary](master-dictionary.json) / [CSV](master-dictionary.csv) assembles 858 draft definitions from all ten domain dictionaries without changing their IDs or meanings. [Structural audit](master-dictionary-audit.json) identifies 1 multiply bound source keys and 43 category fields without a value-set reference; semantic review pending. [Topic, focus and lifecycle](TOPIC_FOCUS_LIFECYCLE.md) captures owner direction and candidate terminology, shared lifecycle vocabulary pool, scoped state sets and standards alignment research. No final values or governance changes. Next: semantic duplication audit.
