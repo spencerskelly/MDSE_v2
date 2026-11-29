@@ -161,3 +161,7 @@ Owner direction: standard names and values understandable by people and AI. [Nom
 ## Pass 25 — common foundation service specifications
 
 [Service specification](COMMON_SERVICE_SPECIFICATIONS.md) and [machine-readable service register](common-service-contracts.json) propose 10 logical services, 23 error codes, 25 acceptance candidates, and trace all 17 adapter findings. Contracts cover exact identity and original source version, field access, guarded transaction and recovery, acknowledged drafts/checkpoints, adapter capabilities, authority, events and query. No executable API, schema, migration, physical store, authentication provider or governance changes. Next: consolidated owner review.
+
+## Pass 26 — consolidated owner review
+
+[Owner review](OWNER_REVIEW.md) and [decision register](owner-review-register.json) group 142 existing source review items into 12 architecture decisions and six proposed acceptance gates. All dispositions remain pending; merging this documentation does not authorize implementation, migration or governed changes. Review before expansion.

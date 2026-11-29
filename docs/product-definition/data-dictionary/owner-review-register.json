@@ -1,0 +1,1320 @@
+{
+  "schema": "mdse-owner-review/0.1",
+  "status": "draft_for_owner_review",
+  "baseline": "8771f4eab5a2cb069a96a6818473759d1dcaeed7",
+  "decisions": [
+    {
+      "id": "REV-01",
+      "title": "Field nomenclature",
+      "foundation": "F01/F02",
+      "recommendation": "Qualified lowerCamelCase names, stable field IDs, scoped lower_snake_case codes; preserve native SysML and legacy aliases.",
+      "alternative": "Retain existing physical keys as canonical; easier initially but source-dependent.",
+      "approvalScope": "Approve naming strategy only, not all field renames/value sets.",
+      "sourceIds": [
+        "COM-D02",
+        "COM-D08",
+        "COM-D10",
+        "ISS-D09",
+        "ISS-D10"
+      ],
+      "disposition": "pending"
+    },
+    {
+      "id": "REV-02",
+      "title": "Lifecycle dimensions",
+      "foundation": "F01/F10",
+      "recommendation": "Separate maturity, authorization, applicability, work progress, operational lifecycle and decision outcomes; scoped transitions.",
+      "alternative": "One universal status; simpler UI but conflates distinct states.",
+      "approvalScope": "Approve dimensions; defer exact state sets/transitions.",
+      "sourceIds": [
+        "NOM-D04",
+        "NOM-D05",
+        "NOM-D06",
+        "NOM-D08",
+        "AUTH-D11",
+        "COM-D05",
+        "ISS-D07",
+        "REL-D13",
+        "COMR-D12",
+        "VER-D05"
+      ],
+      "disposition": "pending"
+    },
+    {
+      "id": "REV-03",
+      "title": "Interaction vocabulary",
+      "foundation": "F01/F04/F11",
+      "recommendation": "Topic, Focus, Context, Scope, AOE, Checkpoint; optional aliases only for navigation.",
+      "alternative": "Conventional engineering terminology exclusively.",
+      "approvalScope": "Approve vocabulary as UI concepts, not record classes.",
+      "sourceIds": [
+        "NOM-D01",
+        "NOM-D02",
+        "NOM-D03",
+        "NOM-D07",
+        "CHG-D02",
+        "CHG-D03",
+        "CHG-D04",
+        "CHG-D05",
+        "CHG-D14"
+      ],
+      "disposition": "pending"
+    },
+    {
+      "id": "REV-04",
+      "title": "Identity",
+      "foundation": "F03/F10",
+      "recommendation": "Retain UID/GUID, namespace external IDs, exact historical pins and explicit redirects; no path foreign keys.",
+      "alternative": "Keep path-based links as primary; lower migration cost but fragile.",
+      "approvalScope": "Approve identity principles; defer occurrence identity encoding and migration.",
+      "sourceIds": [
+        "COM-D01",
+        "COM-D03",
+        "COM-D06",
+        "CFG-D01",
+        "CFG-D02",
+        "CFG-D03",
+        "ENG-D02",
+        "AUTH-D06",
+        "ORG-D01",
+        "ORG-D09",
+        "CHG-D01",
+        "VER-D02",
+        "VER-D04",
+        "VER-D11"
+      ],
+      "disposition": "pending"
+    },
+    {
+      "id": "REV-05",
+      "title": "Field ownership",
+      "foundation": "F02/F07",
+      "recommendation": "One authoritative owner, contextual bindings, explicit proposal/observation/snapshot/derived modes.",
+      "alternative": "Maintain independent workflow copies and synchronize; conflict-prone.",
+      "approvalScope": "Approve principle; individual mappings remain review candidates.",
+      "sourceIds": [
+        "ISS-D01",
+        "ISS-D02",
+        "ISS-D03",
+        "ISS-D04",
+        "ISS-D05",
+        "ISS-D06",
+        "ISS-D08",
+        "ENG-D01",
+        "ENG-D03",
+        "ENG-D04",
+        "ENG-D05",
+        "ENG-D06",
+        "ENG-D08",
+        "ENG-D09",
+        "ENG-D10",
+        "ENG-D11",
+        "ENG-D12",
+        "AUTH-D01",
+        "AUTH-D12",
+        "CFG-D05",
+        "CFG-D06",
+        "CFG-D07",
+        "CFG-D10",
+        "CFG-D11",
+        "ORG-D02",
+        "CHG-D07",
+        "CHG-D10",
+        "CHG-D11",
+        "CHG-D12",
+        "COMR-D01",
+        "COMR-D02",
+        "COMR-D05",
+        "COMR-D06",
+        "COMR-D11"
+      ],
+      "disposition": "pending"
+    },
+    {
+      "id": "REV-06",
+      "title": "Common architecture",
+      "foundation": "F03–F07/F12",
+      "recommendation": "Existing Core host-neutral contracts, platform adapters, explicit capabilities.",
+      "alternative": "Separate new service/plugin; additional integration and deployment cost.",
+      "approvalScope": "Approve logical boundaries; physical topology later.",
+      "sourceIds": [
+        "ANA-D01",
+        "ANA-D02",
+        "ANA-D03",
+        "ANA-D14",
+        "VER-D14"
+      ],
+      "disposition": "pending"
+    },
+    {
+      "id": "REV-07",
+      "title": "Integrity",
+      "foundation": "F05/F06",
+      "recommendation": "Guard original version; verify pre/postimages; recover without overwriting third-party bytes.",
+      "alternative": "Best-effort write/undo without durable journal; insufficient for controlled work.",
+      "approvalScope": "Approve safety objective; adapter guarantees and journal implementation reviewed separately.",
+      "sourceIds": [
+        "AUTH-D04",
+        "ENG-D07"
+      ],
+      "disposition": "pending"
+    },
+    {
+      "id": "REV-08",
+      "title": "Working state",
+      "foundation": "F06",
+      "recommendation": "Local drafts, explicit shared checkpoint with baseline and authorization; preserve evidence.",
+      "alternative": "Sync local DB wholesale; risks conflict and disclosure.",
+      "approvalScope": "Approve local/shared separation; defer shared store topology/retention.",
+      "sourceIds": [
+        "COM-D07",
+        "AUTH-D02",
+        "AUTH-D08",
+        "VER-D08",
+        "VER-D12",
+        "VER-D13",
+        "ANA-D13"
+      ],
+      "disposition": "pending"
+    },
+    {
+      "id": "REV-09",
+      "title": "Configuration",
+      "foundation": "F10",
+      "recommendation": "Exact applicable revision, no latest fallback, preserve simultaneous active configurations and evidence.",
+      "alternative": "Latest revision by default; violates established direction.",
+      "approvalScope": "Confirm existing direction; defer exact effectivity and selection rules.",
+      "sourceIds": [
+        "CFG-D04",
+        "CFG-D08",
+        "CFG-D09",
+        "VER-D01",
+        "VER-D03",
+        "VER-D06",
+        "VER-D07",
+        "VER-D10",
+        "AUTH-D05",
+        "CHG-D06",
+        "CHG-D08",
+        "CHG-D09",
+        "ANA-D05",
+        "ANA-D07",
+        "REL-D05",
+        "REL-D06",
+        "REL-D07",
+        "REL-D08",
+        "REL-D09",
+        "REL-D11"
+      ],
+      "disposition": "pending"
+    },
+    {
+      "id": "REV-10",
+      "title": "Authorization",
+      "foundation": "F08/F09/F10",
+      "recommendation": "Attribution separate from authentication and authority; Jira/PDM unchanged, fail closed for controlled writes.",
+      "alternative": "Local author or checkbox as approval; unacceptable.",
+      "approvalScope": "Approve boundary; provider, grants and correction policies later.",
+      "sourceIds": [
+        "AUTH-D03",
+        "AUTH-D07",
+        "COM-D04",
+        "COM-D09",
+        "ORG-D03",
+        "ORG-D04",
+        "ORG-D05",
+        "ORG-D06",
+        "ORG-D07",
+        "ORG-D08",
+        "ORG-D10",
+        "VER-D09",
+        "REL-D01",
+        "REL-D02",
+        "REL-D03",
+        "REL-D04",
+        "REL-D10",
+        "REL-D12",
+        "ANA-D12",
+        "COMR-D13"
+      ],
+      "disposition": "pending"
+    },
+    {
+      "id": "REV-11",
+      "title": "Pilot scope",
+      "foundation": "F02–F14",
+      "recommendation": "Issue vertical slice, then Test Report, configuration/AOE read-only; commercial analysis and acquisition deferred.",
+      "alternative": "Dictionary-wide implementation; high risk of untested assumptions.",
+      "approvalScope": "Approve bounded pilots; no broad field migration.",
+      "sourceIds": [
+        "AUTH-D09",
+        "AUTH-D10",
+        "ANA-D04",
+        "ANA-D06",
+        "ANA-D08",
+        "ANA-D09",
+        "ANA-D10",
+        "ANA-D11",
+        "COMR-D03",
+        "COMR-D04",
+        "COMR-D07",
+        "COMR-D08",
+        "COMR-D09",
+        "COMR-D10",
+        "COMR-D14",
+        "CHG-D13"
+      ],
+      "disposition": "pending"
+    },
+    {
+      "id": "REV-12",
+      "title": "Data loss priorities",
+      "foundation": "F05/F06",
+      "recommendation": "Review and reproduce ADP-001–004, then isolated fixes; no new governed schema required.",
+      "alternative": "Defer all fixes until foundation complete; prolonged exposure.",
+      "approvalScope": "Approve investigation/isolated safety patch lane; implementation subject to existing governance.",
+      "sourceIds": [],
+      "disposition": "pending"
+    }
+  ],
+  "sourceReviewItems": [
+    {
+      "id": "ISS-D01",
+      "file": "ISSUE_PILOT_REVIEW.md",
+      "sourceLine": "| ISS-D01 | Existing Issue note owns description, severity, disposition and resolution; Flow owns investigation progress | Avoid duplicate issue status and independently edited fields |",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ISS-D02",
+      "file": "ISSUE_PILOT_REVIEW.md",
+      "sourceLine": "| ISS-D02 | Issue subject remains component/assembly or model element; AOE is distinct | Avoid falsely promoting issues to product level |",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ISS-D03",
+      "file": "ISSUE_PILOT_REVIEW.md",
+      "sourceLine": "| ISS-D03 | One resolution owner initially; follow-up action owners remain separate | Accountability without conflating roles |",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ISS-D04",
+      "file": "ISSUE_PILOT_REVIEW.md",
+      "sourceLine": "| ISS-D04 | Existing risk single-selection preserved; consider multi-category later | Avoid silent cardinality changes |",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ISS-D05",
+      "file": "ISSUE_PILOT_REVIEW.md",
+      "sourceLine": "| ISS-D05 | Verification references are evidence/results, not inferred from legacy Verified by text | May need separate verifier identity |",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ISS-D06",
+      "file": "ISSUE_PILOT_REVIEW.md",
+      "sourceLine": "| ISS-D06 | Evidence and resolved revisions may have multiple references | Migration must retain raw legacy values and unresolved references |",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ISS-D07",
+      "file": "ISSUE_PILOT_REVIEW.md",
+      "sourceLine": "| ISS-D07 | No new disposition defaults or automatic closure transitions | Existing generic note.status is not the proposed issue disposition state |",
+      "decisionGroup": "REV-02",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ISS-D08",
+      "file": "ISSUE_PILOT_REVIEW.md",
+      "sourceLine": "| ISS-D08 | Required fields checked at section submission, not draft creation | Preserve staged work |",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ISS-D09",
+      "file": "ISSUE_PILOT_REVIEW.md",
+      "sourceLine": "| ISS-D09 | Proposed logical storage paths are not approved YAML keys | Existing rule/schema authority retained |",
+      "decisionGroup": "REV-01",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ISS-D10",
+      "file": "ISSUE_PILOT_REVIEW.md",
+      "sourceLine": "| ISS-D10 | Stable dictionary IDs distinct from record GUIDs | Field identity survives naming changes |",
+      "decisionGroup": "REV-01",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COM-D01",
+      "file": "COMMON_RECORD_REVIEW.md",
+      "sourceLine": "- COM-D01: use existing UID/GUID as stable record identity; no replacement or reallocation.",
+      "decisionGroup": "REV-04",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COM-D02",
+      "file": "COMMON_RECORD_REVIEW.md",
+      "sourceLine": "- COM-D02: display identifiers remain readable but not foreign keys; resolve collision policy without changing existing note ID governance.",
+      "decisionGroup": "REV-01",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COM-D03",
+      "file": "COMMON_RECORD_REVIEW.md",
+      "sourceLine": "- COM-D03: Flow subject, issue origin and affected configuration remain distinct.",
+      "decisionGroup": "REV-04",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COM-D04",
+      "file": "COMMON_RECORD_REVIEW.md",
+      "sourceLine": "- COM-D04: authorship, raised-by, submitter and authenticated actor remain separate.",
+      "decisionGroup": "REV-10",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COM-D05",
+      "file": "COMMON_RECORD_REVIEW.md",
+      "sourceLine": "- COM-D05: Flow completion, section submission, issue disposition and lifecycle are separate states; audit exact started/completed/section derivations.",
+      "decisionGroup": "REV-02",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COM-D06",
+      "file": "COMMON_RECORD_REVIEW.md",
+      "sourceLine": "- COM-D06: retain raw legacy source references and person text; do not invent missing identity/timezone.",
+      "decisionGroup": "REV-04",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COM-D07",
+      "file": "COMMON_RECORD_REVIEW.md",
+      "sourceLine": "- COM-D07: local draft is not shared work; checkpoint and transaction semantics require foundation implementation.",
+      "decisionGroup": "REV-08",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COM-D08",
+      "file": "COMMON_RECORD_REVIEW.md",
+      "sourceLine": "- COM-D08: retain existing serialization container shapes until migration approved; common access may adapt without physical renaming.",
+      "decisionGroup": "REV-01",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COM-D09",
+      "file": "COMMON_RECORD_REVIEW.md",
+      "sourceLine": "- COM-D09: section fingerprint detects stale content, not approval signature.",
+      "decisionGroup": "REV-10",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COM-D10",
+      "file": "COMMON_RECORD_REVIEW.md",
+      "sourceLine": "- COM-D10: review ID namespace and shared definition inheritance across target slices before approval.",
+      "decisionGroup": "REV-01",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ENG-D01",
+      "file": "ENGINEERING_REVIEW.md",
+      "sourceLine": "- ENG-D01: native semantic authority vs governed metadata vs explanatory Markdown.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ENG-D02",
+      "file": "ENGINEERING_REVIEW.md",
+      "sourceLine": "- ENG-D02: definition identity and qualified symbols; usage/statement identity without mandatory note per usage.",
+      "decisionGroup": "REV-04",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ENG-D03",
+      "file": "ENGINEERING_REVIEW.md",
+      "sourceLine": "- ENG-D03: preserve native feature typing, specialization, subsetting, redefinition and reference semantics.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ENG-D04",
+      "file": "ENGINEERING_REVIEW.md",
+      "sourceLine": "- ENG-D04: multiplicity vs physical quantity, no automatic numeric coercion.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ENG-D05",
+      "file": "ENGINEERING_REVIEW.md",
+      "sourceLine": "- ENG-D05: typed/untyped usage and unresolved endpoints remain visible.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ENG-D06",
+      "file": "ENGINEERING_REVIEW.md",
+      "sourceLine": "- ENG-D06: native connection, binding, flow, transition and satisfaction/verification semantics remain distinct.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ENG-D07",
+      "file": "ENGINEERING_REVIEW.md",
+      "sourceLine": "- ENG-D07: transactional graphical edits apply to exact source version; unknown syntax retained.",
+      "decisionGroup": "REV-07",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ENG-D08",
+      "file": "ENGINEERING_REVIEW.md",
+      "sourceLine": "- ENG-D08: proposal fields do not create native model elements or relationships until validated and committed.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ENG-D09",
+      "file": "ENGINEERING_REVIEW.md",
+      "sourceLine": "- ENG-D09: requirement review assertions distinct from computed traceability and verification evidence.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ENG-D10",
+      "file": "ENGINEERING_REVIEW.md",
+      "sourceLine": "- ENG-D10: index projections, source locators and parser warnings are not canonical records or proof of full conformance.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ENG-D11",
+      "file": "ENGINEERING_REVIEW.md",
+      "sourceLine": "- ENG-D11: existing Note.def and parser a/b fields are contextual containers/projections; exact adapter semantics require audit.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ENG-D12",
+      "file": "ENGINEERING_REVIEW.md",
+      "sourceLine": "- ENG-D12: model design concept, native states/actions and engineering classification must follow existing decisions, not new generic classes.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CFG-D01",
+      "file": "CONFIGURATION_REVIEW.md",
+      "sourceLine": "- CFG-D01: Part master identity namespace and issuance authority; use existing part number and UID mappings, do not reallocate.",
+      "decisionGroup": "REV-04",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CFG-D02",
+      "file": "CONFIGURATION_REVIEW.md",
+      "sourceLine": "- CFG-D02: CL1 note identity versus exact CL1/CL2 historical revision identity; retain existing storage until migration approved.",
+      "decisionGroup": "REV-04",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CFG-D03",
+      "file": "CONFIGURATION_REVIEW.md",
+      "sourceLine": "- CFG-D03: BOM occurrence identity independent of line number, child revision and path; resolve duplicates and repeated usages.",
+      "decisionGroup": "REV-04",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CFG-D04",
+      "file": "CONFIGURATION_REVIEW.md",
+      "sourceLine": "- CFG-D04: Exact revision pin versus explicit approved selection rule; unresolved if neither exists.",
+      "decisionGroup": "REV-09",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CFG-D05",
+      "file": "CONFIGURATION_REVIEW.md",
+      "sourceLine": "- CFG-D05: Quantity/unit, zero quantities, optional/reference usages and unknowns; no silent default for demand calculations.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CFG-D06",
+      "file": "CONFIGURATION_REVIEW.md",
+      "sourceLine": "- CFG-D06: Manufacturer/MPN paired associations distinct from internal alternate parts, suppliers and qualification.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CFG-D07",
+      "file": "CONFIGURATION_REVIEW.md",
+      "sourceLine": "- CFG-D07: Optional many-to-many model bindings; general and revision-specific applicability distinct; native SysML semantics retained.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CFG-D08",
+      "file": "CONFIGURATION_REVIEW.md",
+      "sourceLine": "- CFG-D08: Drawing/document revision distinct from part revision and native artifact version.",
+      "decisionGroup": "REV-09",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CFG-D09",
+      "file": "CONFIGURATION_REVIEW.md",
+      "sourceLine": "- CFG-D09: Configuration baseline, options, effectivity and applicability; multiple active revisions allowed; lifecycle F10 deferred.",
+      "decisionGroup": "REV-09",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CFG-D10",
+      "file": "CONFIGURATION_REVIEW.md",
+      "sourceLine": "- CFG-D10: Part master/revision property ownership, source classification/provenance and proposal versus released baseline.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CFG-D11",
+      "file": "CONFIGURATION_REVIEW.md",
+      "sourceLine": "- CFG-D11: Raw source fields (SSC, previous child, effectivity, grouped alternates) require exact source interpretation and migration review.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "VER-D01",
+      "file": "VERIFICATION_REVIEW.md",
+      "sourceLine": "- VER-D01: Campaign, plan, leg and activities; exact physical record representation and optional grouping.",
+      "decisionGroup": "REV-09",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "VER-D02",
+      "file": "VERIFICATION_REVIEW.md",
+      "sourceLine": "- VER-D02: Native case and procedure revision identity; step snapshots preserve executed criteria.",
+      "decisionGroup": "REV-04",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "VER-D03",
+      "file": "VERIFICATION_REVIEW.md",
+      "sourceLine": "- VER-D03: Planned configuration vs actual tested configuration; no latest revision fallback.",
+      "decisionGroup": "REV-09",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "VER-D04",
+      "file": "VERIFICATION_REVIEW.md",
+      "sourceLine": "- VER-D04: Shared report identity vs Flow GUID; reconcile legacy conflicts and retain both original records.",
+      "decisionGroup": "REV-04",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "VER-D05",
+      "file": "VERIFICATION_REVIEW.md",
+      "sourceLine": "- VER-D05: Existing report and step value subsets differ; Pass with deviations, Not run, N/A and incomplete are distinct. Review before expanding any interface.",
+      "decisionGroup": "REV-02",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "VER-D06",
+      "file": "VERIFICATION_REVIEW.md",
+      "sourceLine": "- VER-D06: Raw measurement vs validated numeric observation and dimensioned units; stocking-unit catalog inadequate.",
+      "decisionGroup": "REV-09",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "VER-D07",
+      "file": "VERIFICATION_REVIEW.md",
+      "sourceLine": "- VER-D07: Instrument identity and calibration evidence; due date alone is not proof.",
+      "decisionGroup": "REV-09",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "VER-D08",
+      "file": "VERIFICATION_REVIEW.md",
+      "sourceLine": "- VER-D08: Artifact bytes vs evidence association, step references, capture vs addition timestamp, resized vs original image.",
+      "decisionGroup": "REV-08",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "VER-D09",
+      "file": "VERIFICATION_REVIEW.md",
+      "sourceLine": "- VER-D09: Submission, review, test outcome, requirement verification and release authorization distinct.",
+      "decisionGroup": "REV-10",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "VER-D10",
+      "file": "VERIFICATION_REVIEW.md",
+      "sourceLine": "- VER-D10: Exact applicable result per requirement/configuration not inferred from overall report pass.",
+      "decisionGroup": "REV-09",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "VER-D11",
+      "file": "VERIFICATION_REVIEW.md",
+      "sourceLine": "- VER-D11: Run checkbox in Change/New Part is selection intent, not report reference. Legacy issue Flow ID is not Issue UID.",
+      "decisionGroup": "REV-04",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "VER-D12",
+      "file": "VERIFICATION_REVIEW.md",
+      "sourceLine": "- VER-D12: Derived database projections, local drafts and shared checkpoints; retention and recovery.",
+      "decisionGroup": "REV-08",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "VER-D13",
+      "file": "VERIFICATION_REVIEW.md",
+      "sourceLine": "- VER-D13: CSV analysis provenance, original bytes and storage/large-file policy.",
+      "decisionGroup": "REV-08",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "VER-D14",
+      "file": "VERIFICATION_REVIEW.md",
+      "sourceLine": "- VER-D14: Audit exact Testbench enum types and runtime adapters; no assumed authentication.",
+      "decisionGroup": "REV-06",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CHG-D01",
+      "file": "CHANGE_REVIEW.md",
+      "sourceLine": "- CHG-D01: Request, ECO, Issue and Flow identities and associations; no automatic equivalence.",
+      "decisionGroup": "REV-04",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CHG-D02",
+      "file": "CHANGE_REVIEW.md",
+      "sourceLine": "- CHG-D02: Work scope is explicit active work, not an exclusive lock or global beingWorkedOn property.",
+      "decisionGroup": "REV-03",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CHG-D03",
+      "file": "CHANGE_REVIEW.md",
+      "sourceLine": "- CHG-D03: AOE candidates from traversal are distinct from confirmed impacts and required alignment; include/exclude rationale and baseline.",
+      "decisionGroup": "REV-03",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CHG-D04",
+      "file": "CHANGE_REVIEW.md",
+      "sourceLine": "- CHG-D04: Candidate traversal must preserve relationship type, exact configuration, direction and unresolved endpoints.",
+      "decisionGroup": "REV-03",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CHG-D05",
+      "file": "CHANGE_REVIEW.md",
+      "sourceLine": "- CHG-D05: Existing inclusion checkbox is scope selection, not proof of confirmed impact.",
+      "decisionGroup": "REV-03",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CHG-D06",
+      "file": "CHANGE_REVIEW.md",
+      "sourceLine": "- CHG-D06: Change proposal, implementation action, release and actual effectivity remain distinct.",
+      "decisionGroup": "REV-09",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CHG-D07",
+      "file": "CHANGE_REVIEW.md",
+      "sourceLine": "- CHG-D07: Individual action owner and progress independent of ECO disposition.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CHG-D08",
+      "file": "CHANGE_REVIEW.md",
+      "sourceLine": "- CHG-D08: Deviation exception tied to exact drawing/part/configuration and bounded applicability; expiry/closure policy pending.",
+      "decisionGroup": "REV-09",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CHG-D09",
+      "file": "CHANGE_REVIEW.md",
+      "sourceLine": "- CHG-D09: Markup copy and controlled drawing separate; stale source warning and evidence association.",
+      "decisionGroup": "REV-09",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CHG-D10",
+      "file": "CHANGE_REVIEW.md",
+      "sourceLine": "- CHG-D10: Legacy editable deviation registers are observations, not separate authority; reconcile before migration.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CHG-D11",
+      "file": "CHANGE_REVIEW.md",
+      "sourceLine": "- CHG-D11: Candidate alternate selection and requested approval are not qualified substitution.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CHG-D12",
+      "file": "CHANGE_REVIEW.md",
+      "sourceLine": "- CHG-D12: Preserve actual form-fit-function wording and assessment context; equivalence differs from impact.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CHG-D13",
+      "file": "CHANGE_REVIEW.md",
+      "sourceLine": "- CHG-D13: Approval/release, firmware, document/export and common projections handled in subsequent slice; no premature authority transfer.",
+      "decisionGroup": "REV-11",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "CHG-D14",
+      "file": "CHANGE_REVIEW.md",
+      "sourceLine": "- CHG-D14: AOE state vocabulary, scope rules, concurrency and lifecycle require owner review.",
+      "decisionGroup": "REV-03",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "REL-D01",
+      "file": "RELEASE_REVIEW.md",
+      "sourceLine": "- REL-D01: Role-specific approver assignment vs signed decision, aggregate approval date vs individual date. Preserve all twelve existing role pairs and raw source ticket context.",
+      "decisionGroup": "REV-10",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "REL-D02",
+      "file": "RELEASE_REVIEW.md",
+      "sourceLine": "- REL-D02: Advisory decisions and authoritative approval observations; no inferred authentication.",
+      "decisionGroup": "REV-10",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "REL-D03",
+      "file": "RELEASE_REVIEW.md",
+      "sourceLine": "- REL-D03: Verified identity, authority scope, exact subject version and evidence; fail closed for unknown authority.",
+      "decisionGroup": "REV-10",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "REL-D04",
+      "file": "RELEASE_REVIEW.md",
+      "sourceLine": "- REL-D04: Comments vs binding conditions; approval-with-comments semantics pending.",
+      "decisionGroup": "REV-10",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "REL-D05",
+      "file": "RELEASE_REVIEW.md",
+      "sourceLine": "- REL-D05: Release manifest canonical serialization, content identity and immutable revision references.",
+      "decisionGroup": "REV-09",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "REL-D06",
+      "file": "RELEASE_REVIEW.md",
+      "sourceLine": "- REL-D06: Release authorization, ECO issue date, effectivity and distribution distinct.",
+      "decisionGroup": "REV-09",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "REL-D07",
+      "file": "RELEASE_REVIEW.md",
+      "sourceLine": "- REL-D07: Firmware proposal vs exact issued artifact, source commit, bootloader and hardware applicability.",
+      "decisionGroup": "REV-09",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "REL-D08",
+      "file": "RELEASE_REVIEW.md",
+      "sourceLine": "- REL-D08: Fault report limit semantics, protocol/version and configuration schema references need technical review.",
+      "decisionGroup": "REV-09",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "REL-D09",
+      "file": "RELEASE_REVIEW.md",
+      "sourceLine": "- REL-D09: Controlled document identity, revision and native file version distinct; PDM authority retained.",
+      "decisionGroup": "REV-09",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "REL-D10",
+      "file": "RELEASE_REVIEW.md",
+      "sourceLine": "- REL-D10: Document presence and readiness checks are not release authorization.",
+      "decisionGroup": "REV-10",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "REL-D11",
+      "file": "RELEASE_REVIEW.md",
+      "sourceLine": "- REL-D11: Export full BOM vs changed-line summary; exact baseline and export provenance.",
+      "decisionGroup": "REV-09",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "REL-D12",
+      "file": "RELEASE_REVIEW.md",
+      "sourceLine": "- REL-D12: Record-level access and immutable historical approvals; no automatic transfer of authority.",
+      "decisionGroup": "REV-10",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "REL-D13",
+      "file": "RELEASE_REVIEW.md",
+      "sourceLine": "- REL-D13: Missing lifecycle, approval transitions, revocation and distribution details require consolidated review.",
+      "decisionGroup": "REV-02",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ORG-D01",
+      "file": "ORGANIZATION_REVIEW.md",
+      "sourceLine": "- ORG-D01: person GUID/UID reuse versus separate registration; never change existing model UIDs.",
+      "decisionGroup": "REV-04",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ORG-D02",
+      "file": "ORGANIZATION_REVIEW.md",
+      "sourceLine": "- ORG-D02: exact existing person-note property names and source mappings require writer audit.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ORG-D03",
+      "file": "ORGANIZATION_REVIEW.md",
+      "sourceLine": "- ORG-D03: identity provider, verified account association and account eligibility policy.",
+      "decisionGroup": "REV-10",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ORG-D04",
+      "file": "ORGANIZATION_REVIEW.md",
+      "sourceLine": "- ORG-D04: organization source authority, access and confidentiality; no personal HR records or credentials in general vault.",
+      "decisionGroup": "REV-10",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ORG-D05",
+      "file": "ORGANIZATION_REVIEW.md",
+      "sourceLine": "- ORG-D05: primary versus functional reporting; multiple positions and vacant positions.",
+      "decisionGroup": "REV-10",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ORG-D06",
+      "file": "ORGANIZATION_REVIEW.md",
+      "sourceLine": "- ORG-D06: assignment interval boundary and overlapping assignment policy.",
+      "decisionGroup": "REV-10",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ORG-D07",
+      "file": "ORGANIZATION_REVIEW.md",
+      "sourceLine": "- ORG-D07: managed roles and review disciplines; responsibility distinct from authority.",
+      "decisionGroup": "REV-10",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ORG-D08",
+      "file": "ORGANIZATION_REVIEW.md",
+      "sourceLine": "- ORG-D08: authority grant scope, revocation and authenticated decision evidence; Jira remains ECO approval authority.",
+      "decisionGroup": "REV-10",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ORG-D09",
+      "file": "ORGANIZATION_REVIEW.md",
+      "sourceLine": "- ORG-D09: historical names/codes, AI attribution, fallback and ambiguous login mappings.",
+      "decisionGroup": "REV-04",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ORG-D10",
+      "file": "ORGANIZATION_REVIEW.md",
+      "sourceLine": "- ORG-D10: business-line classification versus organization unit; avoid assumed equivalence.",
+      "decisionGroup": "REV-10",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COMR-D01",
+      "file": "COMMERCIAL_REVIEW.md",
+      "sourceLine": "- COMR-D01 source authority, retention and no customer data.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COMR-D02",
+      "file": "COMMERCIAL_REVIEW.md",
+      "sourceLine": "- COMR-D02 source item/CL1 resolution, collisions and aggregation basis.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COMR-D03",
+      "file": "COMMERCIAL_REVIEW.md",
+      "sourceLine": "- COMR-D03 sales filters, missing numeric/period handling, window and rounding.",
+      "decisionGroup": "REV-11",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COMR-D04",
+      "file": "COMMERCIAL_REVIEW.md",
+      "sourceLine": "- COMR-D04 commercial metric provenance, currency and calculation method.",
+      "decisionGroup": "REV-11",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COMR-D05",
+      "file": "COMMERCIAL_REVIEW.md",
+      "sourceLine": "- COMR-D05 sales role/family vs engineering classification.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COMR-D06",
+      "file": "COMMERCIAL_REVIEW.md",
+      "sourceLine": "- COMR-D06 supplier/manufacturer/MPN/SKU identity and packaging.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COMR-D07",
+      "file": "COMMERCIAL_REVIEW.md",
+      "sourceLine": "- COMR-D07 provider acquisition permissions, API licensing, credentials outside vault.",
+      "decisionGroup": "REV-11",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COMR-D08",
+      "file": "COMMERCIAL_REVIEW.md",
+      "sourceLine": "- COMR-D08 observation freshness, validity and historical retention; unknown vs zero.",
+      "decisionGroup": "REV-11",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COMR-D09",
+      "file": "COMMERCIAL_REVIEW.md",
+      "sourceLine": "- COMR-D09 quantity breaks, MOQ, multiples, currency, units, price basis and terms.",
+      "decisionGroup": "REV-11",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COMR-D10",
+      "file": "COMMERCIAL_REVIEW.md",
+      "sourceLine": "- COMR-D10 reported vs actual lead time; internal vs supplier inventory.",
+      "decisionGroup": "REV-11",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COMR-D11",
+      "file": "COMMERCIAL_REVIEW.md",
+      "sourceLine": "- COMR-D11 cost type and source authority; no conflation with selling price.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COMR-D12",
+      "file": "COMMERCIAL_REVIEW.md",
+      "sourceLine": "- COMR-D12 manufacturer lifecycle evidence and dates; F10 vocabulary deferred.",
+      "decisionGroup": "REV-02",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COMR-D13",
+      "file": "COMMERCIAL_REVIEW.md",
+      "sourceLine": "- COMR-D13 access/confidentiality, no assumed commercial access for all users.",
+      "decisionGroup": "REV-10",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "COMR-D14",
+      "file": "COMMERCIAL_REVIEW.md",
+      "sourceLine": "- COMR-D14 acquisition schedule and provider selection remain open; no live connector implemented.",
+      "decisionGroup": "REV-11",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ANA-D01",
+      "file": "ANALYSIS_REVIEW.md",
+      "sourceLine": "- ANA-D01: shared analysis DB logical boundaries, retention and access; no physical DB choice finalized.",
+      "decisionGroup": "REV-06",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ANA-D02",
+      "file": "ANALYSIS_REVIEW.md",
+      "sourceLine": "- ANA-D02: immutable method versions, parameter/output schemas and exact dependency fingerprints.",
+      "decisionGroup": "REV-06",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ANA-D03",
+      "file": "ANALYSIS_REVIEW.md",
+      "sourceLine": "- ANA-D03: completeness, stale/unknown/invalid distinction and partial results.",
+      "decisionGroup": "REV-06",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ANA-D04",
+      "file": "ANALYSIS_REVIEW.md",
+      "sourceLine": "- ANA-D04: refresh triggers, schedule, host and source-specific maximum age; no scheduler implemented.",
+      "decisionGroup": "REV-11",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ANA-D05",
+      "file": "ANALYSIS_REVIEW.md",
+      "sourceLine": "- ANA-D05: exact configuration traversal, cycles, unresolved pins, optional/reference usage and compatible units.",
+      "decisionGroup": "REV-09",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ANA-D06",
+      "file": "ANALYSIS_REVIEW.md",
+      "sourceLine": "- ANA-D06: demand actual production vs sales proxy vs forecast; avoid double counting spares and assemblies.",
+      "decisionGroup": "REV-11",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ANA-D07",
+      "file": "ANALYSIS_REVIEW.md",
+      "sourceLine": "- ANA-D07: commonality identity level and deduplication.",
+      "decisionGroup": "REV-09",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ANA-D08",
+      "file": "ANALYSIS_REVIEW.md",
+      "sourceLine": "- ANA-D08: BOM cost basis, missing cost, make/buy boundary, labor/overhead, FX and quantity breaks.",
+      "decisionGroup": "REV-11",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ANA-D09",
+      "file": "ANALYSIS_REVIEW.md",
+      "sourceLine": "- ANA-D09: revenue exposure is associated revenue, not predicted loss; deduplicate products and align period/currency.",
+      "decisionGroup": "REV-11",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ANA-D10",
+      "file": "ANALYSIS_REVIEW.md",
+      "sourceLine": "- ANA-D10: supply risk uses qualified sources and fresh observations, not offers as qualification; avoid double counting shared stock.",
+      "decisionGroup": "REV-11",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ANA-D11",
+      "file": "ANALYSIS_REVIEW.md",
+      "sourceLine": "- ANA-D11: verification links vs executed vs accepted applicable per-requirement verdict; denominator explicit.",
+      "decisionGroup": "REV-11",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ANA-D12",
+      "file": "ANALYSIS_REVIEW.md",
+      "sourceLine": "- ANA-D12: readiness checks separate from authorization and release.",
+      "decisionGroup": "REV-10",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ANA-D13",
+      "file": "ANALYSIS_REVIEW.md",
+      "sourceLine": "- ANA-D13: preserve evidence snapshots used for decisions; source licensing and retention reviewed.",
+      "decisionGroup": "REV-08",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "ANA-D14",
+      "file": "ANALYSIS_REVIEW.md",
+      "sourceLine": "- ANA-D14: query/export permission and performance on representative 100k-note vault; no runtime benchmark claimed.",
+      "decisionGroup": "REV-06",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "NOM-D01",
+      "file": "TOPIC_FOCUS_LIFECYCLE.md",
+      "sourceLine": "- NOM-D01 topic/focus/context/scope as shared navigation contract; focus may be multiple records.",
+      "decisionGroup": "REV-03",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "NOM-D02",
+      "file": "TOPIC_FOCUS_LIFECYCLE.md",
+      "sourceLine": "- NOM-D02 optional intuitive aliases must resolve to canonical record/field identifiers; no duplicate data.",
+      "decisionGroup": "REV-03",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "NOM-D03",
+      "file": "TOPIC_FOCUS_LIFECYCLE.md",
+      "sourceLine": "- NOM-D03 distinguish AOE candidate, confirmed impact, alignment and exclusion.",
+      "decisionGroup": "REV-03",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "NOM-D04",
+      "file": "TOPIC_FOCUS_LIFECYCLE.md",
+      "sourceLine": "- NOM-D04 shared lifecycle vocabulary pool versus scoped state sets and transition policies.",
+      "decisionGroup": "REV-02",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "NOM-D05",
+      "file": "TOPIC_FOCUS_LIFECYCLE.md",
+      "sourceLine": "- NOM-D05 modification lifecycle: draft working version, reviewed proposal, authorized release; baseline immutability and historical references.",
+      "decisionGroup": "REV-02",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "NOM-D06",
+      "file": "TOPIC_FOCUS_LIFECYCLE.md",
+      "sourceLine": "- NOM-D06 distinguish retired/decommissioned, obsolete manufacturer status and supersession.",
+      "decisionGroup": "REV-02",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "NOM-D07",
+      "file": "TOPIC_FOCUS_LIFECYCLE.md",
+      "sourceLine": "- NOM-D07 standards crosswalk and actual edition/applicability verification before governance changes.",
+      "decisionGroup": "REV-03",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "NOM-D08",
+      "file": "TOPIC_FOCUS_LIFECYCLE.md",
+      "sourceLine": "- NOM-D08 lifecycle events, actor, authority, reason, source version and effective date/time; no inferred defaults.",
+      "decisionGroup": "REV-02",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "AUTH-D01",
+      "file": "AUTHORITY_STORAGE_REVIEW.md",
+      "sourceLine": "- **AUTH-D01:** Select field-specific Jira vs PDM vs controlled vault owner for mixed controlled fields; no automatic authority transfer.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "AUTH-D02",
+      "file": "AUTHORITY_STORAGE_REVIEW.md",
+      "sourceLine": "- **AUTH-D02:** Decide durable record/shared DB/vault-hybrid topology, backup, offline use, Git checkpoint and retention.",
+      "decisionGroup": "REV-08",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "AUTH-D03",
+      "file": "AUTHORITY_STORAGE_REVIEW.md",
+      "sourceLine": "- **AUTH-D03:** Define edits after submission, correction events, user permissions and lifecycle boundaries.",
+      "decisionGroup": "REV-10",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "AUTH-D04",
+      "file": "AUTHORITY_STORAGE_REVIEW.md",
+      "sourceLine": "- **AUTH-D04:** Specify multi-record commit/recovery semantics under concurrent Git/DB work.",
+      "decisionGroup": "REV-07",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "AUTH-D05",
+      "file": "AUTHORITY_STORAGE_REVIEW.md",
+      "sourceLine": "- **AUTH-D05:** Reconcile Flow and Testbench report IDs, source histories and immutable evidence.",
+      "decisionGroup": "REV-09",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "AUTH-D06",
+      "file": "AUTHORITY_STORAGE_REVIEW.md",
+      "sourceLine": "- **AUTH-D06:** Resolve stable native usage/relationship identity, parser acceptance and transactional model edit adapter.",
+      "decisionGroup": "REV-04",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "AUTH-D07",
+      "file": "AUTHORITY_STORAGE_REVIEW.md",
+      "sourceLine": "- **AUTH-D07:** Determine organization source, authenticated actor vs person note, grants and Jira approval binding.",
+      "decisionGroup": "REV-10",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "AUTH-D08",
+      "file": "AUTHORITY_STORAGE_REVIEW.md",
+      "sourceLine": "- **AUTH-D08:** Set document/evidence retention, artifact dedup, native file version vs controlled revision.",
+      "decisionGroup": "REV-08",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "AUTH-D09",
+      "file": "AUTHORITY_STORAGE_REVIEW.md",
+      "sourceLine": "- **AUTH-D09:** Approve provider acquisition, observation licensing, sensitive-field access, cadence and retention.",
+      "decisionGroup": "REV-11",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "AUTH-D10",
+      "file": "AUTHORITY_STORAGE_REVIEW.md",
+      "sourceLine": "- **AUTH-D10:** Define method/version source, shared computation host, refresh cadence and decision snapshot retention.",
+      "decisionGroup": "REV-11",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "AUTH-D11",
+      "file": "AUTHORITY_STORAGE_REVIEW.md",
+      "sourceLine": "- **AUTH-D11:** Approve scoped lifecycle states and transitions separately from information maturity and release.",
+      "decisionGroup": "REV-02",
+      "status": "open_not_approved_by_group"
+    },
+    {
+      "id": "AUTH-D12",
+      "file": "AUTHORITY_STORAGE_REVIEW.md",
+      "sourceLine": "- **AUTH-D12:** Verify every actual adapter and persistence path against this lexical audit; 858 classifications are not 858 independently verified semantics.",
+      "decisionGroup": "REV-05",
+      "status": "open_not_approved_by_group"
+    }
+  ],
+  "gates": [
+    {
+      "id": "G0",
+      "title": "Owner review",
+      "evidence": "REV-01–12 disposition; scope explicitly approved",
+      "restriction": "No implementation implied by docs merge",
+      "status": "proposed"
+    },
+    {
+      "id": "G1",
+      "title": "Safety verification",
+      "evidence": "ADP-001–004 reproduced or disproven with synthetic fault tests; reviewed fixes; no data loss or false recovery",
+      "restriction": "Existing rule/CI gates retained",
+      "status": "proposed"
+    },
+    {
+      "id": "G2",
+      "title": "Read-only identity and binding",
+      "evidence": "SVC-T01–05,T18–20,T25; UID ambiguity, exact pins, permissions, dictionary mapping",
+      "restriction": "No controlled writes; missing authority visible",
+      "status": "proposed"
+    },
+    {
+      "id": "G3",
+      "title": "Guarded Issue pilot",
+      "evidence": "SVC-T07–12,T21,T23,T24; ISS-D01–10 reviewed; approved per-field mappings, conflict and recovery tests",
+      "restriction": "No broad migration, no automatic closure",
+      "status": "proposed"
+    },
+    {
+      "id": "G4",
+      "title": "Verification and configuration pilot",
+      "evidence": "SVC-T03,T06,T13–17; executed revision/step evidence and shared identity reconciliation",
+      "restriction": "No release authorization from test result",
+      "status": "proposed"
+    },
+    {
+      "id": "G5",
+      "title": "Scale and expansion",
+      "evidence": "SVC-T22, representative synthetic benchmark and reviewed thresholds; expanded domain-specific review",
+      "restriction": "No production data in public repo; independent native parser acceptance where required",
+      "status": "proposed"
+    }
+  ]
+}
