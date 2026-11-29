@@ -125,3 +125,7 @@ Owner direction: standard names and values understandable by people and AI. [Nom
 ## Pass 16 — change and deviation
 
 [Change target dictionary](target-change-dictionary.json) / [CSV](target-change-dictionary.csv) adds 144 draft definitions mapping 142 source occurrences across 25 logical record families. Combined target definitions: 532. [Source coverage](change-source-coverage.json) accounts for 199 scoped occurrences with 64 explicitly assigned to other slices or review. [Review](CHANGE_REVIEW.md) defines work scope/AOE, deviation and option distinctions and 14 acceptance candidates. Existing Jira/PDM authority retained; no runtime/schema/governance changes. Next: approval and release, including remaining firmware/document/export contracts.
+
+## Pass 17 — approval and release
+
+[Release target dictionary](target-release-dictionary.json) / [CSV](target-release-dictionary.csv) adds 139 draft field definitions in 27 record families mapping 140 source occurrences. Combined target definitions: 671. [Source coverage](release-source-coverage.json) accounts for 142 scoped occurrences; 2 already handled in change slice. [Release review](RELEASE_REVIEW.md) documents approval authority, exact manifests, firmware/documents, readiness and exports. No runtime/schema/governance changes. Next: commercial information.

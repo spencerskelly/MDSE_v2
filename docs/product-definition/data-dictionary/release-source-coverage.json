@@ -1,0 +1,996 @@
+{
+  "schema": "mdse-release-source-coverage/0.1",
+  "sourceCommit": "3f7b490406d0c93467446b26ff79d34b48a64c7b",
+  "rows": [
+    {
+      "sourceKey": "note.directorApprover",
+      "fieldReferences": [
+        "MDSE-FIELD-0538"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.directorApprovedOn",
+      "fieldReferences": [
+        "MDSE-FIELD-0539"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.managerApprover",
+      "fieldReferences": [
+        "MDSE-FIELD-0538"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.managerApprovedOn",
+      "fieldReferences": [
+        "MDSE-FIELD-0539"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.leadApprover",
+      "fieldReferences": [
+        "MDSE-FIELD-0538"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.leadApprovedOn",
+      "fieldReferences": [
+        "MDSE-FIELD-0539"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.mechanicalApprover",
+      "fieldReferences": [
+        "MDSE-FIELD-0538"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.mechanicalApprovedOn",
+      "fieldReferences": [
+        "MDSE-FIELD-0539"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.electricalApprover",
+      "fieldReferences": [
+        "MDSE-FIELD-0538"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.electricalApprovedOn",
+      "fieldReferences": [
+        "MDSE-FIELD-0539"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.designApprover",
+      "fieldReferences": [
+        "MDSE-FIELD-0538"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.designApprovedOn",
+      "fieldReferences": [
+        "MDSE-FIELD-0539"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.projectApprover",
+      "fieldReferences": [
+        "MDSE-FIELD-0538"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.projectApprovedOn",
+      "fieldReferences": [
+        "MDSE-FIELD-0539"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.productApprover",
+      "fieldReferences": [
+        "MDSE-FIELD-0538"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.productApprovedOn",
+      "fieldReferences": [
+        "MDSE-FIELD-0539"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.purchasingApprover",
+      "fieldReferences": [
+        "MDSE-FIELD-0538"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.purchasingApprovedOn",
+      "fieldReferences": [
+        "MDSE-FIELD-0539"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.qualityApprover",
+      "fieldReferences": [
+        "MDSE-FIELD-0538"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.qualityApprovedOn",
+      "fieldReferences": [
+        "MDSE-FIELD-0539"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.regulatoryApprover",
+      "fieldReferences": [
+        "MDSE-FIELD-0538"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.regulatoryApprovedOn",
+      "fieldReferences": [
+        "MDSE-FIELD-0539"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.manufacturingApprover",
+      "fieldReferences": [
+        "MDSE-FIELD-0538"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.manufacturingApprovedOn",
+      "fieldReferences": [
+        "MDSE-FIELD-0539"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "note.approvedOn",
+      "fieldReferences": [
+        "MDSE-FIELD-0540"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.CHG.table.appr.d",
+      "fieldReferences": [
+        "MDSE-FIELD-0534"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.CHG.table.appr.a",
+      "fieldReferences": [
+        "MDSE-FIELD-0535"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.CHG.table.appr.n",
+      "fieldReferences": [
+        "MDSE-FIELD-0536"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.CHG.fw.ver",
+      "fieldReferences": [
+        "MDSE-FIELD-0609"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.CHG.fw.hw",
+      "fieldReferences": [
+        "MDSE-FIELD-0610"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.CHG.fw.src",
+      "fieldReferences": [
+        "MDSE-FIELD-0611"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.CHG.table.docs.d",
+      "fieldReferences": [
+        "MDSE-FIELD-0661"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.CHG.table.docs.l",
+      "fieldReferences": [
+        "MDSE-FIELD-0662"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.CHG.table.docs.r",
+      "fieldReferences": [
+        "MDSE-FIELD-0663"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.CHG.table.docs.p",
+      "fieldReferences": [
+        "MDSE-FIELD-0664"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.CHG.table.ready.c",
+      "fieldReferences": [
+        "MDSE-FIELD-0601"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.CHG.table.ready.r",
+      "fieldReferences": [
+        "MDSE-FIELD-0602"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.CHG.table.csv.i",
+      "fieldReferences": [
+        "MDSE-FIELD-0665"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.CHG.table.csv.r",
+      "fieldReferences": [
+        "MDSE-FIELD-0666"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.CHG.table.csv.b",
+      "fieldReferences": [
+        "MDSE-FIELD-0667"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.CHG.table.csv.c",
+      "fieldReferences": [
+        "MDSE-FIELD-0668"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.CHG.rel.subs",
+      "fieldReferences": [
+        "MDSE-FIELD-0603"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.CHG.rel.who",
+      "fieldReferences": [
+        "MDSE-FIELD-0561"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.CHG.rel.dec",
+      "fieldReferences": [
+        "MDSE-FIELD-0562"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.CHG.rel.date",
+      "fieldReferences": [
+        "MDSE-FIELD-0563"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.CHG.rel.drift",
+      "fieldReferences": [],
+      "disposition": "change slice"
+    },
+    {
+      "sourceKey": "flow.CHG.rel.fb",
+      "fieldReferences": [],
+      "disposition": "change slice"
+    },
+    {
+      "sourceKey": "flow.NEW.fw.ver",
+      "fieldReferences": [
+        "MDSE-FIELD-0609"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.NEW.fw.hw",
+      "fieldReferences": [
+        "MDSE-FIELD-0610"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.NEW.fw.src",
+      "fieldReferences": [
+        "MDSE-FIELD-0611"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.NEW.table.docs.d",
+      "fieldReferences": [
+        "MDSE-FIELD-0661"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.NEW.table.docs.l",
+      "fieldReferences": [
+        "MDSE-FIELD-0662"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.NEW.table.docs.r",
+      "fieldReferences": [
+        "MDSE-FIELD-0663"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.NEW.table.docs.p",
+      "fieldReferences": [
+        "MDSE-FIELD-0664"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.NEW.table.csv.i",
+      "fieldReferences": [
+        "MDSE-FIELD-0665"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.NEW.table.csv.r",
+      "fieldReferences": [
+        "MDSE-FIELD-0666"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.NEW.table.csv.b",
+      "fieldReferences": [
+        "MDSE-FIELD-0667"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.NEW.table.csv.c",
+      "fieldReferences": [
+        "MDSE-FIELD-0668"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.NEW.rel.subs",
+      "fieldReferences": [
+        "MDSE-FIELD-0603"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.NEW.rel.who",
+      "fieldReferences": [
+        "MDSE-FIELD-0561"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.NEW.rel.dec",
+      "fieldReferences": [
+        "MDSE-FIELD-0562"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.NEW.rel.date",
+      "fieldReferences": [
+        "MDSE-FIELD-0563"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.RDL.s.appr",
+      "fieldReferences": [
+        "MDSE-FIELD-0564"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.RDL.s.dec",
+      "fieldReferences": [
+        "MDSE-FIELD-0565"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.RDL.x.subs",
+      "fieldReferences": [
+        "MDSE-FIELD-0603"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.e.reason",
+      "fieldReferences": [
+        "MDSE-FIELD-0568"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.e.phase",
+      "fieldReferences": [
+        "MDSE-FIELD-0569"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.e.flows",
+      "fieldReferences": [
+        "MDSE-FIELD-0570"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.e.title",
+      "fieldReferences": [
+        "MDSE-FIELD-0571"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.e.owner",
+      "fieldReferences": [
+        "MDSE-FIELD-0572"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.e.opened",
+      "fieldReferences": [
+        "MDSE-FIELD-0573"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.table.flows.type",
+      "fieldReferences": [
+        "MDSE-FIELD-0574"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.table.flows.id",
+      "fieldReferences": [
+        "MDSE-FIELD-0575"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.table.flows.status",
+      "fieldReferences": [
+        "MDSE-FIELD-0576"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.table.flows.subs",
+      "fieldReferences": [
+        "MDSE-FIELD-0577"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.table.changes.item",
+      "fieldReferences": [
+        "MDSE-FIELD-0578"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.table.changes.from",
+      "fieldReferences": [
+        "MDSE-FIELD-0579"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.table.changes.to",
+      "fieldReferences": [
+        "MDSE-FIELD-0580"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.table.changes.what",
+      "fieldReferences": [
+        "MDSE-FIELD-0581"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.table.open.what",
+      "fieldReferences": [
+        "MDSE-FIELD-0582"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.table.open.who",
+      "fieldReferences": [
+        "MDSE-FIELD-0583"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.v.read",
+      "fieldReferences": [
+        "MDSE-FIELD-0553"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.v.role",
+      "fieldReferences": [
+        "MDSE-FIELD-0554"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.table.appr.fn",
+      "fieldReferences": [
+        "MDSE-FIELD-0534"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.table.appr.who",
+      "fieldReferences": [
+        "MDSE-FIELD-0555"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.table.appr.dec",
+      "fieldReferences": [
+        "MDSE-FIELD-0556"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.table.appr.note",
+      "fieldReferences": [
+        "MDSE-FIELD-0557"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.a.final",
+      "fieldReferences": [
+        "MDSE-FIELD-0558"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.a.cond",
+      "fieldReferences": [
+        "MDSE-FIELD-0559"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.REV.a.date",
+      "fieldReferences": [
+        "MDSE-FIELD-0560"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.fw.name",
+      "fieldReferences": [
+        "MDSE-FIELD-0604"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.fw.rel",
+      "fieldReferences": [
+        "MDSE-FIELD-0605"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.fw.hw",
+      "fieldReferences": [
+        "MDSE-FIELD-0606"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.fw.repo",
+      "fieldReferences": [
+        "MDSE-FIELD-0607"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.fw.branch",
+      "fieldReferences": [
+        "MDSE-FIELD-0608"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.f.version",
+      "fieldReferences": [
+        "MDSE-FIELD-0609"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.f.hw",
+      "fieldReferences": [
+        "MDSE-FIELD-0610"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.f.boot",
+      "fieldReferences": [
+        "MDSE-FIELD-0612"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.f.proto",
+      "fieldReferences": [
+        "MDSE-FIELD-0613"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.f.dbc",
+      "fieldReferences": [
+        "MDSE-FIELD-0614"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.f.schema",
+      "fieldReferences": [
+        "MDSE-FIELD-0615"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.f.wlm",
+      "fieldReferences": [
+        "MDSE-FIELD-0616"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.f.fault",
+      "fieldReferences": [
+        "MDSE-FIELD-0617"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.f.ota",
+      "fieldReferences": [
+        "MDSE-FIELD-0618"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.f.log",
+      "fieldReferences": [
+        "MDSE-FIELD-0619"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.c.back",
+      "fieldReferences": [
+        "MDSE-FIELD-0620"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.c.hw",
+      "fieldReferences": [
+        "MDSE-FIELD-0621"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.c.method",
+      "fieldReferences": [
+        "MDSE-FIELD-0622"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.c.roll",
+      "fieldReferences": [
+        "MDSE-FIELD-0623"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.table.reqs.id",
+      "fieldReferences": [
+        "MDSE-FIELD-0628"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.table.reqs.req",
+      "fieldReferences": [
+        "MDSE-FIELD-0629"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.table.reqs.st",
+      "fieldReferences": [
+        "MDSE-FIELD-0630"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.n.notes",
+      "fieldReferences": [
+        "MDSE-FIELD-0624"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.n.tag",
+      "fieldReferences": [
+        "MDSE-FIELD-0625"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.n.plan",
+      "fieldReferences": [
+        "MDSE-FIELD-0626"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.FWC.n.issue",
+      "fieldReferences": [
+        "MDSE-FIELD-0627"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.DOC.x.found",
+      "fieldReferences": [
+        "MDSE-FIELD-0648"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.DOC.x.need",
+      "fieldReferences": [
+        "MDSE-FIELD-0649"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.DOC.x.title",
+      "fieldReferences": [
+        "MDSE-FIELD-0650"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.DOC.x.by",
+      "fieldReferences": [
+        "MDSE-FIELD-0642"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.DOC.table.existing.name",
+      "fieldReferences": [
+        "MDSE-FIELD-0651"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.DOC.table.existing.type",
+      "fieldReferences": [
+        "MDSE-FIELD-0652"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.DOC.table.existing.rev",
+      "fieldReferences": [
+        "MDSE-FIELD-0653"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.DOC.table.existing.loc",
+      "fieldReferences": [
+        "MDSE-FIELD-0654"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.DOC.table.existing.act",
+      "fieldReferences": [
+        "MDSE-FIELD-0655"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.DOC.d.why",
+      "fieldReferences": [
+        "MDSE-FIELD-0643"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.DOC.d.when",
+      "fieldReferences": [
+        "MDSE-FIELD-0644"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.DOC.table.new.name",
+      "fieldReferences": [
+        "MDSE-FIELD-0656"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.DOC.table.new.type",
+      "fieldReferences": [
+        "MDSE-FIELD-0657"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.DOC.table.new.act",
+      "fieldReferences": [
+        "MDSE-FIELD-0658"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.DOC.table.new.own",
+      "fieldReferences": [
+        "MDSE-FIELD-0659"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.DOC.table.new.sum",
+      "fieldReferences": [
+        "MDSE-FIELD-0660"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.DOC.r.loc",
+      "fieldReferences": [
+        "MDSE-FIELD-0645"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.DOC.r.rel",
+      "fieldReferences": [
+        "MDSE-FIELD-0646"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "flow.DOC.r.notes",
+      "fieldReferences": [
+        "MDSE-FIELD-0647"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "db.workbench.approvals.guid",
+      "fieldReferences": [
+        "MDSE-FIELD-0566"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "db.workbench.approvals.seq",
+      "fieldReferences": [
+        "MDSE-FIELD-0567"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "db.workbench.approvals.role",
+      "fieldReferences": [
+        "MDSE-FIELD-0534"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "db.workbench.approvals.who",
+      "fieldReferences": [
+        "MDSE-FIELD-0555"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "db.workbench.approvals.needed",
+      "fieldReferences": [
+        "MDSE-FIELD-0536"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "db.workbench.approvals.decision",
+      "fieldReferences": [
+        "MDSE-FIELD-0556"
+      ],
+      "disposition": "mapped in release slice"
+    },
+    {
+      "sourceKey": "db.workbench.approvals.note",
+      "fieldReferences": [
+        "MDSE-FIELD-0557"
+      ],
+      "disposition": "mapped in release slice"
+    }
+  ]
+}

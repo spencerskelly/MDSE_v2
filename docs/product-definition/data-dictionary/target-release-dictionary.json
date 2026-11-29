@@ -1,0 +1,5371 @@
+{
+  "schema": "mdse-target-dictionary/0.1",
+  "status": "draft_for_owner_review",
+  "sourceCommit": "3f7b490406d0c93467446b26ff79d34b48a64c7b",
+  "scope": "Approval, release, firmware, documents, readiness and controlled exports",
+  "recordTypes": [
+    "ApprovalRequirement",
+    "ApprovalObservation",
+    "ApprovalDecision",
+    "ReviewAssessment",
+    "ReviewDecisionProposal",
+    "ReleaseProposal",
+    "DeviationApprovalProposal",
+    "ApprovalProjection",
+    "ReviewView",
+    "ReviewChangeItem",
+    "ReviewOpenItem",
+    "Release",
+    "ReleaseManifest",
+    "ReleaseManifestEntry",
+    "ReleaseEvent",
+    "ReleaseReadinessProjection",
+    "FirmwareProjection",
+    "FirmwareProposal",
+    "FirmwareRevision",
+    "Document",
+    "DocumentRevision",
+    "DocumentationWork",
+    "DocumentationProjection",
+    "DocumentChangeProposal",
+    "ReleaseDocumentCheck",
+    "ControlledExportItem",
+    "ControlledExport"
+  ],
+  "fields": [
+    {
+      "fieldId": "MDSE-FIELD-0533",
+      "canonicalName": "approvalRequirement.subjectReference",
+      "displayLabel": "Approval subject",
+      "definition": "Exact subject requiring authorization.",
+      "ownerRecord": "ApprovalRequirement",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "subjectReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Change",
+        "Deviation",
+        "Release",
+        "DocumentRevision",
+        "FirmwareRevision"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0534",
+      "canonicalName": "approvalRequirement.roleReference",
+      "displayLabel": "Required approval role",
+      "definition": "Role required by applicable approval policy; legacy discipline/function labels need resolution.",
+      "ownerRecord": "ApprovalRequirement",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "roleReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Role"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.table.appr.d",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.REV.table.appr.fn",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.approvals.role",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Discipline is not authority; role-specific legacy YAML context retained separately."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0535",
+      "canonicalName": "approvalRequirement.assignedApproverReference",
+      "displayLabel": "Assigned approver",
+      "definition": "Person nominated to perform approval, not evidence of a decision.",
+      "ownerRecord": "ApprovalRequirement",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "assignedApproverReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Person"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.table.appr.a",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0536",
+      "canonicalName": "approvalRequirement.isRequired",
+      "displayLabel": "Approval required",
+      "definition": "Explicit determination that approval is required in context.",
+      "ownerRecord": "ApprovalRequirement",
+      "type": "boolean",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "isRequired",
+      "valueSet": "booleanAssertion",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.table.appr.n",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": "booleanAssertion",
+          "existingAllowedValues": [
+            true,
+            false
+          ],
+          "legacyBlank": false,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.approvals.needed",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "No default false."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0537",
+      "canonicalName": "approvalRequirement.policyReference",
+      "displayLabel": "Approval policy",
+      "definition": "Applicable approved policy defining authorization prerequisites.",
+      "ownerRecord": "ApprovalRequirement",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "policyReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Policy",
+        "AuthorityGrant"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0538",
+      "canonicalName": "approvalObservation.roleScopedActorCode",
+      "displayLabel": "External role approval actor code",
+      "definition": "Raw actor code copied from Jira in a role-specific ECO property; preserves role context and does not authenticate actor.",
+      "ownerRecord": "ApprovalObservation",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "Jira approval projection under GOV-027",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "roleScopedActorCode",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "note.directorApprover",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "note.managerApprover",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "note.leadApprover",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "note.mechanicalApprover",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "note.electricalApprover",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "note.designApprover",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "note.projectApprover",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "note.productApprover",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "note.purchasingApprover",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "note.qualityApprover",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "note.regulatoryApprover",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "note.manufacturingApprover",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Named approver may be assigned but not yet signed; role is encoded in source property. Do not interpret presence as approval."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0539",
+      "canonicalName": "approvalObservation.roleScopedDecisionDate",
+      "displayLabel": "External role approval date",
+      "definition": "Date copied from Jira for role-specific approval; preserve role and source ticket.",
+      "ownerRecord": "ApprovalObservation",
+      "type": "date",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "Jira approval projection under GOV-027",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "roleScopedDecisionDate",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "note.directorApprovedOn",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "note.managerApprovedOn",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "note.leadApprovedOn",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "note.mechanicalApprovedOn",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "note.electricalApprovedOn",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "note.designApprovedOn",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "note.projectApprovedOn",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "note.productApprovedOn",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "note.purchasingApprovedOn",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "note.qualityApprovedOn",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "note.regulatoryApprovedOn",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "note.manufacturingApprovedOn",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Date only; do not fabricate timestamp."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0540",
+      "canonicalName": "approvalObservation.aggregateApprovalDate",
+      "displayLabel": "External aggregate ECO approval date",
+      "definition": "Date copied from Jira for whole ECO approval, distinct from role dates and issue/release dates.",
+      "ownerRecord": "ApprovalObservation",
+      "type": "date",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "Jira approval projection under GOV-027",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "aggregateApprovalDate",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "note.approvedOn",
+          "mode": "external_snapshot",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Existing ECO tab uses missing date as open; preserve behavior until reviewed."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0541",
+      "canonicalName": "approvalObservation.sourceReference",
+      "displayLabel": "Approval evidence source",
+      "definition": "Source ticket/decision record and version supporting copied approval data.",
+      "ownerRecord": "ApprovalObservation",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "external source observation",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "sourceReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "ExternalSource",
+        "SourceRecord"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0542",
+      "canonicalName": "approvalDecision.subjectReference",
+      "displayLabel": "Decision subject",
+      "definition": "Exact record to which decision applies.",
+      "ownerRecord": "ApprovalDecision",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "subjectReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Change",
+        "Deviation",
+        "Release",
+        "DocumentRevision",
+        "FirmwareRevision"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0543",
+      "canonicalName": "approvalDecision.subjectVersionReference",
+      "displayLabel": "Approved subject version",
+      "definition": "Exact version or immutable manifest evaluated.",
+      "ownerRecord": "ApprovalDecision",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "subjectVersionReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "ReleaseManifest",
+        "SourceRecord",
+        "Artifact"
+      ],
+      "validation": [
+        "Reject mismatched or stale subject versions"
+      ],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0544",
+      "canonicalName": "approvalDecision.requirementReference",
+      "displayLabel": "Approval requirement",
+      "definition": "Requirement addressed by individual decision.",
+      "ownerRecord": "ApprovalDecision",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "requirementReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "ApprovalRequirement"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0545",
+      "canonicalName": "approvalDecision.actorReference",
+      "displayLabel": "Decision actor",
+      "definition": "Authenticated actor where verified; historical reported name alone insufficient.",
+      "ownerRecord": "ApprovalDecision",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "actorReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Person"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": "Actual approval identity requires source evidence; proposed Flow entries separately recorded."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0546",
+      "canonicalName": "approvalDecision.accountReference",
+      "displayLabel": "Authenticated account",
+      "definition": "Verified external account used to establish identity.",
+      "ownerRecord": "ApprovalDecision",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "accountReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "ExternalAccount"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0547",
+      "canonicalName": "approvalDecision.authorityGrantReference",
+      "displayLabel": "Decision authority",
+      "definition": "Applicable effective authority grant at decision time.",
+      "ownerRecord": "ApprovalDecision",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "authorityGrantReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "AuthorityGrant"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": "Jira authority unchanged; future enforcement subject to review."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0548",
+      "canonicalName": "approvalDecision.outcome",
+      "displayLabel": "Authorization decision",
+      "definition": "Verified decision outcome for exact subject and scope.",
+      "ownerRecord": "ApprovalDecision",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "outcome",
+      "valueSet": "approvalDecision",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": "No local advisory Flow entry establishes authoritative decision."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0549",
+      "canonicalName": "approvalDecision.decidedAt",
+      "displayLabel": "Decision timestamp",
+      "definition": "Verified instant of decision if supplied by authority.",
+      "ownerRecord": "ApprovalDecision",
+      "type": "timestamp",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "decidedAt",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0550",
+      "canonicalName": "approvalDecision.evidenceReferences",
+      "displayLabel": "Approval evidence",
+      "definition": "Source records supporting identity, authority, decision and exact content.",
+      "ownerRecord": "ApprovalDecision",
+      "type": "recordReference",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "evidenceReferences",
+      "valueSet": null,
+      "referenceTargets": [
+        "Artifact",
+        "SourceRecord",
+        "ExternalSource"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0551",
+      "canonicalName": "approvalDecision.conditions",
+      "displayLabel": "Approval conditions",
+      "definition": "Explicit conditions imposed by verified decision; separate from nonbinding comments.",
+      "ownerRecord": "ApprovalDecision",
+      "type": "text",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "conditions",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0552",
+      "canonicalName": "approvalDecision.comments",
+      "displayLabel": "Approval comments",
+      "definition": "Nonbinding explanatory comments associated with decision.",
+      "ownerRecord": "ApprovalDecision",
+      "type": "text",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "comments",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0553",
+      "canonicalName": "reviewAssessment.evidenceReviewExtent",
+      "displayLabel": "Evidence review extent",
+      "definition": "Reported extent of evidence review, not verified coverage.",
+      "ownerRecord": "ReviewAssessment",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "evidenceReviewExtent",
+      "valueSet": "assessmentCompleteness",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.v.read",
+          "mode": "proposed",
+          "existingRequiredFlag": true,
+          "existingValueSet": "assessmentCompleteness",
+          "existingAllowedValues": [
+            "yes",
+            "partly",
+            "no"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0554",
+      "canonicalName": "reviewAssessment.disciplineReference",
+      "displayLabel": "Review discipline",
+      "definition": "Selected review discipline, not authority grant.",
+      "ownerRecord": "ReviewAssessment",
+      "type": "catalogReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "disciplineReference",
+      "valueSet": "reviewDiscipline",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.v.role",
+          "mode": "proposed",
+          "existingRequiredFlag": true,
+          "existingValueSet": "reviewDiscipline",
+          "existingAllowedValues": [
+            "mechanical",
+            "electrical",
+            "systems",
+            "validation",
+            "software",
+            "product",
+            "manufacturing"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0555",
+      "canonicalName": "reviewDecisionProposal.roleActorReference",
+      "displayLabel": "Reported role approver",
+      "definition": "Person entered in review table; not authenticated decision evidence.",
+      "ownerRecord": "ReviewDecisionProposal",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "roleActorReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Person"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.table.appr.who",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.approvals.who",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0556",
+      "canonicalName": "reviewDecisionProposal.roleOutcome",
+      "displayLabel": "Reported role decision",
+      "definition": "Individual role-level advisory review decision.",
+      "ownerRecord": "ReviewDecisionProposal",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "Flow advisory record",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "roleOutcome",
+      "valueSet": "approvalDecision",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.table.appr.dec",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": "approvalDecision",
+          "existingAllowedValues": [
+            "pending",
+            "approved",
+            "approved_with_comments",
+            "rejected"
+          ],
+          "legacyBlank": false,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.approvals.decision",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0557",
+      "canonicalName": "reviewDecisionProposal.roleComment",
+      "displayLabel": "Role decision comment",
+      "definition": "Comment entered for role-level review.",
+      "ownerRecord": "ReviewDecisionProposal",
+      "type": "text",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "roleComment",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.table.appr.note",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "db.workbench.approvals.note",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0558",
+      "canonicalName": "reviewDecisionProposal.aggregateOutcome",
+      "displayLabel": "Overall advisory decision",
+      "definition": "Reported overall review decision, distinct from individual role decisions and verified release.",
+      "ownerRecord": "ReviewDecisionProposal",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "aggregateOutcome",
+      "valueSet": "approvalDecision",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.a.final",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": "approvalDecision",
+          "existingAllowedValues": [
+            "pending",
+            "approved",
+            "approved_with_comments",
+            "rejected"
+          ],
+          "legacyBlank": false,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0559",
+      "canonicalName": "reviewDecisionProposal.aggregateConditionsOrComments",
+      "displayLabel": "Overall conditions or comments",
+      "definition": "Original mixed free-text field; preserve ambiguity before splitting.",
+      "ownerRecord": "ReviewDecisionProposal",
+      "type": "text",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "aggregateConditionsOrComments",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.a.cond",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0560",
+      "canonicalName": "reviewDecisionProposal.aggregateDecisionDate",
+      "displayLabel": "Overall review decision date",
+      "definition": "Recorded calendar date of advisory overall decision.",
+      "ownerRecord": "ReviewDecisionProposal",
+      "type": "date",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "aggregateDecisionDate",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.a.date",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0561",
+      "canonicalName": "releaseProposal.reportedApproverReference",
+      "displayLabel": "Reported release approver",
+      "definition": "Person entered in Change/New Part Flow; advisory until verified.",
+      "ownerRecord": "ReleaseProposal",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "reportedApproverReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Person"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.rel.who",
+          "mode": "proposed",
+          "existingRequiredFlag": true,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.rel.who",
+          "mode": "proposed",
+          "existingRequiredFlag": true,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0562",
+      "canonicalName": "releaseProposal.reportedApprovalOutcome",
+      "displayLabel": "Reported release decision",
+      "definition": "Advisory decision recorded by release Flow.",
+      "ownerRecord": "ReleaseProposal",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "reportedApprovalOutcome",
+      "valueSet": "approvalDecision",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.rel.dec",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": "approvalDecision",
+          "existingAllowedValues": [
+            "pending",
+            "approved",
+            "rejected"
+          ],
+          "legacyBlank": false,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.rel.dec",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": "approvalDecision",
+          "existingAllowedValues": [
+            "pending",
+            "approved",
+            "rejected"
+          ],
+          "legacyBlank": false,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0563",
+      "canonicalName": "releaseProposal.requestedReleaseDate",
+      "displayLabel": "Requested or reported release date",
+      "definition": "Legacy Flow date; confirm whether planned or actual before mapping to authorized release.",
+      "ownerRecord": "ReleaseProposal",
+      "type": "date",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "requestedReleaseDate",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.rel.date",
+          "mode": "proposed",
+          "existingRequiredFlag": true,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.rel.date",
+          "mode": "proposed",
+          "existingRequiredFlag": true,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0564",
+      "canonicalName": "deviationApprovalProposal.reportedApproverReference",
+      "displayLabel": "Reported deviation approver",
+      "definition": "Person entered in Redline Flow; not authentication.",
+      "ownerRecord": "DeviationApprovalProposal",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "reportedApproverReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Person"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.RDL.s.appr",
+          "mode": "proposed",
+          "existingRequiredFlag": true,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0565",
+      "canonicalName": "deviationApprovalProposal.reportedOutcome",
+      "displayLabel": "Reported deviation decision",
+      "definition": "Advisory approval decision for deviation.",
+      "ownerRecord": "DeviationApprovalProposal",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "reportedOutcome",
+      "valueSet": "approvalDecision",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.RDL.s.dec",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": "approvalDecision",
+          "existingAllowedValues": [
+            "pending",
+            "approved",
+            "rejected"
+          ],
+          "legacyBlank": false,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0566",
+      "canonicalName": "approvalProjection.flowReference",
+      "displayLabel": "Approval projection Flow",
+      "definition": "Parent Flow GUID for approval projection.",
+      "ownerRecord": "ApprovalProjection",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "flowReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Flow"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "db.workbench.approvals.guid",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0567",
+      "canonicalName": "approvalProjection.sequenceNumber",
+      "displayLabel": "Approval projection sequence",
+      "definition": "Row ordering within parent Flow; not permanent approval identity.",
+      "ownerRecord": "ApprovalProjection",
+      "type": "integer",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "sequenceNumber",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "db.workbench.approvals.seq",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0568",
+      "canonicalName": "reviewView.drivingReason",
+      "displayLabel": "Driving reason",
+      "definition": "Retrieved work rationale.",
+      "ownerRecord": "ReviewView",
+      "type": "object",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "drivingReason",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.e.reason",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0569",
+      "canonicalName": "reviewView.phase",
+      "displayLabel": "Phase",
+      "definition": "Displayed phase; no lifecycle inference.",
+      "ownerRecord": "ReviewView",
+      "type": "object",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "phase",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.e.phase",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0570",
+      "canonicalName": "reviewView.relatedFlows",
+      "displayLabel": "Related Flows",
+      "definition": "Retrieved associated activities.",
+      "ownerRecord": "ReviewView",
+      "type": "object",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "relatedFlows",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.e.flows",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0571",
+      "canonicalName": "reviewView.effortTitle",
+      "displayLabel": "Effort title",
+      "definition": "Retrieved work title.",
+      "ownerRecord": "ReviewView",
+      "type": "object",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "effortTitle",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.e.title",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0572",
+      "canonicalName": "reviewView.changeOwner",
+      "displayLabel": "Change owner",
+      "definition": "Retrieved responsible person.",
+      "ownerRecord": "ReviewView",
+      "type": "object",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "changeOwner",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.e.owner",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0573",
+      "canonicalName": "reviewView.openedDate",
+      "displayLabel": "Opened",
+      "definition": "Retrieved opening indicator; not ECR date.",
+      "ownerRecord": "ReviewView",
+      "type": "object",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "openedDate",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.e.opened",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0574",
+      "canonicalName": "reviewView.workflowType",
+      "displayLabel": "Related workflow type",
+      "definition": "Displayed related workflow type.",
+      "ownerRecord": "ReviewView",
+      "type": "object",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "workflowType",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.table.flows.type",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0575",
+      "canonicalName": "reviewView.workflowIdentifier",
+      "displayLabel": "Related Flow ID",
+      "definition": "Displayed identifier; not GUID.",
+      "ownerRecord": "ReviewView",
+      "type": "object",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "workflowIdentifier",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.table.flows.id",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0576",
+      "canonicalName": "reviewView.workflowState",
+      "displayLabel": "Related Flow status",
+      "definition": "Displayed operational progress.",
+      "ownerRecord": "ReviewView",
+      "type": "object",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "workflowState",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.table.flows.status",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0577",
+      "canonicalName": "reviewView.workflowSubmissions",
+      "displayLabel": "Related submissions",
+      "definition": "Displayed submitted section count.",
+      "ownerRecord": "ReviewView",
+      "type": "object",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "workflowSubmissions",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.table.flows.subs",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0578",
+      "canonicalName": "reviewChangeItem.subjectReference",
+      "displayLabel": "Review item",
+      "definition": "Item under review; resolve legacy text.",
+      "ownerRecord": "ReviewChangeItem",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "subjectReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "PartRevision",
+        "ModelElement",
+        "DocumentRevision"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.table.changes.item",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0579",
+      "canonicalName": "reviewChangeItem.previousValue",
+      "displayLabel": "Previous value",
+      "definition": "Recorded previous value.",
+      "ownerRecord": "ReviewChangeItem",
+      "type": "text",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "previousValue",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.table.changes.from",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0580",
+      "canonicalName": "reviewChangeItem.proposedValue",
+      "displayLabel": "Proposed value",
+      "definition": "Recorded proposed value.",
+      "ownerRecord": "ReviewChangeItem",
+      "type": "text",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "proposedValue",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.table.changes.to",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0581",
+      "canonicalName": "reviewChangeItem.description",
+      "displayLabel": "Change description",
+      "definition": "Narrative reviewed change.",
+      "ownerRecord": "ReviewChangeItem",
+      "type": "text",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "description",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.table.changes.what",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0582",
+      "canonicalName": "reviewOpenItem.description",
+      "displayLabel": "Open review item",
+      "definition": "Outstanding condition or action identified during review.",
+      "ownerRecord": "ReviewOpenItem",
+      "type": "text",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "description",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.table.open.what",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0583",
+      "canonicalName": "reviewOpenItem.ownerReference",
+      "displayLabel": "Open review item owner",
+      "definition": "Person responsible for open item.",
+      "ownerRecord": "ReviewOpenItem",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "ownerReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Person"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.REV.table.open.who",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0584",
+      "canonicalName": "release.configurationReference",
+      "displayLabel": "Released configuration",
+      "definition": "Exact authorized configuration baseline.",
+      "ownerRecord": "Release",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "configurationReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Configuration"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0585",
+      "canonicalName": "release.manifestReference",
+      "displayLabel": "Release manifest",
+      "definition": "Immutable manifest specifying exact released content.",
+      "ownerRecord": "Release",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "manifestReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "ReleaseManifest"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0586",
+      "canonicalName": "release.authorizationReferences",
+      "displayLabel": "Release authorization",
+      "definition": "Verified applicable approval decisions and source authority.",
+      "ownerRecord": "Release",
+      "type": "recordReference",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "authorizationReferences",
+      "valueSet": null,
+      "referenceTargets": [
+        "ApprovalDecision",
+        "ExternalSource"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0587",
+      "canonicalName": "release.authorizedAt",
+      "displayLabel": "Release authorization timestamp",
+      "definition": "Verified actual release authorization instant, not planned date.",
+      "ownerRecord": "Release",
+      "type": "timestamp",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "authorizedAt",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0588",
+      "canonicalName": "release.changeReference",
+      "displayLabel": "Associated change",
+      "definition": "Controlled change associated with release.",
+      "ownerRecord": "Release",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "changeReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Change"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0589",
+      "canonicalName": "release.effectivityReferences",
+      "displayLabel": "Release applicability",
+      "definition": "Authorized effectivity assertions; independent of issue date.",
+      "ownerRecord": "Release",
+      "type": "recordReference",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "effectivityReferences",
+      "valueSet": null,
+      "referenceTargets": [
+        "ConfigurationApplicability"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0590",
+      "canonicalName": "releaseManifest.configurationReference",
+      "displayLabel": "Manifest configuration",
+      "definition": "Exact configuration represented by manifest.",
+      "ownerRecord": "ReleaseManifest",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "configurationReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Configuration"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0591",
+      "canonicalName": "releaseManifest.contentSha256",
+      "displayLabel": "Manifest content hash",
+      "definition": "Hash of canonical manifest bytes; serialization convention to review.",
+      "ownerRecord": "ReleaseManifest",
+      "type": "string",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "contentSha256",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [
+        "Verify exact bytes; no hash-only authorization"
+      ],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0592",
+      "canonicalName": "releaseManifest.entryReferences",
+      "displayLabel": "Manifest entries",
+      "definition": "Exact versioned items included in released baseline.",
+      "ownerRecord": "ReleaseManifest",
+      "type": "recordReference",
+      "cardinality": "1..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "entryReferences",
+      "valueSet": null,
+      "referenceTargets": [
+        "ReleaseManifestEntry"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0593",
+      "canonicalName": "releaseManifestEntry.subjectReference",
+      "displayLabel": "Manifest item",
+      "definition": "Controlled item included in baseline.",
+      "ownerRecord": "ReleaseManifestEntry",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "subjectReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "PartRevision",
+        "BillOfMaterialsRevision",
+        "ModelDefinition",
+        "FirmwareRevision",
+        "DocumentRevision",
+        "TestReport",
+        "Artifact"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0594",
+      "canonicalName": "releaseManifestEntry.sourceVersionIdentifier",
+      "displayLabel": "Manifest source version",
+      "definition": "Exact source version, commit or revision identifier.",
+      "ownerRecord": "ReleaseManifestEntry",
+      "type": "string",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "sourceVersionIdentifier",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0595",
+      "canonicalName": "releaseManifestEntry.contentSha256",
+      "displayLabel": "Manifest item hash",
+      "definition": "Content hash where exact bytes are applicable.",
+      "ownerRecord": "ReleaseManifestEntry",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "contentSha256",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0596",
+      "canonicalName": "releaseEvent.eventType",
+      "displayLabel": "Release event type",
+      "definition": "Recorded controlled release event; vocabulary pending.",
+      "ownerRecord": "ReleaseEvent",
+      "type": "category",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "eventType",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0597",
+      "canonicalName": "releaseEvent.releaseReference",
+      "displayLabel": "Release event subject",
+      "definition": "Release affected by event.",
+      "ownerRecord": "ReleaseEvent",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "releaseReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Release"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0598",
+      "canonicalName": "releaseEvent.occurredAt",
+      "displayLabel": "Release event time",
+      "definition": "Recorded event instant.",
+      "ownerRecord": "ReleaseEvent",
+      "type": "timestamp",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "occurredAt",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0599",
+      "canonicalName": "releaseEvent.actorReference",
+      "displayLabel": "Release event actor",
+      "definition": "Verified actor or source attribution as applicable.",
+      "ownerRecord": "ReleaseEvent",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "actorReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Person"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0600",
+      "canonicalName": "releaseEvent.sourceReference",
+      "displayLabel": "Release event source",
+      "definition": "Authoritative source event or evidence.",
+      "ownerRecord": "ReleaseEvent",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "sourceReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "ExternalSource",
+        "SourceRecord"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0601",
+      "canonicalName": "releaseReadiness.checkIdentifier",
+      "displayLabel": "Readiness check",
+      "definition": "Identifier or label of applicable prerequisite check.",
+      "ownerRecord": "ReleaseReadinessProjection",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "checkIdentifier",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.table.ready.c",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0602",
+      "canonicalName": "releaseReadiness.checkResult",
+      "displayLabel": "Readiness result",
+      "definition": "Derived result of prerequisite check; not authorization.",
+      "ownerRecord": "ReleaseReadinessProjection",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "checkResult",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.table.ready.r",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0603",
+      "canonicalName": "releaseReadiness.sectionSubmissionSummary",
+      "displayLabel": "Section submission summary",
+      "definition": "Retrieved operational submission counts; not approval.",
+      "ownerRecord": "ReleaseReadinessProjection",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "sectionSubmissionSummary",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.rel.subs",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.rel.subs",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.RDL.x.subs",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0604",
+      "canonicalName": "firmware.name",
+      "displayLabel": "Firmware name",
+      "definition": "Retrieved firmware definition name.",
+      "ownerRecord": "FirmwareProjection",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "name",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.fw.name",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0605",
+      "canonicalName": "firmware.releaseState",
+      "displayLabel": "Firmware release state",
+      "definition": "Retrieved existing release classification; lifecycle vocabulary deferred.",
+      "ownerRecord": "FirmwareProjection",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "releaseState",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.fw.rel",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0606",
+      "canonicalName": "firmware.targetHardwareView",
+      "displayLabel": "Runs on",
+      "definition": "Retrieved hardware applicability context.",
+      "ownerRecord": "FirmwareProjection",
+      "type": "object",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "targetHardwareView",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.fw.hw",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0607",
+      "canonicalName": "firmware.repositoryLocator",
+      "displayLabel": "Firmware repository",
+      "definition": "Retrieved repository locator; not exact commit identity.",
+      "ownerRecord": "FirmwareProjection",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "repositoryLocator",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.fw.repo",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0608",
+      "canonicalName": "firmwareProposal.workingBranch",
+      "displayLabel": "Firmware working branch",
+      "definition": "Branch used for proposed firmware development, not immutable version.",
+      "ownerRecord": "FirmwareProposal",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "workingBranch",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.fw.branch",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0609",
+      "canonicalName": "firmwareProposal.versionLabel",
+      "displayLabel": "Proposed firmware version",
+      "definition": "Version requested or recorded for proposed firmware change.",
+      "ownerRecord": "FirmwareProposal",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "versionLabel",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.f.version",
+          "mode": "proposed",
+          "existingRequiredFlag": true,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.CHG.fw.ver",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.fw.ver",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Legacy proposal labels not released artifacts."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0610",
+      "canonicalName": "firmwareProposal.targetHardwareRevisionLabel",
+      "displayLabel": "Proposed target hardware revision",
+      "definition": "Raw intended hardware revision label; resolve exact configuration.",
+      "ownerRecord": "FirmwareProposal",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "targetHardwareRevisionLabel",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.f.hw",
+          "mode": "proposed",
+          "existingRequiredFlag": true,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.CHG.fw.hw",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.fw.hw",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0611",
+      "canonicalName": "firmwareProposal.sourceReference",
+      "displayLabel": "Firmware source reference",
+      "definition": "Raw proposed source reference; resolve exact commit/artifact.",
+      "ownerRecord": "FirmwareProposal",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "sourceReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "SourceRecord",
+        "Artifact"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.fw.src",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.fw.src",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0612",
+      "canonicalName": "firmwareProposal.minimumBootloaderVersion",
+      "displayLabel": "Minimum bootloader version",
+      "definition": "Proposed minimum compatible bootloader version.",
+      "ownerRecord": "FirmwareProposal",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "minimumBootloaderVersion",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.f.boot",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0613",
+      "canonicalName": "firmwareProposal.networkProtocolReference",
+      "displayLabel": "Network protocol",
+      "definition": "Proposed protocol/version selection.",
+      "ownerRecord": "FirmwareProposal",
+      "type": "catalogReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "networkProtocolReference",
+      "valueSet": "networkProtocolCatalog",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.f.proto",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": "networkProtocolCatalog",
+          "existingAllowedValues": [
+            "thread_1_3",
+            "thread_1_4",
+            "none"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0614",
+      "canonicalName": "firmwareProposal.canDatabaseReference",
+      "displayLabel": "CAN database reference",
+      "definition": "Proposed applicable CAN database version; retain raw text.",
+      "ownerRecord": "FirmwareProposal",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "canDatabaseReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "DocumentRevision",
+        "Artifact"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.f.dbc",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0615",
+      "canonicalName": "firmwareProposal.configurationSchemaReference",
+      "displayLabel": "Configuration schema reference",
+      "definition": "Proposed configuration schema/version.",
+      "ownerRecord": "FirmwareProposal",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "configurationSchemaReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Artifact",
+        "DocumentRevision"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.f.schema",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0616",
+      "canonicalName": "firmwareProposal.wirelessLoadManagementState",
+      "displayLabel": "Wireless load management",
+      "definition": "Proposed feature configuration.",
+      "ownerRecord": "FirmwareProposal",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "wirelessLoadManagementState",
+      "valueSet": "firmwareFeatureState",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.f.wlm",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": "firmwareFeatureState",
+          "existingAllowedValues": [
+            "enabled",
+            "disabled"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0617",
+      "canonicalName": "firmwareProposal.faultReportLimitSeconds",
+      "displayLabel": "Fault report limit",
+      "definition": "Proposed fault-report limit in seconds; preserve raw value and confirm semantics.",
+      "ownerRecord": "FirmwareProposal",
+      "type": "decimal",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "faultReportLimitSeconds",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.f.fault",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Do not infer whether interval, timeout or rate limit."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0618",
+      "canonicalName": "firmwareProposal.isOverTheAirUpdateEnabled",
+      "displayLabel": "OTA enabled",
+      "definition": "Proposed OTA feature configuration.",
+      "ownerRecord": "FirmwareProposal",
+      "type": "boolean",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "isOverTheAirUpdateEnabled",
+      "valueSet": "booleanAssertion",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.f.ota",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": "booleanAssertion",
+          "existingAllowedValues": [
+            true,
+            false
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0619",
+      "canonicalName": "firmwareProposal.logLevel",
+      "displayLabel": "Log level",
+      "definition": "Proposed logging threshold.",
+      "ownerRecord": "FirmwareProposal",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "logLevel",
+      "valueSet": "firmwareLogLevel",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.f.log",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": "firmwareLogLevel",
+          "existingAllowedValues": [
+            "error",
+            "warn",
+            "info",
+            "debug"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0620",
+      "canonicalName": "firmwareProposal.backwardCompatibilityAssessment",
+      "displayLabel": "Backward compatibility",
+      "definition": "Proposed compatibility assessment, not verified result.",
+      "ownerRecord": "FirmwareProposal",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "backwardCompatibilityAssessment",
+      "valueSet": "firmwareCompatibilityAssessment",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.c.back",
+          "mode": "proposed",
+          "existingRequiredFlag": true,
+          "existingValueSet": "firmwareCompatibilityAssessment",
+          "existingAllowedValues": [
+            "compatible",
+            "incompatible",
+            "conditional"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0621",
+      "canonicalName": "firmwareProposal.hardwareChangeDescription",
+      "displayLabel": "Required hardware change",
+      "definition": "Raw description of whether or how hardware revision is needed.",
+      "ownerRecord": "FirmwareProposal",
+      "type": "text",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "hardwareChangeDescription",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.c.hw",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0622",
+      "canonicalName": "firmwareProposal.deliveryMethod",
+      "displayLabel": "Firmware delivery method",
+      "definition": "Intended delivery method.",
+      "ownerRecord": "FirmwareProposal",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "deliveryMethod",
+      "valueSet": "firmwareDeliveryMethod",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.c.method",
+          "mode": "proposed",
+          "existingRequiredFlag": true,
+          "existingValueSet": "firmwareDeliveryMethod",
+          "existingAllowedValues": [
+            "over_the_air",
+            "service_tool",
+            "factory_only"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0623",
+      "canonicalName": "firmwareProposal.isRollbackAvailable",
+      "displayLabel": "Rollback available",
+      "definition": "Reported rollback availability; verification separate.",
+      "ownerRecord": "FirmwareProposal",
+      "type": "boolean",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "isRollbackAvailable",
+      "valueSet": "booleanAssertion",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.c.roll",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": "booleanAssertion",
+          "existingAllowedValues": [
+            true,
+            false
+          ],
+          "legacyBlank": false,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0624",
+      "canonicalName": "firmwareProposal.releaseNotes",
+      "displayLabel": "Proposed release notes",
+      "definition": "Narrative intended firmware change summary.",
+      "ownerRecord": "FirmwareProposal",
+      "type": "text",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "releaseNotes",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.n.notes",
+          "mode": "proposed",
+          "existingRequiredFlag": true,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0625",
+      "canonicalName": "firmwareProposal.releaseTag",
+      "displayLabel": "Proposed release tag",
+      "definition": "Raw intended repository tag; not immutable commit evidence.",
+      "ownerRecord": "FirmwareProposal",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "releaseTag",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.n.tag",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0626",
+      "canonicalName": "firmwareProposal.testPlanReference",
+      "displayLabel": "Firmware verification plan",
+      "definition": "Associated test plan or Flow.",
+      "ownerRecord": "FirmwareProposal",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "testPlanReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "TestPlan",
+        "Flow"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.n.plan",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0627",
+      "canonicalName": "firmwareProposal.relatedIssueReferences",
+      "displayLabel": "Firmware issues addressed",
+      "definition": "Reported issues addressed by proposal.",
+      "ownerRecord": "FirmwareProposal",
+      "type": "recordReference",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "relatedIssueReferences",
+      "valueSet": null,
+      "referenceTargets": [
+        "Issue",
+        "Flow"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.n.issue",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0628",
+      "canonicalName": "firmwareView.requirementIdentifier",
+      "displayLabel": "Requirement identifier",
+      "definition": "Retrieved requirement context; no automatic verification inference.",
+      "ownerRecord": "FirmwareProjection",
+      "type": "object",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "requirementIdentifier",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.table.reqs.id",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0629",
+      "canonicalName": "firmwareView.requirementStatement",
+      "displayLabel": "Requirement statement",
+      "definition": "Retrieved requirement context; no automatic verification inference.",
+      "ownerRecord": "FirmwareProjection",
+      "type": "object",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "requirementStatement",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.table.reqs.req",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0630",
+      "canonicalName": "firmwareView.requirementState",
+      "displayLabel": "Requirement status",
+      "definition": "Retrieved requirement context; no automatic verification inference.",
+      "ownerRecord": "FirmwareProjection",
+      "type": "object",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "requirementState",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.FWC.table.reqs.st",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0631",
+      "canonicalName": "firmwareRevision.firmwareReference",
+      "displayLabel": "Firmware definition",
+      "definition": "Firmware identity to which exact revision belongs.",
+      "ownerRecord": "FirmwareRevision",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "firmwareReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "ModelElement",
+        "Firmware"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0632",
+      "canonicalName": "firmwareRevision.versionLabel",
+      "displayLabel": "Firmware version",
+      "definition": "Exact issued version label within firmware identity.",
+      "ownerRecord": "FirmwareRevision",
+      "type": "string",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "versionLabel",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0633",
+      "canonicalName": "firmwareRevision.sourceCommitIdentifier",
+      "displayLabel": "Firmware source commit",
+      "definition": "Immutable source commit identifier.",
+      "ownerRecord": "FirmwareRevision",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "sourceCommitIdentifier",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0634",
+      "canonicalName": "firmwareRevision.binaryArtifactReferences",
+      "displayLabel": "Firmware binaries",
+      "definition": "Exact build outputs associated with revision.",
+      "ownerRecord": "FirmwareRevision",
+      "type": "recordReference",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "binaryArtifactReferences",
+      "valueSet": null,
+      "referenceTargets": [
+        "Artifact"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0635",
+      "canonicalName": "firmwareRevision.applicableConfigurationReferences",
+      "displayLabel": "Firmware applicability",
+      "definition": "Configurations for which firmware revision applies.",
+      "ownerRecord": "FirmwareRevision",
+      "type": "recordReference",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "applicableConfigurationReferences",
+      "valueSet": null,
+      "referenceTargets": [
+        "Configuration"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0636",
+      "canonicalName": "document.name",
+      "displayLabel": "Document name",
+      "definition": "Human-readable document identity.",
+      "ownerRecord": "Document",
+      "type": "string",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "name",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0637",
+      "canonicalName": "document.documentTypeReference",
+      "displayLabel": "Document type",
+      "definition": "Managed document classification.",
+      "ownerRecord": "Document",
+      "type": "catalogReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "documentTypeReference",
+      "valueSet": "documentTypeCatalog",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0638",
+      "canonicalName": "documentRevision.documentReference",
+      "displayLabel": "Document identity",
+      "definition": "Document to which exact revision belongs.",
+      "ownerRecord": "DocumentRevision",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "documentReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Document"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0639",
+      "canonicalName": "documentRevision.revisionLabel",
+      "displayLabel": "Document revision",
+      "definition": "Exact controlled revision designation.",
+      "ownerRecord": "DocumentRevision",
+      "type": "string",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "revisionLabel",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0640",
+      "canonicalName": "documentRevision.artifactReferences",
+      "displayLabel": "Document revision artifacts",
+      "definition": "Exact controlled files for document revision.",
+      "ownerRecord": "DocumentRevision",
+      "type": "recordReference",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "artifactReferences",
+      "valueSet": null,
+      "referenceTargets": [
+        "Artifact"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0641",
+      "canonicalName": "documentRevision.sourceVersionIdentifier",
+      "displayLabel": "Document source version",
+      "definition": "Native PDM or source system version identifying artifact.",
+      "ownerRecord": "DocumentRevision",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "sourceVersionIdentifier",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0642",
+      "canonicalName": "documentationWork.ownerReference",
+      "displayLabel": "Documentation owner",
+      "definition": "Person accountable for documentation effort.",
+      "ownerRecord": "DocumentationWork",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "ownerReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Person"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.DOC.x.by",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0643",
+      "canonicalName": "documentationWork.changeImpactStatement",
+      "displayLabel": "Documentation change impact",
+      "definition": "Explanation of what change affects documentation.",
+      "ownerRecord": "DocumentationWork",
+      "type": "text",
+      "cardinality": "1",
+      "requiredAt": [
+        "documentation scope submission"
+      ],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "changeImpactStatement",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.DOC.d.why",
+          "mode": "proposed",
+          "existingRequiredFlag": true,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0644",
+      "canonicalName": "documentationWork.requiredTiming",
+      "displayLabel": "Documentation timing",
+      "definition": "Required timing relative to applicable release.",
+      "ownerRecord": "DocumentationWork",
+      "type": "category",
+      "cardinality": "1",
+      "requiredAt": [
+        "documentation scope submission"
+      ],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "requiredTiming",
+      "valueSet": "documentTiming",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.DOC.d.when",
+          "mode": "proposed",
+          "existingRequiredFlag": true,
+          "existingValueSet": "documentTiming",
+          "existingAllowedValues": [
+            "before_release",
+            "at_release",
+            "after_release"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0645",
+      "canonicalName": "documentationWork.draftLocation",
+      "displayLabel": "Documentation draft location",
+      "definition": "Raw working location, not controlled document identity.",
+      "ownerRecord": "DocumentationWork",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "draftLocation",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.DOC.r.loc",
+          "mode": "proposed",
+          "existingRequiredFlag": true,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0646",
+      "canonicalName": "documentationWork.releaseAssociation",
+      "displayLabel": "Document release association",
+      "definition": "Proposed association with ECO or independent release.",
+      "ownerRecord": "DocumentationWork",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "releaseAssociation",
+      "valueSet": "documentReleaseAssociation",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.DOC.r.rel",
+          "mode": "proposed",
+          "existingRequiredFlag": true,
+          "existingValueSet": "documentReleaseAssociation",
+          "existingAllowedValues": [
+            "associated_change",
+            "independent_release"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0647",
+      "canonicalName": "documentationWork.reviewerNotes",
+      "displayLabel": "Documentation reviewer notes",
+      "definition": "Notes provided for review.",
+      "ownerRecord": "DocumentationWork",
+      "type": "text",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "reviewerNotes",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.DOC.r.notes",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0648",
+      "canonicalName": "documentationView.documentsFound",
+      "displayLabel": "Documents found",
+      "definition": "Retrieved documentation effort context.",
+      "ownerRecord": "DocumentationProjection",
+      "type": "object",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "documentsFound",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.DOC.x.found",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0649",
+      "canonicalName": "documentationView.documentsFlagged",
+      "displayLabel": "Flagged for update",
+      "definition": "Retrieved documentation effort context.",
+      "ownerRecord": "DocumentationProjection",
+      "type": "object",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "documentsFlagged",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.DOC.x.need",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0650",
+      "canonicalName": "documentationView.effortTitle",
+      "displayLabel": "Effort title",
+      "definition": "Retrieved documentation effort context.",
+      "ownerRecord": "DocumentationProjection",
+      "type": "object",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "derived projection; no independent approval authority",
+      "workingStorage": "rebuildable index",
+      "storageKey": "effortTitle",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "projection",
+        "flow": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.DOC.x.title",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0651",
+      "canonicalName": "documentChangeProposal.existingDocumentReference",
+      "displayLabel": "Existing document",
+      "definition": "Existing document proposed for review or update.",
+      "ownerRecord": "DocumentChangeProposal",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "existingDocumentReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Document",
+        "DocumentRevision"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.DOC.table.existing.name",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0652",
+      "canonicalName": "documentChangeProposal.existingTypeText",
+      "displayLabel": "Existing document type",
+      "definition": "Raw existing document classification.",
+      "ownerRecord": "DocumentChangeProposal",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "existingTypeText",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.DOC.table.existing.type",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0653",
+      "canonicalName": "documentChangeProposal.existingRevisionLabel",
+      "displayLabel": "Existing document revision",
+      "definition": "Raw revision label of document under review.",
+      "ownerRecord": "DocumentChangeProposal",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "existingRevisionLabel",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.DOC.table.existing.rev",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0654",
+      "canonicalName": "documentChangeProposal.existingLocation",
+      "displayLabel": "Existing document location",
+      "definition": "Raw locator of document under review.",
+      "ownerRecord": "DocumentChangeProposal",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "existingLocation",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.DOC.table.existing.loc",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0655",
+      "canonicalName": "documentChangeProposal.existingAction",
+      "displayLabel": "Existing document action",
+      "definition": "Proposed disposition of existing document.",
+      "ownerRecord": "DocumentChangeProposal",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "existingAction",
+      "valueSet": "documentChangeAction",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.DOC.table.existing.act",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": "documentChangeAction",
+          "existingAllowedValues": [
+            "no_change",
+            "update",
+            "retire",
+            "uncertain"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0656",
+      "canonicalName": "documentChangeProposal.proposedName",
+      "displayLabel": "Proposed document name",
+      "definition": "Name of new or revised document.",
+      "ownerRecord": "DocumentChangeProposal",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "proposedName",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.DOC.table.new.name",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0657",
+      "canonicalName": "documentChangeProposal.proposedTypeReference",
+      "displayLabel": "Proposed document type",
+      "definition": "Managed classification of proposed document.",
+      "ownerRecord": "DocumentChangeProposal",
+      "type": "catalogReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "proposedTypeReference",
+      "valueSet": "documentTypeCatalog",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.DOC.table.new.type",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": "documentTypeCatalog",
+          "existingAllowedValues": [
+            "drawing",
+            "work_instruction",
+            "test_procedure",
+            "datasheet",
+            "service_manual",
+            "user_manual",
+            "release_notes",
+            "label"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0658",
+      "canonicalName": "documentChangeProposal.creationAction",
+      "displayLabel": "Document creation action",
+      "definition": "Proposed creation or revision.",
+      "ownerRecord": "DocumentChangeProposal",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "creationAction",
+      "valueSet": "documentCreationAction",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.DOC.table.new.act",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": "documentCreationAction",
+          "existingAllowedValues": [
+            "new",
+            "revise"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0659",
+      "canonicalName": "documentChangeProposal.ownerReference",
+      "displayLabel": "Document action owner",
+      "definition": "Person responsible for proposed document action.",
+      "ownerRecord": "DocumentChangeProposal",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "ownerReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Person"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.DOC.table.new.own",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0660",
+      "canonicalName": "documentChangeProposal.changeSummary",
+      "displayLabel": "Document change summary",
+      "definition": "Narrative proposed document change.",
+      "ownerRecord": "DocumentChangeProposal",
+      "type": "text",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "changeSummary",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.DOC.table.new.sum",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0661",
+      "canonicalName": "releaseDocumentCheck.documentLabel",
+      "displayLabel": "Required document label",
+      "definition": "Displayed document prerequisite label.",
+      "ownerRecord": "ReleaseDocumentCheck",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "documentLabel",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.table.docs.d",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.table.docs.d",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0662",
+      "canonicalName": "releaseDocumentCheck.sourceLocation",
+      "displayLabel": "Document PDM link",
+      "definition": "Reported document location, not actual version evidence.",
+      "ownerRecord": "ReleaseDocumentCheck",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "sourceLocation",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.table.docs.l",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.table.docs.l",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0663",
+      "canonicalName": "releaseDocumentCheck.revisionLabel",
+      "displayLabel": "Document revision label",
+      "definition": "Reported applicable revision; verify exact source version.",
+      "ownerRecord": "ReleaseDocumentCheck",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "revisionLabel",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.table.docs.r",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.table.docs.r",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0664",
+      "canonicalName": "releaseDocumentCheck.isPresent",
+      "displayLabel": "Document present",
+      "definition": "Reported document availability, not release authorization.",
+      "ownerRecord": "ReleaseDocumentCheck",
+      "type": "boolean",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "isPresent",
+      "valueSet": "booleanAssertion",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.table.docs.p",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": "booleanAssertion",
+          "existingAllowedValues": [
+            true,
+            false
+          ],
+          "legacyBlank": false,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.table.docs.p",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": "booleanAssertion",
+          "existingAllowedValues": [
+            true,
+            false
+          ],
+          "legacyBlank": false,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0665",
+      "canonicalName": "controlledExportItem.subjectReference",
+      "displayLabel": "Export item",
+      "definition": "Item proposed for controlled export.",
+      "ownerRecord": "ControlledExportItem",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "subjectReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "PartMaster",
+        "PartRevision",
+        "BillOfMaterialsRevision"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.table.csv.i",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.table.csv.i",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0666",
+      "canonicalName": "controlledExportItem.revisionLabel",
+      "displayLabel": "Export revision label",
+      "definition": "Raw requested export revision, resolve exact baseline.",
+      "ownerRecord": "ControlledExportItem",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "revisionLabel",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.table.csv.r",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.table.csv.r",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0667",
+      "canonicalName": "controlledExportItem.billOfMaterialsLineSummary",
+      "displayLabel": "Export BOM line summary",
+      "definition": "Raw line summary; distinguish changed lines from full BOM lines.",
+      "ownerRecord": "ControlledExportItem",
+      "type": "text",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "billOfMaterialsLineSummary",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.table.csv.b",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.table.csv.b",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0668",
+      "canonicalName": "controlledExportItem.changeReference",
+      "displayLabel": "Export change reference",
+      "definition": "Associated controlled change.",
+      "ownerRecord": "ControlledExportItem",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "changeReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Change"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.table.csv.c",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.table.csv.c",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve original value and authority; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0669",
+      "canonicalName": "controlledExport.manifestReference",
+      "displayLabel": "Export baseline manifest",
+      "definition": "Exact source manifest used for export.",
+      "ownerRecord": "ControlledExport",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "manifestReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "ReleaseManifest",
+        "Configuration"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0670",
+      "canonicalName": "controlledExport.artifactReference",
+      "displayLabel": "Export artifact",
+      "definition": "Generated exported file with provenance.",
+      "ownerRecord": "ControlledExport",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "artifactReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Artifact"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0671",
+      "canonicalName": "controlledExport.generatedAt",
+      "displayLabel": "Export timestamp",
+      "definition": "Time at which export generated.",
+      "ownerRecord": "ControlledExport",
+      "type": "timestamp",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded or not resolved; do not infer",
+      "authority": "proposed logical record; existing Jira/PDM authority retained",
+      "workingStorage": "authorized draft; shared checkpoint when published",
+      "storageKey": "generatedAt",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "flow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    }
+  ]
+}
