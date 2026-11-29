@@ -1,0 +1,1315 @@
+{
+  "sourceCommit": "7c9b6ba8594197b22e094e8e462dfd29b0ca74fc",
+  "rows": [
+    {
+      "sourceKey": "record.workbench.views.TreeNode.path",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TreeNode.label",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TreeNode.detail",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TreeNode.kind",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TreeNode.qty",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TreeNode.children",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TreeNode.cycle",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TreeNode.more",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TreeNode.cut",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.StructureResult.tree",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.StructureResult.supers",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.StructureResult.subs",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.StructureResult.untyped",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.WhereUsedResult.tree",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.WhereUsedResult.roots",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.WhereUsedResult.references",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.WhereUsedResult.references[].path",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.WhereUsedResult.references[].kind",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.WhereUsedResult.references[].label",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TraceRow.path",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TraceRow.id",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TraceRow.title",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TraceRow.subtype",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TraceRow.text",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TraceRow.status",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TraceRow.satisfiedBy",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TraceRow.verifiedBy",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TraceRow.derivedFrom",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TraceRow.derives",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TraceRow.refines",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TraceRow.refinedBy",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TraceRow.allocatedTo",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TraceRow.gaps",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FlowNode.name",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FlowNode.kind",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FlowNode.type",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FlowNode.path",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FlowNode.layer",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FlowResult.kind",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FlowResult.nodes",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FlowResult.edges",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FlowResult.edges[].from",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FlowResult.edges[].to",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FlowResult.edges[].kind",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FlowResult.unresolved",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FlowResult.triggers",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FlowResult.guards",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FlowResult.guards[].from",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FlowResult.guards[].to",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FlowResult.guards[].kind",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FlowResult.guards[].trigger",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FlowResult.guards[].guard",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FlowResult.guards[].effect",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.DesignTypesResult.chain",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.DesignTypesResult.tree",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.DesignTypesResult.siblings",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.DesignTypesResult.total",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalEnd.text",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalEnd.type",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalEnd.path",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalEnd.ok",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.parts",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.parts[].name",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.parts[].type",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.parts[].path",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.parts[].mult",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.parts[].ref",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.parts[].ports",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.parts[].ports[].name",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.parts[].ports[].type",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.parts[].ports[].path",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.parts[].ports[].conj",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.boundary",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.boundary[].name",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.boundary[].type",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.boundary[].path",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.boundary[].conj",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.boundary[].mult",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.links",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.links[].kind",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.links[].name",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.links[].via",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.links[].viaPath",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.links[].a",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.links[].b",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InternalResult.untyped",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InheritedMember.kind",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InheritedMember.name",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InheritedMember.type",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InheritedMember.path",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InheritedMember.conj",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InheritedMember.mult",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InheritedMember.from",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InheritedMember.source",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InheritedMember.route",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InheritedMember.depth",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.PortFeature.dir",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.PortFeature.kind",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.PortFeature.name",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.PortFeature.type",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.PortFeature.mult",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.PortFeature.path",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.ports",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.ports[].name",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.ports[].type",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.ports[].path",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.ports[].conj",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.ports[].mult",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.ports[].ref",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.ports[].features",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.flows",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.flows[].name",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.flows[].dir",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.flows[].type",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.flows[].path",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.features",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.ends",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.ends[].name",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.ends[].type",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.ends[].path",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.ends[].conj",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.ends[].mult",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.connections",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.connections[].from",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.connections[].to",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.connections[].form",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.connections[].name",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.connections[].via",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.connections[].viaPath",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.connections[].endA",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.connections[].endB",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.transfers",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.transfers[].from",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.transfers[].to",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.transfers[].type",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.transfers[].typePath",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.transfers[].name",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.binds",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.binds[].a",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.binds[].b",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.InterfaceResult.users",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Step.kind",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Step.dir",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Profile.name",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Profile.description",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Profile.steps",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Profile.depth",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Profile.cap",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.ViewSpec.kinds",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.ViewSpec.hideTypes",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.ViewSpec.hideStatuses",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.ViewSpec.folder",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.ViewSpec.depth",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.ViewSpec.collapse",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.ViewSpec.collapseOver",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.ViewSpec.ghosts",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.ViewSpec.cap",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.GroupInfo.label",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.GroupInfo.members",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.GroupInfo.type",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.GraphResult.nodes",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.GraphResult.nodes[].path",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.GraphResult.nodes[].depth",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.GraphResult.edges",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.GraphResult.capped",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.GraphResult.groups",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.GraphResult.hidden",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Placed.path",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Placed.x",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Placed.y",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Placed.depth",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableFilter.text",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableFilter.type",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableFilter.status",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableFilter.flagged",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableFilter.unresolved",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableFilter.sort",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableFilter.desc",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableRow.path",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableRow.file",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableRow.id",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableRow.type",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableRow.subtype",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableRow.title",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableRow.status",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableRow.folder",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableRow.flags",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableRow.block",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableRow.out",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableRow.inn",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableRow.dangling",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.RelRow.from",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.RelRow.fromTitle",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.RelRow.kind",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.RelRow.to",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.RelRow.toTitle",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.RelRow.label",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.RelRow.via",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.RelRow.resolved",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.RelRow.ref",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.ReviewItem.severity",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.ReviewItem.category",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.ReviewItem.path",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.ReviewItem.message",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.ReviewItem.flag",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.ReviewItem.flag.type",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.ReviewItem.flag.title",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.ReviewItem.flag.nth",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.ReviewItem.status",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Dashboard.notes",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Dashboard.blocks",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Dashboard.byType",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Dashboard.byStatus",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Dashboard.flags",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Dashboard.edgeKinds",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Dashboard.dangling",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Dashboard.orphans",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Dashboard.noPort",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Dashboard.warnings",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Dashboard.parser",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Dashboard.skipped",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Dashboard.requirements",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Dashboard.requirements.total",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Dashboard.requirements.satisfied",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Dashboard.requirements.verified",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FuncRow.path",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FuncRow.id",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FuncRow.title",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FuncRow.subtype",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FuncRow.status",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FuncRow.performedBy",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FuncRow.actions",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FuncRow.satisfies",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FuncRow.satisfiesViaPerformer",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FuncRow.verifiedBy",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FuncRow.allocatedTo",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.FuncRow.gaps",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.ToolbarItem.lens",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.ToolbarItem.glyph",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.ToolbarItem.label",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.ToolbarItem.needsEdit",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Cell.text",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Cell.path",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Cell.cls",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.Cell.action",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableData.id",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableData.title",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableData.columns",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableData.columns[].key",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableData.columns[].label",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableData.columns[].wide",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableData.rows",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableData.empty",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableData.note",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.TableData.outline",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.LensOptions.scope",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.LensOptions.partScope",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.LensOptions.table",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.LensOptions.text",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.LensOptions.tree",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.LensOptions.other",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    },
+    {
+      "sourceKey": "record.workbench.views.LensOptions.inherit",
+      "disposition": "existing runtime view projection; retain implementation shape; not independent canonical field",
+      "reviewState": "adapter audit pending"
+    }
+  ]
+}

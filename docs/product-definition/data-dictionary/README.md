@@ -133,3 +133,7 @@ Owner direction: standard names and values understandable by people and AI. [Nom
 ## Pass 18 — commercial information
 
 [Commercial target dictionary](target-commercial-dictionary.json) / [CSV](target-commercial-dictionary.csv) adds 87 draft definitions in 11 record families mapping 25 existing source occurrences. Combined target definitions: 758. [Commercial review](COMMERCIAL_REVIEW.md) records exact current sales calculation basis, source/privacy constraints, supplier observation and pricing proposals, cost and inventory distinctions, and 14 review/acceptance topics. No provider integration, production data, runtime/schema/governance changes. Next: calculated information and consolidated audit.
+
+## Pass 19 — calculated information
+
+[Analysis target dictionary](target-analysis-dictionary.json) / [CSV](target-analysis-dictionary.csv) adds 100 draft definitions across 13 logical record families. Combined target definitions: 858. [View disposition](analysis-view-disposition.json) classifies 262 existing view inventory occurrences as runtime projections, pending adapter audit. [Review](ANALYSIS_REVIEW.md) documents current BOM/compare limitations and 14 review/acceptance topics. No runtime/schema/governance changes. Next: consolidated dictionary audit, not further domain expansion.
