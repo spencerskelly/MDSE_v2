@@ -1,0 +1,434 @@
+{
+  "schema": "mdse-common-service-proposal/0.1",
+  "status": "draft_for_owner_review",
+  "basedOn": {
+    "authorityAudit": "Pass 23",
+    "adapterAudit": "Pass 24 / PR #48",
+    "fieldRegistry": "master-dictionary.csv"
+  },
+  "services": [
+    {
+      "id": "SVC-01",
+      "name": "Identity",
+      "foundation": "F03",
+      "findings": [
+        "ADP-005",
+        "ADP-010",
+        "ADP-016"
+      ],
+      "dependencies": [],
+      "operations": "resolve(ref, context); registerCandidate(ref, source)",
+      "outputs": "resolved | not_found | ambiguous | historical_redirect | invalid",
+      "boundary": "UID is immutable; source GUID is namespaced, path/display ID is locator. Never silently redirect a pinned revision."
+    },
+    {
+      "id": "SVC-02",
+      "name": "Record Access",
+      "foundation": "F04",
+      "findings": [
+        "ADP-001",
+        "ADP-010"
+      ],
+      "dependencies": [
+        "SVC-01",
+        "SVC-07",
+        "SVC-08"
+      ],
+      "operations": "readRecord(ref, context, selector); readHistorical(ref, version, context)",
+      "outputs": "record snapshot, source locator, exact version token, provenance, completeness",
+      "boundary": "Read is immutable snapshot; no fallback to latest for pinned context."
+    },
+    {
+      "id": "SVC-03",
+      "name": "Field Access",
+      "foundation": "F02/F07",
+      "findings": [
+        "ADP-011",
+        "ADP-015"
+      ],
+      "dependencies": [
+        "SVC-02",
+        "SVC-08"
+      ],
+      "operations": "readField(address, context); validateField(address, proposed, context); prepareEdit(change, context)",
+      "outputs": "typed value, missing state, binding mode, source version, diagnostics, planned mutation",
+      "boundary": "Stable dictionary ID binds context to owner; no parallel editable copy. A proposal is not a canonical edit."
+    },
+    {
+      "id": "SVC-04",
+      "name": "Transaction",
+      "foundation": "F05",
+      "findings": [
+        "ADP-001",
+        "ADP-002",
+        "ADP-003",
+        "ADP-006",
+        "ADP-007",
+        "ADP-014",
+        "ADP-015"
+      ],
+      "dependencies": [
+        "SVC-07",
+        "SVC-08",
+        "SVC-05",
+        "SVC-09"
+      ],
+      "operations": "prepare(intent, context); apply(prepared, context); requestUndo(transactionId, context)",
+      "outputs": "prepared plan or verified outcome, per-operation diagnostics and journal reference",
+      "boundary": "Compare original baseline, verify before-images, journal intent, guarded writes and readback. Never promise multi-file atomicity absent adapter guarantee."
+    },
+    {
+      "id": "SVC-05",
+      "name": "Recovery",
+      "foundation": "F05/F06",
+      "findings": [
+        "ADP-002",
+        "ADP-003",
+        "ADP-008",
+        "ADP-013"
+      ],
+      "dependencies": [
+        "SVC-07"
+      ],
+      "operations": "inspect(journalId); recover(journalId, policy, context)",
+      "outputs": "recovered | conflict | incomplete | already_complete",
+      "boundary": "Recovery acts only on exact known transaction-written content; preserve unexpected third-party bytes. Resume only under authorized policy."
+    },
+    {
+      "id": "SVC-06",
+      "name": "Working State",
+      "foundation": "F06",
+      "findings": [
+        "ADP-001",
+        "ADP-004",
+        "ADP-008",
+        "ADP-017"
+      ],
+      "dependencies": [
+        "SVC-01",
+        "SVC-07",
+        "SVC-08"
+      ],
+      "operations": "saveDraft(draft, expectedGeneration); restoreDraft(id, context); publishCheckpoint(draft, context)",
+      "outputs": "acknowledged generation or conflict; durable checkpoint reference",
+      "boundary": "Original base version retained; timestamp alone cannot authorize restore. Local drafts remain local; shared checkpoint is not release."
+    },
+    {
+      "id": "SVC-07",
+      "name": "Storage Adapter",
+      "foundation": "F03–F07",
+      "findings": [
+        "ADP-002",
+        "ADP-004",
+        "ADP-006",
+        "ADP-008",
+        "ADP-013",
+        "ADP-014"
+      ],
+      "dependencies": [],
+      "operations": "capabilities(); read(locator); guardedWrite(operation); verify(locator, expected); persistJournal(entry)",
+      "outputs": "capability flags, observed version, verified write or typed failure",
+      "boundary": "Adapters declare actual guarantees: offline importer, Obsidian host, local DB and read-only external records. No hidden writeback."
+    },
+    {
+      "id": "SVC-08",
+      "name": "Authority",
+      "foundation": "F09",
+      "findings": [
+        "ADP-011",
+        "ADP-012",
+        "ADP-015"
+      ],
+      "dependencies": [
+        "SVC-01"
+      ],
+      "operations": "evaluate(actor, operation, resource, context)",
+      "outputs": "permitted | denied | unresolved | unsupported",
+      "boundary": "Identity, role assignment, authentication and scoped authority distinct. Unknown fails closed for controlled writes. Jira/PDM authority retained."
+    },
+    {
+      "id": "SVC-09",
+      "name": "Event History",
+      "foundation": "F05/F06/F09/F10",
+      "findings": [
+        "ADP-003",
+        "ADP-012",
+        "ADP-016"
+      ],
+      "dependencies": [
+        "SVC-07"
+      ],
+      "operations": "append(event, idempotencyKey); readEvents(ref, context)",
+      "outputs": "durable event receipt or explicit persistence failure",
+      "boundary": "Preserve history and exact subject/content; event is not signature. Correction creates new event and snapshot."
+    },
+    {
+      "id": "SVC-10",
+      "name": "Query",
+      "foundation": "F04/F11/F12",
+      "findings": [
+        "ADP-005",
+        "ADP-009",
+        "ADP-010",
+        "ADP-011"
+      ],
+      "dependencies": [
+        "SVC-02",
+        "SVC-03",
+        "SVC-08"
+      ],
+      "operations": "query(spec, context); traverse(ref, spec, context); export(result, context)",
+      "outputs": "rows, versioned inputs, freshness, completeness, diagnostics, continuation",
+      "boundary": "Read-only Explorer; preserve permissions and exact applicable scope; AOE candidates not confirmations."
+    }
+  ],
+  "errorCodes": {
+    "invalid_request": "Malformed or incompatible contract; no write.",
+    "not_found": "Identity or version cannot be located.",
+    "ambiguous_identity": "Multiple candidates; never choose silently.",
+    "unresolved_reference": "Reference exists but target or exact pin cannot resolve.",
+    "unsupported_capability": "Host/adapter cannot supply requested guarantee.",
+    "authority_unresolved": "Actor or scope cannot be established; controlled write blocked.",
+    "permission_denied": "Actor lacks permission; avoid disclosing protected details.",
+    "invalid_value": "Typed value, units, allowed subset or cardinality invalid.",
+    "invalid_model": "Native patch fails required syntax/semantic validation.",
+    "stale_baseline": "Expected original content/version differs from current.",
+    "conflicting_change": "Overlapping changes require review.",
+    "destination_exists": "Create-only destination already exists.",
+    "source_missing": "Expected existing source absent.",
+    "storage_unavailable": "Cannot read/write requested source.",
+    "verification_failed": "Readback or expected evidence mismatch.",
+    "journal_unavailable": "Required recovery journal cannot be persisted.",
+    "recovery_required": "Incomplete transaction requires inspection.",
+    "recovery_conflict": "Unexpected third-party state; preserve it.",
+    "draft_conflict": "Draft base or generation does not match.",
+    "snapshot_unavailable": "Requested exact historical bytes or version unavailable.",
+    "partial_result": "Query incomplete; expose gaps; no false complete state.",
+    "stale_projection": "Projection out of date; may be displayed with provenance.",
+    "schema_unsupported": "Unknown field/record/contract version; do not coerce silently."
+  },
+  "acceptanceTests": [
+    {
+      "id": "SVC-T01",
+      "services": [
+        "SVC-01"
+      ],
+      "scenario": "Rename/move a note; UID resolves unchanged. Duplicate UID returns ambiguous with authorized candidates.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T02",
+      "services": [
+        "SVC-01",
+        "SVC-02"
+      ],
+      "scenario": "Resolve a retired UID without replacing its exact historical revision by survivor; explicit redirect only.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T03",
+      "services": [
+        "SVC-02"
+      ],
+      "scenario": "Read two concurrently applicable part revisions; unresolved exact pin remains unresolved; never select newest.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T04",
+      "services": [
+        "SVC-03"
+      ],
+      "scenario": "Two workflow contexts address the same canonical field ID and owner; only one approved binding writes.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T05",
+      "services": [
+        "SVC-03",
+        "SVC-08"
+      ],
+      "scenario": "Distinguish empty, absent, null/unknown, false, zero, N/A, stale and denied; preserve raw legacy value; no implicit default.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T06",
+      "services": [
+        "SVC-03",
+        "SVC-04"
+      ],
+      "scenario": "Native model edit preserves unrelated/unknown syntax; invalid patch fails before any write; actual parser acceptance separate.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T07",
+      "services": [
+        "SVC-04",
+        "SVC-06"
+      ],
+      "scenario": "Editor A opens V1, B writes V2, A refreshes index then submits; reject against V1, retain draft.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T08",
+      "services": [
+        "SVC-04",
+        "SVC-07"
+      ],
+      "scenario": "Create collision or edit during write preparation detected at guarded mutation; no clobber.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T09",
+      "services": [
+        "SVC-04",
+        "SVC-05"
+      ],
+      "scenario": "Inject failure/crash after each operation; restart with durable journal; preserve third-party edits and report incomplete recovery.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T10",
+      "services": [
+        "SVC-04",
+        "SVC-05"
+      ],
+      "scenario": "Undo checks exact postimage at actual mutation; missing/recreated target yields conflict, not false success.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T11",
+      "services": [
+        "SVC-06",
+        "SVC-07"
+      ],
+      "scenario": "Fail DB save after export; generation remains unacknowledged; retry and readback latest valid snapshot.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T12",
+      "services": [
+        "SVC-05",
+        "SVC-06"
+      ],
+      "scenario": "Unreadable DB is quarantined before reset; migration preserves compatible kept rows; derived rebuild never drops drafts.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T13",
+      "services": [
+        "SVC-06"
+      ],
+      "scenario": "Shared checkpoint resumes on second host with exact base; local-only draft never presented as shared.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T14",
+      "services": [
+        "SVC-07"
+      ],
+      "scenario": "BOM Apply and ordinary import use equivalent baseline/backups/readback protections; offline operation remains.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T15",
+      "services": [
+        "SVC-08",
+        "SVC-09"
+      ],
+      "scenario": "Configured local author, reviewer checkbox and advisory decision cannot grant controlled approval; authenticated scope and exact content required.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T16",
+      "services": [
+        "SVC-09"
+      ],
+      "scenario": "Submitted report correction retains original snapshot and event; same idempotency key cannot append conflicting payload.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T17",
+      "services": [
+        "SVC-05",
+        "SVC-07"
+      ],
+      "scenario": "Same bytes in two evidence associations retain distinct metadata; interrupted attach leaves recoverable orphan, not dangling record.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T18",
+      "services": [
+        "SVC-10"
+      ],
+      "scenario": "Index transaction failure marks projection stale and retries same source generation; no false complete result.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T19",
+      "services": [
+        "SVC-10",
+        "SVC-08"
+      ],
+      "scenario": "Query and export honor permissions; read-only Explorer cannot invoke edit path; no hidden data in diagnostics.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T20",
+      "services": [
+        "SVC-10"
+      ],
+      "scenario": "AOE recalculation retains confirmed/excluded decisions; candidate paths and unresolved boundaries remain visible.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T21",
+      "services": [
+        "SVC-07",
+        "SVC-04"
+      ],
+      "scenario": "Host without guarded-write/journal capability returns unsupported for required guarantee; never claims global atomicity.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T22",
+      "services": [
+        "SVC-01",
+        "SVC-10"
+      ],
+      "scenario": "Synthetic 100k-note representative fixture: measure lookup, query, indexing, memory, cancel and rebuild; no target threshold approved yet.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T23",
+      "services": [
+        "SVC-04",
+        "SVC-09"
+      ],
+      "scenario": "Failure after source write but before event receipt remains journaled; retry is idempotent, no duplicate source write or event.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T24",
+      "services": [
+        "SVC-06",
+        "SVC-08"
+      ],
+      "scenario": "Checkpoint publication cannot mutate baseline or imply submission/release; permissions checked on resume.",
+      "status": "proposed_not_executed"
+    },
+    {
+      "id": "SVC-T25",
+      "services": [
+        "SVC-03",
+        "SVC-07"
+      ],
+      "scenario": "Unknown field ID or unsupported registry version blocks edit and keeps original data; explicit adapter mapping for legacy values.",
+      "status": "proposed_not_executed"
+    }
+  ],
+  "notes": [
+    "Logical boundaries only; no physical DB choice, runtime API or authority grant.",
+    "Service dependencies are logical calls; SVC-04 orchestrates, SVC-05/SVC-09 use storage capabilities; adapters do not import business services.",
+    "All 17 ADP findings traced; coverage is not remediation."
+  ]
+}
