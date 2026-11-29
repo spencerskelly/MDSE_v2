@@ -1,6 +1,6 @@
 {
   "schema": "mdse-concept-candidates/0.1",
-  "sourceCommit": "a0051c3ca7277feceda6e4aa4b2a0ad9fc225a14",
+  "sourceCommit": "28e6c141b15c48b9b39fd1b1f4c0fa424984a085",
   "groups": [
     {
       "id": "identity.record",
@@ -954,7 +954,9 @@
         "record.testbench.tb_run.RunRecord.requirements[].title",
         "db.testbench.run_requirements.req_id",
         "db.testbench.run_requirements.req_path",
-        "flow.SPC.table.reqs.id"
+        "flow.SPC.table.reqs.id",
+        "flow.CHG.table.tests.q",
+        "flow.NEW.table.req.r"
       ]
     },
     {
@@ -980,7 +982,9 @@
         "flow.TPL.table.cases.test",
         "db.testbench.runs.case_path",
         "db.testbench.runs.case_id",
-        "db.testbench.runs.case_title"
+        "db.testbench.runs.case_title",
+        "flow.CHG.table.tests.t",
+        "flow.NEW.table.tests.t"
       ]
     },
     {
@@ -992,7 +996,11 @@
       "members": [
         "flow.TRP.t.method",
         "record.testbench.tb_run.RunRecord.method",
-        "db.testbench.runs.method"
+        "db.testbench.runs.method",
+        "flow.CHG.table.tests.m",
+        "flow.NEW.table.tests.m",
+        "flow.TPL.table.cases.vt",
+        "flow.SPC.table.reqs.vm"
       ]
     },
     {
@@ -1003,7 +1011,8 @@
       "why": "Actual setup not only planned setup",
       "members": [
         "flow.TRP.t.setup",
-        "record.testbench.tb_run.RunRecord.setup"
+        "record.testbench.tb_run.RunRecord.setup",
+        "flow.TPL.table.cases.setup"
       ]
     },
     {
@@ -1689,7 +1698,9 @@
       "behavior": "canonical or source-owned; review",
       "why": "Approved classification within the class.",
       "members": [
-        "note.subtype"
+        "note.subtype",
+        "flow.CHG.p.sub",
+        "flow.NEW.n.sub"
       ]
     },
     {
@@ -1769,7 +1780,9 @@
       "behavior": "canonical or source-owned; review",
       "why": "Level of a part: product is a top-level assembly. Filled from `bomRole` (`final` is product, `sub` is assembly, `part` and `unused` are part, BOM-042) (MOD-178).",
       "members": [
-        "note.level"
+        "note.level",
+        "flow.CHG.p.type",
+        "flow.NEW.n.type"
       ]
     },
     {
@@ -1789,7 +1802,8 @@
       "behavior": "canonical or source-owned; review",
       "why": "One business line; IPC when more than one line uses the part or assembly (MOD-188).",
       "members": [
-        "note.businessLine"
+        "note.businessLine",
+        "flow.NEW.n.used"
       ]
     },
     {
@@ -1880,6 +1894,1331 @@
       "why": "How the part earns its place: product (sold, top-level, in a product family), spare (any other sold part), PIA (part in assembly: not sold, used in an assembly). A top-level part that is not sold has no salesRole. Draft, NS-01.",
       "members": [
         "note.salesRole"
+      ]
+    },
+    {
+      "id": "part.lifecycle",
+      "label": "Part lifecycle",
+      "proposedOwner": "Part / applicable revision",
+      "behavior": "deferred lifecycle proposal / reference",
+      "why": "F10: vocabulary and defaults not approved; no inferred release state.",
+      "members": [
+        "flow.CHG.p.life",
+        "flow.NEW.n.life",
+        "flow.CHG.table.bom.l",
+        "flow.NEW.table.bom.l"
+      ]
+    },
+    {
+      "id": "verification.targetRevision",
+      "label": "Planned design revision under test",
+      "proposedOwner": "Verification plan",
+      "behavior": "proposed configuration",
+      "why": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "members": [
+        "flow.CHG.v.rev",
+        "flow.NEW.v.rev"
+      ]
+    },
+    {
+      "id": "verification.dutPlan",
+      "label": "Planned DUT configuration",
+      "proposedOwner": "Verification plan",
+      "behavior": "proposed",
+      "why": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "members": [
+        "flow.CHG.v.dut",
+        "flow.NEW.v.dut"
+      ]
+    },
+    {
+      "id": "verification.preCompliance",
+      "label": "Pre-compliance need",
+      "proposedOwner": "Verification plan",
+      "behavior": "reviewed assessment",
+      "why": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "members": [
+        "flow.CHG.v.pre",
+        "flow.NEW.v.pre"
+      ]
+    },
+    {
+      "id": "operations.newSupplier",
+      "label": "New supplier impact",
+      "proposedOwner": "Change or new-part operations assessment",
+      "behavior": "reviewed assessment",
+      "why": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "members": [
+        "flow.CHG.o.sup",
+        "flow.NEW.o.sup"
+      ]
+    },
+    {
+      "id": "operations.stationImpact",
+      "label": "Production line or station impact",
+      "proposedOwner": "Operations assessment",
+      "behavior": "reviewed assessment",
+      "why": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "members": [
+        "flow.CHG.o.line",
+        "flow.NEW.o.line"
+      ]
+    },
+    {
+      "id": "operations.planningNotes",
+      "label": "Operations planning notes",
+      "proposedOwner": "Operations assessment",
+      "behavior": "flow-owned",
+      "why": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "members": [
+        "flow.CHG.o.notes",
+        "flow.NEW.o.notes"
+      ]
+    },
+    {
+      "id": "document.pdmLink",
+      "label": "Controlled document location",
+      "proposedOwner": "Document revision",
+      "behavior": "reference / proposed",
+      "why": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "members": [
+        "flow.CHG.table.docs.l",
+        "flow.NEW.table.docs.l"
+      ]
+    },
+    {
+      "id": "document.revision",
+      "label": "Document revision",
+      "proposedOwner": "Document revision",
+      "behavior": "reference / proposed",
+      "why": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "members": [
+        "flow.CHG.table.docs.r",
+        "flow.NEW.table.docs.r",
+        "flow.DOC.table.existing.rev"
+      ]
+    },
+    {
+      "id": "document.presence",
+      "label": "Document readiness check",
+      "proposedOwner": "Release checklist",
+      "behavior": "reviewed assessment",
+      "why": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "members": [
+        "flow.CHG.table.docs.p",
+        "flow.NEW.table.docs.p"
+      ]
+    },
+    {
+      "id": "export.item",
+      "label": "ERP preview item",
+      "proposedOwner": "Export staging record",
+      "behavior": "temporary / proposed",
+      "why": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "members": [
+        "flow.CHG.table.csv.i",
+        "flow.NEW.table.csv.i"
+      ]
+    },
+    {
+      "id": "export.revision",
+      "label": "ERP preview revision",
+      "proposedOwner": "Export staging record",
+      "behavior": "temporary / proposed",
+      "why": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "members": [
+        "flow.CHG.table.csv.r",
+        "flow.NEW.table.csv.r"
+      ]
+    },
+    {
+      "id": "export.lines",
+      "label": "ERP preview BOM lines",
+      "proposedOwner": "Export staging record",
+      "behavior": "temporary / proposed",
+      "why": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "members": [
+        "flow.CHG.table.csv.b",
+        "flow.NEW.table.csv.b"
+      ]
+    },
+    {
+      "id": "export.change",
+      "label": "ERP preview change reference",
+      "proposedOwner": "Export staging record",
+      "behavior": "reference",
+      "why": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "members": [
+        "flow.CHG.table.csv.c",
+        "flow.NEW.table.csv.c"
+      ]
+    },
+    {
+      "id": "verification.runReference",
+      "label": "Planned test run association",
+      "proposedOwner": "Verification plan item",
+      "behavior": "reference",
+      "why": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "members": [
+        "flow.CHG.table.tests.r",
+        "flow.NEW.table.tests.r"
+      ]
+    },
+    {
+      "id": "document.action",
+      "label": "Document change action",
+      "proposedOwner": "Document work item",
+      "behavior": "proposed",
+      "why": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "members": [
+        "flow.DOC.table.existing.act",
+        "flow.DOC.table.new.act"
+      ]
+    },
+    {
+      "id": "document.identity",
+      "label": "Document reference or candidate",
+      "proposedOwner": "Document work item",
+      "behavior": "reference / proposed",
+      "why": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "members": [
+        "flow.DOC.table.existing.name",
+        "flow.DOC.table.new.name"
+      ]
+    },
+    {
+      "id": "document.kind",
+      "label": "Document type",
+      "proposedOwner": "Document revision / work item",
+      "behavior": "reference / proposed",
+      "why": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "members": [
+        "flow.DOC.table.existing.type",
+        "flow.DOC.table.new.type"
+      ]
+    },
+    {
+      "id": "deviation.reference",
+      "label": "Deviation reference",
+      "proposedOwner": "Deviation record",
+      "behavior": "reference",
+      "why": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "members": [
+        "flow.RDL.table.opendev.id",
+        "flow.RDL.table.entries.id"
+      ]
+    },
+    {
+      "id": "deviation.applicability",
+      "label": "Deviation applicability",
+      "proposedOwner": "Deviation record",
+      "behavior": "proposed / reference",
+      "why": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "members": [
+        "flow.RDL.d.applies",
+        "flow.RDL.table.opendev.applies",
+        "flow.RDL.table.entries.applies"
+      ]
+    },
+    {
+      "id": "deviation.status",
+      "label": "Deviation disposition state",
+      "proposedOwner": "Deviation record",
+      "behavior": "canonical / reference",
+      "why": "Same information concept; preserve record context and separate proposal from authoritative value.",
+      "members": [
+        "flow.RDL.table.opendev.status",
+        "flow.RDL.table.entries.status"
+      ]
+    },
+    {
+      "id": "candidate.chg.cr.source",
+      "label": "Source",
+      "proposedOwner": "Change request",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.CHG.cr.source"
+      ]
+    },
+    {
+      "id": "candidate.chg.p.notes",
+      "label": "Change notes",
+      "proposedOwner": "Part revision proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.CHG.p.notes"
+      ]
+    },
+    {
+      "id": "candidate.chg.v.reg",
+      "label": "Regression scope",
+      "proposedOwner": "Verification plan",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.CHG.v.reg"
+      ]
+    },
+    {
+      "id": "candidate.chg.table.tests.w",
+      "label": "Why it runs",
+      "proposedOwner": "Verification plan item",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.CHG.table.tests.w"
+      ]
+    },
+    {
+      "id": "candidate.chg.table.compat.h",
+      "label": "Hardware rev",
+      "proposedOwner": "Compatibility assessment",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.CHG.table.compat.h"
+      ]
+    },
+    {
+      "id": "candidate.chg.table.compat.f",
+      "label": "Firmware",
+      "proposedOwner": "Compatibility assessment",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.CHG.table.compat.f"
+      ]
+    },
+    {
+      "id": "candidate.chg.table.compat.p",
+      "label": "Product line",
+      "proposedOwner": "Compatibility assessment",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.CHG.table.compat.p"
+      ]
+    },
+    {
+      "id": "candidate.chg.table.compat.s",
+      "label": "Status",
+      "proposedOwner": "Compatibility assessment",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.CHG.table.compat.s"
+      ]
+    },
+    {
+      "id": "candidate.chg.table.eca.i",
+      "label": "Affected item",
+      "proposedOwner": "Assigned change action",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.CHG.table.eca.i"
+      ]
+    },
+    {
+      "id": "candidate.chg.table.eca.a",
+      "label": "Action",
+      "proposedOwner": "Assigned change action",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.CHG.table.eca.a"
+      ]
+    },
+    {
+      "id": "candidate.chg.table.eca.o",
+      "label": "Owner",
+      "proposedOwner": "Assigned change action",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.CHG.table.eca.o"
+      ]
+    },
+    {
+      "id": "candidate.chg.table.eca.s",
+      "label": "Status",
+      "proposedOwner": "Assigned change action",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.CHG.table.eca.s"
+      ]
+    },
+    {
+      "id": "candidate.new.start.mode",
+      "label": "Start from",
+      "proposedOwner": "Creation workflow",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.NEW.start.mode"
+      ]
+    },
+    {
+      "id": "candidate.new.start.rel",
+      "label": "Relationship to the source",
+      "proposedOwner": "Creation workflow",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.NEW.start.rel"
+      ]
+    },
+    {
+      "id": "candidate.new.start.c.def",
+      "label": "Part definition fields",
+      "proposedOwner": "Creation workflow",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.NEW.start.c.def"
+      ]
+    },
+    {
+      "id": "candidate.new.start.c.bom",
+      "label": "BOM lines",
+      "proposedOwner": "Creation workflow",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.NEW.start.c.bom"
+      ]
+    },
+    {
+      "id": "candidate.new.start.c.req",
+      "label": "Requirement links",
+      "proposedOwner": "Creation workflow",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.NEW.start.c.req"
+      ]
+    },
+    {
+      "id": "candidate.new.start.c.tests",
+      "label": "Test links",
+      "proposedOwner": "Creation workflow",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.NEW.start.c.tests"
+      ]
+    },
+    {
+      "id": "candidate.new.start.c.docs",
+      "label": "Document links",
+      "proposedOwner": "Creation workflow",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.NEW.start.c.docs"
+      ]
+    },
+    {
+      "id": "candidate.new.n.notes",
+      "label": "Notes",
+      "proposedOwner": "Part revision proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.NEW.n.notes"
+      ]
+    },
+    {
+      "id": "candidate.new.c.func",
+      "label": "Function delivered (MDSE Function)",
+      "proposedOwner": "Concept evaluation",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.NEW.c.func"
+      ]
+    },
+    {
+      "id": "candidate.new.c.concept",
+      "label": "Concept summary",
+      "proposedOwner": "Concept evaluation",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.NEW.c.concept"
+      ]
+    },
+    {
+      "id": "candidate.new.c.rev",
+      "label": "Concept review",
+      "proposedOwner": "Concept evaluation",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.NEW.c.rev"
+      ]
+    },
+    {
+      "id": "candidate.new.table.req.t",
+      "label": "Type",
+      "proposedOwner": "Requirement proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.NEW.table.req.t"
+      ]
+    },
+    {
+      "id": "candidate.new.table.req.v",
+      "label": "Verified by",
+      "proposedOwner": "Requirement proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.NEW.table.req.v"
+      ]
+    },
+    {
+      "id": "candidate.new.n.dfmea",
+      "label": "DFMEA reviewed",
+      "proposedOwner": "Part revision proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.NEW.n.dfmea"
+      ]
+    },
+    {
+      "id": "candidate.rdl.r.reason",
+      "label": "Reason for the redline",
+      "proposedOwner": "Redline request",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.r.reason"
+      ]
+    },
+    {
+      "id": "candidate.rdl.r.urg",
+      "label": "Urgency",
+      "proposedOwner": "Redline request",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.r.urg"
+      ]
+    },
+    {
+      "id": "candidate.rdl.table.opendev.item",
+      "label": "Item",
+      "proposedOwner": "Deviation reference",
+      "behavior": "reference / snapshot",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.table.opendev.item"
+      ]
+    },
+    {
+      "id": "candidate.rdl.table.opendev.age",
+      "label": "Age",
+      "proposedOwner": "Deviation reference",
+      "behavior": "reference / snapshot",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.table.opendev.age"
+      ]
+    },
+    {
+      "id": "candidate.rdl.m.tool",
+      "label": "Markup tool",
+      "proposedOwner": "Markup artifact",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.m.tool"
+      ]
+    },
+    {
+      "id": "candidate.rdl.m.link",
+      "label": "Marked-up file",
+      "proposedOwner": "Markup artifact",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.m.link"
+      ]
+    },
+    {
+      "id": "candidate.rdl.m.sheets",
+      "label": "Sheets marked",
+      "proposedOwner": "Markup artifact",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.m.sheets"
+      ]
+    },
+    {
+      "id": "candidate.rdl.m.fmt",
+      "label": "Copy format",
+      "proposedOwner": "Markup artifact",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.m.fmt"
+      ]
+    },
+    {
+      "id": "candidate.rdl.d.summary",
+      "label": "Summary of the redline",
+      "proposedOwner": "Deviation record",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.d.summary"
+      ]
+    },
+    {
+      "id": "candidate.rdl.d.eff",
+      "label": "Lot, serial range or quantity",
+      "proposedOwner": "Deviation record",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.d.eff"
+      ]
+    },
+    {
+      "id": "candidate.rdl.table.items.n",
+      "label": "#",
+      "proposedOwner": "Deviation item",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.table.items.n"
+      ]
+    },
+    {
+      "id": "candidate.rdl.table.items.zone",
+      "label": "Sheet and zone",
+      "proposedOwner": "Deviation item",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.table.items.zone"
+      ]
+    },
+    {
+      "id": "candidate.rdl.table.items.type",
+      "label": "Type",
+      "proposedOwner": "Deviation item",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.table.items.type"
+      ]
+    },
+    {
+      "id": "candidate.rdl.table.items.what",
+      "label": "What changes",
+      "proposedOwner": "Deviation item",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.table.items.what"
+      ]
+    },
+    {
+      "id": "candidate.rdl.table.items.from",
+      "label": "From",
+      "proposedOwner": "Deviation item",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.table.items.from"
+      ]
+    },
+    {
+      "id": "candidate.rdl.table.items.to",
+      "label": "To",
+      "proposedOwner": "Deviation item",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.table.items.to"
+      ]
+    },
+    {
+      "id": "candidate.rdl.s.to",
+      "label": "Sent to",
+      "proposedOwner": "Distribution event",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.s.to"
+      ]
+    },
+    {
+      "id": "candidate.rdl.s.who",
+      "label": "Recipient",
+      "proposedOwner": "Distribution event",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.s.who"
+      ]
+    },
+    {
+      "id": "candidate.rdl.s.method",
+      "label": "Method",
+      "proposedOwner": "Distribution event",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.s.method"
+      ]
+    },
+    {
+      "id": "candidate.rdl.s.date",
+      "label": "Date sent",
+      "proposedOwner": "Distribution event",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.s.date"
+      ]
+    },
+    {
+      "id": "candidate.rdl.table.entries.dwg",
+      "label": "Drawing and rev",
+      "proposedOwner": "Deviation record",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.table.entries.dwg"
+      ]
+    },
+    {
+      "id": "candidate.rdl.table.entries.items",
+      "label": "Items",
+      "proposedOwner": "Deviation record",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.table.entries.items"
+      ]
+    },
+    {
+      "id": "candidate.rdl.l.owner",
+      "label": "Owner",
+      "proposedOwner": "Deviation disposition",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.l.owner"
+      ]
+    },
+    {
+      "id": "candidate.rdl.l.review",
+      "label": "Review by",
+      "proposedOwner": "Deviation disposition",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.l.review"
+      ]
+    },
+    {
+      "id": "candidate.rdl.l.plan",
+      "label": "Planned disposition",
+      "proposedOwner": "Deviation disposition",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.l.plan"
+      ]
+    },
+    {
+      "id": "candidate.rdl.l.notify",
+      "label": "Notify the team",
+      "proposedOwner": "Deviation disposition",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.l.notify"
+      ]
+    },
+    {
+      "id": "candidate.rdl.table.decide.d",
+      "label": "Deviation item",
+      "proposedOwner": "Deviation disposition",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.table.decide.d"
+      ]
+    },
+    {
+      "id": "candidate.rdl.table.decide.dec",
+      "label": "Decision",
+      "proposedOwner": "Deviation disposition",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.table.decide.dec"
+      ]
+    },
+    {
+      "id": "candidate.rdl.table.decide.why",
+      "label": "Reason or linked change",
+      "proposedOwner": "Deviation disposition",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.table.decide.why"
+      ]
+    },
+    {
+      "id": "candidate.rdl.table.decide.by",
+      "label": "Decided by",
+      "proposedOwner": "Deviation disposition",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.table.decide.by"
+      ]
+    },
+    {
+      "id": "candidate.rdl.x.who",
+      "label": "Reviewer",
+      "proposedOwner": "Deviation review",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.x.who"
+      ]
+    },
+    {
+      "id": "candidate.rdl.x.date",
+      "label": "Review date",
+      "proposedOwner": "Deviation review",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.RDL.x.date"
+      ]
+    },
+    {
+      "id": "candidate.iss.table.follow.need",
+      "label": "Needed",
+      "proposedOwner": "Issue follow-up action",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.ISS.table.follow.need"
+      ]
+    },
+    {
+      "id": "candidate.rev.table.changes.item",
+      "label": "Item",
+      "proposedOwner": "Change review item",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.REV.table.changes.item"
+      ]
+    },
+    {
+      "id": "candidate.rev.table.changes.from",
+      "label": "From",
+      "proposedOwner": "Change review item",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.REV.table.changes.from"
+      ]
+    },
+    {
+      "id": "candidate.rev.table.changes.to",
+      "label": "To",
+      "proposedOwner": "Change review item",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.REV.table.changes.to"
+      ]
+    },
+    {
+      "id": "candidate.rev.table.changes.what",
+      "label": "Change",
+      "proposedOwner": "Change review item",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.REV.table.changes.what"
+      ]
+    },
+    {
+      "id": "candidate.rev.table.open.what",
+      "label": "Open item",
+      "proposedOwner": "Open action",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.REV.table.open.what"
+      ]
+    },
+    {
+      "id": "candidate.rev.table.open.who",
+      "label": "Owner",
+      "proposedOwner": "Open action",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.REV.table.open.who"
+      ]
+    },
+    {
+      "id": "candidate.opt.o.scope",
+      "label": "Substitute applies to",
+      "proposedOwner": "Substitution scope",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.OPT.o.scope"
+      ]
+    },
+    {
+      "id": "candidate.opt.table.cand.name",
+      "label": "Candidate",
+      "proposedOwner": "Option candidate",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.OPT.table.cand.name"
+      ]
+    },
+    {
+      "id": "candidate.opt.table.cand.type",
+      "label": "Type",
+      "proposedOwner": "Option candidate",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.OPT.table.cand.type"
+      ]
+    },
+    {
+      "id": "candidate.opt.table.cand.meets",
+      "label": "Meets requirements",
+      "proposedOwner": "Option candidate",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.OPT.table.cand.meets"
+      ]
+    },
+    {
+      "id": "candidate.opt.table.cand.note",
+      "label": "Notes",
+      "proposedOwner": "Option candidate",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.OPT.table.cand.note"
+      ]
+    },
+    {
+      "id": "candidate.opt.table.specs.spec",
+      "label": "Spec",
+      "proposedOwner": "Comparison criterion",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.OPT.table.specs.spec"
+      ]
+    },
+    {
+      "id": "candidate.opt.table.specs.need",
+      "label": "Needed",
+      "proposedOwner": "Comparison criterion",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.OPT.table.specs.need"
+      ]
+    },
+    {
+      "id": "candidate.opt.table.specs.cur",
+      "label": "Current part",
+      "proposedOwner": "Comparison criterion",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.OPT.table.specs.cur"
+      ]
+    },
+    {
+      "id": "candidate.opt.table.specs.a",
+      "label": "Candidate A",
+      "proposedOwner": "Comparison criterion",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.OPT.table.specs.a"
+      ]
+    },
+    {
+      "id": "candidate.opt.table.specs.b",
+      "label": "Candidate B",
+      "proposedOwner": "Comparison criterion",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.OPT.table.specs.b"
+      ]
+    },
+    {
+      "id": "candidate.opt.s.pick",
+      "label": "Selected",
+      "proposedOwner": "Option decision",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.OPT.s.pick"
+      ]
+    },
+    {
+      "id": "candidate.opt.s.why",
+      "label": "Why this one",
+      "proposedOwner": "Option decision",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.OPT.s.why"
+      ]
+    },
+    {
+      "id": "candidate.opt.s.next",
+      "label": "Starts",
+      "proposedOwner": "Option decision",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.OPT.s.next"
+      ]
+    },
+    {
+      "id": "candidate.spc.f.name",
+      "label": "Function name",
+      "proposedOwner": "Function definition proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.SPC.f.name"
+      ]
+    },
+    {
+      "id": "candidate.spc.f.stmt",
+      "label": "Statement",
+      "proposedOwner": "Function definition proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.SPC.f.stmt"
+      ]
+    },
+    {
+      "id": "candidate.spc.f.perf",
+      "label": "Performance (value and unit)",
+      "proposedOwner": "Function definition proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.SPC.f.perf"
+      ]
+    },
+    {
+      "id": "candidate.spc.f.trig",
+      "label": "Trigger or mode",
+      "proposedOwner": "Function definition proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.SPC.f.trig"
+      ]
+    },
+    {
+      "id": "candidate.spc.f.in",
+      "label": "Inputs",
+      "proposedOwner": "Function definition proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.SPC.f.in"
+      ]
+    },
+    {
+      "id": "candidate.spc.f.out",
+      "label": "Outputs",
+      "proposedOwner": "Function definition proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.SPC.f.out"
+      ]
+    },
+    {
+      "id": "candidate.spc.d.name",
+      "label": "Design name",
+      "proposedOwner": "Design definition proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.SPC.d.name"
+      ]
+    },
+    {
+      "id": "candidate.spc.d.how",
+      "label": "Design approach",
+      "proposedOwner": "Design definition proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.SPC.d.how"
+      ]
+    },
+    {
+      "id": "candidate.spc.d.limit",
+      "label": "Constraints",
+      "proposedOwner": "Design definition proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.SPC.d.limit"
+      ]
+    },
+    {
+      "id": "candidate.spc.table.ifc.ifc",
+      "label": "Interface",
+      "proposedOwner": "Interface proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.SPC.table.ifc.ifc"
+      ]
+    },
+    {
+      "id": "candidate.spc.table.ifc.with",
+      "label": "Connects to",
+      "proposedOwner": "Interface proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.SPC.table.ifc.with"
+      ]
+    },
+    {
+      "id": "candidate.spc.table.ifc.type",
+      "label": "Type",
+      "proposedOwner": "Interface proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.SPC.table.ifc.type"
+      ]
+    },
+    {
+      "id": "candidate.spc.table.ifc.proto",
+      "label": "Protocol",
+      "proposedOwner": "Interface proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.SPC.table.ifc.proto"
+      ]
+    },
+    {
+      "id": "candidate.spc.table.reqs.sub",
+      "label": "Subtype",
+      "proposedOwner": "Requirement proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.SPC.table.reqs.sub"
+      ]
+    },
+    {
+      "id": "candidate.spc.table.reqs.src",
+      "label": "Source",
+      "proposedOwner": "Requirement proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.SPC.table.reqs.src"
+      ]
+    },
+    {
+      "id": "candidate.spc.q.one",
+      "label": "Each requirement is one testable statement",
+      "proposedOwner": "Requirement review checklist",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.SPC.q.one"
+      ]
+    },
+    {
+      "id": "candidate.spc.q.ver",
+      "label": "Each requirement has a verification method",
+      "proposedOwner": "Requirement review checklist",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.SPC.q.ver"
+      ]
+    },
+    {
+      "id": "candidate.spc.q.trace",
+      "label": "Each requirement traces to a function or stakeholder need",
+      "proposedOwner": "Requirement review checklist",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.SPC.q.trace"
+      ]
+    },
+    {
+      "id": "candidate.fwc.n.issue",
+      "label": "Issue fixed",
+      "proposedOwner": "Firmware release proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.FWC.n.issue"
+      ]
+    },
+    {
+      "id": "candidate.tpl.table.changed.item",
+      "label": "Item",
+      "proposedOwner": "Test plan change scope",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.TPL.table.changed.item"
+      ]
+    },
+    {
+      "id": "candidate.tpl.table.changed.rev",
+      "label": "Rev",
+      "proposedOwner": "Test plan change scope",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.TPL.table.changed.rev"
+      ]
+    },
+    {
+      "id": "candidate.tpl.table.changed.kind",
+      "label": "Kind",
+      "proposedOwner": "Test plan change scope",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.TPL.table.changed.kind"
+      ]
+    },
+    {
+      "id": "candidate.tpl.table.cases.inc",
+      "label": "Include",
+      "proposedOwner": "Test plan case selection",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.TPL.table.cases.inc"
+      ]
+    },
+    {
+      "id": "candidate.tpl.table.cases.why",
+      "label": "Why",
+      "proposedOwner": "Test plan case selection",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.TPL.table.cases.why"
+      ]
+    },
+    {
+      "id": "candidate.doc.table.existing.loc",
+      "label": "Where it lives",
+      "proposedOwner": "Document work item",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.DOC.table.existing.loc"
+      ]
+    },
+    {
+      "id": "candidate.doc.d.why",
+      "label": "What in the change affects the documents",
+      "proposedOwner": "Document work scope",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.DOC.d.why"
+      ]
+    },
+    {
+      "id": "candidate.doc.d.when",
+      "label": "Needed by",
+      "proposedOwner": "Document work scope",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.DOC.d.when"
+      ]
+    },
+    {
+      "id": "candidate.doc.table.new.sum",
+      "label": "Change summary",
+      "proposedOwner": "Document work item",
+      "behavior": "flow-owned / candidate canonical",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.DOC.table.new.sum"
+      ]
+    },
+    {
+      "id": "candidate.doc.r.loc",
+      "label": "Draft location",
+      "proposedOwner": "Document release proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.DOC.r.loc"
+      ]
+    },
+    {
+      "id": "candidate.doc.r.rel",
+      "label": "Released with",
+      "proposedOwner": "Document release proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.DOC.r.rel"
+      ]
+    },
+    {
+      "id": "candidate.doc.r.notes",
+      "label": "Notes for the reviewer",
+      "proposedOwner": "Document release proposal",
+      "behavior": "proposed / reviewed",
+      "why": "Single-occurrence candidate; not yet a shared canonical field. Confirm owning record, validation and per-context mode.",
+      "members": [
+        "flow.DOC.r.notes"
       ]
     }
   ]
