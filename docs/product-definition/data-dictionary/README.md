@@ -97,3 +97,7 @@ Owner direction: standard names and values understandable by people and AI. [Nom
 ## Pass 9 — non-lifecycle vocabulary and reference catalogs
 
 60 proposed value sets (36 new), 233 defined values; 113 source fields assigned. semantic candidate: 382; blank — review required: 50; deferred lifecycle review: 16. [Catalog strategy](CATALOGS.md) separates fixed sets, catalogs and dynamic references. [Field-specific allowed subsets](field-value-subsets.json) preserves existing nonblank option restrictions, including native booleans. Blanks and lifecycle remain unresolved; semantics are candidates, not approved migration. Next: review names and per-occurrence field contracts, create target dictionary pilot. No runtime/schema changes.
+
+## Pass 10 — target dictionary Issue pilot
+
+[Target Issue dictionary](target-issue-dictionary.json) / [CSV](target-issue-dictionary.csv) combines 29 proposed field contracts covering all 30 Issue-specific source occurrences, including identity, source bindings, field types, value sets, contextual access, validation and migration notes. [Review questions and acceptance candidates](ISSUE_PILOT_REVIEW.md). Draft only; review before finalization. Common driving reason, Flow envelope and generated evidence controls are outside this slice. No runtime or governance changes.
