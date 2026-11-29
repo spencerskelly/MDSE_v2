@@ -78,3 +78,7 @@ A single compact task context: selected item and product configuration; goal; re
 Start with **Find and Investigate**, then **Change/Where Used**, then **Requirements and Verification**, followed by **Release package assembly**. These paths create immediate operational value while setting a foundation for full PLM/MES integration. For each workflow implement: context, read-only query, actionable review output, safe edit/transaction, test evidence and user-acceptance gates. Keep the actual tool behavior in MDSE_v2 and update the five specs in 00_Tool_Definitions when capabilities change.
 
 **Related:** [[README|Workflow overview]], [[06 - Manage Change, Redlines and Impact]], [[07 - Release Design to Production]], and [[00_Tool_Definitions/06 - Tool Interfaces and Workflows|Toolset interfaces]].
+
+## Owner direction — carry-forward of required information (2026-11-29)
+
+Required information may remain unresolved at the expected phase. Support an explicit Review disposition and tracked handoff to an eligible later phase without fabricating field values or implying approval. See [[11 - Gate Review and Carry Forward]] for proposed cross-workflow contract and acceptance tests. Existing mandatory safety, release and approval rules remain unchanged pending review.
