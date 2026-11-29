@@ -1,0 +1,88 @@
+{
+  "schema": "mdse-authority-storage-classification/0.1",
+  "status": "draft_for_owner_review",
+  "created": "2026-11-29",
+  "basedOn": "master-dictionary.csv; fieldId join (not a separate canonical field register)",
+  "warnings": [
+    "No runtime, model, schema, approval, storage architecture or migration implementation",
+    "Lexical coverage does not mean ownership decisions approved",
+    "SourceCandidate may be mixed or unresolved; retain sourceAuthority in master dictionary"
+  ],
+  "axisDefinitions": {
+    "authorityKind": "Provisional type of owner/source, not physical storage technology",
+    "sourceCandidate": "Current source evidence or unresolved source to verify",
+    "durableStoreCandidate": "Logical durable storage category, not implemented DB",
+    "editContractCandidate": "Candidate action allowed only after authority and permissions are approved",
+    "reviewFlags": "Specific review areas, not independent tasks or checkboxes"
+  },
+  "kindDefinitions": {
+    "native_model": "Native SysML v2 semantic source; no duplicate native meaning in YAML",
+    "governed_note": "Governed vault YAML/metadata source; no native model semantics",
+    "controlled_external": "Jira/PDM authority; no direct writeback",
+    "controlled_configuration": "Exact controlled PDM/vault part/BOM/document/configuration baseline",
+    "source_observation": "Retained source-backed, timestamped historical observation; not provider write",
+    "derived_projection": "Rebuildable index, query, calculation or view; does not own source facts",
+    "analysis_configuration": "Versioned calculation method or refresh policy proposal",
+    "analysis_execution": "Retained analysis run/input evidence proposal",
+    "analysis_snapshot": "Immutable decision-use analysis snapshot proposal",
+    "operational_record_candidate": "Logical durable Issue/Test/Change/Verification record proposed; not current implementation",
+    "governed_record_candidate": "Org/person/role governed record proposed; owner unresolved",
+    "operational_record_current": "Existing Flow or execution serialization and activity history",
+    "operational_proposal": "Proposed work, option or change; not authorization",
+    "identity_reference": "Read-only UID/GUID/source provenance field",
+    "working_draft": "Private local work state; checkpoint to share"
+  },
+  "stats": {
+    "sourceFields": 858,
+    "uniqueIds": 858,
+    "distinctAuthorityDescriptions": 52,
+    "distinctWorkingStorageDescriptions": 14,
+    "unclassified": 0,
+    "counts": {
+      "authorityKind": {
+        "analysis_configuration": 11,
+        "analysis_execution": 16,
+        "analysis_snapshot": 4,
+        "controlled_configuration": 69,
+        "controlled_external": 113,
+        "derived_projection": 193,
+        "governed_note": 6,
+        "governed_record_candidate": 47,
+        "identity_reference": 3,
+        "native_model": 35,
+        "operational_proposal": 43,
+        "operational_record_candidate": 199,
+        "operational_record_current": 38,
+        "source_observation": 77,
+        "working_draft": 4
+      },
+      "editContractCandidate": {
+        "append_execution_evidence": 16,
+        "append_observation_only": 77,
+        "bound_edit_after_owner_review": 184,
+        "bound_edit_after_reconciliation": 62,
+        "bound_edit_with_version_check": 6,
+        "bound_edit_with_version_check_candidate": 38,
+        "draft_or_explicit_checkpoint": 4,
+        "immutable_snapshot": 4,
+        "proposal_only": 222,
+        "recompute_only": 193,
+        "reference_only": 6,
+        "transactional_model_edit": 35,
+        "versioned_change_proposal": 11
+      },
+      "domain": {
+        "analysis": 100,
+        "change": 144,
+        "commercial": 87,
+        "common": 47,
+        "configuration": 75,
+        "engineering": 71,
+        "issue": 29,
+        "organization": 48,
+        "release": 139,
+        "verification": 118
+      }
+    }
+  }
+}
