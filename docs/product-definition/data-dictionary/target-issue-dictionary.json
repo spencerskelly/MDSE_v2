@@ -1,0 +1,1211 @@
+{
+  "schema": "mdse-target-dictionary/0.1",
+  "status": "draft_for_owner_review",
+  "sourceCommit": "0d9f698669a4f6e4f5fb4d3336b2cce9f138e6f5",
+  "scope": "Issue-specific fields; common driving reason, shared operational envelope and generated evidence not included",
+  "records": [
+    {
+      "recordType": "Issue",
+      "authority": "existing model Issue note, proposed extension",
+      "identity": "existing permanent model UID",
+      "notes": "Storage keys logical proposals, not YAML schema changes."
+    },
+    {
+      "recordType": "IssueInvestigation",
+      "authority": "existing Issue Flow record",
+      "identity": "existing Flow GUID"
+    },
+    {
+      "recordType": "Subject projection",
+      "authority": "derived model/configuration queries",
+      "identity": "source record reference"
+    }
+  ],
+  "fields": [
+    {
+      "fieldId": "MDSE-FIELD-0001",
+      "canonicalName": "issue.permanentIdentifier",
+      "displayLabel": "Issue permanent identifier",
+      "definition": "Permanent identity of a particular issue, independent of file name and workflow.",
+      "ownerRecord": "Issue",
+      "type": "identifier",
+      "cardinality": "1",
+      "requiredAt": [
+        "record creation"
+      ],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "proposed durable vault record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "permanentIdentifier",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [
+        "Existing model UID preserved; globally unique; immutable"
+      ],
+      "access": {
+        "issueFlow": "reference",
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": "New contract field; reuse existing note.uid, do not assign duplicate identity."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0002",
+      "canonicalName": "issue.displayIdentifier",
+      "displayLabel": "Issue reference number",
+      "definition": "Human-readable identifier for the issue; not permanent identity.",
+      "ownerRecord": "Issue",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "proposed durable vault record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "displayIdentifier",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "issueFlow": "bound_edit",
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.table.open.id",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "review source value and preserve original"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Existing note.id is the proposed storage mapping; display ID uniqueness policy to review."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0003",
+      "canonicalName": "issue.subjectReference",
+      "displayLabel": "Issue subject",
+      "definition": "Element or physical part/configuration in which the issue originates, not the entire affected product set.",
+      "ownerRecord": "Issue",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [
+        "identify subject"
+      ],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "proposed durable vault record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "subjectReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "ModelElement",
+        "PartMaster",
+        "PartRevision",
+        "Configuration"
+      ],
+      "validation": [
+        "Resolve permanent identity; unresolved legacy subject remains flagged"
+      ],
+      "access": {
+        "issueFlow": "bound_edit",
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": "Legacy FlowRecord.pick is a path; migrate after identity resolution; distinguish flow investigation subject from issue subject."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0004",
+      "canonicalName": "issue.title",
+      "displayLabel": "Issue title",
+      "definition": "Concise description of the reported problem or concern.",
+      "ownerRecord": "Issue",
+      "type": "string",
+      "cardinality": "1",
+      "requiredAt": [
+        "describe issue submission"
+      ],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "proposed durable vault record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "title",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [
+        "Nonblank when section submitted"
+      ],
+      "access": {
+        "issueFlow": "bound_edit",
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.d.title",
+          "mode": "bound_edit",
+          "existingRequiredFlag": true,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "review source value and preserve original"
+        },
+        {
+          "sourceKey": "flow.ISS.table.open.title",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "review source value and preserve original"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0005",
+      "canonicalName": "issue.description",
+      "displayLabel": "Issue description",
+      "definition": "Statement of the observed problem, expected behavior and relevant evidence; distinct from proposed resolution.",
+      "ownerRecord": "Issue",
+      "type": "text",
+      "cardinality": "1",
+      "requiredAt": [
+        "describe issue submission"
+      ],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "proposed durable vault record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "description",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [
+        "Nonblank when section submitted"
+      ],
+      "access": {
+        "issueFlow": "bound_edit",
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.d.desc",
+          "mode": "bound_edit",
+          "existingRequiredFlag": true,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "review source value and preserve original"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0006",
+      "canonicalName": "issue.severity",
+      "displayLabel": "Issue severity",
+      "definition": "Assigned severity category for the issue under a defined assessment policy.",
+      "ownerRecord": "Issue",
+      "type": "category",
+      "cardinality": "1",
+      "requiredAt": [
+        "describe issue submission"
+      ],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "proposed durable vault record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "severity",
+      "valueSet": "issueSeverity",
+      "referenceTargets": [],
+      "validation": [
+        "Use applicable value set; objective criteria require review"
+      ],
+      "access": {
+        "issueFlow": "bound_edit",
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.d.sev",
+          "mode": "bound_edit",
+          "existingRequiredFlag": true,
+          "existingValueSet": "issueSeverity",
+          "existingAllowedValues": [
+            "critical",
+            "major",
+            "minor"
+          ],
+          "legacyBlank": true,
+          "migration": "review source value and preserve original"
+        },
+        {
+          "sourceKey": "flow.ISS.table.open.sev",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "review source value and preserve original"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Do not infer severity from risk category."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0007",
+      "canonicalName": "issue.riskCategory",
+      "displayLabel": "Issue risk category",
+      "definition": "Dimension of potential consequence associated with the issue.",
+      "ownerRecord": "Issue",
+      "type": "category",
+      "cardinality": "1",
+      "requiredAt": [
+        "describe issue submission"
+      ],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "proposed durable vault record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "riskCategory",
+      "valueSet": "issueRiskCategory",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "issueFlow": "bound_edit",
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.d.risk",
+          "mode": "bound_edit",
+          "existingRequiredFlag": true,
+          "existingValueSet": "issueRiskCategory",
+          "existingAllowedValues": [
+            "safety",
+            "compliance",
+            "quality",
+            "reliability",
+            "schedule",
+            "supportability"
+          ],
+          "legacyBlank": true,
+          "migration": "review source value and preserve original"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Existing label is Lifecycle risk; candidate rename; single selection preserved initially."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0008",
+      "canonicalName": "issue.discoveryContext",
+      "displayLabel": "Discovery context",
+      "definition": "Context in which the issue was identified.",
+      "ownerRecord": "Issue",
+      "type": "category",
+      "cardinality": "1",
+      "requiredAt": [
+        "identify element submission"
+      ],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "proposed durable vault record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "discoveryContext",
+      "valueSet": "issueDiscoveryContext",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "issueFlow": "bound_edit",
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.i.where",
+          "mode": "bound_edit",
+          "existingRequiredFlag": true,
+          "existingValueSet": "issueDiscoveryContext",
+          "existingAllowedValues": [
+            "design_review",
+            "test",
+            "production",
+            "field",
+            "supplier"
+          ],
+          "legacyBlank": true,
+          "migration": "review source value and preserve original"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0009",
+      "canonicalName": "issue.reproductionInstructions",
+      "displayLabel": "Reproduction instructions",
+      "definition": "Conditions and steps needed to reproduce the reported behavior.",
+      "ownerRecord": "Issue",
+      "type": "text",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "proposed durable vault record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "reproductionInstructions",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "issueFlow": "bound_edit",
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.d.steps",
+          "mode": "bound_edit",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "review source value and preserve original"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0010",
+      "canonicalName": "issue.discoveryBuildOrLot",
+      "displayLabel": "Discovery build or lot",
+      "definition": "Build or lot identifier associated with the discovery; raw historical identifier retained.",
+      "ownerRecord": "Issue",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "proposed durable vault record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "discoveryBuildOrLot",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "issueFlow": "bound_edit",
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.d.build",
+          "mode": "bound_edit",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "review source value and preserve original"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Future configuration or lot reference may supplement, not replace raw observation."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0011",
+      "canonicalName": "issue.discoveredByReference",
+      "displayLabel": "Discovered by",
+      "definition": "Person who identified the issue, distinct from reporter and author.",
+      "ownerRecord": "Issue",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "proposed durable vault record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "discoveredByReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Person"
+      ],
+      "validation": [
+        "Do not infer authenticated identity from typed name"
+      ],
+      "access": {
+        "issueFlow": "bound_edit",
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.d.by",
+          "mode": "bound_edit",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Resolve person; retain unresolved original text"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0012",
+      "canonicalName": "issue.evidenceReferences",
+      "displayLabel": "Issue evidence",
+      "definition": "Associations with supporting files, artifacts, test reports or external evidence.",
+      "ownerRecord": "Issue",
+      "type": "recordReference",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "proposed durable vault record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "evidenceReferences",
+      "valueSet": null,
+      "referenceTargets": [
+        "EvidenceAssociation",
+        "Artifact",
+        "TestReport"
+      ],
+      "validation": [
+        "Do not discard unresolved links"
+      ],
+      "access": {
+        "issueFlow": "bound_edit",
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.d.link",
+          "mode": "bound_edit",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Resolve link into evidence association; preserve raw link"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Proposed one-to-many expansion; legacy field is text."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0013",
+      "canonicalName": "issue.resolution.type",
+      "displayLabel": "Resolution type",
+      "definition": "Selected approach to addressing the issue; not evidence of completed work or approval.",
+      "ownerRecord": "Issue",
+      "type": "category",
+      "cardinality": "1",
+      "requiredAt": [
+        "resolution submission"
+      ],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "proposed durable vault record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "resolution.type",
+      "valueSet": "issueResolutionType",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "issueFlow": "bound_edit",
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.r.type",
+          "mode": "bound_edit",
+          "existingRequiredFlag": true,
+          "existingValueSet": "issueResolutionType",
+          "existingAllowedValues": [
+            "fix_design",
+            "workaround",
+            "accept_as_is",
+            "defer",
+            "not_an_issue"
+          ],
+          "legacyBlank": true,
+          "migration": "review source value and preserve original"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0014",
+      "canonicalName": "issue.resolution.description",
+      "displayLabel": "Resolution description",
+      "definition": "Description of intended resolution; distinguish plan from evidence of actual implementation.",
+      "ownerRecord": "Issue",
+      "type": "text",
+      "cardinality": "1",
+      "requiredAt": [
+        "resolution submission"
+      ],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "proposed durable vault record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "resolution.description",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [
+        "Nonblank when section submitted"
+      ],
+      "access": {
+        "issueFlow": "bound_edit",
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.r.desc",
+          "mode": "bound_edit",
+          "existingRequiredFlag": true,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "review source value and preserve original"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0015",
+      "canonicalName": "issue.resolution.ownerReference",
+      "displayLabel": "Resolution owner",
+      "definition": "Person accountable for coordinating resolution, not necessarily each action owner.",
+      "ownerRecord": "Issue",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [
+        "resolution submission"
+      ],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "proposed durable vault record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "resolution.ownerReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Person"
+      ],
+      "validation": [],
+      "access": {
+        "issueFlow": "bound_edit",
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.r.owner",
+          "mode": "bound_edit",
+          "existingRequiredFlag": true,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Resolve person; retain unresolved original text"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0016",
+      "canonicalName": "issue.resolution.targetDate",
+      "displayLabel": "Resolution target date",
+      "definition": "Planned calendar date for resolution, not actual closure date.",
+      "ownerRecord": "Issue",
+      "type": "date",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "proposed durable vault record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "resolution.targetDate",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [
+        "ISO 8601 calendar date; invalid legacy text retained for review"
+      ],
+      "access": {
+        "issueFlow": "bound_edit",
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.r.due",
+          "mode": "bound_edit",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "review source value and preserve original"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0017",
+      "canonicalName": "issue.resolution.isVerificationRequired",
+      "displayLabel": "Verification required",
+      "definition": "Whether verification of the selected resolution is required.",
+      "ownerRecord": "Issue",
+      "type": "boolean",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "proposed durable vault record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "resolution.isVerificationRequired",
+      "valueSet": "booleanAssertion",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "issueFlow": "bound_edit",
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.r.ver",
+          "mode": "bound_edit",
+          "existingRequiredFlag": false,
+          "existingValueSet": "booleanAssertion",
+          "existingAllowedValues": [
+            true,
+            false
+          ],
+          "legacyBlank": false,
+          "migration": "review source value and preserve original"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "No default; false requires explicit assessment."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0018",
+      "canonicalName": "issue.dispositionState",
+      "displayLabel": "Issue disposition state",
+      "definition": "Current recorded progression of issue disposition; independent of Flow completion.",
+      "ownerRecord": "Issue",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "proposed durable vault record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "dispositionState",
+      "valueSet": "issueDispositionState",
+      "referenceTargets": [],
+      "validation": [
+        "Closure transitions require review; no automatic inference from flow status"
+      ],
+      "access": {
+        "issueFlow": "bound_edit",
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.c.status",
+          "mode": "bound_edit",
+          "existingRequiredFlag": false,
+          "existingValueSet": "issueDispositionState",
+          "existingAllowedValues": [
+            "open",
+            "resolved",
+            "verified",
+            "closed"
+          ],
+          "legacyBlank": false,
+          "migration": "review source value and preserve original"
+        },
+        {
+          "sourceKey": "flow.ISS.table.open.status",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "review source value and preserve original"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Do not replace existing generic model note.status without explicit governance decision."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0019",
+      "canonicalName": "issue.resolution.implementedRevisionReference",
+      "displayLabel": "Resolved in revision",
+      "definition": "Exact part or model revision in which resolution is implemented.",
+      "ownerRecord": "Issue",
+      "type": "recordReference",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "proposed durable vault record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "resolution.implementedRevisionReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "PartRevision",
+        "Configuration",
+        "ModelRevision"
+      ],
+      "validation": [],
+      "access": {
+        "issueFlow": "bound_edit",
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.c.rev",
+          "mode": "bound_edit",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Resolve exact revision; retain raw text when ambiguous"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Legacy single text value; multiple revisions proposed."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0020",
+      "canonicalName": "issue.resolution.verificationReferences",
+      "displayLabel": "Resolution verification evidence",
+      "definition": "Records supporting verification of the resolution.",
+      "ownerRecord": "Issue",
+      "type": "recordReference",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "proposed durable vault record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "resolution.verificationReferences",
+      "valueSet": null,
+      "referenceTargets": [
+        "TestReport",
+        "VerificationResult",
+        "EvidenceAssociation"
+      ],
+      "validation": [],
+      "access": {
+        "issueFlow": "bound_edit",
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.c.ver",
+          "mode": "bound_edit",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Determine whether legacy value is person, case or result; preserve raw value"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Verified by is ambiguous; no automatic conversion."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0021",
+      "canonicalName": "issue.closureDate",
+      "displayLabel": "Closure date",
+      "definition": "Calendar date on which issue disposition was finalized.",
+      "ownerRecord": "Issue",
+      "type": "date",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "proposed durable vault record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "closureDate",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [
+        "Review closure state consistency; no inferred date"
+      ],
+      "access": {
+        "issueFlow": "bound_edit",
+        "workbench": "bound_edit",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.c.date",
+          "mode": "bound_edit",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "review source value and preserve original"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0022",
+      "canonicalName": "issueInvestigation.followUpActions.isRequired",
+      "displayLabel": "Follow-up action required",
+      "definition": "Whether a specific follow-up workflow or action is needed for this investigation.",
+      "ownerRecord": "IssueInvestigation",
+      "type": "boolean",
+      "cardinality": "0..1 per action",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "durable Flow record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "followUpActions.isRequired",
+      "valueSet": "booleanAssertion",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "issueFlow": "flow_owned",
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.table.follow.need",
+          "mode": "bound_edit",
+          "existingRequiredFlag": null,
+          "existingValueSet": "booleanAssertion",
+          "existingAllowedValues": [
+            true,
+            false
+          ],
+          "legacyBlank": false,
+          "migration": "review source value and preserve original"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Do not duplicate Issue disposition."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0023",
+      "canonicalName": "issueInvestigation.followUpActions.workflowType",
+      "displayLabel": "Follow-up workflow type",
+      "definition": "Type of workflow suggested for a follow-up action.",
+      "ownerRecord": "IssueInvestigation",
+      "type": "string",
+      "cardinality": "0..1 per action",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "Flow definition or investigation record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "followUpActions.workflowType",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "issueFlow": "reference",
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.table.follow.flow",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "review source value and preserve original"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0024",
+      "canonicalName": "issueInvestigation.followUpActions.workflowReference",
+      "displayLabel": "Follow-up workflow reference",
+      "definition": "Permanent identity of the related follow-up Flow.",
+      "ownerRecord": "IssueInvestigation",
+      "type": "recordReference",
+      "cardinality": "0..1 per action",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "durable Flow record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "followUpActions.workflowReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Flow"
+      ],
+      "validation": [],
+      "access": {
+        "issueFlow": "reference",
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.table.follow.id",
+          "mode": "reference",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Resolve legacy Flow ID to GUID; flag collisions"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0025",
+      "canonicalName": "issueInvestigation.followUpActions.rationale",
+      "displayLabel": "Follow-up rationale",
+      "definition": "Reason for suggested follow-up action.",
+      "ownerRecord": "IssueInvestigation",
+      "type": "text",
+      "cardinality": "0..1 per action",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "Flow definition or investigation record",
+      "workingStorage": "local draft; shared checkpoint when published",
+      "storageKey": "followUpActions.rationale",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "issueFlow": "reference",
+        "workbench": "reference",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.table.follow.why",
+          "mode": "reference",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "review source value and preserve original"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0026",
+      "canonicalName": "issueInvestigation.subject.elementClass",
+      "displayLabel": "Subject element class",
+      "definition": "Current classification of the selected subject.",
+      "ownerRecord": "Subject projection",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "derived query of subject record and configuration",
+      "workingStorage": "rebuildable index",
+      "storageKey": "subject.elementClass",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "issueFlow": "projection",
+        "workbench": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.i.cls",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "review source value and preserve original"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0027",
+      "canonicalName": "issueInvestigation.subject.revision",
+      "displayLabel": "Subject revision",
+      "definition": "Resolved revision of selected subject in context.",
+      "ownerRecord": "Subject projection",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "derived query of subject record and configuration",
+      "workingStorage": "rebuildable index",
+      "storageKey": "subject.revision",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "issueFlow": "projection",
+        "workbench": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.i.rev",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "review source value and preserve original"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0028",
+      "canonicalName": "issueInvestigation.subject.ownerReference",
+      "displayLabel": "Subject owner",
+      "definition": "Current owner of selected subject if known.",
+      "ownerRecord": "Subject projection",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "derived query of subject record and configuration",
+      "workingStorage": "rebuildable index",
+      "storageKey": "subject.ownerReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Person"
+      ],
+      "validation": [],
+      "access": {
+        "issueFlow": "projection",
+        "workbench": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.i.owner",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "review source value and preserve original"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0029",
+      "canonicalName": "issueInvestigation.subject.whereUsed",
+      "displayLabel": "Subject where-used",
+      "definition": "Derived usage contexts for selected subject; not confirmed area of effect.",
+      "ownerRecord": "Subject projection",
+      "type": "recordReference",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; no inference",
+      "authority": "derived query of subject record and configuration",
+      "workingStorage": "rebuildable index",
+      "storageKey": "subject.whereUsed",
+      "valueSet": null,
+      "referenceTargets": [
+        "PartRevision",
+        "Configuration",
+        "ModelElement"
+      ],
+      "validation": [],
+      "access": {
+        "issueFlow": "projection",
+        "workbench": "projection",
+        "testbench": "reference",
+        "informationExplorer": "projection"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.ISS.i.used",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "review source value and preserve original"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    }
+  ]
+}
