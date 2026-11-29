@@ -141,3 +141,7 @@ Owner direction: standard names and values understandable by people and AI. [Nom
 ## Pass 20 — master assembly and lifecycle terminology proposal
 
 [Master dictionary](master-dictionary.json) / [CSV](master-dictionary.csv) assembles 858 draft definitions from all ten domain dictionaries without changing their IDs or meanings. [Structural audit](master-dictionary-audit.json) identifies 1 multiply bound source keys and 43 category fields without a value-set reference; semantic review pending. [Topic, focus and lifecycle](TOPIC_FOCUS_LIFECYCLE.md) captures owner direction and candidate terminology, shared lifecycle vocabulary pool, scoped state sets and standards alignment research. No final values or governance changes. Next: semantic duplication audit.
+
+## Pass 21 — semantic consolidation audit
+
+[Semantic groups](semantic-consolidation.json) proposes 40 groups covering 219 distinct fields; [classification](semantic-field-classification.csv) assigns all 858 preliminary treatment categories. 639 fields have classification only. [Review](SEMANTIC_CONSOLIDATION_REVIEW.md) distinguishes inheritance, common types, projection, snapshot and distinct semantics. All IDs preserved; no final reduced count or migration approved. Next: naming/value/lifecycle audit.
