@@ -145,3 +145,7 @@ Owner direction: standard names and values understandable by people and AI. [Nom
 ## Pass 21 — semantic consolidation audit
 
 [Semantic groups](semantic-consolidation.json) proposes 40 groups covering 219 distinct fields; [classification](semantic-field-classification.csv) assigns all 858 preliminary treatment categories. 639 fields have classification only. [Review](SEMANTIC_CONSOLIDATION_REVIEW.md) distinguishes inheritance, common types, projection, snapshot and distinct semantics. All IDs preserved; no final reduced count or migration approved. Next: naming/value/lifecycle audit.
+
+## Pass 22 — naming, values and lifecycle
+
+[Lifecycle/value proposals](lifecycle-value-proposals.json) supplies 33 candidate scoped sets and dispositions for all 43 previously unbound category fields. [Naming audit](target-naming-audit.json) checks all 858 names and proposes 6 targeted changes. [Review](LIFECYCLE_VALUE_REVIEW.md) includes public standards scope crosswalk, legacy defaults, independent lifecycle dimensions and missing-value policy. No existing definitions, values, runtime or governance changed. Next: authority and storage audit.
