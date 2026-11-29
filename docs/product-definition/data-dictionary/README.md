@@ -101,3 +101,7 @@ Owner direction: standard names and values understandable by people and AI. [Nom
 ## Pass 10 — target dictionary Issue pilot
 
 [Target Issue dictionary](target-issue-dictionary.json) / [CSV](target-issue-dictionary.csv) combines 29 proposed field contracts covering all 30 Issue-specific source occurrences, including identity, source bindings, field types, value sets, contextual access, validation and migration notes. [Review questions and acceptance candidates](ISSUE_PILOT_REVIEW.md). Draft only; review before finalization. Common driving reason, Flow envelope and generated evidence controls are outside this slice. No runtime or governance changes.
+
+## Pass 11 — common record and Flow dictionary
+
+[Common target dictionary](target-common-dictionary.json) / [CSV](target-common-dictionary.csv) adds 47 draft definitions mapping 72 inventoried source occurrences, including all 6 common driving reason fields and 21 FlowRecord/FlowSubmit/FlowEvent members. Combined Issue/common target definitions: 76. Shared identity inheritance requires review; no physical duplication. [Review register](COMMON_RECORD_REVIEW.md). Approvals, claims/AOE, FlowFile, generated evidence, Testbench envelope and organization remain separate. No runtime/governance changes. Next: organization and people.
