@@ -1,0 +1,3501 @@
+{
+  "schema": "mdse-target-dictionary/0.1",
+  "status": "draft_for_owner_review",
+  "sourceCommit": "55c0c173087de89f68bdcef9dffa103dbcee71ef",
+  "scope": "Physical parts, revisions, BOM occurrences, manufacturer and alternate associations, model/document binding and configuration applicability",
+  "recordTypes": [
+    "PartMaster",
+    "PartRevision",
+    "PartRevisionProposal",
+    "PartClassification",
+    "Manufacturer",
+    "ManufacturerPart",
+    "ManufacturerAssociation",
+    "AlternatePartAssociation",
+    "BillOfMaterialsRevision",
+    "BillOfMaterialsOccurrence",
+    "ModelBinding",
+    "ModelBindingProjection",
+    "DocumentAssociation",
+    "Configuration",
+    "ConfigurationApplicability"
+  ],
+  "fields": [
+    {
+      "fieldId": "MDSE-FIELD-0125",
+      "canonicalName": "partMaster.partNumber",
+      "displayLabel": "Part number",
+      "definition": "Exact business part number independent of revision; preserve leading zeros and original representation.",
+      "ownerRecord": "PartMaster",
+      "type": "identifier",
+      "cardinality": "1",
+      "requiredAt": [
+        "part registration"
+      ],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "partNumber",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [
+        "Unique within issuing namespace; no case or punctuation normalization without approved rule"
+      ],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "note.partNumber",
+          "mode": "legacy_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.ParentObs.pn",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.Usage.parent",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.Usage.child",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.AltPart.pn",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.CHG.p.pn",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.n.pn",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.CHG.table.bom.pn",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.table.bom.pn",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "New part number remains allocated by existing authority, not inferred from proposal."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0126",
+      "canonicalName": "partMaster.issuingNamespace",
+      "displayLabel": "Part number namespace",
+      "definition": "Authority or namespace within which a part number is issued.",
+      "ownerRecord": "PartMaster",
+      "type": "string",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "issuingNamespace",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": "Proposed; no assumed additional namespace for existing single-vault data."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0127",
+      "canonicalName": "partRevision.partMasterReference",
+      "displayLabel": "Part master reference",
+      "definition": "Stable reference to the physical part identity whose revision is represented.",
+      "ownerRecord": "PartRevision",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "partMasterReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "PartMaster"
+      ],
+      "validation": [
+        "Do not derive canonical identity from filename alone"
+      ],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": "Logical master may be represented by registry/index; no requirement to create a separate note."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0128",
+      "canonicalName": "partRevision.revisionClass1",
+      "displayLabel": "Revision class 1",
+      "definition": "Exact source CL1 revision component used in established revision-note naming.",
+      "ownerRecord": "PartRevision",
+      "type": "string",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "revisionClass1",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.importer.bom.ParentObs.cl1",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.Usage.parentCl1",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.Usage.childCl1",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.BomRevision.cl1",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Keep raw source token; do not infer from final letter of arbitrary PN."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0129",
+      "canonicalName": "partRevision.revisionClass2",
+      "displayLabel": "Revision class 2",
+      "definition": "Exact source CL2 component identifying detailed source revision when supplied.",
+      "ownerRecord": "PartRevision",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "revisionClass2",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.importer.bom.ParentObs.cl2",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.Usage.parentCl2",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.Usage.childCl2",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.BomRevision.parts[].cl2",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Existing note may represent latest CL2 under CL1. Exact historical CL2 must remain resolvable or flagged."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0130",
+      "canonicalName": "partRevision.revisionLabel",
+      "displayLabel": "Revision label",
+      "definition": "Source revision label for displayed revision, including CL1 and CL2 as applicable.",
+      "ownerRecord": "PartRevision",
+      "type": "string",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "revisionLabel",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "note.revision",
+          "mode": "legacy_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.ParentObs.rev",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.Usage.parentRev",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.Usage.childRev",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.CHG.p.cur",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.s.rev",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Label not substitute for permanent revision identity; existing note label may roll within CL1."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0131",
+      "canonicalName": "partRevisionProposal.proposedRevisionLabel",
+      "displayLabel": "Proposed revision label",
+      "definition": "Revision requested for a new part or change; not an issued revision.",
+      "ownerRecord": "PartRevisionProposal",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "Flow proposal; existing PDM issue authority",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "proposedRevisionLabel",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.p.new",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.n.rev",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "No automatic revision allocation."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0132",
+      "canonicalName": "partRevision.description",
+      "displayLabel": "Part description",
+      "definition": "Engineering description of the applicable physical part revision.",
+      "ownerRecord": "PartRevision",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "description",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "note.description",
+          "mode": "legacy_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.ParentObs.name",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.Usage.childName",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.AltPart.name",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.CHG.p.desc",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.n.desc",
+          "mode": "proposed",
+          "existingRequiredFlag": true,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.table.bom.d",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.CHG.table.bom.d",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0133",
+      "canonicalName": "partRevision.makeOrBuy",
+      "displayLabel": "Make or buy",
+      "definition": "Classification of manufacturing responsibility for the applicable part revision.",
+      "ownerRecord": "PartRevision",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "makeOrBuy",
+      "valueSet": "makeOrBuy",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "note.makeBuy",
+          "mode": "legacy_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": "makeOrBuy",
+          "existingAllowedValues": [
+            "make",
+            "buy",
+            "other"
+          ],
+          "legacyBlank": false,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.ParentObs.source",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.Usage.childSource",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.CHG.p.mb",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": "makeOrBuy",
+          "existingAllowedValues": [
+            "make",
+            "buy"
+          ],
+          "legacyBlank": false,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.n.mb",
+          "mode": "proposed",
+          "existingRequiredFlag": true,
+          "existingValueSet": "makeOrBuy",
+          "existingAllowedValues": [
+            "make",
+            "buy"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.CHG.table.bom.mb",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": "makeOrBuy",
+          "existingAllowedValues": [
+            "make",
+            "buy"
+          ],
+          "legacyBlank": false,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.table.bom.mb",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": "makeOrBuy",
+          "existingAllowedValues": [
+            "make",
+            "buy"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Legacy other includes missing/unrecognized source; do not silently assign."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0134",
+      "canonicalName": "partClassification.hierarchyLevel",
+      "displayLabel": "Part hierarchy level",
+      "definition": "Product, assembly or part classification in context; not proof of usage or lifecycle.",
+      "ownerRecord": "PartClassification",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "hierarchyLevel",
+      "valueSet": "partHierarchyLevel",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "note.level",
+          "mode": "legacy_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": "partHierarchyLevel",
+          "existingAllowedValues": [
+            "product",
+            "assembly",
+            "part"
+          ],
+          "legacyBlank": false,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.CHG.p.type",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": "partHierarchyLevel",
+          "existingAllowedValues": [
+            "part",
+            "assembly"
+          ],
+          "legacyBlank": false,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.n.type",
+          "mode": "proposed",
+          "existingRequiredFlag": true,
+          "existingValueSet": "partHierarchyLevel",
+          "existingAllowedValues": [
+            "part",
+            "assembly"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0135",
+      "canonicalName": "partClassification.billOfMaterialsRole",
+      "displayLabel": "BOM role",
+      "definition": "Derived position in the imported BOM graph based on parent and child relationships.",
+      "ownerRecord": "PartClassification",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "derived from imported BOM scope",
+      "workingStorage": "rebuildable index",
+      "storageKey": "billOfMaterialsRole",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "note.bomRole",
+          "mode": "legacy_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Final/sub/part/unused reflects dataset scope, not necessarily global product status."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0136",
+      "canonicalName": "partClassification.billOfMaterialsCategory",
+      "displayLabel": "BOM category",
+      "definition": "Source or rule-derived component category.",
+      "ownerRecord": "PartClassification",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "billOfMaterialsCategory",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "note.bomCategory",
+          "mode": "legacy_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.ParentObs.category",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.Usage.childCategory",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Preserve source vs rule-derived provenance and Uncategorized distinction."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0137",
+      "canonicalName": "partClassification.sourcingOrigin",
+      "displayLabel": "Sourcing origin",
+      "definition": "Designed, standard hardware or off-the-shelf classification; distinct from make/buy.",
+      "ownerRecord": "PartClassification",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "sourcingOrigin",
+      "valueSet": "sourcingDesignOrigin",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "note.sourcing",
+          "mode": "legacy_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": "sourcingDesignOrigin",
+          "existingAllowedValues": [
+            "designed",
+            "standard_hardware",
+            "off_the_shelf"
+          ],
+          "legacyBlank": false,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0138",
+      "canonicalName": "partClassification.businessLineReference",
+      "displayLabel": "Business line",
+      "definition": "Existing single business-line classification, with cross-line IPC meaning preserved pending review.",
+      "ownerRecord": "PartClassification",
+      "type": "catalogReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "businessLineReference",
+      "valueSet": "businessLine",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "note.businessLine",
+          "mode": "legacy_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": "businessLine",
+          "existingAllowedValues": [
+            "ipc",
+            "gse",
+            "mhe",
+            "bmid",
+            "pd",
+            "rv",
+            "pt"
+          ],
+          "legacyBlank": false,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.n.used",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": "businessLine",
+          "existingAllowedValues": [
+            "ipc",
+            "gse",
+            "mhe",
+            "bmid",
+            "pd",
+            "rv",
+            "pt"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Future multiple applicability references do not automatically replace existing classification."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0139",
+      "canonicalName": "partRevision.lifecycleState",
+      "displayLabel": "Part revision lifecycle state",
+      "definition": "Existing source lifecycle classification; target vocabulary and defaults deferred.",
+      "ownerRecord": "PartRevision",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "lifecycleState",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.importer.bom.ParentObs.state",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.Usage.childState",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.CHG.p.life",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.n.life",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.CHG.table.bom.l",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.table.bom.l",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "F10: no default to released, no new codes, no assumption of latest active revision."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0140",
+      "canonicalName": "partRevision.stockingUnitReference",
+      "displayLabel": "Stocking unit",
+      "definition": "Unit used for stocking or defining the part; distinct from occurrence quantity unit.",
+      "ownerRecord": "PartRevision",
+      "type": "catalogReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "stockingUnitReference",
+      "valueSet": "quantityUnit",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.p.uom",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": "quantityUnit",
+          "existingAllowedValues": [
+            "each",
+            "metre",
+            "kilogram"
+          ],
+          "legacyBlank": false,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.n.uom",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": "quantityUnit",
+          "existingAllowedValues": [
+            "each",
+            "metre",
+            "kilogram"
+          ],
+          "legacyBlank": false,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0141",
+      "canonicalName": "partRevision.materialReference",
+      "displayLabel": "Material",
+      "definition": "Nominal material classification; exact grade/temper/specification separate.",
+      "ownerRecord": "PartRevision",
+      "type": "catalogReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "materialReference",
+      "valueSet": "materialCatalog",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.m.mat",
+          "mode": "proposed",
+          "existingRequiredFlag": true,
+          "existingValueSet": "materialCatalog",
+          "existingAllowedValues": [
+            "aluminum_6061",
+            "mild_steel",
+            "stainless_steel_304",
+            "abs",
+            "polycarbonate",
+            "nylon_6_6",
+            "other"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.m.mat",
+          "mode": "proposed",
+          "existingRequiredFlag": true,
+          "existingValueSet": "materialCatalog",
+          "existingAllowedValues": [
+            "aluminum_6061",
+            "mild_steel",
+            "stainless_steel_304",
+            "abs",
+            "polycarbonate",
+            "nylon_6_6",
+            "other"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0142",
+      "canonicalName": "partRevision.finishReference",
+      "displayLabel": "Finish",
+      "definition": "Nominal surface treatment classification; detailed process specification separate.",
+      "ownerRecord": "PartRevision",
+      "type": "catalogReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "finishReference",
+      "valueSet": "finishCatalog",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.m.fin",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": "finishCatalog",
+          "existingAllowedValues": [
+            "none",
+            "as_machined",
+            "anodized",
+            "powder_coat",
+            "painted",
+            "plated",
+            "molded_texture",
+            "other"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.m.fin",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": "finishCatalog",
+          "existingAllowedValues": [
+            "none",
+            "as_machined",
+            "anodized",
+            "powder_coat",
+            "painted",
+            "plated",
+            "molded_texture",
+            "other"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0143",
+      "canonicalName": "partRevision.colorReference",
+      "displayLabel": "Color",
+      "definition": "Nominal color classification; exact color standard separate.",
+      "ownerRecord": "PartRevision",
+      "type": "catalogReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "colorReference",
+      "valueSet": "colorCatalog",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.m.col",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": "colorCatalog",
+          "existingAllowedValues": [
+            "black",
+            "white",
+            "gray",
+            "natural",
+            "safety_yellow",
+            "other"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.m.col",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": "colorCatalog",
+          "existingAllowedValues": [
+            "black",
+            "white",
+            "gray",
+            "natural",
+            "safety_yellow",
+            "other"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0144",
+      "canonicalName": "partRevision.specificationReferences",
+      "displayLabel": "Part specifications",
+      "definition": "Applicable controlled material, finish or other engineering specifications.",
+      "ownerRecord": "PartRevision",
+      "type": "recordReference",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "specificationReferences",
+      "valueSet": null,
+      "referenceTargets": [
+        "DocumentRevision",
+        "Requirement",
+        "ModelElement"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0145",
+      "canonicalName": "partRevisionProposal.modelSubtype",
+      "displayLabel": "Proposed model subtype",
+      "definition": "Candidate subtype of associated modeled element, not physical classification by itself.",
+      "ownerRecord": "PartRevisionProposal",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "modelSubtype",
+      "valueSet": "objectSubtype",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.p.sub",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": "objectSubtype",
+          "existingAllowedValues": [
+            "mechanical",
+            "electrical",
+            "circuit",
+            "software",
+            "firmware",
+            "part"
+          ],
+          "legacyBlank": false,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.n.sub",
+          "mode": "proposed",
+          "existingRequiredFlag": true,
+          "existingValueSet": "objectSubtype",
+          "existingAllowedValues": [
+            "mechanical",
+            "electrical",
+            "circuit",
+            "software",
+            "firmware",
+            "part"
+          ],
+          "legacyBlank": true,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0146",
+      "canonicalName": "partRevisionProposal.changeNotes",
+      "displayLabel": "Part proposal notes",
+      "definition": "Narrative notes associated with part creation or revision proposal.",
+      "ownerRecord": "PartRevisionProposal",
+      "type": "text",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "Flow proposal",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "changeNotes",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.p.notes",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.n.notes",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0147",
+      "canonicalName": "partRevisionProposal.certificationImpact",
+      "displayLabel": "Certification impact",
+      "definition": "Assessment of potential certification impact of proposed part revision.",
+      "ownerRecord": "PartRevisionProposal",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "certificationImpact",
+      "valueSet": "certificationImpact",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.p.cert",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": "certificationImpact",
+          "existingAllowedValues": [
+            "none",
+            "review_required",
+            "recertification_required"
+          ],
+          "legacyBlank": false,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.n.cert",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": "certificationImpact",
+          "existingAllowedValues": [
+            "none",
+            "review_required",
+            "recertification_required"
+          ],
+          "legacyBlank": false,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0148",
+      "canonicalName": "partRevisionProposal.isDesignFailureModeAnalysisReviewed",
+      "displayLabel": "DFMEA reviewed",
+      "definition": "Whether the applicable design failure mode and effects analysis has been reviewed for the proposal.",
+      "ownerRecord": "PartRevisionProposal",
+      "type": "boolean",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "isDesignFailureModeAnalysisReviewed",
+      "valueSet": "booleanAssertion",
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.NEW.n.dfmea",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": "booleanAssertion",
+          "existingAllowedValues": [
+            true,
+            false
+          ],
+          "legacyBlank": false,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Not approval or actual risk evidence."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0149",
+      "canonicalName": "manufacturer.name",
+      "displayLabel": "Manufacturer name",
+      "definition": "Identified manufacturer organization name; not distributor or supplier by default.",
+      "ownerRecord": "Manufacturer",
+      "type": "string",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "name",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": "Normalize only through reviewed identity mapping."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0150",
+      "canonicalName": "manufacturerPart.manufacturerReference",
+      "displayLabel": "Manufacturer reference",
+      "definition": "Organization that defines the manufacturer's part number.",
+      "ownerRecord": "ManufacturerPart",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "manufacturerReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Manufacturer"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0151",
+      "canonicalName": "manufacturerPart.manufacturerPartNumber",
+      "displayLabel": "Manufacturer part number",
+      "definition": "Exact manufacturer-assigned part identifier; preserve original case and punctuation.",
+      "ownerRecord": "ManufacturerPart",
+      "type": "identifier",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "manufacturerPartNumber",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [
+        "Unique within manufacturer namespace; no fuzzy merge"
+      ],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0152",
+      "canonicalName": "manufacturerAssociation.partRevisionReference",
+      "displayLabel": "Associated internal part revision",
+      "definition": "Internal physical part revision for which manufacturer part is considered applicable.",
+      "ownerRecord": "ManufacturerAssociation",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "partRevisionReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "PartRevision"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0153",
+      "canonicalName": "manufacturerAssociation.manufacturerPartReference",
+      "displayLabel": "Associated manufacturer part",
+      "definition": "Reference to manufacturer part, independent of distributor or purchase offer.",
+      "ownerRecord": "ManufacturerAssociation",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "manufacturerPartReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "ManufacturerPart"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0154",
+      "canonicalName": "manufacturerAssociation.sourceManufacturerName",
+      "displayLabel": "Legacy manufacturer name",
+      "definition": "Raw manufacturer name carried by numbered source pair or BOM source observation.",
+      "ownerRecord": "ManufacturerAssociation",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "sourceManufacturerName",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "note.manufacturer<N>",
+          "mode": "legacy_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.Src.mfr",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.AltPart.mfr",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.CHG.p.mfr",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.n.mfr",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Pair by same N or source row; preserve raw name even if unresolved."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0155",
+      "canonicalName": "manufacturerAssociation.sourceManufacturerPartNumber",
+      "displayLabel": "Legacy manufacturer part number",
+      "definition": "Raw manufacturer part number paired with the corresponding source manufacturer.",
+      "ownerRecord": "ManufacturerAssociation",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "sourceManufacturerPartNumber",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "note.mfgPn<N>",
+          "mode": "legacy_storage",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.Src.mpn",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.AltPart.mpn",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.CHG.p.mpn",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.n.mpn",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Never combine manufacturer N with MPN from another pair."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0156",
+      "canonicalName": "manufacturerAssociation.qualificationEvidenceReferences",
+      "displayLabel": "Manufacturer qualification evidence",
+      "definition": "Evidence of qualification or authorization of source for applicable revision/configuration.",
+      "ownerRecord": "ManufacturerAssociation",
+      "type": "recordReference",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "qualificationEvidenceReferences",
+      "valueSet": null,
+      "referenceTargets": [
+        "Approval",
+        "TestReport",
+        "DocumentRevision",
+        "Change"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": "Presence in imported BOM or proposal does not imply qualification."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0157",
+      "canonicalName": "alternatePartAssociation.originalPartReference",
+      "displayLabel": "Original part reference",
+      "definition": "Part or exact revision for which substitution is considered.",
+      "ownerRecord": "AlternatePartAssociation",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "originalPartReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "PartMaster",
+        "PartRevision"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0158",
+      "canonicalName": "alternatePartAssociation.alternatePartReference",
+      "displayLabel": "Alternate part reference",
+      "definition": "Candidate or authorized substitute part/revision.",
+      "ownerRecord": "AlternatePartAssociation",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "alternatePartReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "PartMaster",
+        "PartRevision",
+        "ManufacturerPart"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.importer.bom.AltPart.pn",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.AltPart.rev",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.CHG.p.alt",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.n.alt",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Legacy text must resolve; distinguish internal alternate from manufacturer source."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0159",
+      "canonicalName": "alternatePartAssociation.applicabilityReferences",
+      "displayLabel": "Alternate applicability",
+      "definition": "Configurations or occurrences to which the alternate applies.",
+      "ownerRecord": "AlternatePartAssociation",
+      "type": "recordReference",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "applicabilityReferences",
+      "valueSet": null,
+      "referenceTargets": [
+        "Configuration",
+        "BillOfMaterialsOccurrence",
+        "PartRevision"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": "Empty scope not automatically all uses."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0160",
+      "canonicalName": "alternatePartAssociation.authorizationReference",
+      "displayLabel": "Alternate authorization",
+      "definition": "Controlled decision permitting substitution, when established.",
+      "ownerRecord": "AlternatePartAssociation",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "authorizationReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Approval",
+        "Change",
+        "Deviation"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": "Candidate is not approved alternate."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0161",
+      "canonicalName": "billOfMaterialsRevision.parentRevisionReference",
+      "displayLabel": "Parent revision",
+      "definition": "Exact parent part revision whose BOM is defined.",
+      "ownerRecord": "BillOfMaterialsRevision",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "parentRevisionReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "PartRevision"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0162",
+      "canonicalName": "billOfMaterialsRevision.sourceRevisionLabels",
+      "displayLabel": "Source revision labels",
+      "definition": "Original source revision labels observed in BOM import; not independent release authority.",
+      "ownerRecord": "BillOfMaterialsRevision",
+      "type": "string",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "sourceRevisionLabels",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.importer.bom.BomRevision.labels",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.BomRevision.cl2",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.BomRevision.parts[].label",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Retain CL1/CL2 history; unresolved historical baselines visible."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0163",
+      "canonicalName": "billOfMaterialsOccurrence.billOfMaterialsRevisionReference",
+      "displayLabel": "BOM revision reference",
+      "definition": "Specific parent BOM revision containing this occurrence.",
+      "ownerRecord": "BillOfMaterialsOccurrence",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "billOfMaterialsRevisionReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "BillOfMaterialsRevision"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0164",
+      "canonicalName": "billOfMaterialsOccurrence.lineIdentifier",
+      "displayLabel": "BOM line identifier",
+      "definition": "Source find or line number, scoped to the parent BOM revision; not global identity.",
+      "ownerRecord": "BillOfMaterialsOccurrence",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "lineIdentifier",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [
+        "Preserve leading zeros and source row distinctions"
+      ],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.importer.bom.Usage.line",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.AltPart.line",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.CHG.table.bom.f",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.table.bom.f",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0165",
+      "canonicalName": "billOfMaterialsOccurrence.childPartReference",
+      "displayLabel": "Child part reference",
+      "definition": "Part master identified by this occurrence, resolved from source part number.",
+      "ownerRecord": "BillOfMaterialsOccurrence",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "childPartReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "PartMaster"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": "Raw PN mapped via partMaster.partNumber; occurrence reference separate."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0166",
+      "canonicalName": "billOfMaterialsOccurrence.childRevisionReference",
+      "displayLabel": "Child revision reference",
+      "definition": "Exact applicable child revision, including CL1/CL2 where available.",
+      "ownerRecord": "BillOfMaterialsOccurrence",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "childRevisionReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "PartRevision"
+      ],
+      "validation": [
+        "Resolve exact revision; no silent latest fallback"
+      ],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.table.bom.rev",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.table.bom.rev",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Raw source revisions mapped to partRevision fields; preserve unresolved pin."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0167",
+      "canonicalName": "billOfMaterialsOccurrence.revisionSelectionRuleReference",
+      "displayLabel": "Revision selection rule",
+      "definition": "Explicit approved rule if exact revision is not pinned.",
+      "ownerRecord": "BillOfMaterialsOccurrence",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "revisionSelectionRuleReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "ConfigurationRule"
+      ],
+      "validation": [
+        "Missing pin and rule is unresolved; not implicit latest"
+      ],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0168",
+      "canonicalName": "billOfMaterialsOccurrence.quantity",
+      "displayLabel": "Occurrence quantity",
+      "definition": "Exact source quantity of child required per parent occurrence, with unit.",
+      "ownerRecord": "BillOfMaterialsOccurrence",
+      "type": "decimal",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "quantity",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [
+        "Preserve original numeric token; no conversion of unknown to 1; nonnegative"
+      ],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.importer.bom.Usage.amount",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.AltPart.amount",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.CHG.table.bom.q",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.table.bom.q",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Zero quantity and optional/reference usages need explicit disposition; no demand inference from SysML multiplicity alone."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0169",
+      "canonicalName": "billOfMaterialsOccurrence.quantityUnitReference",
+      "displayLabel": "Occurrence quantity unit",
+      "definition": "Unit of occurrence quantity, dimensionally applicable to child.",
+      "ownerRecord": "BillOfMaterialsOccurrence",
+      "type": "catalogReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "quantityUnitReference",
+      "valueSet": "quantityUnit",
+      "referenceTargets": [],
+      "validation": [
+        "Retain unrecognized units; require approved conversion before rollup"
+      ],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.importer.bom.Usage.unit",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.AltPart.unit",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.CHG.table.bom.u",
+          "mode": "projection",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.table.bom.u",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0170",
+      "canonicalName": "billOfMaterialsOccurrence.referenceDesignators",
+      "displayLabel": "Reference designators",
+      "definition": "Identifiers of physical positions or circuit references associated with occurrence.",
+      "ownerRecord": "BillOfMaterialsOccurrence",
+      "type": "string",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "referenceDesignators",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.importer.bom.Usage.refDes",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.CHG.table.bom.rd",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.table.bom.rd",
+          "mode": "proposed",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Preserve raw grouped designator text; parsing rules need review."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0171",
+      "canonicalName": "billOfMaterialsOccurrence.effectivityStart",
+      "displayLabel": "Occurrence effectivity start",
+      "definition": "Source applicability start boundary; date or other typed boundary to resolve.",
+      "ownerRecord": "BillOfMaterialsOccurrence",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "effectivityStart",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.importer.bom.Usage.from",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Raw source retained until typed effectivity contract approved."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0172",
+      "canonicalName": "billOfMaterialsOccurrence.effectivityEnd",
+      "displayLabel": "Occurrence effectivity end",
+      "definition": "Source applicability end boundary; boundary convention to review.",
+      "ownerRecord": "BillOfMaterialsOccurrence",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "effectivityEnd",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.importer.bom.Usage.to",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0173",
+      "canonicalName": "billOfMaterialsOccurrence.sourceRowNumber",
+      "displayLabel": "Source row number",
+      "definition": "Row in source BOM observation for traceability.",
+      "ownerRecord": "BillOfMaterialsOccurrence",
+      "type": "integer",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "source observation",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "sourceRowNumber",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.importer.bom.Usage.row",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.AltPart.row",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Not stable occurrence identity."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0174",
+      "canonicalName": "billOfMaterialsOccurrence.sourceNotes",
+      "displayLabel": "Occurrence source notes",
+      "definition": "Original notes from source BOM line.",
+      "ownerRecord": "BillOfMaterialsOccurrence",
+      "type": "text",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "sourceNotes",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.importer.bom.Usage.notes",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0175",
+      "canonicalName": "billOfMaterialsOccurrence.sourceControlCode",
+      "displayLabel": "Source control code",
+      "definition": "Raw SSC source value associated with BOM line; exact business meaning requires confirmation.",
+      "ownerRecord": "BillOfMaterialsOccurrence",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "sourceControlCode",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.importer.bom.Usage.ssc",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0176",
+      "canonicalName": "billOfMaterialsOccurrence.previousChildIdentifier",
+      "displayLabel": "Previous child identifier",
+      "definition": "Raw previous child source identifier in redline or change context.",
+      "ownerRecord": "BillOfMaterialsOccurrence",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "previousChildIdentifier",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.importer.bom.Usage.prevChild",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Not automatically prior released baseline."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0177",
+      "canonicalName": "billOfMaterialsOccurrence.sourceAssociations",
+      "displayLabel": "Source manufacturer and alternate observations",
+      "definition": "Original grouped source/alternate data for occurrence.",
+      "ownerRecord": "BillOfMaterialsOccurrence",
+      "type": "object",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "source observation; proposed normalized associations separate",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "sourceAssociations",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.importer.bom.Usage.alternates",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.Usage.altParts",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.Usage.ownSrc",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0178",
+      "canonicalName": "modelBinding.modelElementReference",
+      "displayLabel": "Model element reference",
+      "definition": "Existing engineering definition associated with physical part or revision.",
+      "ownerRecord": "ModelBinding",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "modelElementReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "ModelElement"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0179",
+      "canonicalName": "modelBinding.physicalPartReference",
+      "displayLabel": "Physical part reference",
+      "definition": "Part master or specific revision associated with modeled element.",
+      "ownerRecord": "ModelBinding",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "physicalPartReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "PartMaster",
+        "PartRevision"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": "Many-to-many optional association; no one-to-one requirement."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0180",
+      "canonicalName": "modelBinding.bindingScope",
+      "displayLabel": "Model binding scope",
+      "definition": "Indicates part-general or revision-specific applicability; vocabulary to review.",
+      "ownerRecord": "ModelBinding",
+      "type": "category",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "bindingScope",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": "Revision-specific model may redefine general definition where native semantics permit."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0181",
+      "canonicalName": "modelBinding.applicabilityReferences",
+      "displayLabel": "Model binding applicability",
+      "definition": "Specific configurations in which binding applies, if constrained.",
+      "ownerRecord": "ModelBinding",
+      "type": "recordReference",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "applicabilityReferences",
+      "valueSet": null,
+      "referenceTargets": [
+        "Configuration"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0182",
+      "canonicalName": "modelBinding.displayedElement",
+      "displayLabel": "Displayed MDSE element",
+      "definition": "Derived display of associated engineering element in current workflow.",
+      "ownerRecord": "ModelBindingProjection",
+      "type": "string",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "derived model binding query",
+      "workingStorage": "rebuildable index",
+      "storageKey": "displayedElement",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.p.model",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.n.model",
+          "mode": "projection",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0183",
+      "canonicalName": "documentAssociation.partRevisionReference",
+      "displayLabel": "Documented revision",
+      "definition": "Physical part revision documented by controlled document.",
+      "ownerRecord": "DocumentAssociation",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "partRevisionReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "PartRevision"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0184",
+      "canonicalName": "documentAssociation.documentRevisionReference",
+      "displayLabel": "Document revision reference",
+      "definition": "Exact controlled drawing/specification revision associated with part revision.",
+      "ownerRecord": "DocumentAssociation",
+      "type": "recordReference",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "documentRevisionReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "DocumentRevision"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0185",
+      "canonicalName": "documentAssociation.sourceLocation",
+      "displayLabel": "Source document location",
+      "definition": "Raw source drawing location or proposed drawing/spec link.",
+      "ownerRecord": "DocumentAssociation",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "sourceLocation",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "record.importer.bom.ParentObs.drawingLocation",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "record.importer.bom.Usage.drawingLocation",
+          "mode": "source_observation",
+          "existingRequiredFlag": null,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.CHG.p.link",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.n.link",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": "Resolve actual artifact; source URL/path not permanent identity."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0186",
+      "canonicalName": "documentAssociation.sourceRevisionLabel",
+      "displayLabel": "Source document revision label",
+      "definition": "Raw proposed or source drawing revision label, distinct from part revision.",
+      "ownerRecord": "DocumentAssociation",
+      "type": "string",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "sourceRevisionLabel",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [
+        {
+          "sourceKey": "flow.CHG.p.drev",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        },
+        {
+          "sourceKey": "flow.NEW.n.drev",
+          "mode": "proposed",
+          "existingRequiredFlag": false,
+          "existingValueSet": null,
+          "existingAllowedValues": null,
+          "legacyBlank": null,
+          "migration": "Preserve raw value; validate before conversion"
+        }
+      ],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0187",
+      "canonicalName": "configuration.name",
+      "displayLabel": "Configuration name",
+      "definition": "Human-readable label for defined physical or product configuration.",
+      "ownerRecord": "Configuration",
+      "type": "string",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "name",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0188",
+      "canonicalName": "configuration.rootPartRevisionReference",
+      "displayLabel": "Configuration root revision",
+      "definition": "Exact root part revision defining configuration.",
+      "ownerRecord": "Configuration",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "rootPartRevisionReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "PartRevision"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0189",
+      "canonicalName": "configuration.billOfMaterialsRevisionReferences",
+      "displayLabel": "Configuration BOM revisions",
+      "definition": "Exact applicable BOM revisions included in configuration baseline.",
+      "ownerRecord": "Configuration",
+      "type": "recordReference",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "billOfMaterialsRevisionReferences",
+      "valueSet": null,
+      "referenceTargets": [
+        "BillOfMaterialsRevision"
+      ],
+      "validation": [
+        "Unresolved revisions explicitly flagged; no latest substitution"
+      ],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0190",
+      "canonicalName": "configuration.firmwareRevisionReferences",
+      "displayLabel": "Applicable firmware revisions",
+      "definition": "Exact firmware versions or artifact identities included in configuration.",
+      "ownerRecord": "Configuration",
+      "type": "recordReference",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "firmwareRevisionReferences",
+      "valueSet": null,
+      "referenceTargets": [
+        "FirmwareRevision",
+        "Artifact"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0191",
+      "canonicalName": "configuration.optionReferences",
+      "displayLabel": "Configuration options",
+      "definition": "Selected approved options/variants included in definition.",
+      "ownerRecord": "Configuration",
+      "type": "recordReference",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "optionReferences",
+      "valueSet": null,
+      "referenceTargets": [
+        "ConfigurationOption",
+        "PartRevision"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0192",
+      "canonicalName": "configuration.sourceBaselineReferences",
+      "displayLabel": "Configuration source baselines",
+      "definition": "Exact source commit, PDM version, BOM fingerprint or release evidence defining baseline.",
+      "ownerRecord": "Configuration",
+      "type": "recordReference",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "sourceBaselineReferences",
+      "valueSet": null,
+      "referenceTargets": [
+        "SourceRecord",
+        "Release",
+        "Artifact"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": "Do not declare release based on completeness alone."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0193",
+      "canonicalName": "configurationApplicability.configurationReference",
+      "displayLabel": "Applicable configuration",
+      "definition": "Configuration to which applicability assertion applies.",
+      "ownerRecord": "ConfigurationApplicability",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "configurationReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "Configuration"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0194",
+      "canonicalName": "configurationApplicability.subjectReference",
+      "displayLabel": "Applicability subject",
+      "definition": "Part revision, firmware, document or model binding covered by applicability.",
+      "ownerRecord": "ConfigurationApplicability",
+      "type": "recordReference",
+      "cardinality": "1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "subjectReference",
+      "valueSet": null,
+      "referenceTargets": [
+        "PartRevision",
+        "FirmwareRevision",
+        "DocumentRevision",
+        "ModelBinding",
+        "AlternatePartAssociation"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0195",
+      "canonicalName": "configurationApplicability.effectivityStartDate",
+      "displayLabel": "Applicability start date",
+      "definition": "Calendar date from which applicability begins, when date-based.",
+      "ownerRecord": "ConfigurationApplicability",
+      "type": "date",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "effectivityStartDate",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0196",
+      "canonicalName": "configurationApplicability.effectivityEndDate",
+      "displayLabel": "Applicability end date",
+      "definition": "Calendar date at which applicability ends, when date-based; boundary rule to review.",
+      "ownerRecord": "ConfigurationApplicability",
+      "type": "date",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "effectivityEndDate",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [
+        "End not before start when known"
+      ],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0197",
+      "canonicalName": "configurationApplicability.serialOrLotScope",
+      "displayLabel": "Serial or lot scope",
+      "definition": "Exact applicable serial or lot identifiers or range rule; preserve original representation.",
+      "ownerRecord": "ConfigurationApplicability",
+      "type": "text",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "serialOrLotScope",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    },
+    {
+      "fieldId": "MDSE-FIELD-0198",
+      "canonicalName": "configurationApplicability.disposition",
+      "displayLabel": "Applicability disposition",
+      "definition": "Reviewed assertion of whether configuration is applicable; vocabulary and authority pending.",
+      "ownerRecord": "ConfigurationApplicability",
+      "type": "category",
+      "cardinality": "0..1",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "disposition",
+      "valueSet": null,
+      "referenceTargets": [],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": "Multiple applicable revisions supported; no default to active."
+    },
+    {
+      "fieldId": "MDSE-FIELD-0199",
+      "canonicalName": "configurationApplicability.evidenceReferences",
+      "displayLabel": "Applicability evidence",
+      "definition": "Source or approved decision supporting applicability assertion.",
+      "ownerRecord": "ConfigurationApplicability",
+      "type": "recordReference",
+      "cardinality": "0..*",
+      "requiredAt": [],
+      "default": null,
+      "missingMeaning": "Not recorded; do not infer",
+      "authority": "current applicable controlled PDM/vault authority; target logical record proposed",
+      "workingStorage": "change proposal or authorized draft",
+      "storageKey": "evidenceReferences",
+      "valueSet": null,
+      "referenceTargets": [
+        "Release",
+        "Change",
+        "Approval",
+        "SourceRecord"
+      ],
+      "validation": [],
+      "access": {
+        "workbench": "reference_or_controlled_proposal",
+        "changeFlow": "proposed",
+        "newPartFlow": "proposed",
+        "testbench": "reference",
+        "informationExplorer": "reference"
+      },
+      "sourceBindings": [],
+      "reviewState": "draft",
+      "notes": null
+    }
+  ]
+}
