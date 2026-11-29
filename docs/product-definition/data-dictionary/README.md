@@ -105,3 +105,7 @@ Owner direction: standard names and values understandable by people and AI. [Nom
 ## Pass 11 — common record and Flow dictionary
 
 [Common target dictionary](target-common-dictionary.json) / [CSV](target-common-dictionary.csv) adds 47 draft definitions mapping 72 inventoried source occurrences, including all 6 common driving reason fields and 21 FlowRecord/FlowSubmit/FlowEvent members. Combined Issue/common target definitions: 76. Shared identity inheritance requires review; no physical duplication. [Review register](COMMON_RECORD_REVIEW.md). Approvals, claims/AOE, FlowFile, generated evidence, Testbench envelope and organization remain separate. No runtime/governance changes. Next: organization and people.
+
+## Pass 12 — people and organization
+
+[Organization target dictionary](target-organization-dictionary.json) / [CSV](target-organization-dictionary.csv) adds 48 draft definitions in 10 record families. Combined target definitions: 124. [Organization review](ORGANIZATION_REVIEW.md) records source evidence, open decisions and acceptance candidates. Existing attribution is not authentication; organization and authority remain separate. Exact person-note writer and physical mappings require audit. No runtime/governance changes. Next: part and configuration.
