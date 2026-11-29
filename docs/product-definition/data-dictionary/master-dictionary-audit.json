@@ -1,0 +1,72 @@
+{
+  "fieldCount": 858,
+  "uniqueIds": 858,
+  "uniqueNames": 858,
+  "recordFamilies": 149,
+  "uniqueBoundSourceKeys": 790,
+  "sourceKeysWithMultipleBindings": 1,
+  "unboundFields": 337,
+  "categoryFieldsWithoutValueSet": 43,
+  "duplicateIds": [],
+  "duplicateNames": [],
+  "domainCounts": [
+    {
+      "domain": "issue",
+      "fields": 29
+    },
+    {
+      "domain": "common",
+      "fields": 47
+    },
+    {
+      "domain": "organization",
+      "fields": 48
+    },
+    {
+      "domain": "configuration",
+      "fields": 75
+    },
+    {
+      "domain": "engineering",
+      "fields": 71
+    },
+    {
+      "domain": "verification",
+      "fields": 118
+    },
+    {
+      "domain": "change",
+      "fields": 144
+    },
+    {
+      "domain": "release",
+      "fields": 139
+    },
+    {
+      "domain": "commercial",
+      "fields": 87
+    },
+    {
+      "domain": "analysis",
+      "fields": 100
+    }
+  ],
+  "multipleSourceBindings": [
+    {
+      "sourceKey": "record.importer.bom.AltPart.pn",
+      "bindings": [
+        {
+          "fieldId": "MDSE-FIELD-0125",
+          "name": "partMaster.partNumber",
+          "mode": "source_observation"
+        },
+        {
+          "fieldId": "MDSE-FIELD-0158",
+          "name": "alternatePartAssociation.alternatePartReference",
+          "mode": "source_observation"
+        }
+      ],
+      "reviewState": "review required; not necessarily duplicate semantics"
+    }
+  ]
+}
