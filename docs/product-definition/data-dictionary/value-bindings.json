@@ -1,6 +1,6 @@
 {
   "schema": "mdse-value-bindings/0.1",
-  "sourceCommit": "b9cca46d3d46a88a596dc977e56fcae689e82502",
+  "sourceCommit": "63ab375c58e3c9b6b33d3ea9193e8a1fe6fad97e",
   "bindings": [
     {
       "sourceField": "flow.CHG.table.imp.inc",
@@ -1489,240 +1489,240 @@
     {
       "sourceField": "note.businessLine",
       "legacyValue": "IPC",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "businessLine",
+      "targetValue": "ipc",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "note.businessLine",
       "legacyValue": "GSE",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "businessLine",
+      "targetValue": "gse",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "note.businessLine",
       "legacyValue": "MHE",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "businessLine",
+      "targetValue": "mhe",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "note.businessLine",
       "legacyValue": "BMID",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "businessLine",
+      "targetValue": "bmid",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "note.businessLine",
       "legacyValue": "PD",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "businessLine",
+      "targetValue": "pd",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "note.businessLine",
       "legacyValue": "RV",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "businessLine",
+      "targetValue": "rv",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "note.businessLine",
       "legacyValue": "PT",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "businessLine",
+      "targetValue": "pt",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.COMMON.rs.type",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "drivingReasonType",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.COMMON.rs.type",
       "legacyValue": "Requirement change",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "drivingReasonType",
+      "targetValue": "requirement_change",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.COMMON.rs.type",
       "legacyValue": "Issue or defect",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "drivingReasonType",
+      "targetValue": "issue_or_defect",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.COMMON.rs.type",
       "legacyValue": "Test result",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "drivingReasonType",
+      "targetValue": "test_result",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.COMMON.rs.type",
       "legacyValue": "Customer or field feedback",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "drivingReasonType",
+      "targetValue": "customer_or_field_feedback",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.COMMON.rs.type",
       "legacyValue": "Supplier or sourcing",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "drivingReasonType",
+      "targetValue": "supplier_or_sourcing",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.COMMON.rs.type",
       "legacyValue": "Regulatory or compliance",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "drivingReasonType",
+      "targetValue": "regulatory_or_compliance",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.COMMON.rs.type",
       "legacyValue": "Obsolescence",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "drivingReasonType",
+      "targetValue": "obsolescence",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.COMMON.rs.type",
       "legacyValue": "Process improvement",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "drivingReasonType",
+      "targetValue": "process_improvement",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.COMMON.rs.type",
       "legacyValue": "Other",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "drivingReasonType",
+      "targetValue": "other",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.COMMON.rs.eco",
       "legacyValue": "Add to an existing ECO",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "changeAssociationMode",
+      "targetValue": "associate_existing_change",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.COMMON.rs.eco",
       "legacyValue": "Start a new ECO",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "changeAssociationMode",
+      "targetValue": "create_new_change",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.COMMON.rs.eco",
       "legacyValue": "Standalone (no ECO)",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "changeAssociationMode",
+      "targetValue": "standalone",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.cr.source",
       "legacyValue": "Field feedback",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "changeRequestOrigin",
+      "targetValue": "field_feedback",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.cr.source",
       "legacyValue": "Production feedback",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "changeRequestOrigin",
+      "targetValue": "production_feedback",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.cr.source",
       "legacyValue": "Design review",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "changeRequestOrigin",
+      "targetValue": "design_review",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.cr.source",
       "legacyValue": "Series maintenance",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "changeRequestOrigin",
+      "targetValue": "series_maintenance",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.cr.source",
       "legacyValue": "Value engineering",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "changeRequestOrigin",
+      "targetValue": "value_engineering",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.eco.eff",
       "legacyValue": "Next build",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "changeEffectivityMode",
+      "targetValue": "next_build",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.eco.eff",
       "legacyValue": "From serial or lot",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "changeEffectivityMode",
+      "targetValue": "serial_or_lot",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.eco.eff",
       "legacyValue": "On approval",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "changeEffectivityMode",
+      "targetValue": "on_approval",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.p.sub",
       "legacyValue": "mechanical",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "objectSubtype",
+      "targetValue": "mechanical",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.p.sub",
       "legacyValue": "electrical",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "objectSubtype",
+      "targetValue": "electrical",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.p.sub",
       "legacyValue": "circuit",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "objectSubtype",
+      "targetValue": "circuit",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.p.sub",
       "legacyValue": "software",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "objectSubtype",
+      "targetValue": "software",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.p.sub",
       "legacyValue": "firmware",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "objectSubtype",
+      "targetValue": "firmware",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.p.sub",
       "legacyValue": "part",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "objectSubtype",
+      "targetValue": "part",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.p.life",
@@ -1755,170 +1755,170 @@
     {
       "sourceField": "flow.CHG.m.mat",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "materialCatalog",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.CHG.m.mat",
       "legacyValue": "Aluminum 6061",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "materialCatalog",
+      "targetValue": "aluminum_6061",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.m.mat",
       "legacyValue": "Steel, mild",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "materialCatalog",
+      "targetValue": "mild_steel",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.m.mat",
       "legacyValue": "Stainless steel 304",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "materialCatalog",
+      "targetValue": "stainless_steel_304",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.m.mat",
       "legacyValue": "ABS",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "materialCatalog",
+      "targetValue": "abs",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.m.mat",
       "legacyValue": "Polycarbonate",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "materialCatalog",
+      "targetValue": "polycarbonate",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.m.mat",
       "legacyValue": "Nylon 6/6",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "materialCatalog",
+      "targetValue": "nylon_6_6",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.m.mat",
       "legacyValue": "Other (specify in notes)",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "materialCatalog",
+      "targetValue": "other",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.m.fin",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "finishCatalog",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.CHG.m.fin",
       "legacyValue": "None",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "finishCatalog",
+      "targetValue": "none",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.m.fin",
       "legacyValue": "As machined",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "finishCatalog",
+      "targetValue": "as_machined",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.m.fin",
       "legacyValue": "Anodized",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "finishCatalog",
+      "targetValue": "anodized",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.m.fin",
       "legacyValue": "Powder coat",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "finishCatalog",
+      "targetValue": "powder_coat",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.m.fin",
       "legacyValue": "Painted",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "finishCatalog",
+      "targetValue": "painted",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.m.fin",
       "legacyValue": "Plated",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "finishCatalog",
+      "targetValue": "plated",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.m.fin",
       "legacyValue": "Textured (molded)",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "finishCatalog",
+      "targetValue": "molded_texture",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.m.fin",
       "legacyValue": "Other (specify in notes)",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "finishCatalog",
+      "targetValue": "other",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.m.col",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "colorCatalog",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.CHG.m.col",
       "legacyValue": "Black",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "colorCatalog",
+      "targetValue": "black",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.m.col",
       "legacyValue": "White",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "colorCatalog",
+      "targetValue": "white",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.m.col",
       "legacyValue": "Gray",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "colorCatalog",
+      "targetValue": "gray",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.m.col",
       "legacyValue": "Natural",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "colorCatalog",
+      "targetValue": "natural",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.m.col",
       "legacyValue": "Safety yellow",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "colorCatalog",
+      "targetValue": "safety_yellow",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.m.col",
       "legacyValue": "Other (specify in notes)",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "colorCatalog",
+      "targetValue": "other",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.CHG.table.bom.l",
@@ -1951,86 +1951,86 @@
     {
       "sourceField": "flow.NEW.start.mode",
       "legacyValue": "Blank part",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "partCreationMode",
+      "targetValue": "blank_part",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.start.mode",
       "legacyValue": "Existing part or assembly",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "partCreationMode",
+      "targetValue": "existing_part_or_assembly",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.start.rel",
       "legacyValue": "Derived from",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "partOriginRelationship",
+      "targetValue": "derived_from",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.start.rel",
       "legacyValue": "Variant of",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "partOriginRelationship",
+      "targetValue": "variant_of",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.start.rel",
       "legacyValue": "Replaces",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "partOriginRelationship",
+      "targetValue": "replaces",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.n.sub",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "objectSubtype",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.NEW.n.sub",
       "legacyValue": "mechanical",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "objectSubtype",
+      "targetValue": "mechanical",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.n.sub",
       "legacyValue": "electrical",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "objectSubtype",
+      "targetValue": "electrical",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.n.sub",
       "legacyValue": "circuit",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "objectSubtype",
+      "targetValue": "circuit",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.n.sub",
       "legacyValue": "software",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "objectSubtype",
+      "targetValue": "software",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.n.sub",
       "legacyValue": "firmware",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "objectSubtype",
+      "targetValue": "firmware",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.n.sub",
       "legacyValue": "part",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "objectSubtype",
+      "targetValue": "part",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.n.life",
@@ -2063,247 +2063,247 @@
     {
       "sourceField": "flow.NEW.m.mat",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "materialCatalog",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.NEW.m.mat",
       "legacyValue": "Aluminum 6061",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "materialCatalog",
+      "targetValue": "aluminum_6061",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.m.mat",
       "legacyValue": "Steel, mild",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "materialCatalog",
+      "targetValue": "mild_steel",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.m.mat",
       "legacyValue": "Stainless steel 304",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "materialCatalog",
+      "targetValue": "stainless_steel_304",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.m.mat",
       "legacyValue": "ABS",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "materialCatalog",
+      "targetValue": "abs",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.m.mat",
       "legacyValue": "Polycarbonate",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "materialCatalog",
+      "targetValue": "polycarbonate",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.m.mat",
       "legacyValue": "Nylon 6/6",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "materialCatalog",
+      "targetValue": "nylon_6_6",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.m.mat",
       "legacyValue": "Other (specify in notes)",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "materialCatalog",
+      "targetValue": "other",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.m.fin",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "finishCatalog",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.NEW.m.fin",
       "legacyValue": "None",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "finishCatalog",
+      "targetValue": "none",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.m.fin",
       "legacyValue": "As machined",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "finishCatalog",
+      "targetValue": "as_machined",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.m.fin",
       "legacyValue": "Anodized",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "finishCatalog",
+      "targetValue": "anodized",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.m.fin",
       "legacyValue": "Powder coat",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "finishCatalog",
+      "targetValue": "powder_coat",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.m.fin",
       "legacyValue": "Painted",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "finishCatalog",
+      "targetValue": "painted",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.m.fin",
       "legacyValue": "Plated",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "finishCatalog",
+      "targetValue": "plated",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.m.fin",
       "legacyValue": "Textured (molded)",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "finishCatalog",
+      "targetValue": "molded_texture",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.m.fin",
       "legacyValue": "Other (specify in notes)",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "finishCatalog",
+      "targetValue": "other",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.m.col",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "colorCatalog",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.NEW.m.col",
       "legacyValue": "Black",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "colorCatalog",
+      "targetValue": "black",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.m.col",
       "legacyValue": "White",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "colorCatalog",
+      "targetValue": "white",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.m.col",
       "legacyValue": "Gray",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "colorCatalog",
+      "targetValue": "gray",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.m.col",
       "legacyValue": "Natural",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "colorCatalog",
+      "targetValue": "natural",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.m.col",
       "legacyValue": "Safety yellow",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "colorCatalog",
+      "targetValue": "safety_yellow",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.m.col",
       "legacyValue": "Other (specify in notes)",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "colorCatalog",
+      "targetValue": "other",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.n.used",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "businessLine",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.NEW.n.used",
       "legacyValue": "IPC",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "businessLine",
+      "targetValue": "ipc",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.n.used",
       "legacyValue": "GSE",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "businessLine",
+      "targetValue": "gse",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.n.used",
       "legacyValue": "MHE",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "businessLine",
+      "targetValue": "mhe",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.n.used",
       "legacyValue": "BMID",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "businessLine",
+      "targetValue": "bmid",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.n.used",
       "legacyValue": "PD",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "businessLine",
+      "targetValue": "pd",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.n.used",
       "legacyValue": "RV",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "businessLine",
+      "targetValue": "rv",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.n.used",
       "legacyValue": "PT",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "businessLine",
+      "targetValue": "pt",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.c.rev",
       "legacyValue": "Pending",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "conceptReviewDecision",
+      "targetValue": "pending",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.c.rev",
       "legacyValue": "Approved",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "conceptReviewDecision",
+      "targetValue": "approved",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.c.rev",
       "legacyValue": "Rework",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "conceptReviewDecision",
+      "targetValue": "rework",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.NEW.table.bom.l",
@@ -2336,807 +2336,807 @@
     {
       "sourceField": "flow.RDL.r.reason",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "redlineReason",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.RDL.r.reason",
       "legacyValue": "Production issue",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "redlineReason",
+      "targetValue": "production_issue",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.r.reason",
       "legacyValue": "Inspection finding",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "redlineReason",
+      "targetValue": "inspection_finding",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.r.reason",
       "legacyValue": "Supplier question",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "redlineReason",
+      "targetValue": "supplier_question",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.r.reason",
       "legacyValue": "Assembly issue",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "redlineReason",
+      "targetValue": "assembly_issue",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.r.reason",
       "legacyValue": "Design review",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "redlineReason",
+      "targetValue": "design_review",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.r.reason",
       "legacyValue": "Other",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "redlineReason",
+      "targetValue": "other",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.r.urg",
       "legacyValue": "Routine",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "redlineUrgency",
+      "targetValue": "routine",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.r.urg",
       "legacyValue": "Before next build",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "redlineUrgency",
+      "targetValue": "before_next_build",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.r.urg",
       "legacyValue": "Stop build",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "redlineUrgency",
+      "targetValue": "stop_build",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.m.tool",
       "legacyValue": "Inkling",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "markupTool",
+      "targetValue": "inkling",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.m.tool",
       "legacyValue": "Other markup tool",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "markupTool",
+      "targetValue": "other",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.m.fmt",
       "legacyValue": "PDF",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "markupFileFormat",
+      "targetValue": "pdf",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.m.fmt",
       "legacyValue": "PNG",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "markupFileFormat",
+      "targetValue": "png",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.d.applies",
       "legacyValue": "This build or lot only",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "deviationApplicabilityMode",
+      "targetValue": "build_or_lot",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.d.applies",
       "legacyValue": "Until incorporated",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "deviationApplicabilityMode",
+      "targetValue": "until_incorporated",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.d.applies",
       "legacyValue": "Until a date",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "deviationApplicabilityMode",
+      "targetValue": "until_date",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.table.items.type",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "deviationItemType",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.RDL.table.items.type",
       "legacyValue": "Dimension",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "deviationItemType",
+      "targetValue": "dimension",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.table.items.type",
       "legacyValue": "Tolerance",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "deviationItemType",
+      "targetValue": "tolerance",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.table.items.type",
       "legacyValue": "Note",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "deviationItemType",
+      "targetValue": "note",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.table.items.type",
       "legacyValue": "Material",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "deviationItemType",
+      "targetValue": "material",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.table.items.type",
       "legacyValue": "Color",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "deviationItemType",
+      "targetValue": "color",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.table.items.type",
       "legacyValue": "Finish",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "deviationItemType",
+      "targetValue": "finish",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.table.items.type",
       "legacyValue": "BOM or part number",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "deviationItemType",
+      "targetValue": "bom_or_part_number",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.table.items.type",
       "legacyValue": "Title block",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "deviationItemType",
+      "targetValue": "title_block",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.table.items.type",
       "legacyValue": "Other",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "deviationItemType",
+      "targetValue": "other",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.s.to",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "distributionRecipientCategory",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.RDL.s.to",
       "legacyValue": "Supplier",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "distributionRecipientCategory",
+      "targetValue": "supplier",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.s.to",
       "legacyValue": "Manufacturing",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "distributionRecipientCategory",
+      "targetValue": "manufacturing",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.s.to",
       "legacyValue": "Internal team",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "distributionRecipientCategory",
+      "targetValue": "internal_team",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.s.method",
       "legacyValue": "Email",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "distributionMethod",
+      "targetValue": "email",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.s.method",
       "legacyValue": "Supplier portal",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "distributionMethod",
+      "targetValue": "supplier_portal",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.s.method",
       "legacyValue": "Shared folder",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "distributionMethod",
+      "targetValue": "shared_folder",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.l.plan",
       "legacyValue": "Undecided",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "deviationDisposition",
+      "targetValue": "undecided",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.l.plan",
       "legacyValue": "Incorporate (start a change)",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "deviationDisposition",
+      "targetValue": "incorporate",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.l.plan",
       "legacyValue": "Cancel",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "deviationDisposition",
+      "targetValue": "cancel",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.table.decide.dec",
       "legacyValue": "Undecided",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "deviationDisposition",
+      "targetValue": "undecided",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.table.decide.dec",
       "legacyValue": "Incorporate",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "deviationDisposition",
+      "targetValue": "incorporate",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.table.decide.dec",
       "legacyValue": "Cancel",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "deviationDisposition",
+      "targetValue": "cancel",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.RDL.table.decide.dec",
       "legacyValue": "Keep open",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "deviationDisposition",
+      "targetValue": "keep_open",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.ISS.i.where",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "issueDiscoveryContext",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.ISS.i.where",
       "legacyValue": "Design review",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "issueDiscoveryContext",
+      "targetValue": "design_review",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.ISS.i.where",
       "legacyValue": "Test",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "issueDiscoveryContext",
+      "targetValue": "test",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.ISS.i.where",
       "legacyValue": "Production",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "issueDiscoveryContext",
+      "targetValue": "production",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.ISS.i.where",
       "legacyValue": "Field",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "issueDiscoveryContext",
+      "targetValue": "field",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.ISS.i.where",
       "legacyValue": "Supplier",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "issueDiscoveryContext",
+      "targetValue": "supplier",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.ISS.d.risk",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "issueRiskCategory",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.ISS.d.risk",
       "legacyValue": "Safety",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "deferred lifecycle review"
+      "valueSet": "issueRiskCategory",
+      "targetValue": "safety",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.ISS.d.risk",
       "legacyValue": "Compliance",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "deferred lifecycle review"
+      "valueSet": "issueRiskCategory",
+      "targetValue": "compliance",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.ISS.d.risk",
       "legacyValue": "Quality",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "deferred lifecycle review"
+      "valueSet": "issueRiskCategory",
+      "targetValue": "quality",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.ISS.d.risk",
       "legacyValue": "Reliability",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "deferred lifecycle review"
+      "valueSet": "issueRiskCategory",
+      "targetValue": "reliability",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.ISS.d.risk",
       "legacyValue": "Schedule",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "deferred lifecycle review"
+      "valueSet": "issueRiskCategory",
+      "targetValue": "schedule",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.ISS.d.risk",
       "legacyValue": "Supportability",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "deferred lifecycle review"
+      "valueSet": "issueRiskCategory",
+      "targetValue": "supportability",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.ISS.r.type",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "issueResolutionType",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.ISS.r.type",
       "legacyValue": "Fix the design",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "issueResolutionType",
+      "targetValue": "fix_design",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.ISS.r.type",
       "legacyValue": "Workaround",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "issueResolutionType",
+      "targetValue": "workaround",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.ISS.r.type",
       "legacyValue": "Accept as is",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "issueResolutionType",
+      "targetValue": "accept_as_is",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.ISS.r.type",
       "legacyValue": "Defer",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "issueResolutionType",
+      "targetValue": "defer",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.ISS.r.type",
       "legacyValue": "Not an issue",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "issueResolutionType",
+      "targetValue": "not_an_issue",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.REV.v.role",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "reviewDiscipline",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.REV.v.role",
       "legacyValue": "Mechanical",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "reviewDiscipline",
+      "targetValue": "mechanical",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.REV.v.role",
       "legacyValue": "Electrical",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "reviewDiscipline",
+      "targetValue": "electrical",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.REV.v.role",
       "legacyValue": "Systems",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "reviewDiscipline",
+      "targetValue": "systems",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.REV.v.role",
       "legacyValue": "Validation",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "reviewDiscipline",
+      "targetValue": "validation",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.REV.v.role",
       "legacyValue": "Software",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "reviewDiscipline",
+      "targetValue": "software",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.REV.v.role",
       "legacyValue": "Product",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "reviewDiscipline",
+      "targetValue": "product",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.REV.v.role",
       "legacyValue": "Manufacturing",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "reviewDiscipline",
+      "targetValue": "manufacturing",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.OPT.o.scope",
       "legacyValue": "All uses",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "substitutionScope",
+      "targetValue": "all_uses",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.OPT.o.scope",
       "legacyValue": "One assembly only",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "substitutionScope",
+      "targetValue": "one_assembly",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.OPT.o.scope",
       "legacyValue": "One build or lot only",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "substitutionScope",
+      "targetValue": "one_build_or_lot",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.OPT.s.pick",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "optionSelectionMode",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.OPT.s.pick",
       "legacyValue": "Keep the current part",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "optionSelectionMode",
+      "targetValue": "retain_current_part",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.OPT.s.next",
       "legacyValue": "Change flow",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "optionFollowUpAction",
+      "targetValue": "change_flow",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.OPT.s.next",
       "legacyValue": "New part flow",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "optionFollowUpAction",
+      "targetValue": "new_part_flow",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.OPT.s.next",
       "legacyValue": "Nothing yet",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "optionFollowUpAction",
+      "targetValue": "none_yet",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.SPC.table.ifc.type",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "interfaceCategory",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.SPC.table.ifc.type",
       "legacyValue": "Electrical",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "interfaceCategory",
+      "targetValue": "electrical",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.SPC.table.ifc.type",
       "legacyValue": "Mechanical",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "interfaceCategory",
+      "targetValue": "mechanical",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.SPC.table.ifc.type",
       "legacyValue": "Radio",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "interfaceCategory",
+      "targetValue": "radio",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.SPC.table.ifc.type",
       "legacyValue": "Software",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "interfaceCategory",
+      "targetValue": "software",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.FWC.f.proto",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "networkProtocolCatalog",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.FWC.f.proto",
       "legacyValue": "thread-1.3",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "networkProtocolCatalog",
+      "targetValue": "thread_1_3",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.FWC.f.proto",
       "legacyValue": "thread-1.4",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "networkProtocolCatalog",
+      "targetValue": "thread_1_4",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.FWC.f.proto",
       "legacyValue": "none",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "networkProtocolCatalog",
+      "targetValue": "none",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.FWC.c.method",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "firmwareDeliveryMethod",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.FWC.c.method",
       "legacyValue": "Over the air",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "firmwareDeliveryMethod",
+      "targetValue": "over_the_air",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.FWC.c.method",
       "legacyValue": "Service tool",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "firmwareDeliveryMethod",
+      "targetValue": "service_tool",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.FWC.c.method",
       "legacyValue": "Factory only",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "firmwareDeliveryMethod",
+      "targetValue": "factory_only",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.TPL.table.cases.setup",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "testSetupCategory",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.TPL.table.cases.setup",
       "legacyValue": "Bench: supply and load",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "testSetupCategory",
+      "targetValue": "bench_supply_and_load",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.TPL.table.cases.setup",
       "legacyValue": "Thermal chamber",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "testSetupCategory",
+      "targetValue": "thermal_chamber",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.TPL.table.cases.setup",
       "legacyValue": "Hardware in the loop",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "testSetupCategory",
+      "targetValue": "hardware_in_the_loop",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.TPL.table.cases.setup",
       "legacyValue": "EMC lab",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "testSetupCategory",
+      "targetValue": "emc_lab",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.TPL.table.cases.setup",
       "legacyValue": "Field site",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "testSetupCategory",
+      "targetValue": "field_site",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.TPL.pl.level",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "testPlanLevel",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.TPL.pl.level",
       "legacyValue": "Component",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "testPlanLevel",
+      "targetValue": "component",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.TPL.pl.level",
       "legacyValue": "Subsystem",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "testPlanLevel",
+      "targetValue": "subsystem",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.TPL.pl.level",
       "legacyValue": "System",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "testPlanLevel",
+      "targetValue": "system",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.DOC.d.when",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "documentTiming",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.DOC.d.when",
       "legacyValue": "Before release",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "documentTiming",
+      "targetValue": "before_release",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.DOC.d.when",
       "legacyValue": "At release",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "documentTiming",
+      "targetValue": "at_release",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.DOC.d.when",
       "legacyValue": "After release",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "documentTiming",
+      "targetValue": "after_release",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.DOC.table.new.type",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "documentTypeCatalog",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.DOC.table.new.type",
       "legacyValue": "Drawing",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "documentTypeCatalog",
+      "targetValue": "drawing",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.DOC.table.new.type",
       "legacyValue": "Work instruction",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "documentTypeCatalog",
+      "targetValue": "work_instruction",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.DOC.table.new.type",
       "legacyValue": "Test procedure",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "documentTypeCatalog",
+      "targetValue": "test_procedure",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.DOC.table.new.type",
       "legacyValue": "Datasheet",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "documentTypeCatalog",
+      "targetValue": "datasheet",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.DOC.table.new.type",
       "legacyValue": "Service manual",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "documentTypeCatalog",
+      "targetValue": "service_manual",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.DOC.table.new.type",
       "legacyValue": "User manual",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "documentTypeCatalog",
+      "targetValue": "user_manual",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.DOC.table.new.type",
       "legacyValue": "Release notes",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "documentTypeCatalog",
+      "targetValue": "release_notes",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.DOC.table.new.type",
       "legacyValue": "Label",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "documentTypeCatalog",
+      "targetValue": "label",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.DOC.r.rel",
       "legacyValue": "",
-      "valueSet": null,
+      "valueSet": "documentReleaseAssociation",
       "targetValue": null,
       "state": "blank — review required"
     },
     {
       "sourceField": "flow.DOC.r.rel",
       "legacyValue": "The ECO",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "documentReleaseAssociation",
+      "targetValue": "associated_change",
+      "state": "semantic candidate"
     },
     {
       "sourceField": "flow.DOC.r.rel",
       "legacyValue": "Its own release",
-      "valueSet": null,
-      "targetValue": null,
-      "state": "unresolved semantic review"
+      "valueSet": "documentReleaseAssociation",
+      "targetValue": "independent_release",
+      "state": "semantic candidate"
     }
   ]
 }

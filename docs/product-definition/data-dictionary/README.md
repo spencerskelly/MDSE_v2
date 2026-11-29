@@ -93,3 +93,7 @@ Owner direction: standard names and values understandable by people and AI. [Nom
 ## Pass 8 — semantic value sets
 
 [Value sets](value-sets.json) / [CSV](value-sets.csv) defines 24 proposed scoped sets with 75 defined values, including native boolean assertions. [Bindings](value-bindings.json) / [CSV](value-bindings.csv) covers every 448 raw option occurrence; 71 source fields have candidate set assignments. semantic candidate: 187; blank — review required: 50; unresolved semantic review: 189; deferred lifecycle review: 22. Existing per-field allowed subsets must be retained until reviewed; a shared set is not authorization to widen options. Severity criteria, conditional approval semantics, lifecycle, unknowns, and unassigned sets remain open. No runtime or schema changes. No automatic blank conversion or migration. Next: complete remaining semantic value sets and review per-field subsets and constraints.
+
+## Pass 9 — non-lifecycle vocabulary and reference catalogs
+
+60 proposed value sets (36 new), 233 defined values; 113 source fields assigned. semantic candidate: 382; blank — review required: 50; deferred lifecycle review: 16. [Catalog strategy](CATALOGS.md) separates fixed sets, catalogs and dynamic references. [Field-specific allowed subsets](field-value-subsets.json) preserves existing nonblank option restrictions, including native booleans. Blanks and lifecycle remain unresolved; semantics are candidates, not approved migration. Next: review names and per-occurrence field contracts, create target dictionary pilot. No runtime/schema changes.
