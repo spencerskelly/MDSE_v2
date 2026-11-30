@@ -159,7 +159,8 @@ export function extTargetOf(path: string, text: string): { pn: string; rev: stri
   const get = (k: string): string => extUnq(new RegExp(`^${k}:\\s*(.*)$`, "m").exec(fm)?.[1] ?? "").replace(/^['"]|['"]$/g, "");
   const name = path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/i, "");
   const pn = get("partNumber") || name.split(/\s+/)[0]!, rev = get("revision") || get("cl1") || (name.includes(" ") ? name.slice(name.indexOf(" ") + 1) : "");
-  const manufacturerPn = ["manufacturerPartNumber", "manufacturerPn", "mfrPartNumber", "mfgPartNumber", "mpn", "manufacturerPartNo"].map(get).filter(Boolean);\n  return { pn, rev, manufacturerPn: [...new Set(manufacturerPn)] };
+  const manufacturerPn = ["manufacturerPartNumber", "manufacturerPn", "mfrPartNumber", "mfgPartNumber", "mpn", "manufacturerPartNo"].map(get).filter(Boolean);
+  return { pn, rev, manufacturerPn: [...new Set(manufacturerPn)] };
 }
 /** What the viewer can say about a referenced file on this computer, before drawing it. */
 export type ExtState = "no-root" | "missing" | "changed" | "ok" | "unchecked";
