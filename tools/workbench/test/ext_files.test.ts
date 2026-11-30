@@ -47,10 +47,10 @@ test("adding writes a section at the end of the user zone, above Source: EA, and
   assert.match(out, /The file stays in its folder/);
 });
 
-test("a second drawing replaces the first; datasheets add up, and the same datasheet replaces itself", () => {
+test("drawings accumulate; the same document identity updates itself", () => {
   let t = X.withExtRef(NOTE, ref());
   t = X.withExtRef(t, ref({ file: "Synthetic/1000001 B03.pdf", rev: "B03" }));
-  assert.deepEqual(X.extRefsOf(t).map((x) => x.ref.file), ["Synthetic/1000001 B03.pdf"]);
+  assert.deepEqual(X.extRefsOf(t).map((x) => x.ref.file), ["Synthetic/1000001 B02.pdf", "Synthetic/1000001 B03.pdf"]);
   assert.equal(t.match(/^## Drawing$/gm)!.length, 1);
   t = X.withExtRef(t, ref({ kind: "datasheet", root: "datasheets", file: "Acme/Acme_X1.pdf", rev: "" }));
   t = X.withExtRef(t, ref({ kind: "datasheet", root: "datasheets", file: "Acme/Acme_X2.pdf", rev: "" }));
@@ -80,8 +80,8 @@ test("plans write only the selected note, and the target comes from the frontmat
   const p = X.planAddExtRef(f, "BOM/Parts/1000001 B02.md", ref());
   assert.deepEqual(p.problems, []); assert.equal(p.writes.length, 1); assert.equal(p.writes[0]!.before, NOTE);
   assert.deepEqual(X.planAddExtRef(f, "missing.md", ref()).problems, ["missing.md is not in the vault."]);
-  assert.deepEqual(X.extTargetOf("BOM/Parts/1000001 B02.md", NOTE), { pn: "1000001", rev: "B02" });
-  assert.deepEqual(X.extTargetOf("BOM/Parts/2000002 C.md", "# no frontmatter"), { pn: "2000002", rev: "C" });
+  assert.deepEqual(X.extTargetOf("BOM/Parts/1000001 B02.md", NOTE), { pn: "1000001", rev: "B02", manufacturerPn: [] });
+  assert.deepEqual(X.extTargetOf("BOM/Parts/2000002 C.md", "# no frontmatter"), { pn: "2000002", rev: "C", manufacturerPn: [] });
 });
 
 test("the viewer's check: size and time first, the hash decides", () => {
@@ -91,4 +91,25 @@ test("the viewer's check: size and time first, the hash decides", () => {
   assert.equal(X.extCheck(r, { size: 99, mtime: 1 }), "unchecked");
   assert.equal(X.extCheck(r, { size: 99, mtime: 1 }, "AB".repeat(32)), "ok");
   assert.equal(X.extCheck(r, { size: 99, mtime: 1 }, "00".repeat(32)), "changed");
+});
+
+test("revision links are exact while masters show all applicable revisions, including MPNs", () => {
+  const master = X.extTargetOf("Parts/5913495.md", "---\npartNumber: 5913495\nmanufacturerPartNumber: ABC123\n---\n");
+  const revision = X.extTargetOf("Parts/5913495 E.md", "---\npartNumber: 5913495\nrevision: E\nmanufacturerPartNumber: ABC123\n---\n");
+  for (const n of ["5913495E.pdf", "5913495 E.pdf", "5913495 D.pdf", "5913495-01.pdf", "ABC123.pdf"]) {
+    assert.equal(X.matchDocumentToPart(n, master).matched, true, n);
+  }
+  for (const n of ["5913495E.pdf", "5913495 E.pdf", "ABC123 E.pdf"]) assert.equal(X.matchDocumentToPart(n, revision).matched, true, n);
+  for (const n of ["5913495 D.pdf", "5913495-01.pdf", "ABC123.pdf", "59134950.pdf"]) assert.equal(X.matchDocumentToPart(n, revision).matched, false, n);
+  assert.equal(X.matchDocumentToPart("59134950.pdf", master).matched, false);
+});
+
+test("batch links preserve separate drawings and are idempotent", () => {
+  const files = new Map([["Parts/1000001 B02.md", NOTE]]);
+  const refs = [ref(), ref({ file: "Synthetic/1000001 B02-sheet2.pdf" })];
+  const first = X.planAddExtRefs(files, [{ path: "Parts/1000001 B02.md", refs }]);
+  assert.equal(first.writes.length, 1);
+  assert.equal(X.extRefsOf(first.writes[0]!.after).length, 2);
+  files.set("Parts/1000001 B02.md", first.writes[0]!.after);
+  assert.equal(X.planAddExtRefs(files, [{ path: "Parts/1000001 B02.md", refs }]).writes.length, 0);
 });
