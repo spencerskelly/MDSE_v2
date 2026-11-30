@@ -5,10 +5,10 @@
 import type { EditPlan } from "./edit.ts";
 
 export const EXT_BLOCK = "mdse-file";
-export const EXT_KINDS = ["drawing", "datasheet"] as const;
+export const EXT_KINDS = ["drawing", "datasheet", "document"] as const;
 export type ExtKind = (typeof EXT_KINDS)[number];
 /** The section heading each kind is written under, at the end of the note's user zone. */
-export const EXT_HEADING: Record<ExtKind, string> = { drawing: "## Drawing", datasheet: "## Datasheets" };
+export const EXT_HEADING: Record<ExtKind, string> = { drawing: "## Drawing", datasheet: "## Datasheets", document: "## Documents" };
 /** One folder setting on this computer: a name the notes use, the kind of file kept there, and the folder's path here. */
 export interface ExtRoot { name: string; kind: ExtKind; path: string }
 export const DEFAULT_EXT_ROOTS: ExtRoot[] = [
@@ -70,7 +70,7 @@ export function revFromName(fileName: string, pn: string): string {
   for (let i = toks.length - 1; i >= 0; i--) { const t = toks[i]!.replace(/^rev\.?/i, ""); const m = EXT_REV.exec(t); if (m && !/^-\d/.test(t)) return m[1]!.toUpperCase(); }
   return "";
 }
-export const EXT_FILE_TYPES: Record<ExtKind, RegExp> = { drawing: /\.(pdf|png|jpe?g|tiff?)$/i, datasheet: /\.(pdf|png|jpe?g|html?)$/i };
+export const EXT_FILE_TYPES: Record<ExtKind, RegExp> = { drawing: /\.(pdf|png|jpe?g|tiff?)$/i, datasheet: /\.(pdf|png|jpe?g|html?)$/i, document: /\.(pdf|docx?|xlsx?|csv|txt|html?)$/i };
 /** A name the folder walk skips: hidden files and Office lock files. */
 export const skippedName = (name: string): boolean => name.startsWith(".") || name.startsWith("~$");
 
@@ -102,13 +102,13 @@ export function userZoneEnd(text: string): number {
   }
   return text.length;
 }
-const extReadable = (r: ExtRef): string => `${r.kind === "drawing" ? "Drawing" : "Datasheet"} \`${r.root}:${r.file}\`${r.rev ? `, revision ${r.rev} on the file name` : ""}, added ${r.added.slice(0, 10)} by ${r.by}${r.flow ? ` in ${r.flow}` : ""}. The file stays in its folder; it is shown here, not copied.`;
+const extReadable = (r: ExtRef): string => `${r.kind === "drawing" ? "Drawing" : r.kind === "datasheet" ? "Datasheet" : "Document"} \`${r.root}:${r.file}\`${r.rev ? `, revision ${r.rev} on the file name` : ""}, added ${r.added.slice(0, 10)} by ${r.by}${r.flow ? ` in ${r.flow}` : ""}. The file stays in its folder; it is shown here, not copied.`;
 /** The note with the reference added. A drawing replaces the note's drawing; a datasheet replaces one with the same
  * root and path and is otherwise added. The section is written at the end of the user zone, so the importer and the
  * EA merge never touch it. */
 export function withExtRef(text: string, ref: ExtRef): string {
   const nl = text.includes("\r\n") ? "\r\n" : "\n", t = text.replace(/\r\n/g, "\n");
-  const keep = extRefsOf(t).filter((x) => x.ref.kind === ref.kind && (ref.kind === "drawing" || (x.ref.root === ref.root && x.ref.file === ref.file)));
+  const keep = extRefsOf(t).filter((x) => x.ref.kind === ref.kind && x.ref.root === ref.root && x.ref.file === ref.file);
   let body = t;
   for (const x of [...keep].reverse()) {                                 // drop the replaced block and its readable line
     let s = x.start, e = x.end;
@@ -141,7 +141,7 @@ export function withoutExtRef(text: string, ref: Pick<ExtRef, "kind" | "root" | 
 export function planAddExtRef(files: Map<string, string>, notePath: string, ref: ExtRef): EditPlan {
   const before = files.get(notePath), problems: string[] = [];
   if (before === undefined) problems.push(`${notePath} is not in the vault.`);
-  const after = before === undefined ? "" : withExtRef(before, ref);
+  const same = before === undefined ? null : extRefsOf(before).find((x) => x.ref.kind === ref.kind && x.ref.root === ref.root && x.ref.file === ref.file)?.ref;\n  const after = before === undefined ? "" : same && same.sha256 === ref.sha256 && same.size === ref.size && same.mtime === ref.mtime ? before : withExtRef(before, ref);
   const what = ref.kind === "drawing" ? "drawing" : "datasheet";
   return { summary: `Added the ${what} ${ref.file} to ${notePath.slice(notePath.lastIndexOf("/") + 1).replace(/\.md$/, "")}.`, writes: before === undefined || after === before ? [] : [{ path: notePath, before, after }], problems } as EditPlan;
 }
@@ -154,12 +154,12 @@ export function planRemoveExtRef(files: Map<string, string>, notePath: string, r
 
 /* ---- which note, and which part number ---- */
 /** The part number and revision to search for, from the note's frontmatter (`partNumber`, `revision`), else its file name. */
-export function extTargetOf(path: string, text: string): { pn: string; rev: string } {
+export function extTargetOf(path: string, text: string): { pn: string; rev: string; manufacturerPn: string[] } {
   const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? "";
   const get = (k: string): string => extUnq(new RegExp(`^${k}:\\s*(.*)$`, "m").exec(fm)?.[1] ?? "").replace(/^['"]|['"]$/g, "");
   const name = path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/i, "");
   const pn = get("partNumber") || name.split(/\s+/)[0]!, rev = get("revision") || get("cl1") || (name.includes(" ") ? name.slice(name.indexOf(" ") + 1) : "");
-  return { pn, rev };
+  const manufacturerPn = ["manufacturerPartNumber", "manufacturerPn", "mfrPartNumber", "mfgPartNumber", "mpn", "manufacturerPartNo"].map(get).filter(Boolean);\n  return { pn, rev, manufacturerPn: [...new Set(manufacturerPn)] };
 }
 /** What the viewer can say about a referenced file on this computer, before drawing it. */
 export type ExtState = "no-root" | "missing" | "changed" | "ok" | "unchecked";
@@ -167,4 +167,38 @@ export function extCheck(ref: ExtRef, stat: { size: number; mtime: number } | nu
   if (!stat) return "missing";
   if (hash !== undefined) return hash.toLowerCase() === ref.sha256 ? "ok" : "changed";
   return stat.size === ref.size && Math.abs(stat.mtime - ref.mtime) < 2000 ? "ok" : "unchecked";
+}
+
+/** A conservative, filename-only association. A revision note never inherits an unrevisioned drawing.
+ * The master accepts family and explicit revision names. MPNs are alternate identities, not replacement PNs. */
+export function matchDocumentToPart(fileName: string, target: ReturnType<typeof extTargetOf>): { matched: boolean; revision: string; basis: string } {
+  const stem = fileName.slice(fileName.lastIndexOf("/") + 1).replace(/\.[^.]+$/, "");
+  for (const pn of [target.pn, ...target.manufacturerPn]) {
+    if (!pn) continue;
+    const direct = nameMatchesPn(fileName, pn);
+    const appended = stem.toUpperCase().startsWith(pn.toUpperCase()) &&
+      /^[A-Z](?:$|[\s._\-–()[\]])/i.test(stem.slice(pn.length));
+    if (!direct && !appended) continue;
+    const rev = appended ? stem.slice(pn.length, pn.length + 1).toUpperCase() : revFromName(fileName, pn);
+    if (target.rev && rev.toUpperCase() !== target.rev.toUpperCase()) continue;
+    return { matched: true, revision: rev, basis: pn === target.pn ? "part-number" : "manufacturer-part-number" };
+  }
+  return { matched: false, revision: "", basis: "" };
+}
+
+/** Plans all requested links for one note, without replacing unrelated links. */
+export function planAddExtRefs(files: Map<string, string>, additions: Array<{ path: string; refs: ExtRef[] }>): EditPlan {
+  const writes: Array<{ path: string; before: string; after: string }> = [], problems: string[] = [];
+  for (const item of additions) {
+    const before = files.get(item.path);
+    if (before === undefined) { problems.push(item.path + " is not in the vault."); continue; }
+    let after = before;
+    for (const ref of item.refs) {
+      const same = extRefsOf(after).find((x) => x.ref.kind === ref.kind && x.ref.root === ref.root && x.ref.file === ref.file)?.ref;
+      if (same && same.sha256 === ref.sha256 && same.size === ref.size && same.mtime === ref.mtime) continue;
+      after = withExtRef(after, ref);
+    }
+    if (after !== before) writes.push({ path: item.path, before, after });
+  }
+  return { summary: "Linked documents to " + writes.length + " part notes.", writes, problems } as EditPlan;
 }
