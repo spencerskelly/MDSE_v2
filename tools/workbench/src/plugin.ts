@@ -881,7 +881,10 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
         let from = 0, pos = -1;
         while ((pos = lower.indexOf(pn, from)) !== -1) {
           const before = pos ? lower[pos - 1] : "", after = lower[pos + pn.length] ?? "";
-          if (!/[a-z0-9]/.test(before) && !/[a-z0-9]/.test(after)) return true;
+          if (!/[a-z0-9]/.test(before) && !/[a-z0-9]/.test(after)) {\n            if (!meta.rev) return true;
+            const tail = lower.slice(pos + pn.length).trimStart();
+            if (tail.toUpperCase().startsWith(meta.rev.toUpperCase()) && !/[a-z0-9]/.test(tail[meta.rev.length] ?? "")) return true;
+          }
           from = pos + pn.length;
         }
         return false;
@@ -906,7 +909,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
         for (const e of byPrefix.get(pn.toLowerCase().slice(0, 5)) ?? []) {
           const fileName = e.file.slice(e.file.lastIndexOf("/") + 1);
           const rootKind = e.root === "vault" ? "vault" : this.settings.extRoots.find((r: any) => r.name === e.root)?.kind;
-          const kind = rootKind === "vault" ? (/\.(docx?|xlsx?|csv|txt|html?)$/i.test(fileName) ? "document" : "drawing") : rootKind;
+          const kind = rootKind === "vault" ? (/\.(docx?|xlsx?|csv|txt|html?)$/i.test(fileName) || /(?:datasheet|specification|manual|report|instructions)/i.test(fileName) ? "document" : "drawing") : rootKind;
           if (!kind || !WB.EXT_FILE_TYPES[kind]?.test(fileName)) continue;
           const match = WB.matchDocumentToPart(fileName, target);
           if (!match.matched) continue;
@@ -942,7 +945,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const warn = (e: any) => { e.style.color = "var(--text-error)"; };
     if (!ref) { el.createDiv({ cls: "mdse-ext-warn", text: "MDSE: this external file block needs kind, root and file." }); return; }
     const head = el.createDiv({ cls: "mdse-ext-head" });
-    head.createEl("b", { text: `${ref.kind === "drawing" ? "Drawing" : "Datasheet"}: ` }); head.createSpan({ text: `${ref.root}: ${ref.file}${ref.rev ? ` · revision ${ref.rev}` : ""}` });
+    head.createEl("b", { text: `${ref.kind === "drawing" ? "Drawing" : ref.kind === "datasheet" ? "Datasheet" : "Document"}: ` }); head.createSpan({ text: `${ref.root}: ${ref.file}${ref.rev ? ` · revision ${ref.rev}` : ""}` });
     const say = el.createDiv({ cls: "mdse-ext-state" }), acts = el.createDiv({ cls: "mdse-ext-acts" }), view = el.createDiv({ cls: "mdse-ext-view" });
     acts.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"; say.style.fontSize = "12.5px";
     const btn = (t: string, fn: () => void) => { const b = acts.createEl("button", { text: t }); b.onclick = fn; return b; };
