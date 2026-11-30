@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 import * as T from "../src/company_terms.ts";
 import { buildResolver } from "../src/ea_mapping.ts";
 import { productFamilyOf, salesRoleOf } from "../src/sales_role.ts";
+import { ROOT } from "./harness.ts";
 
-const ROOT = new URL("../../../", import.meta.url).pathname;
 const mapping = JSON.parse(readFileSync(ROOT + "governance/schemas/ea-family-mapping.json", "utf8"));
 const tags = JSON.parse(readFileSync(ROOT + "governance/schemas/ea-tag-dispositions.json", "utf8"));
 const NOTE = `# Company terms
