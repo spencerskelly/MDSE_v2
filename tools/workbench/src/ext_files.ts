@@ -141,7 +141,8 @@ export function withoutExtRef(text: string, ref: Pick<ExtRef, "kind" | "root" | 
 export function planAddExtRef(files: Map<string, string>, notePath: string, ref: ExtRef): EditPlan {
   const before = files.get(notePath), problems: string[] = [];
   if (before === undefined) problems.push(`${notePath} is not in the vault.`);
-  const same = before === undefined ? null : extRefsOf(before).find((x) => x.ref.kind === ref.kind && x.ref.root === ref.root && x.ref.file === ref.file)?.ref;\n  const after = before === undefined ? "" : same && same.sha256 === ref.sha256 && same.size === ref.size && same.mtime === ref.mtime ? before : withExtRef(before, ref);
+  const same = before === undefined ? null : extRefsOf(before).find((x) => x.ref.kind === ref.kind && x.ref.root === ref.root && x.ref.file === ref.file)?.ref;
+  const after = before === undefined ? "" : same && same.sha256 === ref.sha256 && same.size === ref.size && same.mtime === ref.mtime ? before : withExtRef(before, ref);
   const what = ref.kind === "drawing" ? "drawing" : "datasheet";
   return { summary: `Added the ${what} ${ref.file} to ${notePath.slice(notePath.lastIndexOf("/") + 1).replace(/\.md$/, "")}.`, writes: before === undefined || after === before ? [] : [{ path: notePath, before, after }], problems } as EditPlan;
 }
