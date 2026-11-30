@@ -2039,3 +2039,31 @@ Rules: DAT-002 (note); +IMP-139.
 
 Rules: +IMP-140.
 
+## D-0176 — PLM flows: how a flow is saved and dated, one shared branch per change set, who merges and who approves
+
+2026-11-26 · Spencer · Accepted (owner, PLM project chats 2026-11-25 and 2026-11-26, recorded here on 2026-11-29 at the owner's request to write every decision to `main`)
+
+1. **Saving.** A flow is saved as soon as a section is submitted; edits made since are saved with it, so an unsubmitted section can be returned to. Flows persist: a flow started in one branch can be reopened in another. A flow can be deleted if its change is cancelled. (Built: save on submit, drafts, reopen; not built: delete.)
+2. **Dates.** A flow starts at its first saved submit and ends when all its sections are submitted. An approval starts when the change flow is completed and ends when the branch is merged.
+3. **One shared branch.** Everyone works in the same branch at any time. After a merge, a new branch is created for the next change set. Changes are pushed and pulled automatically every few minutes so the team sees them. (Not built: the automatic push and pull, and creating the next branch.)
+4. **Merging.** A merge happens whenever a new change is approved. Unfinished changes are merged as flow records only: their element files are not changed, and the flows carry into the next branch to be released in a later merge. Element files change only when their change is approved.
+5. **Released** means handed off to operations: the merge is done when the output file is handed off, not necessarily when it is loaded into the ERP.
+6. **Who merges and approves.** Only limited members can merge. The author is included in the approvals but cannot be the only approver. Approvers are identified before the flow is completed; the list may change for now. The approvers on a change are added to the Review and approve flow. (Not built: the author-not-sole-approver check and carrying the approvers across.)
+7. **Data.** All real engineering data is in the Markdown files. Operational data, data easier to search in a database, and detailed change tracking may live in the local database (D-0170). Several people writing at once is required; nothing is built that could not move to a server later. Each person's local records can be merged into a team register as a separate step. Timing comes from the GUID of each action, which holds the time and the author. (Not built: the team register.)
+8. **Form and grouping.** Each flow is one scrollable view of the fields to fill in, BOM fields first; when an existing part is changed its fields come filled in and editable, with the starting value shown, and the information critical to the part first, in good-practice order. Every section of a new-part or change flow ends with a Submitted box. One ECO can include several flows, and a standard ECN explains the change to stakeholders. (Built in the Workbench flows, D-0169, except the ECN, which is written by hand.)
+9. **Conflicts (GOV-033).** Point 3 replaces "one ECO is one branch" (GOV-025) and the engineer creating an ECO branch (GOV-028) with one shared change-set branch. Point 6 changes who merges (GOV-030: "only an approver", "the owner performs the final merges") to limited members, and adds the author rule; approvers are still kept in Jira under D-0154, and whether the Review and approve flow or Jira is the approval of record is still open (OD-25). GOV-031 (one open ECO per note) is unchanged; on a shared branch it is checked through the flows open on each element (WKB-078) and at merge.
+
+Rules: GOV-025, GOV-028, GOV-030 (changed); +WKB-081. Open: OD-24 (answered in part), OD-25 (updated).
+
+## D-0177 — Part properties: Altium linked, SolidWorks properties as metadata, a datasheet per purchased part without its own note, manufacturer lookups allowed
+
+2026-11-29 · Spencer · Accepted (owner, PLM project chat 2026-11-29, answering the part-properties proposal; recorded at the owner's request to write every decision to `main`)
+
+1. **Altium.** Some Altium component parameters are up to date; they are linked between MDSE and Altium rather than typed again.
+2. **SolidWorks.** SolidWorks custom properties may come in as metadata (material, finish, color, mass, description). CAD geometry stays out (scope of the PLM project: no CAD data, no financial data).
+3. **Datasheets.** Each purchased part has its own datasheet, but not its own note, so the vault does not grow by one note per manufacturer part. Datasheets for EE components on PCBAs are kept in a shared folder; those for mechanical and non-PCB EE parts in the PDM folder. They are referenced, not copied (D-0173), from separate datasheet folders.
+4. **Lookups.** Manufacturer data may be looked up by manufacturer part number.
+5. **Not decided.** How the Altium library is stored and which parameters are kept up to date; whether MDSE may write the internal part number back into Altium; the lookup service and plan; the property keys and part types (the proposal is recorded outside this repository). Next step: the mapping of parts. Nothing is built.
+
+Rules: none yet.
+
