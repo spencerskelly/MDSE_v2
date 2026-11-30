@@ -880,7 +880,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
         if (pn.length < 5) return false;
         let from = 0, pos = -1;
         while ((pos = lower.indexOf(pn, from)) !== -1) {
-          const before = pos ? lower[pos - 1] : "", after = lower[pos + pn.length] ?? "";
+          const before = pos ? (lower[pos - 1] ?? "") : "", after = lower[pos + pn.length] ?? "";
           if (!/[a-z0-9]/.test(before) && !/[a-z0-9]/.test(after)) {
             if (!meta.rev) return true;
             const tail = lower.slice(pos + pn.length).trimStart();
