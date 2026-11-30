@@ -367,6 +367,68 @@ class BomUpdateBrowser(unittest.TestCase):
             pg.click("#bomScan"); pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('Nothing has been written')")
             out = pg.inner_text("#bomUpdOut"); self.assertIn("Assembly line changed", out); self.assertNotIn("Part description changed", out)
             b.close()
+
+    def _scanned_update(self, pw, d, errors):
+        """A vault from bom1, then bom2 scanned with every change ticked. Returns (browser, page)."""
+        v1 = pathlib.Path(d) / "bom1.tsv"; v1.write_text(BOM_TSV)
+        v2 = pathlib.Path(d) / "bom2.tsv"; v2.write_text(BOM_TSV.replace("\t2\tea\t", "\t3\tea\t").replace("CABLE ASSY\t", "CABLE ASSEMBLY\t"))
+        b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium" if pathlib.Path("/opt/pw-browsers/chromium").is_file() else None)
+        pg = b.new_page()
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.route("https://mdse.test/importer.html", lambda r: r.fulfill(status=200, content_type="text/html", body=HTML.read_text()))
+        pg.goto("https://mdse.test/importer.html")
+        pg.fill("#whoName", "Pat Example"); pg.click("#whoSave")
+        pg.evaluate(SEED)
+        pg.click("#pick"); pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")
+        pg.set_input_files("#bomFile", str(v1)); pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom1.tsv')")
+        pg.uncheck("#toolUpd"); pg.click("#genAdd"); pg.wait_for_function("document.getElementById('genStatus').textContent.includes('Wrote')")
+        pg.set_input_files("#bomFile", str(v2)); pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom2.tsv')")
+        pg.click("#bomScan"); pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('Nothing has been written')")
+        for k in pg.query_selector_all("input.kind"):
+            if not k.is_checked(): k.check()
+        self.assertFalse(pg.is_disabled("#bomApply"))
+        pg.evaluate("""() => { window.__partPath = async (pn) => { const root = await navigator.storage.getDirectory(); const walk = async (d, pre) => { for await (const [n, h] of d.entries()) { if (h.kind === 'directory') { const r = await walk(h, pre + n + '/'); if (r) return r; } else if (n === pn + '.md' && pre.startsWith('BOM/Parts/')) return pre + n; } return null; }; return await walk(root, ''); }; }""")
+        return b, pg
+
+    def test_bom_apply_refuses_a_note_edited_after_the_scan(self):
+        """ADP-002: Apply checks each note against the scan before writing it and leaves an edit in place."""
+        errors = []
+        with tempfile.TemporaryDirectory() as d, sync_playwright() as pw:
+            b, pg = self._scanned_update(pw, d, errors)
+            path = pg.evaluate("window.__partPath('01141-002 -N')")
+            self.assertIsNotNone(path)
+            edited = pg.evaluate("window.__read(%r)" % path) + "\nEdited by hand after the scan.\n"
+            pg.evaluate("([p, t]) => window.__write(p, t)", [path, edited])
+            pg.click("#bomApply")
+            pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('Scan again')")
+            self.assertIn("edited during import preparation", pg.inner_text("#bomUpdStatus"))
+            self.assertEqual(pg.evaluate("window.__read(%r)" % path), edited, "the edit made after the scan is kept")
+            self.assertNotIn("CABLE ASSEMBLY", pg.evaluate("window.__read(%r)" % path))
+            b.close()
+        self.assertEqual(errors, [])
+
+    def test_bom_apply_rolls_back_when_a_write_fails(self):
+        """ADP-002: a failure partway through restores the notes already written and keeps verified recovery copies."""
+        errors = []
+        with tempfile.TemporaryDirectory() as d, sync_playwright() as pw:
+            b, pg = self._scanned_update(pw, d, errors)
+            path = pg.evaluate("window.__partPath('01141-002 -N')")
+            before = pg.evaluate("window.__read(%r)" % path)
+            pg.evaluate("""() => {
+              const original = writeFile;
+              writeFile = async (root, p, data) => {
+                if (p.startsWith('99_System/11_Import/BOM Update ')) throw Error('Injected BOM update interruption');   // the report, written after the notes
+                return original(root, p, data);
+              };
+            }""")
+            pg.click("#bomApply")
+            pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('attempted rollback')")
+            status = pg.inner_text("#bomUpdStatus")
+            self.assertIn("Injected BOM update interruption", status); self.assertNotIn("INCOMPLETE rollback", status)
+            self.assertEqual(pg.evaluate("window.__read(%r)" % path), before, "the note is as it was before Apply")
+            self.assertTrue(pg.is_disabled("#bomApply"), "a failed Apply needs a new scan")
+            b.close()
+        self.assertEqual(errors, [])
         self.assertEqual(errors, [])
 
 

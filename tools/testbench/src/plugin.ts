@@ -124,20 +124,20 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
   async saveDb() {
     const db = this.db; if (!db || !db.dirty) return;
     const a = this.app.vault.adapter, p = TB.TB_DB_PATH, dir = p.slice(0, p.lastIndexOf("/"));
-    if (!(await a.exists(dir))) await a.mkdir(dir);
-    const b = db.export(); await a.writeBinary(p, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+    // ADP-004: the database counts as saved only after the write succeeds; saves run one at a time
+    await TB.saveDbFile(db, async (b: Uint8Array) => { if (!(await a.exists(dir))) await a.mkdir(dir); await a.writeBinary(p, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); });
   }
 
   /* ---- writes ---- */
   async applyPlan(plan: { summary: string; writes: Array<{ path: string; before: string | null; after: string }>; problems: string[] }) {
     if (plan.problems.length || !plan.writes.length) throw new Error(plan.problems[0] ?? "Nothing to write.");
     const done: Array<{ path: string; before: string | null; after: string }> = [];
-    const back = async () => { for (const w of done.reverse()) { const f = this.app.vault.getAbstractFileByPath(w.path); if (!f) continue; if (w.before === null) { await this.app.vault.delete(f); this.files.delete(w.path); } else { await this.app.vault.process(f, () => w.before); this.files.set(w.path, w.before); } } };
+    const back = async () => { for (const w of done.reverse()) { const f = this.app.vault.getAbstractFileByPath(w.path); if (!f) continue; if (w.before === null) { await this.app.vault.delete(f); this.files.delete(w.path); } else { await this.app.vault.process(f, (cur: string) => { if (cur !== w.after) throw new Error(`${w.path} changed by someone else; not restored.`); return w.before as string; }); this.files.set(w.path, w.before); } } };
     try {
       for (const w of plan.writes) {
         const f = this.app.vault.getAbstractFileByPath(w.path);
         if (w.before === null) { if (f) throw new Error(`${w.path} already exists.`); await ensureFolder(this.app, w.path.slice(0, w.path.lastIndexOf("/"))); await this.app.vault.create(w.path, w.after); }
-        else { if (!f) throw new Error(`${w.path} is gone.`); if ((await this.app.vault.read(f)) !== w.before) throw new Error(`${w.path} changed since it was read. Try again.`); await this.app.vault.process(f, () => w.after); }
+        else { if (!f) throw new Error(`${w.path} is gone.`); await this.app.vault.process(f, (cur: string) => { if (cur !== w.before) throw new Error(`${w.path} changed since it was read. Try again.`); return w.after; }); }   // ADP-006: compared inside the write
         this.files.set(w.path, w.after); done.push(w);
       }
     } catch (e) { await back(); throw e; }

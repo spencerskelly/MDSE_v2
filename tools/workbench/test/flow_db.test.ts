@@ -78,7 +78,7 @@ test("reopening a record restores newer unsaved edits from this computer, and dr
 test("the flow index is rebuilt only when a record changed, and records are parsed once per text", () => {
   const f = files(), ix = buildIndex(f, { classes }), db = D.openWorkbenchDb(SQL), d = def("ISS");
   const r = submitted(d, F.startFlow(d, ix, "P/SCR-1.md", AUTHOR, NOW, [])); save(f, d, r);
-  D.rebuildFlowIndex(db, f); db.export();
+  D.rebuildFlowIndex(db, f); db.markSaved(db.generation);
   const a = F.listFlows(f)[0]!.rec;
   assert.equal(F.listFlows(f)[0]!.rec, a, "same text, same parsed record");
   D.rebuildFlowIndex(db, f);
@@ -87,9 +87,24 @@ test("the flow index is rebuilt only when a record changed, and records are pars
   D.rebuildFlowIndex(db, f);
   assert.equal(db.dirty, true);
   assert.notEqual(F.listFlows(f)[0]!.rec, a);
-  f.delete(F.flowPath(r.flowId)); db.export();
+  f.delete(F.flowPath(r.flowId)); db.markSaved(db.generation);
   D.rebuildFlowIndex(db, f);
   assert.equal(db.dirty, true, "a removed record rebuilds");
   assert.deepEqual(db.all("SELECT * FROM flows"), []);
   assert.equal(D.rebuildFlowIndex(D.openWorkbenchDb(SQL), f), 0, "a new database always builds");
+});
+
+test("ADP-009: a rebuild that fails is tried again on the next call, with the earlier rows kept", () => {
+  const f = files(), ix = buildIndex(f, { classes }), db = D.openWorkbenchDb(SQL), d = def("ISS");
+  const r = submitted(d, F.startFlow(d, ix, "P/SCR-1.md", AUTHOR, NOW, [])); save(f, d, r);
+  assert.equal(D.rebuildFlowIndex(db, f), 1);
+  const rows = db.all("SELECT flow_id FROM flows");
+  r.vals["d.title"] = "changed"; save(f, d, r);
+  const put = db.put.bind(db); let fail = true;
+  db.put = (t: string, row: never) => { if (fail && t === "flows") throw new Error("injected index failure"); return put(t, row); };
+  assert.throws(() => D.rebuildFlowIndex(db, f), /injected index failure/);
+  assert.deepEqual(db.all("SELECT flow_id FROM flows"), rows, "the failed rebuild was rolled back");
+  fail = false;
+  assert.equal(D.rebuildFlowIndex(db, f), 1, "not skipped as already built");
+  assert.equal((db.one<{ n: number }>("SELECT count(*) AS n FROM flows"))!.n, 1);
 });

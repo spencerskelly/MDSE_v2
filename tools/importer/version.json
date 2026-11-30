@@ -1,6 +1,12 @@
 {
-  "version": "0.14.0",
+  "version": "0.14.1",
   "history": [
+    {
+      "version": "0.14.1",
+      "date": "2026-11-29",
+      "status": "candidate",
+      "summary": "Write safety: BOM update Apply uses the guarded import write, recovery copies are not read as notes, local databases count as saved only after the write, failed rebuilds retry, Testbench compares inside the write (ADP-002, ADP-004, ADP-006, ADP-009)"
+    },
     {
       "version": "0.14.0",
       "date": "2026-11-26",

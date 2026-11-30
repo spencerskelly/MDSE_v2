@@ -145,6 +145,32 @@ class TestbenchPlugin(unittest.TestCase):
             b.close()
         self.assertEqual(errors, [])
 
+    def test_a_write_compares_inside_the_write_and_keeps_an_edit_made_after_the_read(self):
+        """ADP-006: the file is compared with what the plan was built from at the moment it is written."""
+        notes = {"10_Model/Fault report.md": REQ, "10_Model/Fault timing.md": CASE, "Test Reports/R.md": "planned from this\n"}
+        errors = []
+        with sync_playwright() as pw:
+            b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium" if pathlib.Path("/opt/pw-browsers/chromium").is_file() else None)
+            pg = b.new_page()
+            pg.on("pageerror", lambda e: errors.append(str(e)))
+            pg.set_content("<body></body>")
+            pg.evaluate("n => { window.__notes = n; }", notes)
+            pg.evaluate(FAKE); pg.evaluate(EXTRA)
+            pg.evaluate("window.__files['.vault.yaml'] = 'author: skellyspencer'")
+            pg.evaluate("code => window.__run(code)", MAIN.read_text())
+            pg.wait_for_function("() => window.__plugin.ix && window.__plugin.db")
+            # someone edits the file just before the plugin's write reaches it
+            msg = pg.evaluate("""async () => {
+              const v = window.__plugin.app.vault, proc = v.process.bind(v);
+              v.process = async (f, fn) => { if (f.path === 'Test Reports/R.md') window.__notes[f.path] = 'edited by someone else\\n'; return proc(f, fn); };
+              try { await window.__plugin.applyPlan({ summary: 's', problems: [], writes: [{ path: 'Test Reports/R.md', before: 'planned from this\\n', after: 'new report\\n' }] }); return 'written'; }
+              catch (e) { return String(e.message || e); } finally { v.process = proc; }
+            }""")
+            self.assertIn("changed since it was read", msg)
+            self.assertEqual(pg.evaluate("window.__notes['Test Reports/R.md']"), "edited by someone else\n")
+            b.close()
+        self.assertEqual(errors, [])
+
 
 if __name__ == "__main__":
     unittest.main()

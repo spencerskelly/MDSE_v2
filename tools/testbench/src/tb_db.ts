@@ -29,11 +29,11 @@ const BUILT = new WeakMap<MdseDb, number>();
 export function indexRuns(db: MdseDb, files: Map<string, string>, force = false): number {
   const runs = R.listRuns(files), v = R.runListVersion();
   if (!force && BUILT.get(db) === v) return runs.length;
-  BUILT.set(db, v);
   db.tx(() => {
     db.clearDerived();
     for (const { path, run } of runs) indexRun(db, run, path);
   });
+  BUILT.set(db, v);   // ADP-009: only after the rebuild committed, so a failed rebuild is retried
   return runs.length;
 }
 function indexRun(db: MdseDb, run: RunRecord, path: string): void {

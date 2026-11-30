@@ -624,8 +624,8 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   async saveFlowDb() {
     const db = this.flowDb; if (!db || !db.dirty) return;
     const a = this.app.vault.adapter, p = WB.WB_DB_PATH, dir = p.slice(0, p.lastIndexOf("/"));
-    if (!(await a.exists(dir))) await a.mkdir(dir);
-    const b = db.export(); await a.writeBinary(p, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+    // ADP-004: the database counts as saved only after the write succeeds; saves run one at a time
+    await WB.saveDbFile(db, async (b: Uint8Array) => { if (!(await a.exists(dir))) await a.mkdir(dir); await a.writeBinary(p, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); });
   }
   /** D-0171: write the flow's guide note if it is missing or an out-of-date generated copy, then open it in its own tab. */
   async openFlowGuide(def: any, heading?: string) {

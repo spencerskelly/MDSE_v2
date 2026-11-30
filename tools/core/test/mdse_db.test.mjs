@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MdseDb } from "../src/mdse_db.ts";
+import { MdseDb, saveDbFile } from "../src/mdse_db.ts";
 import { loadSqlJsNode } from "../src/sqljs_node.ts";
 
 const SQL = await loadSqlJsNode();
@@ -15,7 +15,9 @@ test("a new file has the schema and round-trips through its bytes", () => {
   const db = new MdseDb(SQL, v1);
   assert.equal(db.opened, "new");
   db.put("items", { id: "a", label: "A" });
-  const bytes = db.export();
+  const gen = db.generation, bytes = db.export();
+  assert.equal(db.dirty, true, "exporting is not saving (ADP-004)");
+  db.markSaved(gen);
   assert.equal(db.dirty, false);
   const again = new MdseDb(SQL, v1, bytes);
   assert.equal(again.opened, "opened");
@@ -61,4 +63,33 @@ test("rows written through reused statements survive an export, and writing cont
   assert.equal(db.one("SELECT label FROM items WHERE id = 'a1'").label, "replaced");
   assert.equal(new MdseDb(SQL, v1, bytes).all("SELECT count(*) AS n FROM items")[0].n, 50);
   db.close();
+});
+
+test("ADP-004: a failed write leaves the database dirty and the next save writes the latest contents", async () => {
+  const db = new MdseDb(SQL, v1);
+  db.put("drafts", { id: "d1", json: "{\"a\":1}" });
+  await assert.rejects(saveDbFile(db, async () => { throw new Error("disk full"); }), /disk full/);
+  assert.equal(db.dirty, true, "still unsaved after the failure");
+  db.put("drafts", { id: "d1", json: "{\"a\":2}" });
+  let written = null;
+  assert.equal(await saveDbFile(db, async (b) => { written = b; }), true);
+  assert.equal(db.dirty, false);
+  assert.deepEqual(new MdseDb(SQL, v1, written).all("SELECT json FROM drafts"), [{ json: "{\"a\":2}" }]);
+  assert.equal(await saveDbFile(db, async () => { throw new Error("not called"); }), false, "nothing to save");
+});
+
+test("ADP-004: overlapping saves run one at a time and a change made during a save is saved next", async () => {
+  const db = new MdseDb(SQL, v1), order = [];
+  db.put("items", { id: "a", label: "A" });
+  let release; const gate = new Promise((r) => { release = r; });
+  const first = saveDbFile(db, async () => { order.push("first start"); await gate; order.push("first end"); });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(order, ["first start"]);
+  db.put("items", { id: "b", label: "B" });   // changed while the first save is still writing
+  let second = null;
+  const next = saveDbFile(db, async (b) => { order.push("second"); second = b; });
+  release(); await first; await next;
+  assert.deepEqual(order, ["first start", "first end", "second"]);
+  assert.equal(db.dirty, false);
+  assert.deepEqual(new MdseDb(SQL, v1, second).all("SELECT id FROM items ORDER BY id"), [{ id: "a" }, { id: "b" }]);
 });

@@ -242,11 +242,14 @@ $("scanInput").addEventListener("change", async (ev) => {
   reportVault(files); $("vaultStatus").innerHTML = `<span class=ok>${esc((list[0].webkitRelativePath || "").split("/")[0] || "folder")}</span> · read-only check`;
 });
 const allPaths = new Set();
+/* Recovery copies of replaced files (99_System/11_Import/<run>/Replaced/…) are kept for manual recovery. They are not
+ * notes: a scan that read them would see a second copy of every replaced note, with its old content. */
+const RECOVERY_COPY = /^99_System\/11_Import\/[^/]+\/Replaced\//;
 async function walkDir(dir, prefix, out) {
   for await (const [name, h] of dir.entries()) {
     if (name === ".git" || name === ".obsidian") continue;
     if (h.kind === "directory") await walkDir(h, prefix + name + "/", out);
-    else { allPaths.add(prefix + name); if (/\.md$/i.test(name)) out.push([prefix + name, await (await h.getFile()).text()]); }
+    else { allPaths.add(prefix + name); if (/\.md$/i.test(name) && !RECOVERY_COPY.test(prefix + name)) out.push([prefix + name, await (await h.getFile()).text()]); }
   }
 }
 const has = async (dir, name, kind) => { try { await (kind === "dir" ? dir.getDirectoryHandle(name) : dir.getFileHandle(name)); return true; } catch (_) { return false; } };
@@ -560,7 +563,7 @@ const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i
 /** Apply imported notes and attachments with a recoverable before-image.
  * A missed permission/race/conflict aborts instead of silently overwriting an edited note.
  * Recovery archives are intentionally left in place even after successful Apply. */
-async function safeImportWrite(files, originallyScanned, onProgress) {
+async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) {
   const paths = badPaths(files);
   if (paths.length) throw new Error("Unsafe Windows/macOS output: " + paths.slice(0, 3).join("; "));
   const caseConflicts = await pathNameConflicts(vaultHandle, files.map((f) => f.path));
@@ -571,6 +574,9 @@ async function safeImportWrite(files, originallyScanned, onProgress) {
     if (file) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const oldText = originallyScanned.get(f.path);
+      // ADP-002: a planner that knows every file it read (BOM update) refuses a target that appeared after its scan
+      if (opts.strictNew && oldText === undefined)
+        throw new Error("A note was created after the scan: " + f.path + ". Scan again before Apply.");
       if (oldText !== undefined && /\.md$/i.test(f.path) &&
           new TextDecoder().decode(bytes) !== oldText)
         throw new Error("Engineering note was edited during import preparation: " + f.path + ". Rescan before Apply.");
@@ -768,7 +774,7 @@ $("bomScan").addEventListener("click", async () => {
     const fp = await fileSha256(bom.file), runDate = localIso();
     const sc = scanBomUpdate(bom.grid, { sourceName: bom.file.name, fingerprint: fp, runDate, authorCode: person.code, classes: CLASSES, existing: { hasVault: true, files: new Map(vaultFiles), allPaths: new Set(allPaths) }, pending: [], revisionNotes: true, sales: sales ? sales.totals : null, salesSource: sales ? sales.file.name : undefined });
     if (sc.result.status !== "WRITE_READY") { $("bomUpdStatus").innerHTML = `<span class=bad>${esc(sc.result.problems.join(" ") || "The BOM cannot be read.")}</span>`; return; }
-    bomScanned = sc; sc.runDate = runDate; sc.hiddenIds = [];
+    bomScanned = sc; sc.runDate = runDate; sc.hiddenIds = []; sc.scanFiles = new Map(vaultFiles);   // ADP-002: what Apply checks the vault against
     const KIND_TEXT = { add: "Additions", change: "Changes", remove: "Removals" }, kindN = { add: 0, change: 0, remove: 0 }; for (const it of sc.items) kindN[it.kind]++;
     let kindOn; try { kindOn = new Set(JSON.parse(localStorage.getItem("mdse.updKinds") || '["add"]')); } catch { kindOn = new Set(["add"]); }
     const byCat = new Map(); for (const it of sc.items) (byCat.get(it.category) ?? byCat.set(it.category, []).get(it.category)).push(it);
@@ -803,10 +809,13 @@ $("bomApply").addEventListener("click", async () => {
     const approved = bomApprovedIds(), r = applyBomUpdate(bomScanned, { approved, sourceName: bom.file.name, runDate: bomScanned.runDate });
     const bad = badPaths(r.writes); if (bad.length) { $("bomUpdStatus").innerHTML = `<span class=bad>${bad.length} file name(s) cannot be written; nothing was written.</span>`; return; }
     if (!confirm(`Apply ${r.applied.length} change(s)${r.alsoAdded.length ? ` (including ${r.alsoAdded.length} new part note(s) that an approved change refers to)` : ""}? ${r.writes.length} file(s) will be written into "${vaultHandle.name}" (${r.writes.length - 1} notes and a report). Nothing is deleted.`)) { $("bomUpdStatus").textContent = "Cancelled."; return; }
-    $("bomApply").disabled = true; let n = 0;
-    for (const f of r.writes) { await writeFile(vaultHandle, f.path, f.content); noteWritten(f); n++; if (n % 20 === 0) { $("bomUpdStatus").textContent = `Writing ${n} of ${r.writes.length}…`; await tick(); } }
-    bomScanned = null; $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").innerHTML = `<span class=ok>Applied ${r.applied.length} change(s) in ${n - 1} note(s). The report is in 99_System/11_Import. Scan again to see what is left.</span>`; log(`bom update applied: ${r.applied.length} changes, ${n} files`);
-  } catch (e) { reportFailure(e, "apply BOM changes"); }
+    $("bomApply").disabled = true;
+    // ADP-002: the same guarded write as an import: collision checks, verified recovery copies, an unchanged-since-scan
+    // check before each write, read-back after it, and rollback if anything fails
+    const scanned = bomScanned; bomScanned = null;
+    const n = await safeImportWrite(r.writes, scanned.scanFiles, (done, total) => { $("bomUpdStatus").textContent = `Writing and checking ${done} of ${total}…`; }, { strictNew: true });
+    $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").innerHTML = `<span class=ok>Applied ${r.applied.length} change(s); wrote and verified ${n} file(s), including the report in 99_System/11_Import. Recovery copies of replaced notes are in 99_System/11_Import. Scan again to see what is left.</span>`; log(`bom update applied: ${r.applied.length} changes, ${n} files`); await rescanVault();
+  } catch (e) { $("bomApply").disabled = true; reportFailure(e, "apply BOM changes"); $("bomUpdStatus").innerHTML = `<span class=bad>${esc(e.message || String(e))} Scan again before applying.</span>`; }
 });
 /* Every button press is acknowledged: the button dips for a moment and a small note names what was pressed (D-0093). */
 (() => {

@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.14.1 — Write safety (2026-11-29)
+
+- **Workbench 0.12.5 / Testbench 0.1.5 / Importer and toolset 0.14.1:** Write safety: BOM update Apply uses the guarded import write, recovery copies are not read as notes, local databases count as saved only after the write, failed rebuilds retry, Testbench compares inside the write (ADP-002, ADP-004, ADP-006, ADP-009)
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.14.0 — BOM import data handling (D-0172) (2026-11-26)
 
 - **Importer and toolset 0.14.0:** BOM import data handling (D-0172): dates imported and the revision in effect pinned; document lines by name, suffix and ZST; struck text never current; standard values; make/buy only from a source value; revision marks listed for review; ECO numbers per part; prototypes as CL1 #; -0 not a revision; Z revisions checked
