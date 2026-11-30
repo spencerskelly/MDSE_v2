@@ -2026,3 +2026,16 @@ Rules: MOD-181 (changed); +WKB-080. Replaces the unpushed D-0173 draft of 2026-1
 
 Rules: DAT-002 (note); +IMP-139.
 
+## D-0175 — Every import is checked: each record of the source is looked for in the vault afterwards
+
+2026-11-29 · Spencer · Accepted (owner, chat 2026-11-29: "every import, whether BOM or not should run through a check to see if data was not imported (identical values already imported can be considered as a successful import)")
+
+1. **After every write.** A full import (EA model, BOM or both) and a BOM update Apply read the vault again when the write is done and check every record of the source against it. The result is written to `99_System/11_Import/Import Check <time>.md` and shown on the page.
+2. **What counts as imported.** A record is imported when the vault holds it: written by this run, or already in the vault with the same value. Everything else is listed with its reason: not in the vault, different in the vault, left alone (the vault's value was kept), or not imported by a rule (a skipped row, a deferred EA family, an empty package). Lines the vault has and the source does not are listed for information.
+3. **EA model.** One result per package, element and connector of the run's ledger: its note must be in the vault and hold what the run wrote into it, a note's own element must carry its EA GUID, a package must have its folder; a field the merge kept from the vault is left alone.
+4. **BOM.** The same file is scanned against the vault as it is after the write (the BOM update scan); what the scan would still add is not in the vault, what it would change is different, what it holds back is left alone; rows the reader skipped are listed with their reason. Empty rows and end markers are not records.
+5. **Without writing.** **Check import** runs the same check on the chosen files against the vault as it is and offers the report as a file; nothing is written.
+6. **Verdict.** *Complete* when nothing is missing, different or left alone; records left out by a rule are listed but do not make an import incomplete.
+
+Rules: +IMP-140.
+

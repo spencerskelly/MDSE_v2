@@ -346,6 +346,11 @@ class BomUpdateBrowser(unittest.TestCase):
             pg.uncheck("#toolUpd"); pg.click("#genAdd"); pg.wait_for_function("document.getElementById('genStatus').textContent.includes('Wrote')")
             note = pg.evaluate("window.__readPart('81076-002')")
             self.assertIn("importHash:", note); self.assertIn("importSource: bom1.tsv", note)
+            # D-0175: the import check runs after the write and finds every record in the vault
+            pg.wait_for_selector("#checkOut >> text=Complete")
+            self.assertIn("Written by this run", pg.inner_text("#checkOut"))
+            names0 = pg.evaluate("(async () => { const r = await navigator.storage.getDirectory(); const d = await (await r.getDirectoryHandle('99_System')).getDirectoryHandle('11_Import'); const o = []; for await (const [n] of d.entries()) o.push(n); return o; })()")
+            self.assertTrue(any(n.startswith("Import Check ") for n in names0), names0)
             # the same file again: nothing to change
             pg.click("#bomScan"); pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('Nothing has been written')")
             self.assertIn("0 change(s) proposed", pg.inner_text("#bomUpdOut"))
@@ -363,6 +368,15 @@ class BomUpdateBrowser(unittest.TestCase):
             self.assertIn("[2]", note, "the quantity change was not ticked, so it is untouched")
             names = pg.evaluate("(async () => { const r = await navigator.storage.getDirectory(); const d = await (await r.getDirectoryHandle('99_System')).getDirectoryHandle('11_Import'); const o = []; for await (const [n] of d.entries()) o.push(n); return o; })()")
             self.assertTrue(any(n.startswith("BOM Update ") for n in names), names)
+            # the quantity change was not ticked, so the check after Apply says the vault does not hold the file's quantity
+            pg.wait_for_selector("#checkOut >> text=Not complete")
+            self.assertIn("Different in the vault", pg.inner_text("#checkOut"))
+            # the standalone check writes nothing and gives the same answer
+            before = len(pg.evaluate("(async () => { const r = await navigator.storage.getDirectory(); const d = await (await r.getDirectoryHandle('99_System')).getDirectoryHandle('11_Import'); const o = []; for await (const [n] of d.entries()) o.push(n); return o; })()"))
+            pg.click("#checkNow"); pg.wait_for_selector("#checkOut >> text=Download the report")
+            self.assertIn("Not complete", pg.inner_text("#checkOut"))
+            after = pg.evaluate("(async () => { const r = await navigator.storage.getDirectory(); const d = await (await r.getDirectoryHandle('99_System')).getDirectoryHandle('11_Import'); const o = []; for await (const [n] of d.entries()) o.push(n); return o; })()")
+            self.assertEqual(len(after), before, "Check import writes nothing")
             # what was not ticked is offered again
             pg.click("#bomScan"); pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('Nothing has been written')")
             out = pg.inner_text("#bomUpdOut"); self.assertIn("Assembly line changed", out); self.assertNotIn("Part description changed", out)

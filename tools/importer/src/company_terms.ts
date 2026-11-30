@@ -11,7 +11,7 @@ export interface CompanyTerms {
   stereotypes: Map<string, string[]>;
   chargerWords: string[]; chargerPrefixes: string[]; bmidWords: string[];
 }
-const parseList = (v: string): string[] => v.split(",").map((x) => x.trim()).filter(Boolean);
+const ctParseList = (v: string): string[] => v.split(",").map((x) => x.trim()).filter(Boolean);
 
 /** Fake defaults: what the repository's tests and a vault without the note use. */
 export const DEFAULT_COMPANY_TERMS_TEXT = `# Company terms
@@ -44,7 +44,7 @@ export function parseCompanyTerms(text: string): { terms: CompanyTerms; problems
     const line = raw.trim(), h = /^##\s+(.*)$/.exec(line);
     if (h) { section = h[1]!.toLowerCase(); continue; }
     const m = /^-\s+([^:]+):\s*(.*)$/.exec(line); if (!m) continue;
-    const key = m[1]!.trim(), vals = parseList(m[2]!);
+    const key = m[1]!.trim(), vals = ctParseList(m[2]!);
     if (section.startsWith("ea profile")) terms.profiles.set(key, vals);
     else if (section.startsWith("ea stereotype")) terms.stereotypes.set(key, vals);
     else if (section.startsWith("product famil")) {
@@ -65,7 +65,7 @@ export function companyTermsOf(files: Iterable<[string, string]> | null | undefi
   return { terms: DEFAULT_COMPANY_TERMS, fromVault: false, problems: [] };
 }
 
-const lookup = (m: Map<string, string[]>, name: string): string | null => {
+const ctLookup = (m: Map<string, string[]>, name: string): string | null => {
   const n = name.trim().toLowerCase();
   for (const [governed, real] of m) if (governed.toLowerCase() === n || real.some((r) => r.toLowerCase() === n)) return governed;
   return null;
@@ -73,10 +73,10 @@ const lookup = (m: Map<string, string[]>, name: string): string | null => {
 /** An EA tag as the schemas name it: `<company profile>::Name` becomes `<governed profile>::Name`. Other tags are unchanged. */
 export function governedTag(tag: string, t: CompanyTerms): string {
   const i = tag.indexOf("::"); if (i < 0) return tag;
-  const g = lookup(t.profiles, tag.slice(0, i)); return g ? g + tag.slice(i) : tag;
+  const g = ctLookup(t.profiles, tag.slice(0, i)); return g ? g + tag.slice(i) : tag;
 }
 /** An EA stereotype as the schemas name it. */
 export function governedStereotype(stereotype: string, t: CompanyTerms): string {
   if (!stereotype) return stereotype;
-  return lookup(t.stereotypes, stereotype) ?? stereotype;
+  return ctLookup(t.stereotypes, stereotype) ?? stereotype;
 }

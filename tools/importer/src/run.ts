@@ -82,6 +82,8 @@ export interface ImportResult {
   files: OutFile[];
   ledger: LedgerRow[];
   changes: ChangeEntry[];
+  /** D-0175: each translated note and the EA GUID of the element it is about, for the import check */
+  notes?: Array<{ path: string; guid: string }>;
   summary: ImportSummary;
   problems: string[];
   /** Things to look at that do not stop the write, such as an EA tag with no disposition yet. */
@@ -848,7 +850,7 @@ async function runImportInner(reader: ReaderLike, o: ImportOptions, track: { sta
   const dup = outFiles.map((f) => f.path.toLowerCase()).filter((p, i, a) => a.indexOf(p) !== i);
   if (dup.length) problems.push(`duplicate output paths: ${dup.slice(0, 5).join(", ")}`);
   const status = problems.length ? "FAILED" : existing && !plan.changed && !errors.length && !attachFiles.length ? "NO_CHANGES" : "WRITE_READY";
-  return { status, files: status === "FAILED" ? [] : outFiles, ledger, changes: plan.changes, problems, warnings, errors,
+  return { status, files: status === "FAILED" ? [] : outFiles, ledger, changes: plan.changes, problems, warnings, errors, notes: [...generated.values()].map((x) => ({ path: x.path, guid: x.guid })),
     summary: { elements: g.counts.t_object, connectors: g.counts.t_connector, packages: g.counts.t_package, notes: generated.size, dispositions, flags: flagCount, sysmlBlocks: blocks, baseVaultIncluded: baseIncluded, created: plan.created, unchanged: plan.unchanged, updated: plan.updated, conflicts: plan.conflicts, errors: errors.length } };
 }
 

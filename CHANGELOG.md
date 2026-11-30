@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.17.0 — Import check (2026-11-29)
+
+- **Importer and toolset 0.17.0:** Import check: after every import the vault is read again and every record of the source is looked for in it; Check import runs it without writing (D-0175, IMP-140)
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.16.0 — Company terms (2026-11-29)
 
 - **Workbench 0.14.0 / Importer and toolset 0.16.0:** Company terms: the repository uses made-up company data; the company's EA profile and stereotype names and product family words are read from 99_System/06_Config/Company Terms.md in the vault (D-0174, IMP-139)
