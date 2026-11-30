@@ -1,6 +1,6 @@
 # Vault-wide document discovery and linking
 
-Status: Approved direction from 2026-11-30 conversation; **specification only, not implemented**.
+Status: 2026-11-30 **source-level internal testing candidate**. Workbench has three scan commands with filename matching and preview/apply/undo. Generated bundled artifacts and full staging acceptance are pending. This specification also tracks future work (incremental scan, persistent registry, review classifications), which is not implemented.
 Applies to MDSE Workbench and vault document ingestion. Supersedes the one-at-a-time-only user experience of D-0173 without changing the external-file ownership rule.
 
 ## Goal
@@ -97,3 +97,13 @@ type RegistryState = {
 5. Connect Workbench document view and manual Find and add to the same registry; run staging acceptance before release.
 
 Do not mark this feature released until runtime integration and tests pass.
+
+## Current source-level commands (candidate)
+
+- **Scan drawings and documents — entire vault**: configured external folders and vault attachments, links proposed for governed part notes.
+- **Scan drawings and documents — current part**: selected part or part-revision note only.
+- **Scan drawings and documents — parts in current ECO**: explicitly referenced note links or part-number tokens, avoiding unrelated revision notes.
+
+Master notes (no revision) receive matching master and revision-specific documents; revision notes receive only filenames identified with that exact revision. Manufacturer part-number aliases are searched when present in frontmatter. A preview is shown before bulk Apply. Repeating a scan avoids duplicating an unchanged reference. No full-text PDF search is included. Existing external reference behavior remains machine-root based.
+
+**Required to test in Obsidian:** from a fresh clone run `npm ci && npm run build` and install the resulting Workbench candidate in a disposable vault. Check repository CI, especially generated artifact freshness, before considering a controlled update. This is not a production release.
