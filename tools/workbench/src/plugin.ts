@@ -438,14 +438,14 @@ class MdseSettingTab extends obsidian.PluginSettingTab {
     this.containerEl.createEl("p", { cls: "setting-item-description", text: "Drawings and datasheets stay in these folders and are shown in the notes, never copied into the vault. Notes refer to a folder by its name, so give the same folder the same name on every computer. Desktop only." });
     const roots: any[] = this.plugin.settings.extRoots;
     roots.forEach((r: any, i: number) => {
-      new obsidian.Setting(this.containerEl).setName(r.name).setDesc(r.kind === "drawing" ? "Drawings (for example the PDM vault folder)" : "Datasheets")
+      new obsidian.Setting(this.containerEl).setName(r.name).setDesc(r.kind === "drawing" ? "Drawings (for example the PDM vault folder)" : r.kind === "datasheet" ? "Datasheets" : "Engineering documents")
         .addText((t: any) => t.setPlaceholder((globalThis as any).process?.platform === "win32" ? "C:\\PDM\\Drawings" : "/Volumes/PDM/Drawings").setValue(r.path).onChange(async (v: string) => { r.path = v.trim(); this.plugin.extCache.delete(r.name); await this.plugin.saveSettings(); }))
         .addExtraButton((b: any) => b.setIcon("trash").setTooltip("Remove this folder").onClick(async () => { roots.splice(i, 1); this.plugin.extCache.delete(r.name); await this.plugin.saveSettings(); this.display(); }));
     });
     let nm = "", kd = "datasheet";
     new obsidian.Setting(this.containerEl).setName("Add a folder").setDesc("A name the notes will use (letters, digits, - and _), and what it holds.")
       .addText((t: any) => t.setPlaceholder("pdm-datasheets").onChange((v: string) => { nm = v.trim(); }))
-      .addDropdown((d: any) => d.addOption("datasheet", "Datasheets").addOption("drawing", "Drawings").setValue(kd).onChange((v: string) => { kd = v; }))
+      .addDropdown((d: any) => d.addOption("datasheet", "Datasheets").addOption("drawing", "Drawings").addOption("document", "Engineering documents").setValue(kd).onChange((v: string) => { kd = v; }))
       .addButton((b: any) => b.setButtonText("Add").onClick(async () => {
         if (!/^[A-Za-z0-9_-]+$/.test(nm) || roots.some((r: any) => r.name === nm)) { new obsidian.Notice("MDSE: give the folder a new name of letters, digits, - and _."); return; }
         roots.push({ name: nm, kind: kd, path: "" }); await this.plugin.saveSettings(); this.display();
@@ -506,7 +506,7 @@ class ExtFileModal extends obsidian.Modal {
     const note = this.plugin.files.get(this.notePath) ?? "", target = WB.extTargetOf(this.notePath, note), rev = this.o.rev || target.rev;
     el.createEl("h3", { text: `Add a ${this.kind} to ${this.notePath.slice(this.notePath.lastIndexOf("/") + 1).replace(/\.md$/, "")}` });
     const row = el.createDiv({ cls: "mdse-ext-row" });
-    const kindSel = row.createEl("select"); for (const k of WB.EXT_KINDS) kindSel.createEl("option", { value: k, text: k === "drawing" ? "Drawings" : "Datasheets" }); kindSel.value = this.kind;
+    const kindSel = row.createEl("select"); for (const k of WB.EXT_KINDS) kindSel.createEl("option", { value: k, text: k === "drawing" ? "Drawings" : k === "datasheet" ? "Datasheets" : "Documents" }); kindSel.value = this.kind;
     kindSel.onchange = () => { this.kind = kindSel.value; this.draw(inp.value); };
     const inp = row.createEl("input", { type: "text", placeholder: `Search the file names (empty: part number ${target.pn || "—"})` }); inp.value = text; inp.style.width = "60%";
     const go = row.createEl("button", { text: "Search" }), again = row.createEl("button", { text: "Rescan folders" });
