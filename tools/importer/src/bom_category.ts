@@ -3,7 +3,7 @@
  * Rules are ordered and the first with a word in the description wins. Words are whole words of letters and digits, upper-cased. */
 export interface CategoryRule { category: string; words: string[]; also?: string[] }   // also: other names for the same category (D-0144)
 const R = (category: string, words: string, also?: string[]): CategoryRule => ({ category, words: words.split(" "), ...(also ? { also } : {}) });
-/* D-0144: the categories are the owner's own (the Power Station BOM, 2026-11-07). The word nearest the start of the description decides, since a description starts with what the part is (SCREW MACH ... CONE WASHER is a screw); the table's order breaks a tie between two categories that share a word. */
+/* D-0144: the categories are the owner's own (the Field Station BOM, 2026-11-07). The word nearest the start of the description decides, since a description starts with what the part is (SCREW MACH ... CONE WASHER is a screw); the table's order breaks a tie between two categories that share a word. */
 export const DEFAULT_CATEGORY_RULES: CategoryRule[] = [
   R("Terminal Block", "BLOCK"),
   R("Cable Mgmt", "CLAMP TIE"),

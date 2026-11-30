@@ -19,7 +19,7 @@ primarySymbol: MDSE_REQ_31160::RuleREQ31160
 
 ## Candidate obligation
 
-A Part, Port or Action usage with no name of its own takes the name of its typed element, made unique within its owner (`pCE25ECU`, then `pCE25ECU_2`). A usage with neither a name nor a resolvable type keeps a generated name and is flagged.
+A Part, Port or Action usage with no name of its own takes the name of its typed element, made unique within its owner (`qRT27ECU`, then `qRT27ECU_2`). A usage with neither a name nor a resolvable type keeps a generated name and is flagged.
 
 ## Authoritative origin
 
@@ -62,7 +62,7 @@ This is an analysis of responsibilities, **not an approved SysML allocation**.
 ```sysml
 package MDSE_REQ_31160 {
     requirement def RuleREQ31160 {
-        doc /* A Part, Port or Action usage with no name of its own takes the name of its typed element, made unique within its owner (`pCE25ECU`, then `pCE25ECU_2`). A usage with neither a name nor a resolvable type keeps a generated name and is flagged. */
+        doc /* A Part, Port or Action usage with no name of its own takes the name of its typed element, made unique within its owner (`qRT27ECU`, then `qRT27ECU_2`). A usage with neither a name nor a resolvable type keeps a generated name and is flagged. */
     }
 }
 ```

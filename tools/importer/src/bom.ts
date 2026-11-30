@@ -14,6 +14,7 @@ import { bomCategoryOf, bomRoleOf, bomLevelOf, bomMakeBuyOf, bomNamedCategory, b
 import type { SalesTotals, SalesItem } from "./sales.ts";
 import { salesKeys, salesProps } from "./sales.ts";
 import { salesRoleOf, salesCategoryOf } from "./sales_role.ts";
+import { companyTermsOf, COMPANY_TERMS_PATH, DEFAULT_COMPANY_TERMS_TEXT } from "./company_terms.ts";
 import type { OutFile, ExistingVault } from "./merge.ts";
 import { bomDocType, bomNumberText, bomNameText, bomMpnText, bomMfrKey, bomMfrSpellings, bomEcoNumbers } from "./bom_docs.ts";
 
@@ -68,7 +69,7 @@ function bomColMap(header: Array<Cell | null | undefined>): Map<string, number> 
 }
 const BOM_FLAT_REQ = ["parentpartnumber", "childpartnumber", "linenumber", "amount", "unit"];
 
-/** The part-number column of a redline: `Number` (PLM export) or `Part Number` (the DVS 400 sheet). */
+/** The part-number column of a redline: `Number` (PLM export) or `Part Number` (the KTR 420 sheet). */
 const bomNumKey = (m: Map<string, number>): string => (m.has("number") ? "number" : m.has("partnumber") ? "partnumber" : "");
 /** Where a redline row's structure level is read from: the Structure/Structure Level/Level column, else the column just left of the part number when it holds only digits
  *  in the rows below the header (the real redlines have an unlabelled level column there), else the 0..7 level columns. */
@@ -160,7 +161,7 @@ export function parseBom(grid: Grid): Parsed {
     if (level === 0) { parents.push({ pn: num.cur, rev, cl1, cl2, name, source: "", category, state: "", drawingLocation: dl, row: r + 1, ...extra }); last = null; continue; }
     const p = stack[level - 1];
     if (!p) { findings.push({ level: "warn", code: "ROW_NO_PARENT", message: `Row ${r + 1}: level ${level} with no row above at level ${level - 1}; skipped.` }); skip(r, "ROW_NO_PARENT"); continue; }
-    const unitCol = m.get("unitofmeasure") ?? m.get("uom") ?? m.get("unit"), qtyCol = m.get("quantity") ?? m.get("amount") ?? (m.has("unitofmeasure") || m.has("uom") ? m.get("unit") : undefined);   // the DVS 400 sheet calls the quantity "Unit" and the unit "Unit Of Measure"
+    const unitCol = m.get("unitofmeasure") ?? m.get("uom") ?? m.get("unit"), qtyCol = m.get("quantity") ?? m.get("amount") ?? (m.has("unitofmeasure") || m.has("uom") ? m.get("unit") : undefined);   // the KTR 420 sheet calls the quantity "Unit" and the unit "Unit Of Measure"
     const q = bomCurPrev(row[qtyCol ?? -1]), un = bomCurPrev(row[unitCol ?? -1]);
     const u = blank({ parent: p.pn, parentRev: p.rev, parentCl1: p.cl1, parentCl2: p.cl2, childCl1: cl1, childCl2: cl2, line: stdNum(bomCurPrev(row[m.get("linenumber") ?? -1]).cur), child: num.cur, childRev: rev, childName: name, childCategory: category, amount: stdNum(q.cur), unit: un.cur, row: r + 1, ownSrc: mpn || mfr ? { mfr, mpn } : null, drawingLocation: dl, prevChild: num.prev, ...extra });
     usages.push(u); last = u;
@@ -320,7 +321,7 @@ function bomUsageDiffs(a: Usage, b: Usage, dates: boolean): Array<[string, strin
 const bomUsageDiff = (a: Usage, b: Usage, dates: boolean): string => bomUsageDiffs(a, b, dates).map(([n, x, y]) => `${n} ${JSON.stringify(x)} kept, ${JSON.stringify(y)} other`).join("; ");
 const bomUsageSig = (u: Usage): string => `${u.childRev}|${BOM_DISCRETE.has(u.unit.toLowerCase()) && /^\d+$/.test(u.amount) && +u.amount > 0 ? (+u.amount === 1 ? "1" : u.amount) : u.amount ? u.amount + " " + u.unit : "1"}`.trim();
 
-const STOP = new Set(["the","and","for","with","assy","asm","cec","dvs","pwr","stn"]);
+const STOP = new Set(["the","and","for","with","assy","asm","cec","ktr","pwr","fst"]);
 export function buildBom(grid: Grid, o: BomOptions): BomResult {
   const parsed = parseBom(grid), findings = [...parsed.findings], problems: string[] = [];
   const revMode = o.revisionNotes === true, inventory = bomRevisionInventory(parsed);
@@ -328,6 +329,8 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
   // D-0076: the vault's own category list when it has one (a pending file of the same run counts), else the built-in table.
   const rulesText = [...(o.existing?.files ?? []), ...o.pending].find(([p]) => p === CATEGORY_RULES_PATH)?.[1];
   const parsedRules = rulesText === undefined ? null : parseCategoryRules(rulesText), catRules = parsedRules?.rules ?? DEFAULT_CATEGORY_RULES;
+  const termsOf = companyTermsOf([...(o.existing?.files ?? []), ...o.pending]), terms = termsOf.terms;   // D-0174
+  if (termsOf.problems.length) findings.push({ level: "warn", code: "COMPANY_TERMS_LINES", message: `${COMPANY_TERMS_PATH}: ${termsOf.problems.slice(0, 3).join("; ")}${termsOf.problems.length > 3 ? `; and ${termsOf.problems.length - 3} more` : ""}. Those lines were ignored.` });
   if (parsedRules && !parsedRules.rules) findings.push({ level: "warn", code: "CATEGORY_RULES_BAD", message: `${CATEGORY_RULES_PATH} was not used, so the built-in categories apply: ${parsedRules.problems.slice(0, 3).join("; ")}${parsedRules.problems.length > 3 ? `; and ${parsedRules.problems.length - 3} more` : ""}.` });
   const catOf = (d: string): string => bomCategoryOf(d, catRules);
   // BOM-062: the file's `category` column wins when it names a category of the table; otherwise the words decide.
@@ -540,7 +543,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
   for (const u of okUsage) { childrenOf.set(u.parent, (childrenOf.get(u.parent) ?? 0) + 1); parentOf.add(u.child); }
   const salesIn = (pn: string, l: { name: string }): { sold: boolean; inBom: boolean; hasParent: boolean; description: string } => ({ sold: soldBy.has(pn), inBom: true, hasParent: parentOf.has(pn), description: l.name });
   // NS-01 (draft): the product family of a sold top-level part comes first, even over a category the BOM file names (the owner's own BOM calls the shipped product "Product Shipped"); then BOM-062, then the words of the description (BOM-041)
-  const catForPn = (pn: string, l: { name: string; category?: string }): string => (o.sales ? salesCategoryOf(salesIn(pn, l)) : null) ?? bomNamedCategory(l.category ?? "", catRules, seenCat) ?? catOf(l.name);
+  const catForPn = (pn: string, l: { name: string; category?: string }): string => (o.sales ? salesCategoryOf(salesIn(pn, l), terms) : null) ?? bomNamedCategory(l.category ?? "", catRules, seenCat) ?? catOf(l.name);
   const info = new Map<string, { id: string; base: string; path: string; fresh: boolean }>();
   for (const pn of [...partPns, ...newDrawings.filter((x) => !partPns.includes(x))]) {
     const ex = existingBy.get(pn);
@@ -686,7 +689,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
     const role = bomRoleOf((childrenOf.get(pn) ?? 0) > 0, parentOf.has(pn));
     const extra: Array<[string, string]> = isDoc ? [["docType", docTypeOf.get(pn) ?? "DOC"]] : [["bomCategory", catForPn(pn, l)], ["bomRole", role], ["level", bomLevelOf(role)], ...(bomMakeBuyOf(l.source ?? "") ? [["makeBuy", bomMakeBuyOf(l.source ?? "")!] as [string, string]] : [])];   // D-0072, BOM-061 (D-0172: none when the file gives no value)
     if (o.sales && !isDoc) {   // NS-01 (draft)
-      const sr = salesRoleOf(salesIn(pn, l)); if (sr) extra.push(["salesRole", sr]);
+      const sr = salesRoleOf(salesIn(pn, l), terms); if (sr) extra.push(["salesRole", sr]);
       const sold = soldBy.get(pn); if (sold) { const sp = salesProps(sold, o.sales.months); if (sp.avgSalePrice !== null) extra.push(["avgSalePrice", String(sp.avgSalePrice)]); extra.push(["annualVolume", String(sp.annualVolume)]); }
     }
     const factsHere = !revMode || !(inventory.get(pn) ?? []).length;   // D-0172: a part with no revision note (all -0, or no CL1) keeps its BOM facts on the part number's note
@@ -804,6 +807,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
   const grouped: Finding[] = [];
   for (const f of sorted) grouped.push(f);
   if (!o.update && o.existing?.hasVault && rulesText === undefined) files.push({ path: CATEGORY_RULES_PATH, content: renderCategoryRules() });
+  if (!o.update && o.existing?.hasVault && !termsOf.fromVault) { files.push({ path: COMPANY_TERMS_PATH, content: DEFAULT_COMPANY_TERMS_TEXT }); findings.push({ level: "info", code: "COMPANY_TERMS_WRITTEN", message: `${COMPANY_TERMS_PATH} was missing, so a note with made-up company terms is written there. Replace them with the company's product family words and EA profile names before the next import (D-0174).` }); }
   files.push({ path: `99_System/11_Import/BOM Findings ${label}.md`, content: `# BOM Findings ${label}\n\nSource \`${o.sourceName}\` (${parsed.layout} layout), SHA-256 \`${o.fingerprint}\`.\n\n| Level | Code | Finding |\n|---|---|---|\n${grouped.map((f) => `| ${f.level} | ${f.code} | ${f.message.replace(/\|/g, "\\|")} |`).join("\n") || "| | | none |"}\n${skippedSection(parsed.skipped)}` });
   const freshParts = newParts.length;
   return { status: "WRITE_READY", files, findings: sorted, problems,

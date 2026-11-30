@@ -27,7 +27,7 @@ Establish verifiable evidence for the governed outcomes of [[IMP-095]] and its p
 
 ## Acceptance checklist — source statements requiring verification
 
-- [ ] Clause 1: A Part, Port or Action usage with no name of its own takes the name of its typed element, made unique within its owner (`pCE25ECU`, then `pCE25ECU_2`). A usage with neither a name nor a resolvable type keeps a generated name and is flagged.
+- [ ] Clause 1: A Part, Port or Action usage with no name of its own takes the name of its typed element, made unique within its owner (`qRT27ECU`, then `qRT27ECU_2`). A usage with neither a name nor a resolvable type keeps a generated name and is flagged.
 
 ## Proposed test procedure
 

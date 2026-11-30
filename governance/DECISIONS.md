@@ -373,7 +373,7 @@ Rules: IMP-103.
 
 A real EA run came in with every Part usage (1,824) and every Port usage (2,337) untyped, 2,100 Ports and 746 flow pins deferred, and Part-level connectors lost. Cause (confirmed against the vault output and V1 evidence W-44, W-113, W-114, W-120): PDATA1 holds a GUID, which was read as a number; a Port's type is its PDATA1, not Classifier; EA interface Classes were written as `interface def` although ports are typed by them; and Ports under Parts, the V1 instance ports, were not merged into the block's port. Changes: IMP-104 to IMP-109 and IMP-111. Not changed: the approved family mapping file still names `InterfaceDefinition` for the interface stereotypes; the importer writes them as `port def`. Open: PDATA2 (port redefinition) is not yet written as `:>>`; `isReference` Parts are not yet `ref part`; Ports under an Object and ports on nested Parts still follow the older owner rule. Not run on the real `.qeax`.
 
-Also: usage names keep an acronym's case (IMP-112). The Engineering_Data mini `.qeax` holds 7 Parts and 16 Ports (the full model 3,134 and 4,790), so these changes are tested on the synthetic fixture only, not on real Part and Port rows.
+Also: usage names keep an acronym's case (IMP-112). The the private engineering data store mini `.qeax` holds 7 Parts and 16 Ports (the full model 3,134 and 4,790), so these changes are tested on the synthetic fixture only, not on real Part and Port rows.
 
 Rules: IMP-101, IMP-104, IMP-105, IMP-106, IMP-107, IMP-108, IMP-109, IMP-111, IMP-112.
 
@@ -407,15 +407,15 @@ Rules: IMP-120, IMP-121, IMP-122, IMP-123.
 
 2026-10-21 · Spencer · Accepted (code changes); open items are his
 
-The four real BOMs in Engineering_Data (`BOMs/`) were run through the importer for the first time. Only the Power Station file was readable: the DVS 330 IP55, DVS 400 and MVS 800 sheets were refused (header below a preamble or on row 2, no header on the level columns, `Part Number`, `UOM`, `Unit` used as the quantity). All four now parse (about 2,575 lines, 3 layouts). BOM-015 and BOM-017 say what is accepted.
+The four real BOMs in the private engineering data store (`BOMs/`) were run through the importer for the first time. Only the Field Station file was readable: the KTR 350 IP55, KTR 420 and LNR 820 sheets were refused (header below a preamble or on row 2, no header on the level columns, `Part Number`, `UOM`, `Unit` used as the quantity). All four now parse (about 2,575 lines, 3 layouts). BOM-015 and BOM-017 say what is accepted.
 
-Checked on the Power Station import: the tree is complete: 495 distinct parent-child pairs read straight from the sheet against 490 in the vault, and the differences are struck-out or replaced part numbers and drawing lines. It is 8 levels deep (0 to 7). The Workbench rolled-up parts list was wrong: it counted every BOM child twice because the YAML `hasPart` and the SysML usage both became edges, so quantities were multiplied by 2 at every level (22,774 against 1,361). Fixed (WKB-020), and measured material is now listed with its unit (WKB-021).
+Checked on the Field Station import: the tree is complete: 495 distinct parent-child pairs read straight from the sheet against 490 in the vault, and the differences are struck-out or replaced part numbers and drawing lines. It is 8 levels deep (0 to 7). The Workbench rolled-up parts list was wrong: it counted every BOM child twice because the YAML `hasPart` and the SysML usage both became edges, so quantities were multiplied by 2 at every level (22,774 against 1,361). Fixed (WKB-020), and measured material is now listed with its unit (WKB-021).
 
-The four BOMs share 85 assemblies. In 9 of them the same part number and revision has different quantities or pinned child revisions (e.g. 5913558 rev A02 uses 1.232 m of 01798-009-M in one BOM and 1.029 m in another). The first import wins; the later file now reports `EXISTING_DIFFERS`. Which is right is an engineering question.
+The four BOMs share 85 assemblies. In 9 of them the same part number and revision has different quantities or pinned child revisions (e.g. 3754219 rev A02 uses 1.232 m of 82439-009-M in one BOM and 1.029 m in another). The first import wins; the later file now reports `EXISTING_DIFFERS`. Which is right is an engineering question.
 
-What the assembly is missing: nothing joins the BOM to the EA product structure. The EA model has no part numbers on its physical elements (PN tag: 6 values in the mini model, one of them `59xxxxxx`; EA alias holds a part number on 11 elements, mostly BMID). Of 310 Power Station BOM part numbers none appears in an EA name, alias or PN. The Workbench Merge tab (WKB-017) can only offer name matches. The EA side has the products (Power Station OBJ-00375, Power Server MVS 800 OBJ-02558, DVS 400, DVS 330 CE IP55) but a different decomposition from the BOM (EA: electrical, enclosure, PCBA, kits; BOM: 5913537, 5913538, ...).
+What the assembly is missing: nothing joins the BOM to the EA product structure. The EA model has no part numbers on its physical elements (PN tag: 6 values in the mini model, one of them `59xxxxxx`; EA alias holds a part number on 11 elements, mostly BMID). Of 310 Field Station BOM part numbers none appears in an EA name, alias or PN. The Workbench Merge tab (WKB-017) can only offer name matches. The EA side has the products (Field Station OBJ-00375, Power Server LNR 820 OBJ-02558, KTR 420, KTR 350 CE IP55) but a different decomposition from the BOM (EA: electrical, enclosure, PCBA, kits; BOM: 3656063, 3704592, ...).
 
-Open for the owner: the PN for each EA product and major assembly; whether BOM parts should become the leaf definitions under the EA blocks or stay a separate manufacturing structure that is only linked at the top; and whether the 3 remaining BOMs and the full Ampure_all_BoMs history (172,454 lines, 16,472 part numbers, 95,773 lines archived) are in scope.
+Open for the owner: the PN for each EA product and major assembly; whether BOM parts should become the leaf definitions under the EA blocks or stay a separate manufacturing structure that is only linked at the top; and whether the 3 remaining BOMs and the full all_boms_export history (172,454 lines, 16,472 part numbers, 95,773 lines archived) are in scope.
 
 Rules: BOM-015, BOM-017, WKB-020, WKB-021.
 
@@ -494,7 +494,7 @@ Rules: MOD-168, MOD-169, IMP-128, WKB-025.
 
 2026-10-23 · Spencer · Accepted (owner request, chat: "make sure this data can be brought in clean")
 
-The importer's BOM path was run on the five workbooks in the Engineering_Data repository (four redlines and the 172,454-row flat export) in a scratch folder. Nothing from that data was added to this repository.
+The importer's BOM path was run on the five workbooks in the the private engineering data store repository (four redlines and the 172,454-row flat export) in a scratch folder. Nothing from that data was added to this repository.
 
 1. **Redlines.** All four import with no blocking error. Remaining findings: lines with no line number (about 5 per file), quantity 0 lines (6 to 43 per file), and one part number whose revision cannot be told. The same shared sub-assembly appears in two redlines with different quantities (for example wire lengths), so a second redline is left as it is with `EXISTING_DIFFERS`; that is correct, and the people who own the BOMs must reconcile the numbers.
 2. **Flat export.** 12,076 parts and 30,699 usages import, but 2,513 parts are held back: 1,259 assemblies have more than one revision with lines (COMPETING_BOMS), 1,254 parts are pinned at different child revisions (REV_UNDETERMINED), and 748 lines are refused as duplicates (DUP_LINE). The export is an effectivity history, not a single BOM: 19,104 parent-revision-line keys repeat with different child revisions and From/To dates; for 77 % of them exactly one row has an open-ended To.
@@ -526,7 +526,7 @@ Closes OD-10, OD-11, OD-12, OD-13. Rules: BOM-009, BOM-016, BOM-017 (changed); B
 2026-10-23 · Spencer · Accepted (owner, chat, after D-0047)
 
 1. **Repeats.** Repeated lines in one assembly are treated as differing values: the first stays, the others are `flagValue` callouts for review (BOM-024, unchanged). The "prefer the row with no end date" change was not adopted.
-2. **Order.** The newest BOMs go in first: the Power Station, DVS and MVS redlines, then `Ampure_all_BoMs.xlsx`. Because the first note written wins, the redlines take precedence over the history export. (BOM-029)
+2. **Order.** The newest BOMs go in first: the Field Station, KTR and LNR redlines, then `all_boms_export.xlsx`. Because the first note written wins, the redlines take precedence over the history export. (BOM-029)
 3. **Efficiency.** A part number already in the vault is skipped without per-line findings; findings in the findings note are capped at 40 rows per code. (BOM-026, BOM-027)
 4. **All relationships in SysML.** The `hasPart` and `references` YAML properties are no longer written on BOM notes, because the SysML usages say the same thing (the Workbench already counted each once). A drawing is a `ref item` usage typed by an `item def` in the drawing note, which now carries a small SysML block. A renumbered part is `dependency from new to old; // supersedes` (replaces the `## Replaces` section of D-0047). The Workbench reads a `ref` usage as a `references` edge (it was `hasFlow` for items) and `supersedes` as an edge kind. `supersedes` joins the comment-tag exceptions of D-0045, because SysML v2 has no replaces relationship. (BOM-025)
 5. **Manufacturer data.** YAML properties `manufacturer1`, `mfgPn1`, `manufacturer2`, `mfgPn2`, and so on. (BOM-028)
@@ -860,7 +860,7 @@ Rules: ~IMP-116. Related: MOD-073, MOD-117, IMP-098, IMP-115. OD-01 remains open
 1. **Cause.** The first redline scan proposed 1,153 changes. 441 turned a category into `Uncategorized` because the sheet gives no name for those parts and the category was worked out from nothing. 294 turned an `effectiveFrom` date into blank because the redline has no date columns.
 2. **Category.** `bomCategory` is offered only when the file gives a description for the part (BOM-043).
 3. **Dates.** In a redline update the dates the vault holds for a line are carried into the line the update writes, so they stay even when other changes to the line are applied.
-4. **Not covered.** About 150 "new revision" items are in the same scan; at least three of them (`06905`, `08459`, `08459-52`) differ only by a leading dash (`-F01` against `F01`). What the dash means is not known to me, so revisions are still compared as written. The "Manufacturer data changed" group mixes additions and changes under one title; only the Tick by type boxes tell them apart. Whether the 249 manufacturer items are correct is not checked.
+4. **Not covered.** About 150 "new revision" items are in the same scan; at least three of them (`87411`, `89059`, `89059-52`) differ only by a leading dash (`-F01` against `F01`). What the dash means is not known to me, so revisions are still compared as written. The "Manufacturer data changed" group mixes additions and changes under one title; only the Tick by type boxes tell them apart. Whether the 249 manufacturer items are correct is not checked.
 
 Rules: BOM-043 (Active).
 
@@ -1253,7 +1253,7 @@ Rules: IMP-134 (new); IMP-132 (retired).
 
 1. **Default.** Earlier revisions of an assembly are no longer written (D-0056 kept them by default). The option `earlierRevisions: "keep"` remains. A BOM update that replaces a revision no longer keeps the replaced lines. (rule BOM-046)
 2. **Older revision usages.** One line per part an assembly calls at an older revision: the part, the revision(s) called, the line number, and the revision used. The lines no longer give source rows.
-3. **Effect.** In the 15.24 import the biggest note, 5910250, is 349 KB, mostly earlier-revision lines; it becomes a normal note.
+3. **Effect.** In the 15.24 import the biggest note, 3321176, is 349 KB, mostly earlier-revision lines; it becomes a normal note.
 
 Rules: BOM-046 (new); BOM-038 (changed).
 
@@ -1274,7 +1274,7 @@ Rules: IMP-136, IMP-137 (new); IMP-097 (changed).
 2026-10-29 · Spencer · Accepted in principle (owner, chat 2026-10-28: "we will create a note for every CL1 change", answers 1 to 5, and "I approve the listed recommendations"). The rule wording below is Proposed until the owner reviews it. Until then BOM-006, BOM-007, BOM-008, BOM-012, BOM-017, BOM-034, BOM-038 and BOM-046 stay in force. Changes D-0107 in part.
 
 1. **Rule (owner).** A BOM import creates a note for every CL1 revision of a part. A CL2 revision is a documentation change or has no fit, form or function impact; it is identified and described but has no note of its own. Each CL1 revision note is linked to the one before it and the one after it. Every CL1 revision is connected to the ECO that drove it, as the record of the driving change.
-2. **Source (owner).** CL1 and CL2 are BOM columns: parent and child columns in the flat layout (`Ampure_all_BoMs`), CL1 and CL2 in the redlines. Historical revisions may be brought in later; for now the scope is the revisions in the files being imported. One part may sit in several ECOs as part of an assembly, so the ECO note lists the revisions it drove and the link is in the ECO note, not in the part. Change approval is done in Jira and stays there. A CL2 change is described in the revision note. A revision is a defined part with its own properties, and one revision may not be compatible in the context of another.
+2. **Source (owner).** CL1 and CL2 are BOM columns: parent and child columns in the flat layout (`all_boms_export`), CL1 and CL2 in the redlines. Historical revisions may be brought in later; for now the scope is the revisions in the files being imported. One part may sit in several ECOs as part of an assembly, so the ECO note lists the revisions it drove and the link is in the ECO note, not in the part. Change approval is done in Jira and stays there. A CL2 change is described in the revision note. A revision is a defined part with its own properties, and one revision may not be compatible in the context of another.
 3. **Design.** The part number's note stays the part-number definition. Each CL1 revision note specializes it (`:>`); this is an exception to IMP-060 because the identity is the same part number, not an inferred similarity. The chain reuses the `dependency … // supersedes` of BOM-023; the next revision is the backlink, so the older note holds no data about its successor, as D-0063 does for assemblies. The ECO link is `drives`, already in `relationships.yaml`, written on the ECO note. No change to `relationships.yaml`.
 4. **Schema on acceptance.** ECO notes need a class: `Engineering Change`, prefix `ECO`, no subtypes, in `element-types.yaml`, with `tools/core/src/classes.json` regenerated. Not made now, because the schema binds the tools. The EA `modelCheck` subtype `Change` is an unmapped EA element and is not this class.
 5. **Rules and documents that change on acceptance.** BOM-046 and D-0107 (latest revision only): the active structure stays the latest revision, but earlier CL1 revisions become notes. BOM-006, BOM-007 (a revision note's properties come from that revision), BOM-008, BOM-012 (OD-20), BOM-017, BOM-034 (a new CL1 is a new note, not a replaced block) and BOM-038. In MDSE_DEFINITION.md: Merge rule 2, the Definition of "Part definition", and Inputs (a third input, the ECO list). In ROADMAP.md: the Phase 2 gate. Nothing is edited now.
@@ -1622,7 +1622,7 @@ Rules: BOM-022, BOM-026 (changed); BOM-066 (new).
 2026-11-06 · Spencer · Accepted (owner, chat: "disregard the 1xx rule for now, let's remove it to avoid issues")
 
 1. **Rule.** A row on line 101 to 199 is an ordinary line. The line number never makes a row an alternate. This withdraws D-0064 and the 1xx clause of BOM-003; `ALT_BY_LINE` is no longer raised.
-2. **Why.** On the first real BOM (DVS 400, 18 cases) every row the rule folded was a different part with its own full quantity; folding removed real parts from the structure. D-0064 item 3 had warned that the habit was not verified against a real BOM.
+2. **Why.** On the first real BOM (KTR 420, 18 cases) every row the rule folded was a different part with its own full quantity; folding removed real parts from the structure. D-0064 item 3 had warned that the habit was not verified against a real BOM.
 3. **Alternates stay.** A row with a blank part number and manufacturer data is an alternate source of the part above it, and every manufacturer is kept (BOM-003, unchanged).
 4. **Existing vaults.** A vault imported before this change holds those rows as alternates in the Source section; a new import of the same BOM lists them as added lines through the update scan.
 5. **Revisit.** The owner may bring the rule back with a stricter test after reviewing more BOMs.
@@ -1655,7 +1655,7 @@ Rules: WKB-061, WKB-062, WKB-063 (new); WKB-038 (changed).
 2026-11-07 · Spencer · Accepted (owner, chat)
 
 1. **Categories.** A category the BOM names is used as written, even when the category table does not have it (BOM-062 changed). Words common in each new category are listed in the Findings note so keywords for placing parts with no category can be chosen later (BOM-063).
-2. **View.** A way to look at all parts of one category under an assembly: all cable assemblies in the DVS, all panels in the MVS, all PCBAs in the power station. Built as the Structure view's Parts by category section (WKB-064).
+2. **View.** A way to look at all parts of one category under an assembly: all cable assemblies in the KTR, all panels in the LNR, all PCBAs in the field station. Built as the Structure view's Parts by category section (WKB-064).
 3. **Not decided:** document-like categories (Schematic, Gerber, Drawing, Manual, Firmware, EE BOM, Requirements, Document) are still imported as parts (PLM-02 open). The category table in the vault is not yet extended with the new names.
 4. **Not verified:** the new section was not opened in Obsidian; the view lists the parts of one assembly's tree, not a whole vault.
 
@@ -1670,8 +1670,8 @@ Rules: BOM-062 (changed); WKB-064 (new).
 3. **Offered, not ticked:** a description or category that differs, a line whose values differ, a line the file no longer lists.
 4. **CL2 value added:** only missing structure lines are offered; other differences are the finding `CL2_STRUCTURE_DIFF`. The `revision` property becomes the highest label.
 5. **After applying,** the stamp describes the merged note, so the same file offers nothing more.
-6. **Rehearsed** on the real files: the DVS 400 BOM, then the Power Station BOM on top, 1,019 notes, no id repeated, no description or manufacturer line lost. Not yet done: the "Changes from <previous revision>" section (BOM-048) and its Check (BOM-065); the old one-note scan is still used when the page does not ask for revision notes.
-7. **Not verified:** the Power Station categories differ from the words the DVS import used for 231 shared parts; they are offered as unticked changes, not applied.
+6. **Rehearsed** on the real files: the KTR 420 BOM, then the Field Station BOM on top, 1,019 notes, no id repeated, no description or manufacturer line lost. Not yet done: the "Changes from <previous revision>" section (BOM-048) and its Check (BOM-065); the old one-note scan is still used when the page does not ask for revision notes.
+7. **Not verified:** the Field Station categories differ from the words the KTR import used for 231 shared parts; they are offered as unticked changes, not applied.
 
 Rules: BOM-066 (built); BOM-026, BOM-022 (unchanged).
 
@@ -1687,7 +1687,7 @@ Rules: BOM-066 (built); BOM-026, BOM-022 (unchanged).
 
 2026-11-07 · Spencer · Accepted (owner, chat: "Panel, Lid, Door can merge into ME Part")
 
-1. **Categories.** The built-in table (BOM-063) and the seed `99_System/06_Config/BOM Categories.md` use the categories of the Power Station BOM, with keywords chosen from how the owner placed those parts. The earlier word categories (Cables and harnesses, Fasteners, Connectors and terminals and others) are gone.
+1. **Categories.** The built-in table (BOM-063) and the seed `99_System/06_Config/BOM Categories.md` use the categories of the Field Station BOM, with keywords chosen from how the owner placed those parts. The earlier word categories (Cables and harnesses, Fasteners, Connectors and terminals and others) are gone.
 2. **Merged.** Panel, Lid and Door are ME Part. A table line `- ME Part also: Panel, Lid, Door` records other names for a category; a BOM that names one of them is filed under the main name.
 3. **Placement.** The word nearest the start of the description decides (SCREW … CONE WASHER is a screw); the table's order breaks a tie. The two tiers are gone.
 4. **Not merged yet.** PCB and PCBA, Cable and Cable ASM, Product, Product ASM and Product Shipped, and the document-like categories remain as the owner wrote them. The assembly categories can only come from a category column.
@@ -1717,8 +1717,8 @@ Rules: BOM-066 (built); BOM-026, BOM-022 (unchanged).
 2. **Values.** `avgSalePrice` and `annualVolume` come from the whole file: net units, net USD revenue over net USD units, and units per year over the file's months. No range is stored.
 3. **No customer data.** The customer columns are never read; the vault holds none (DAT-002).
 4. **`salesRole`.** `product` = a sold top-level part in a product family; `spare` = any other sold part, including a sold part number found in no BOM (a spare note is made for it until more element kinds are identified); `PIA` = not sold and used in an assembly; no value = not sold and top-level. Intercompany sales are listed in the findings and not counted.
-5. **Category follows family** for a sold top-level part: `Charger` (Procore, GSE and the other charger families), `BMID` (Posiguard, and a kit whose name says BMID), `Kit` (pedestals and other non-core kits, and any kit not used as a child). This is an exception to the word-nearest-start placement of BOM-041/D-0144 and to the BOM `category` column of BOM-062, for these parts only (GOV-033).
-6. **Open.** `PKG PGRM SYS CTRL PROCORE 30KW` is a Charger by the family rule until the owner looks at the part. The join of a ledger item name to a part number (the item name is the part number plus CL1) is inferred and unverified.
+5. **Category follows family** for a sold top-level part: `Charger` (MaxCore, GSE and the other charger families), `BMID` (Safewatch, and a kit whose name says BMID), `Kit` (pedestals and other non-core kits, and any kit not used as a child). This is an exception to the word-nearest-start placement of BOM-041/D-0144 and to the BOM `category` column of BOM-062, for these parts only (GOV-033).
+6. **Open.** `PKG PGRM SYS CTRL MAXCORE 30KW` is a Charger by the family rule until the owner looks at the part. The join of a ledger item name to a part number (the item name is the part number plus CL1) is inferred and unverified.
 7. **Update scan.** The scan adds a missing sales property to a note already in the vault and offers a different value as a change (unticked, D-0057).
 
 ## D-0148 — The Product BOM report
@@ -1728,17 +1728,17 @@ Rules: BOM-066 (built); BOM-026, BOM-022 (unchanged).
 1. **What.** The Structure lens of the Workbench has an "Export Product BOM report" button. It writes an indented BOM of the selected note as one CSV file (WKB-068).
 2. **Source.** The notes in the open vault, not the source BOM file, so ECO-approved changes and edits are included.
 3. **Columns.** Level, Part Number, Description, Qty (per parent), Unit, Revision, Category, Make/Buy, Manufacturer, Manufacturer Part Number, Note. No rolled-up quantity and no sales columns (owner's choice).
-4. **Format.** CSV for Excel, not .xlsx (owner's choice over a hand-written xlsx writer or a library). The file has a UTF-8 byte-order mark and quoted fields. A part number Excel would change (07802, 5-10) is written as `="07802"` so Excel keeps it as text; any other program reading the file sees that form.
+4. **Format.** CSV for Excel, not .xlsx (owner's choice over a hand-written xlsx writer or a library). The file has a UTF-8 byte-order mark and quoted fields. A part number Excel would change (88159, 5-10) is written as `="88159"` so Excel keeps it as text; any other program reading the file sees that form.
 5. **Drawings.** A line the importer files as a drawing is not a part and is not a row.
 6. **Scope of a run.** One product (or any note with parts) per run.
-7. **Acceptance.** One real product BOM (the Power Station, checked outside the repository): 497 lines match the parsed source line for line in level, part number, quantity, revision and make/buy. Category matches the source column except the Panel, Lid and Door merge (D-0144) and 5 lines where one part number has different categories on different lines (D-0149).
+7. **Acceptance.** One real product BOM (the Field Station, checked outside the repository): 497 lines match the parsed source line for line in level, part number, quantity, revision and make/buy. Category matches the source column except the Panel, Lid and Door merge (D-0144) and 5 lines where one part number has different categories on different lines (D-0149).
 8. **Different categories on one part.** See D-0149.
 
 ## D-0149 — A part with different categories on different BOM lines is reported
 
 2026-11-08 · Spencer · Accepted (owner, chat: "Yes, add a finding")
 
-1. **Found.** On a real product BOM (the Power Station, checked outside the repository) two part numbers carry different categories on different lines: one is Cable ASM on 4 lines and Cable Mgmt on 19, the other Stud on 1 and Cable Mgmt on 1. The importer files each part under the latest line's category and said nothing.
+1. **Found.** On a real product BOM (the Field Station, checked outside the repository) two part numbers carry different categories on different lines: one is Cable ASM on 4 lines and Cable Mgmt on 19, the other Stud on 1 and Cable Mgmt on 1. The importer files each part under the latest line's category and said nothing.
 2. **Built.** The finding `CATEGORY_CONFLICT` (warn) lists each such part, the category it is filed under and the lines per category (first 15, then a count). The filing is unchanged. Categories that differ only in case are one category.
 
 ## D-0150 — The indented BOM folds by assembly
@@ -1792,7 +1792,7 @@ Rules: BOM-066 (built); BOM-026, BOM-022 (unchanged).
 
 2026-11-09 · Spencer · Accepted (owner, chat 2026-11-09; recorded 2026-11-10 after a review of past chats found it not in the repository)
 
-1. **Collecting formats.** The owner keeps adding file types to `Engineering_Data` so the importer can handle existing data and formats. Nothing is built from this decision.
+1. **Collecting formats.** The owner keeps adding file types to `the private engineering data store` so the importer can handle existing data and formats. Nothing is built from this decision.
 2. **Drawings.** About a thousand PDF drawings that align with part numbers already in the vault will go into a drawings folder. A part note must show its drawing in the body, or as an easy link, without links being updated by hand. How (a query on file names, or a Document note per PDF, D-0117) is OD-38.
 3. **Validation test plans (PLM-009).** Design validation test (DVT) documents come in. A plan that was already run is kept in the vault as close to as-is as possible; several legacy plans will come in for reference. Each test procedure (TP) is also broken into the portions that test one requirement; each of those test cases verifies a requirement. A future plan is assembled from the requirements an engineering change impacts: load their test cases, organize them into setup legs, and add the procedure steps that bring the system to the opening state of each test case, so it covers only what is needed.
 4. **Aim of the import.** Not everything is expected to be done during import. The import must bring in the data we have stable and with integrity, so the team has information to build from. Combining PLM and MBSE into one complete MDSE system is a lot of work for the team afterwards.
@@ -1808,14 +1808,14 @@ Rules: BOM-066 (built); BOM-026, BOM-022 (unchanged).
 3. **Not built.** Which view each icon opens, and whether each is its own sidebar view or one panel set to a view, are not decided; the first is an implementation choice to settle when it is built.
 4. **Approvers.** Approvers are kept in Jira now, and the owner performs the final merges. The owner checks that the ECO shows approved in Jira before merging an ECO branch into `main`. This settles who an approver is and where the list is kept (GOV-030, OD-25); nothing in the vault repository records the approver list.
 5. **Still open (OD-25).** Whether a merger may merge an ECO he wrote, how a merge is recorded as approval, and how one ECO per note is enforced.
-6. **The other items of the 2026-11-10 review.** Dropped by the owner: the unpushed repository audit of 2026-10-22, the EA export tool `qeax_export.html`, and the stale plan file in `Engineering_Data` (no action). The three branches are merged into `main` and the owner will delete them.
+6. **The other items of the 2026-11-10 review.** Dropped by the owner: the unpushed repository audit of 2026-10-22, the EA export tool `qeax_export.html`, and the stale plan file in `the private engineering data store` (no action). The three branches are merged into `main` and the owner will delete them.
 
 ## D-0155 — The Product category is positional; PLM maps of content are wanted
 
 2026-11-08 · Spencer · Accepted (owner, chats 2026-11-05 and 2026-11-08: "This category should be the top of the assembly hierarchy. The only time a product category should have a parent is when it's a level down from the shippable BOM, which includes the packaging"; recorded 2026-11-10 after a review of past chats found it not in the repository)
 
 1. **Product is positional.** `Product` is not a keyword category. It is the top of the assembly hierarchy. A Product has a parent only when it sits one level below the shippable BOM, and the shippable BOM includes the packaging. So a Product does not include packaging materials, which answers OD-34 item (1). BOM-041.
-2. **Keywords.** The owner wants an improved importer keyword indicator built from the category selections in the Power Station BOM (built as the table of D-0144 and the review of D-0146), and will go through the other BOMs applying categories to see whether it improves.
+2. **Keywords.** The owner wants an improved importer keyword indicator built from the category selections in the Field Station BOM (built as the table of D-0144 and the review of D-0146), and will go through the other BOMs applying categories to see whether it improves.
 3. **Not built.** BOM-041 sets the level from `bomRole` (has parts, has a parent); the importer does not look for a shippable level above a Product. The detector and its questions are OD-39.
 4. **Maps of content.** The owner (2026-11-05) wants maps of content (MOCs) added for PLM to help searching, and expects Rovo use to take practice. Not built (item N3 of the next-release change list).
 
@@ -2014,4 +2014,15 @@ Rules: BOM-015, BOM-016, BOM-018, BOM-024, BOM-045, BOM-048, BOM-051, BOM-056, B
 8. **Not decided.** Whether the repository keeps real part numbers (see the review of 2026-11-29: the owner states the part numbers are real; DAT-002 keeps real data out of this repository, and the repository is public). Where redlines and exports are kept. Datasheet references inside the part properties block (the part-properties proposal) use the same reference when that work is built.
 
 Rules: MOD-181 (changed); +WKB-080. Replaces the unpushed D-0173 draft of 2026-11-27, which was never merged.
+
+## D-0174 — The public repository uses made-up company data; company names a tool must match live in each vault
+
+2026-11-29 · Spencer · Accepted (owner, chat 2026-11-29: "The public repo should use fake company data, please search for references and alter values so they cannot be traced back")
+
+1. **Found.** The repository held real company data: the company's and its former parent's names, product and model names, part numbers in the company's formats (in tests, docs, decision text and a code comment), two ECO numbers, the name of a real BOM export, and one real EA model note with its EA GUIDs (a Workbench test fixture). Some of these were not mentions but names the tools match: the EA profile and stereotype of the company's model in `ea-tag-dispositions.json` and `ea-family-mapping.json`, and the product family words in `sales_role.ts`.
+2. **Replaced.** Company and product names are replaced with made-up ones; part numbers with made-up numbers of the same shape, in the same sort order, with revision suffixes kept; the EA fixture's GUIDs with random ones; the ECO numbers and the export's file name with made-up ones. Decision and rule text is changed only in those names; its meaning is unchanged. The mapping from real to made-up values is not kept anywhere.
+3. **Company terms.** Names a tool must match in the company's own sources are not in the repository. Each vault keeps them in `99_System/06_Config/Company Terms.md`: the EA profile names for the governed `Company Profile`, the EA stereotype names for governed ones such as `Company Requirement`, and the product family words (Charger words and prefixes, BMID words). The schemas name the governed profile and stereotypes. The repository ships made-up defaults; the importer writes the note with them when a vault has none (`COMPANY_TERMS_WRITTEN`) and reports an EA profile whose tags match the company profile's but is not listed. The importer matches through the terms and writes the source's own names into the notes unchanged (IMP-139).
+4. **Not changed.** Git history and GitHub's pull request records still hold the earlier text; only a private repository or a rewritten history removes them (not done: rewriting history is the owner's call). The `businessLine` codes (MOD-188) and BOM category names stay, as governed lists the vault needs. The owner's name stays as the repository's author.
+
+Rules: DAT-002 (note); +IMP-139.
 

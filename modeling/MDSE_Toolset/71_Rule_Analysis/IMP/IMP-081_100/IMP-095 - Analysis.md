@@ -28,7 +28,7 @@ modelRoleCandidate: "Import Functional Requirement"
 
 ## Candidate statement decomposition
 
-1. A Part, Port or Action usage with no name of its own takes the name of its typed element, made unique within its owner (`pCE25ECU`, then `pCE25ECU_2`). A usage with neither a name nor a resolvable type keeps a generated name and is flagged.
+1. A Part, Port or Action usage with no name of its own takes the name of its typed element, made unique within its owner (`qRT27ECU`, then `qRT27ECU_2`). A usage with neither a name nor a resolvable type keeps a generated name and is flagged.
 
 **Review caution:** These are source-text segments extracted using sentence/semicolon boundaries, not independently approved atomic requirements. Some segments contain several obligations and some may need to be recombined or factored into reusable definitions.
 
@@ -36,7 +36,7 @@ modelRoleCandidate: "Import Functional Requirement"
 
 ### Requirement or constraint candidates
 
-- [[REQ-31160 - IMP-095 Statement 1]] — A Part, Port or Action usage with no name of its own takes the name of its typed element, made unique within its owner (`pCE25ECU`, then `pCE25ECU_2`). A usage with neither a name nor a resolvable type keeps a generated name and is flagged.
+- [[REQ-31160 - IMP-095 Statement 1]] — A Part, Port or Action usage with no name of its own takes the name of its typed element, made unique within its owner (`qRT27ECU`, then `qRT27ECU_2`). A usage with neither a name nor a resolvable type keeps a generated name and is flagged.
 
 ### Shared logical functions
 

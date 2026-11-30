@@ -1960,8 +1960,8 @@ function extRefsOf(text        )                                                
 
 /* ---- finding files ---- */
 const EXT_SEP = /[\s._\-–()[\]]/;
-/** The file's name is the part number, or starts with it followed by a separator: `5911416.pdf`, `5911416 B02.pdf`,
- * `5911416-60 B02.pdf`; not `59114160.pdf`. Case is ignored. */
+/** The file's name is the part number, or starts with it followed by a separator: `3445547.pdf`, `3445547 B02.pdf`,
+ * `3445547-60 B02.pdf`; not `30414190.pdf`. Case is ignored. */
 function nameMatchesPn(fileName        , pn        )          {
   const base = fileName.slice(fileName.lastIndexOf("/") + 1).toLowerCase(), p = pn.trim().toLowerCase();
   if (!p || !base.startsWith(p)) return false;
@@ -1969,7 +1969,7 @@ function nameMatchesPn(fileName        , pn        )          {
   return next === "" || EXT_SEP.test(next);
 }
 const EXT_REV = /^(?:rev\.?\s*)?(-?[a-z]{1,2}\d{0,3}|#\d{1,3}|z\d{2})$/i;
-/** The revision written in a file name after the part number (`5911416 B02.pdf` → `B02`), or "" when none is readable. */
+/** The revision written in a file name after the part number (`3445547 B02.pdf` → `B02`), or "" when none is readable. */
 function revFromName(fileName        , pn        )         {
   let base = fileName.slice(fileName.lastIndexOf("/") + 1); base = base.replace(/\.[^.]+$/, "");
   if (pn && base.toLowerCase().startsWith(pn.toLowerCase())) base = base.slice(pn.length);

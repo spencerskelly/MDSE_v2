@@ -5,6 +5,8 @@
  * as evidence on the ledger row so the owner's review can find it (GOV-003). */
 import type { EaObject, EaConnector } from "./ea_source.ts";
 
+import { DEFAULT_COMPANY_TERMS, governedStereotype } from "./company_terms.ts";
+import type { CompanyTerms } from "./company_terms.ts";
 export interface ElementEntry { family: string; disposition: string; native_kind: string | null; conditional_evidence: string[]; emission_enabled?: boolean }
 export interface RelationshipEntry { family: string; disposition: string; native_operation: string | null; required_evidence: string[]; approved_direction: string }
 export interface FamilyMapping { schema: string; elements: ElementEntry[]; relationships: RelationshipEntry[] }
@@ -18,13 +20,14 @@ export interface Resolver {
 export const familyKey = (type: string, stereotype: string): string => (stereotype ? `${type}:${stereotype}` : type);
 
 /** Exact match only. An unknown family is never mapped by fallback (IMP-092). */
-export function buildResolver(m: FamilyMapping): Resolver {
+/** D-0174: a company stereotype is looked up by its governed name (Company Terms); the key keeps the model's own name. */
+export function buildResolver(m: FamilyMapping, terms: CompanyTerms = DEFAULT_COMPANY_TERMS): Resolver {
   const els = new Map(m.elements.map((e) => [e.family, e]));
   const rels = new Map(m.relationships.map((e) => [e.family, e]));
   return {
     version: m.schema,
-    element(type, stereotype) { const key = familyKey(type, stereotype), entry = els.get(key); return entry ? { key, entry } : null; },
-    relationship(type, stereotype) { const key = familyKey(type, stereotype), entry = rels.get(key); return entry ? { key, entry } : null; },
+    element(type, stereotype) { const key = familyKey(type, stereotype), entry = els.get(familyKey(type, governedStereotype(stereotype, terms))); return entry ? { key, entry } : null; },
+    relationship(type, stereotype) { const key = familyKey(type, stereotype), entry = rels.get(familyKey(type, governedStereotype(stereotype, terms))); return entry ? { key, entry } : null; },
   };
 }
 

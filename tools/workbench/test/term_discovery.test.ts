@@ -19,7 +19,7 @@ test("shared-term discovery finds legacy requirements, verification cases and pa
   const files = new Map<string, string>([
     ["20/REQ.md", note("Battery Cooling", "Requirement", "The charging controller monitors battery temperature and stops when overheated.", "Cooling fan shutdown threshold", "aliases: [ThermalSafe]\nid: REQ-00123\n")],
     ["40/VER.md", note("Overtemperature verification", "Verification", "Test battery cooling at 60 C. Confirm shutdown, and inspect the fan.", "Temperature test procedure", "id: VER-00123\n")],
-    ["30/OBJ.md", note("Cooling Fan", "Object", "Battery pack air circulation. The fan receives power when enabled.", "Thermal fan design", "partNumber: 5913495D\n")],
+    ["30/OBJ.md", note("Cooling Fan", "Object", "Battery pack air circulation. The fan receives power when enabled.", "Thermal fan design", "partNumber: 3505989D\n")],
     ["30/NOTE.md", note("CAN Controller", "Object", "CANH CANL; 500k signaling without thermal shutdown.", "", "id: OBJ-00077\n")],
     ["50/IGNORE.md", "# This is not a governed model note\n\nCooling battery fan."],
   ]);
@@ -39,7 +39,7 @@ test("shared-term discovery finds legacy requirements, verification cases and pa
   assert.equal(searchTermCatalog(c, "cool").total, 0, "partial-word coincidences must not be treated as a match");
   assert.equal(searchTermCatalog(c, "thermalSafe").total, 1, "aliases are indexed");
   assert.equal(searchTermCatalog(c, "REQ-00123").total, 1, "identities and hyphenated identifiers are supported");
-  assert.equal(searchTermCatalog(c, "5913495D").total, 1, "part number text is searchable");
+  assert.equal(searchTermCatalog(c, "3505989D").total, 1, "part number text is searchable");
   assert.equal(searchTermCatalog(c, "shutdown", 25, "Verification").groups[0]?.type, "Verification");
   assert.equal(searchTermCatalog(c, "shutdown", 25, "Requirement").total, 1);
   assert.equal(searchTermCatalog(c, "shutdown", 25, "Object").total, 1);
@@ -85,8 +85,8 @@ test("term search has exact per-type counts and deterministic pagination without
 });
 
 test("term tokenizer retains engineering symbols without introducing partial matches", () => {
-  assert.deepEqual(tokenizeTerms("CANH/CANL, OCPP-1.6J 5k NTC and 5913495D"), [
-    "canh", "canl", "ocpp-1", "ocpp", "1", "6j", "5k", "ntc", "and", "5913495d"]);
+  assert.deepEqual(tokenizeTerms("CANH/CANL, OCPP-1.6J 5k NTC and 3505989D"), [
+    "canh", "canl", "ocpp-1", "ocpp", "1", "6j", "5k", "ntc", "and", "3505989d"]);
   assert.deepEqual(tokenizeTerms("fan/temperature sensor fan"), ["fan", "temperature", "sensor", "fan"]);
   assert.equal(searchTermCatalog(emptyTermCatalog(), "").total, 0);
   assert.equal(commonTerms(emptyTermCatalog()).length, 0);

@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.16.0 — Company terms (2026-11-29)
+
+- **Workbench 0.14.0 / Importer and toolset 0.16.0:** Company terms: the repository uses made-up company data; the company's EA profile and stereotype names and product family words are read from 99_System/06_Config/Company Terms.md in the vault (D-0174, IMP-139)
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.15.0 — External files (2026-11-29)
 
 - **Workbench 0.13.0 / Testbench 0.2.0 / Importer and toolset 0.15.0:** External files: drawings and datasheets stay in their folders and are shown in notes from an mdse-file block; separate drawing and datasheet folders per computer; Find and add commands and the Change flow's Pull the drawing section (D-0173, WKB-080)

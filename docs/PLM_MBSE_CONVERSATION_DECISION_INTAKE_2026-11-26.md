@@ -23,8 +23,8 @@
 | PLM-C-09 | Release package goes to project manager for NetSuite import and/or lead engineer for CM distribution. | Human handoff, manifest and acknowledgement evidence; no assumed automated ERP write. | Align PLM-004; current distribution process may have evolved. |
 | PLM-C-10 | Keep **MBSE model and PLM/BOM records separate**, linked by identity and surfaced as one contextual view. | Independent revision, modeling, BOM and lifecycle responsibilities. | Align current Part/Object separation decisions D-0115 onward. |
 | PLM-C-11 | **Usage-level link is the principal MBSE→PLM bridge.** Definition-level candidate mappings optional/advisory. | Connect contextual SysML Part Usage to PLM part identity, not automatically every definition or BOM row. | Current OD-30 explicitly defers usage-level implementation until stable usage identities (OD-03). |
-| PLM-C-12 | BOM/revision note naming: part number concatenated with change level, e.g. `5913495D`, next `5913495E`; YAML also retains `partNumber: "5913495"` and change level separately. | Human name encodes specific revision, stable family key in YAML. | **CONFLICT/DETAIL:** Current repo D-0115 says filename `<PN> <CL1>` (space); D-0123 defines CL1 letter and CL2 number. Confirm actual active scheme before rewriting importers or filenames. |
-| PLM-C-13 | A modeled usage can link to the base part family (`5913495`) or to a specific revision (`5913495E`); SysML redefinition is distinct from PLM revision selection. | Separate PLM selector from valid SysML `redefines`. | Tie to current revision-note and usage syntax policy. |
+| PLM-C-12 | BOM/revision note naming: part number concatenated with change level, e.g. `3505989D`, next `3505989E`; YAML also retains `partNumber: "3505989"` and change level separately. | Human name encodes specific revision, stable family key in YAML. | **CONFLICT/DETAIL:** Current repo D-0115 says filename `<PN> <CL1>` (space); D-0123 defines CL1 letter and CL2 number. Confirm actual active scheme before rewriting importers or filenames. |
+| PLM-C-13 | A modeled usage can link to the base part family (`3505989`) or to a specific revision (`3505989E`); SysML redefinition is distinct from PLM revision selection. | Separate PLM selector from valid SysML `redefines`. | Tie to current revision-note and usage syntax policy. |
 | PLM-C-14 | **No mandatory one-to-one or even any link**: BOM parts need not have model elements; model elements need not have parts. Multiple mappings allowed where meaningful. | Do not auto-create counterpart records or fail normal validation solely because no counterpart exists. | Check any later coverage policy (e.g. MOD-187) as a potential scoped exception. |
 | PLM-C-15 | Architecture and manufacturing are different views of one product; avoid requiring node-by-node structural equality. | EBOM and optional MBOM/transformation view preserve appropriate design/manufacturing differences. | Current PLM-004 defines export; MBOM transform behavior may be unapproved. |
 | PLM-C-16 | Manufacturing-only items may be unmodeled; architectural usages may be implemented by a multi-part assembly, with decomposition in BOM. | Allow zero/many PLM mapping, quantity and occurrence resolution separately. | Reconcile with existing BOM rules. |
@@ -46,9 +46,9 @@
 ### B1. Identity (proposed contract pending reconciliation)
 
 - `uid`: permanent 30-character owner-defined timestamp-and-author token; immutable across renames, paths and revisions.
-- `partNumber`: family/base PN, e.g. `5913495`, a business identifier distinct from UID.
+- `partNumber`: family/base PN, e.g. `3505989`, a business identifier distinct from UID.
 - `changeLevel`: revision identifier, e.g. `D` or `E`; do not assume numeric sorting or infer a revision from the filename without YAML confirmation.
-- `revisionKey`: display form `partNumber + changeLevel`, e.g. `5913495E`. Current repository may require a different actual filename format—see PLM-C-12.
+- `revisionKey`: display form `partNumber + changeLevel`, e.g. `3505989E`. Current repository may require a different actual filename format—see PLM-C-12.
 - Separate Part Usage UID, part/family identity and revision-note UID. A stable model reference must not point to an Obsidian filename alone.
 - Keep author-code uniqueness, collision detection, UTC/local timestamp convention and batch allocation as open checks.
 
@@ -62,7 +62,7 @@ uid: "<30-char-usage-uid>"
 extensions:
   plm:
     implementation:
-      partNumber: "5913495"
+      partNumber: "3505989"
       revisionPolicy: release_resolve
 ```
 
@@ -72,7 +72,7 @@ Explicit revision selection:
 extensions:
   plm:
     implementation:
-      partNumber: "5913495"
+      partNumber: "3505989"
       changeLevel: "E"
       revisionPolicy: fixed
 ```
@@ -90,12 +90,12 @@ Meaning:
 ```yaml
 uid: "<30-char-revision-uid>"
 recordType: PartRevision
-partNumber: "5913495"
+partNumber: "3505989"
 changeLevel: "E"
-name: "5913495E"
+name: "3505989E"
 ```
 
-A part-family lookup resolves `5913495`; an exact-revision lookup resolves `5913495E`. A release snapshot records exact selected revision IDs, not only a family or the last observed active revision.
+A part-family lookup resolves `3505989`; an exact-revision lookup resolves `3505989E`. A release snapshot records exact selected revision IDs, not only a family or the last observed active revision.
 
 ### B4. Model / PLM correspondence cardinality
 
@@ -201,7 +201,7 @@ Reusable functions include: UID/name/alias/property search, part-family/revision
 **Goal:** Given any starting clue, find the correct authoritative engineering records; understand their connections, status, revisions and source; preserve investigation context throughout.
 
 **Starting contexts:**
-- Exact part family (`5913495`) or part revision (`5913495E`).
+- Exact part family (`3505989`) or part revision (`3505989E`).
 - UID, SysML element name/qualified name, alias.
 - Requirement, interface, function, BOM, drawing/document identifier.
 - Jira issue, Git branch/commit/change note, source file/metadata.
@@ -226,7 +226,7 @@ Reusable functions include: UID/name/alias/property search, part-family/revision
 |---|---|---|
 | WF01-01 | Exact UID lookup | Correct record returned despite path rename |
 | WF01-02 | PN family lookup | Family and revision choices distinguishable |
-| WF01-03 | Exact PN+revision lookup | `5913495E` resolves exactly, not D or latest |
+| WF01-03 | Exact PN+revision lookup | `3505989E` resolves exactly, not D or latest |
 | WF01-04 | Ambiguous name | Multiple candidates displayed with disambiguating type/context |
 | WF01-05 | Alias lookup | Canonical record found without identity duplication |
 | WF01-06 | Property search | Matching fields and record types shown accurately |
@@ -268,7 +268,7 @@ Earlier WF-01 proposal specified a 50,000-note exact-ID lookup p95 target of one
 
 1. **SysML authority:** conversation's generated-SysML selection vs D-0003/MOD-117 and all current toolchain assumptions that native SysML v2 text is authoritative. Do not create a parallel source of truth.
 2. **UID author convention:** owner-prescribed 30-character format vs current `authors.yaml`, identity allocator and OD-03 usage identity; exact 13-character encoding remains unresolved.
-3. **Revision filename:** `5913495E` vs D-0115 `<PN> <CL1>`, and CL2 handling from D-0123.
+3. **Revision filename:** `3505989E` vs D-0115 `<PN> <CL1>`, and CL2 handling from D-0123.
 4. **Usage-level `implements` mapping:** optional and many-to-many owner intent vs current `implements`/`implementedBy` properties and OD-30 implementation status. Avoid undocumented inverse-writing and new SysML constructs.
 5. **No mandatory MBSE↔BOM coverage:** check impact on MOD-187 or other later coverage rules; prefer product-scoped release checks rather than universal one-to-one.
 6. **Workflow UX:** seven user goals and persistent context vs implemented four-workflow Document/Define/Structure/Verify modes. Map capabilities before restructuring the interface.
