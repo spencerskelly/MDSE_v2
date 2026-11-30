@@ -35,6 +35,14 @@ Editing after import, review decisions, choosing which plugins exist (the base v
 | BOM reader (`src/xlsx_reader.js`, `src/bom.ts`) and update scan (`src/bom_update.ts`, D-0051) | Built (D-0032), run on the real BOM set in scratch | Flat and redline layouts, `.xlsx` / `.csv` / `.tsv`. No real BOM workbook has been run; the redline layout is inferred from a description. New part notes go to `BOM/Parts/<level>/<category>/` with `level`, `makeBuy` and `bomCategory` (D-0125); `REV_SCHEME` checks revisions (D-0126). A first import writes a note per CL1 revision (D-0136). Not done: the "Changes from" section, `CL2_STRUCTURE_DIFF`, and the update scan, which still reads the old one-note shape and does not add `level` or `makeBuy` to existing notes; build a vault fresh for now. |
 | Run on real QEAX | **Never run** from this repository | — |
 
+## Import check (D-0175, IMP-140)
+
+Every write ends with a check that every record of the source is in the vault (`src/import_check.ts`): EA packages, elements and connectors from the run's ledger, and BOM records by scanning the same file against the vault after the write. A record already in the vault with the same value counts as imported. The report goes to `99_System/11_Import/Import Check <time>.md`. **Check import** runs it without writing.
+
+## Company terms (D-0174, IMP-139)
+
+The company's EA profile and stereotype names and its product family words are read from `99_System/06_Config/Company Terms.md` in the vault (`src/company_terms.ts`); the repository has made-up defaults only.
+
 ## Update an existing vault (no source needed)
 
 Step 4 of the page. Choose a vault folder in step 2, press **Preview vault update**, read the table, then **Apply**. Nothing is written by the preview. It brings the vault's configuration up to this importer's release (D-0024):

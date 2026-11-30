@@ -246,8 +246,8 @@ class VaultUpdateBrowser(unittest.TestCase):
 
 # D-0172: the children carry a lettered CL1, because CL1 -0 is not a revision and makes no note (BOM-073)
 BOM_TSV = "\n".join(["Parent Part Number\tParent CL1\tParent CL2\tParent Part Name\tParent Source\tParent State\tLinenumber\tChild Part Number\tChild CL1\tChild CL2\tChild Name\tChild Source\tChild State\tSSC\tReference Designator\tCild Notes\tFrom\tTO\tAmount\tUnit\tParentCL1CL2",
-    "01141-002\t-N\t99\tCABLE ASSY\tbuy\tPRODUCTIONPREPARATION\t1\t01191\tA\t01\tCONNECTOR HOUSING\tbuy\tPRODUCTIONPREPARATION\t\t\t\t2/Jan/19\t\t2\tea\t01141-002-N99",
-    "01141-002\t-N\t99\tCABLE ASSY\tbuy\tPRODUCTIONPREPARATION\t4\t01798-006-M\tA\t01\tWIRE 22AWG\tbuy\tPRODUCTIONPREPARATION\t\t\t\t2/Jan/19\t\t0.559\tM\t01141-002-N99"]) + "\n"
+    "81076-002\t-N\t99\tCABLE ASSY\tbuy\tPRODUCTIONPREPARATION\t1\t81097\tA\t01\tCONNECTOR HOUSING\tbuy\tPRODUCTIONPREPARATION\t\t\t\t2/Jan/19\t\t2\tea\t81076-002-N99",
+    "81076-002\t-N\t99\tCABLE ASSY\tbuy\tPRODUCTIONPREPARATION\t4\t82439-006-M\tA\t01\tWIRE 22AWG\tbuy\tPRODUCTIONPREPARATION\t\t\t\t2/Jan/19\t\t0.559\tM\t81076-002-N99"]) + "\n"
 
 
 @unittest.skipIf(sync_playwright is None or not HTML.exists(), "playwright or built importer unavailable")
@@ -320,7 +320,7 @@ class InterruptedExistingImportBrowser(unittest.TestCase):
             self.assertIn("Injected BOM import interruption", pg.inner_text("#genStatus"))
             self.assertEqual(pg.evaluate("window.__read('10_Model/Charger.md')"), "my note\n")
             self.assertNotIn("INCOMPLETE rollback", pg.inner_text("#genStatus"))
-            self.assertIsNone(pg.evaluate("window.__readPart('01141-002')"),
+            self.assertIsNone(pg.evaluate("window.__readPart('81076-002')"),
                               "no partially imported part should remain after a successful rollback")
             b.close()
         self.assertEqual(errors, [])
@@ -344,8 +344,13 @@ class BomUpdateBrowser(unittest.TestCase):
             self.assertTrue(pg.is_disabled("#bomScan"), "needs a BOM")
             pg.set_input_files("#bomFile", str(v1)); pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom1.tsv')")
             pg.uncheck("#toolUpd"); pg.click("#genAdd"); pg.wait_for_function("document.getElementById('genStatus').textContent.includes('Wrote')")
-            note = pg.evaluate("window.__readPart('01141-002')")
+            note = pg.evaluate("window.__readPart('81076-002')")
             self.assertIn("importHash:", note); self.assertIn("importSource: bom1.tsv", note)
+            # D-0175: the import check runs after the write and finds every record in the vault
+            pg.wait_for_selector("#checkOut >> text=Complete")
+            self.assertIn("Written by this run", pg.inner_text("#checkOut"))
+            names0 = pg.evaluate("(async () => { const r = await navigator.storage.getDirectory(); const d = await (await r.getDirectoryHandle('99_System')).getDirectoryHandle('11_Import'); const o = []; for await (const [n] of d.entries()) o.push(n); return o; })()")
+            self.assertTrue(any(n.startswith("Import Check ") for n in names0), names0)
             # the same file again: nothing to change
             pg.click("#bomScan"); pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('Nothing has been written')")
             self.assertIn("0 change(s) proposed", pg.inner_text("#bomUpdOut"))
@@ -358,15 +363,86 @@ class BomUpdateBrowser(unittest.TestCase):
             pg.check("input.cat[data-cat=DESCRIPTION]")
             self.assertFalse(pg.is_disabled("#bomApply")); self.assertRegex(pg.inner_text("#bomApply"), r"Apply \d+ ticked")
             pg.click("#bomApply"); pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('Applied')")
-            note = pg.evaluate("window.__readPart('01141-002 -N')")
+            note = pg.evaluate("window.__readPart('81076-002 -N')")
             self.assertIn("description: CABLE ASSEMBLY", note); self.assertIn("importSource: bom2.tsv", note)
             self.assertIn("[2]", note, "the quantity change was not ticked, so it is untouched")
             names = pg.evaluate("(async () => { const r = await navigator.storage.getDirectory(); const d = await (await r.getDirectoryHandle('99_System')).getDirectoryHandle('11_Import'); const o = []; for await (const [n] of d.entries()) o.push(n); return o; })()")
             self.assertTrue(any(n.startswith("BOM Update ") for n in names), names)
+            # the quantity change was not ticked, so the check after Apply says the vault does not hold the file's quantity
+            pg.wait_for_selector("#checkOut >> text=Not complete")
+            self.assertIn("Different in the vault", pg.inner_text("#checkOut"))
+            # the standalone check writes nothing and gives the same answer
+            before = len(pg.evaluate("(async () => { const r = await navigator.storage.getDirectory(); const d = await (await r.getDirectoryHandle('99_System')).getDirectoryHandle('11_Import'); const o = []; for await (const [n] of d.entries()) o.push(n); return o; })()"))
+            pg.click("#checkNow"); pg.wait_for_selector("#checkOut >> text=Download the report")
+            self.assertIn("Not complete", pg.inner_text("#checkOut"))
+            after = pg.evaluate("(async () => { const r = await navigator.storage.getDirectory(); const d = await (await r.getDirectoryHandle('99_System')).getDirectoryHandle('11_Import'); const o = []; for await (const [n] of d.entries()) o.push(n); return o; })()")
+            self.assertEqual(len(after), before, "Check import writes nothing")
             # what was not ticked is offered again
             pg.click("#bomScan"); pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('Nothing has been written')")
             out = pg.inner_text("#bomUpdOut"); self.assertIn("Assembly line changed", out); self.assertNotIn("Part description changed", out)
             b.close()
+
+    def _scanned_update(self, pw, d, errors):
+        """A vault from bom1, then bom2 scanned with every change ticked. Returns (browser, page)."""
+        v1 = pathlib.Path(d) / "bom1.tsv"; v1.write_text(BOM_TSV)
+        v2 = pathlib.Path(d) / "bom2.tsv"; v2.write_text(BOM_TSV.replace("\t2\tea\t", "\t3\tea\t").replace("CABLE ASSY\t", "CABLE ASSEMBLY\t"))
+        b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium" if pathlib.Path("/opt/pw-browsers/chromium").is_file() else None)
+        pg = b.new_page()
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.route("https://mdse.test/importer.html", lambda r: r.fulfill(status=200, content_type="text/html", body=HTML.read_text()))
+        pg.goto("https://mdse.test/importer.html")
+        pg.fill("#whoName", "Pat Example"); pg.click("#whoSave")
+        pg.evaluate(SEED)
+        pg.click("#pick"); pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")
+        pg.set_input_files("#bomFile", str(v1)); pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom1.tsv')")
+        pg.uncheck("#toolUpd"); pg.click("#genAdd"); pg.wait_for_function("document.getElementById('genStatus').textContent.includes('Wrote')")
+        pg.set_input_files("#bomFile", str(v2)); pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom2.tsv')")
+        pg.click("#bomScan"); pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('Nothing has been written')")
+        for k in pg.query_selector_all("input.kind"):
+            if not k.is_checked(): k.check()
+        self.assertFalse(pg.is_disabled("#bomApply"))
+        pg.evaluate("""() => { window.__partPath = async (pn) => { const root = await navigator.storage.getDirectory(); const walk = async (d, pre) => { for await (const [n, h] of d.entries()) { if (h.kind === 'directory') { const r = await walk(h, pre + n + '/'); if (r) return r; } else if (n === pn + '.md' && pre.startsWith('BOM/Parts/')) return pre + n; } return null; }; return await walk(root, ''); }; }""")
+        return b, pg
+
+    def test_bom_apply_refuses_a_note_edited_after_the_scan(self):
+        """ADP-002: Apply checks each note against the scan before writing it and leaves an edit in place."""
+        errors = []
+        with tempfile.TemporaryDirectory() as d, sync_playwright() as pw:
+            b, pg = self._scanned_update(pw, d, errors)
+            path = pg.evaluate("window.__partPath('81076-002 -N')")
+            self.assertIsNotNone(path)
+            edited = pg.evaluate("window.__read(%r)" % path) + "\nEdited by hand after the scan.\n"
+            pg.evaluate("([p, t]) => window.__write(p, t)", [path, edited])
+            pg.click("#bomApply")
+            pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('Scan again')")
+            self.assertIn("edited during import preparation", pg.inner_text("#bomUpdStatus"))
+            self.assertEqual(pg.evaluate("window.__read(%r)" % path), edited, "the edit made after the scan is kept")
+            self.assertNotIn("CABLE ASSEMBLY", pg.evaluate("window.__read(%r)" % path))
+            b.close()
+        self.assertEqual(errors, [])
+
+    def test_bom_apply_rolls_back_when_a_write_fails(self):
+        """ADP-002: a failure partway through restores the notes already written and keeps verified recovery copies."""
+        errors = []
+        with tempfile.TemporaryDirectory() as d, sync_playwright() as pw:
+            b, pg = self._scanned_update(pw, d, errors)
+            path = pg.evaluate("window.__partPath('81076-002 -N')")
+            before = pg.evaluate("window.__read(%r)" % path)
+            pg.evaluate("""() => {
+              const original = writeFile;
+              writeFile = async (root, p, data) => {
+                if (p.startsWith('99_System/11_Import/BOM Update ')) throw Error('Injected BOM update interruption');   // the report, written after the notes
+                return original(root, p, data);
+              };
+            }""")
+            pg.click("#bomApply")
+            pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('attempted rollback')")
+            status = pg.inner_text("#bomUpdStatus")
+            self.assertIn("Injected BOM update interruption", status); self.assertNotIn("INCOMPLETE rollback", status)
+            self.assertEqual(pg.evaluate("window.__read(%r)" % path), before, "the note is as it was before Apply")
+            self.assertTrue(pg.is_disabled("#bomApply"), "a failed Apply needs a new scan")
+            b.close()
+        self.assertEqual(errors, [])
         self.assertEqual(errors, [])
 
 
@@ -386,16 +462,16 @@ class BomUpdateBrowser(unittest.TestCase):
             pg.click("#pick"); pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('no vault yet')")
             pg.set_input_files("#bomFile", str(v1)); pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom1.tsv')")
             pg.click("#genAdd"); pg.wait_for_function("document.getElementById('genStatus').textContent.includes('Wrote')")
-            first = pg.evaluate("window.__readPart('01141-002')"); vy = pg.evaluate("window.__read('.vault.yaml')")
+            first = pg.evaluate("window.__readPart('81076-002')"); vy = pg.evaluate("window.__read('.vault.yaml')")
             pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")   # the page reads the folder again after writing
             # the same folder, no new pick: a second BOM
             pg.set_input_files("#bomFile", str(v2)); pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom2.tsv')")
             pg.click("#genAdd"); pg.wait_for_function("/Wrote|Nothing to change|nothing written/.test(document.getElementById('genStatus').textContent)")
-            self.assertEqual(pg.evaluate("window.__readPart('01141-002')"), first, "an existing part is not replaced")
+            self.assertEqual(pg.evaluate("window.__readPart('81076-002')"), first, "an existing part is not replaced")
             self.assertEqual(pg.evaluate("window.__read('.vault.yaml')"), vy, "the vault identity is not rewritten")
             self.assertFalse(pg.is_disabled("#bomScan"), "the update scan is available")
             # a write that would put a different note on an existing path, or reuse an id, is refused
-            clash = pg.evaluate("""() => { const t = (id, uid) => `---\nid: ${id}\nuid: ${uid}\n---\n`; const [pp, old] = vaultFiles.find(([p]) => p.endsWith('/01141-002.md')); const id = /^id: (\\S+)$/m.exec(old)[1]; const uid = /^uid: (\\S+)$/m.exec(old)[1];
+            clash = pg.evaluate("""() => { const t = (id, uid) => `---\nid: ${id}\nuid: ${uid}\n---\n`; const [pp, old] = vaultFiles.find(([p]) => p.endsWith('/81076-002.md')); const id = /^id: (\\S+)$/m.exec(old)[1]; const uid = /^uid: (\\S+)$/m.exec(old)[1];
               return [writeClashes([{ path: pp, content: t(id, uid) }]), writeClashes([{ path: pp, content: t(id, 'other') }]), writeClashes([{ path: 'BOM/Parts/ZZ.md', content: t(id, 'u2') }]), (vaultFiles.push(['99_System/02_AI/EX.md', '# x\\n```\\nid: REQ-00042\\nuid: 1\\n```\\n']), writeClashes([{ path: 'REQ/REQ-00042.md', content: t('REQ-00042', 'u3') }]))]; }""")
             self.assertEqual(clash[0], []); self.assertIn("different note", clash[1][0]); self.assertIn("already belongs", clash[2][0]); self.assertEqual(clash[3], [], "an id in an example in the text is not a note's id (D-0077)")
             b.close()
@@ -406,7 +482,7 @@ class BomUpdateBrowser(unittest.TestCase):
         errors = []
         with tempfile.TemporaryDirectory() as d, sync_playwright() as pw:
             v1 = pathlib.Path(d) / "bom1.tsv"; v1.write_text(BOM_TSV)
-            extra = "01141-002\t-N\t99\tCABLE ASSY\tbuy\tPRODUCTIONPREPARATION\t5\t09999\tA\t01\tNEW GROMMET\tbuy\tPRODUCTIONPREPARATION\t\t\t\t2/Jan/19\t\t1\tea\t01141-002-N99\n"
+            extra = "81076-002\t-N\t99\tCABLE ASSY\tbuy\tPRODUCTIONPREPARATION\t5\t09999\tA\t01\tNEW GROMMET\tbuy\tPRODUCTIONPREPARATION\t\t\t\t2/Jan/19\t\t1\tea\t81076-002-N99\n"
             v2 = pathlib.Path(d) / "bom2.tsv"; v2.write_text(BOM_TSV.replace("\t2\tea\t", "\t3\tea\t") + extra)
             b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium" if pathlib.Path("/opt/pw-browsers/chromium").is_file() else None)
             pg = b.new_page()
@@ -437,7 +513,7 @@ class BomUpdateBrowser(unittest.TestCase):
             self.assertTrue(pg.is_disabled("#bomApply"), "with every type unticked nothing is selected")
             pg.check("input.kind[data-kind=add]")
             pg.click("#bomApply"); pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('Applied')")
-            note = pg.evaluate("window.__readPart('01141-002 -N')")
+            note = pg.evaluate("window.__readPart('81076-002 -N')")
             self.assertIn("09999", note, "the new line was written")
             self.assertIn("[2]", note, "the quantity change was not ticked, so it is untouched")
             b.close()
@@ -445,11 +521,11 @@ class BomUpdateBrowser(unittest.TestCase):
 
 
 def make_redline_xlsx(path):
-    """A small redline workbook, deflate-compressed like Excel writes it: 06991 struck out, 6100148 new, one alternate row."""
+    """A small redline workbook, deflate-compressed like Excel writes it: 87965 struck out, 3870313 new, one alternate row."""
     head = ["0", "1", "Structure", "Number", "Name", "CL1", "CL2", "Manufacturer", "Manufacturer Part Number", "Line Number", "Quantity", "Unit"]
     rows = [dict(zip("ABCDEFGHIJKL", head)),
-            {"A": "0", "C": "0", "D": "5913538", "E": "BRACKET ASSY", "F": "B", "G": "03"},
-            {"B": "1", "C": "1", "D": ("06991", "6100148"), "E": "SUPPORT AW", "F": "A", "G": "02", "H": "CIRCLE AW", "I": "AW 250", "J": "8", "K": "4.318", "L": "Meter"},
+            {"A": "0", "C": "0", "D": "3704592", "E": "BRACKET ASSY", "F": "B", "G": "03"},
+            {"B": "1", "C": "1", "D": ("87965", "3870313"), "E": "SUPPORT AW", "F": "A", "G": "02", "H": "CIRCLE AW", "I": "AW 250", "J": "8", "K": "4.318", "L": "Meter"},
             {"H": "EATON B-LINE", "I": "AW250"}]
     sst, xml = [], []
     for r, row in enumerate(rows, 1):
@@ -482,10 +558,10 @@ class RedlineXlsxInBrowser(unittest.TestCase):
             with pg.expect_download() as dl:
                 pg.click("#genNew")
             z = zipfile.ZipFile(dl.value.path())
-            top = [z.read(n).decode() for n in z.namelist() if (n.startswith("BOM/Parts/") and re.search(r"/5913538 [^/]+\.md$", n))][0]
-            self.assertIn("P_6100148", top); self.assertIn("was 06991 before this release", top); self.assertNotIn("P_06991", top)
-            self.assertTrue(any((n.startswith("BOM/Parts/") and n.endswith("/6100148.md")) for n in z.namelist()))
-            alt = [z.read(n).decode() for n in z.namelist() if (n.startswith("BOM/Parts/") and re.search(r"/6100148 [^/]+\.md$", n))][0]
+            top = [z.read(n).decode() for n in z.namelist() if (n.startswith("BOM/Parts/") and re.search(r"/3704592 [^/]+\.md$", n))][0]
+            self.assertIn("P_3870313", top); self.assertIn("was 87965 before this release", top); self.assertNotIn("P_87965", top)
+            self.assertTrue(any((n.startswith("BOM/Parts/") and n.endswith("/3870313.md")) for n in z.namelist()))
+            alt = [z.read(n).decode() for n in z.namelist() if (n.startswith("BOM/Parts/") and re.search(r"/3870313 [^/]+\.md$", n))][0]
             self.assertIn("manufacturer2: EATON B-LINE", alt); self.assertIn("mfgPn2: AW250", alt)
             b.close()
 

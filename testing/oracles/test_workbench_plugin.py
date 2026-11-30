@@ -12,8 +12,8 @@ except Exception:  # pragma: no cover
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MAIN = ROOT / "tools/workbench/dist/plugin/main.js"
 FIX = ROOT / "testing/fixtures/golden-charger"
-PCE = ROOT / "tools/workbench/test/fixtures/PCE25.md"
-PCE_PATH = "00 Product Definition/MHE/PCE25/PCE25.md"
+QRT = ROOT / "tools/workbench/test/fixtures/QRT27.md"
+PCE_PATH = "00 Product Definition/MHE/QRT27/QRT27.md"
 
 FAKE = r"""
 window.__files = {}; window.__dirs = {}; window.__notices = []; window.__opened = []; window.__cmds = {}; window.__menu = 0; window.__data = null; window.__ev = {}; window.__where = []; window.__active = null; window.__evs = {}; let views = {};
@@ -100,7 +100,7 @@ class WorkbenchPlugin(unittest.TestCase):
 
     def test_right_panel_follows_note_and_opens_table_and_canvas_in_main_window(self):
         notes = {f"10_Model/{p.name}": p.read_text() for p in FIX.glob("*.md")}
-        notes[PCE_PATH] = PCE.read_text()
+        notes[PCE_PATH] = QRT.read_text()
         ISSUE = "10_Model/Issue Bad pin.md"
         notes[ISSUE] = "---\ntype: Issue\nid: ISS-1\nuid: uISS1\nstatus: Open\n---\n# Bad pin\n\n> [!flagNote] Check pin\n> Source: review.\n"
         errors = []
@@ -134,9 +134,9 @@ class WorkbenchPlugin(unittest.TestCase):
 
             # it follows the note Obsidian opens
             pg.evaluate("p => window.__ev['file-open']({ path: p, extension: 'md' })", PCE_PATH)
-            pg.wait_for_selector("header >> text=PCE25")
+            pg.wait_for_selector("header >> text=QRT27")
             pg.evaluate("window.__ev['file-open']({ path: 'x.canvas', extension: 'canvas' })")
-            self.assertIn("PCE25", pg.inner_text("header"))
+            self.assertIn("QRT27", pg.inner_text("header"))
 
             # D-0143: the functions are one grouped drop-down, not a column of buttons
             self.assertEqual(pg.locator("select.fn").count(), 1); self.assertEqual(pg.locator("nav.tbar").count(), 0)
@@ -482,6 +482,66 @@ class WorkbenchPlugin(unittest.TestCase):
             self.assertEqual(pg.evaluate("JSON.stringify(window.__notes)"), old)
             self.assertEqual(pg.evaluate("window.__leaves.right[0].view.app_.lens()"), "terms")
             browser.close()
+        self.assertEqual(errors, [])
+
+    def test_external_file_block_and_the_change_flow_drawing_step(self):
+        """D-0173: an mdse-file block is drawn in the note with Remove (and Undo); the Change flow's Pull the drawing
+        step adds a drawing through the host and marks the section's Drawing field."""
+        notes = {f"10_Model/{p.name}": p.read_text() for p in FIX.glob("*.md") if p.name != "README.md"}
+        block = "```mdse-file\nkind: drawing\nroot: drawings\nfile: Synthetic/1000001 B02.pdf\nrev: B02\nsha256: " + "ab" * 32 + "\nsize: 10\nmtime: 1\nadded: 2026-11-29T16:00:00\nby: pat\n```"
+        part = "---\ntype: Part\nuid: 20260101000000000-ext\npartNumber: \"1000001\"\nrevision: B02\n---\n# 1000001 B02\n\nNotes.\n\n## Drawing\n\n" + block + "\nDrawing `drawings:Synthetic/1000001 B02.pdf`, revision B02 on the file name, added 2026-11-29 by pat. The file stays in its folder; it is shown here, not copied.\n\n## Source: EA\n\n- x\n"
+        notes["BOM/Parts/1000001 B02.md"] = part
+        errors = []
+        with sync_playwright() as pw:
+            b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium" if pathlib.Path("/opt/pw-browsers/chromium").is_file() else None)
+            pg = b.new_page(viewport={"width": 1300, "height": 900})
+            pg.on("pageerror", lambda e: errors.append(str(e)))
+            pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+            pg.set_default_timeout(8000)
+            pg.set_content("<body></body>")
+            pg.evaluate("n => { window.__notes = n; }", notes)
+            pg.evaluate(FAKE)
+            pg.evaluate("window.__files['.vault.yaml'] = 'author: skellyspencer'")
+            pg.evaluate("code => window.__run(code)", MAIN.read_text())
+            self.assertIn("add-drawing", pg.evaluate("Object.keys(window.__cmds)"))
+            self.assertIn("add-datasheet", pg.evaluate("Object.keys(window.__cmds)"))
+            self.assertEqual(pg.evaluate("window.__plugin.settings.extRoots.map(r => r.name + ':' + r.kind)"), ["drawings:drawing", "datasheets:datasheet"], "drawings and datasheets are separate folders")
+            # Obsidian's element helpers, as the real app adds them
+            pg.evaluate("""() => { const P = HTMLElement.prototype;
+              P.createEl = function (t, o = {}) { const e = document.createElement(t); if (o.text) e.textContent = o.text; if (o.cls) e.className = o.cls; this.append(e); return e; };
+              P.createDiv = function (o = {}) { return this.createEl('div', o); }; P.createSpan = function (o = {}) { return this.createEl('span', o); };
+              P.addClass = function (c) { this.classList.add(c); }; P.setText = function (t) { this.textContent = t; }; }""")
+            src = block.split("\n", 1)[1].rsplit("\n", 1)[0]
+            pg.evaluate("async (s) => { const el = document.createElement('div'); el.id = 'blk'; document.body.append(el); await window.__plugin.renderExtBlock(s, el, { sourcePath: 'BOM/Parts/1000001 B02.md' }); }", src)
+            shown = pg.inner_text("#blk")
+            self.assertIn("Drawing: drawings: Synthetic/1000001 B02.pdf · revision B02", shown)
+            self.assertIn("desktop app only", shown, "no file access here: the block says so instead of failing")
+            pg.locator("#blk button", has_text="Remove from note").click()
+            pg.wait_for_function("() => !window.__notes['BOM/Parts/1000001 B02.md'].includes('mdse-file')")
+            after = pg.evaluate("window.__notes['BOM/Parts/1000001 B02.md']")
+            self.assertNotIn("## Drawing", after); self.assertIn("## Source: EA", after)
+            pg.locator(".fake-notice button", has_text="Undo").click()
+            pg.wait_for_function("p => window.__notes[p].includes('mdse-file')", arg="BOM/Parts/1000001 B02.md")
+            self.assertEqual(pg.evaluate("window.__notes['BOM/Parts/1000001 B02.md']"), part, "Undo gives the note back byte for byte")
+            # the Change flow: Pull the drawing calls the host's search and marks the Drawing field
+            pg.evaluate("""() => { window.__plugin.attachExternal = async (p, kind, o) => { window.__attach = [p, kind, o.rev, o.flowId]; return { kind, root: 'drawings', file: 'x.pdf', rev: 'B02' }; }; }""")
+            pg.evaluate("window.__active = null; window.__plugin.openPanel()")
+            pg.wait_for_selector("text=No model note selected")
+            pg.evaluate("p => window.__ev['file-open']({ path: p, extension: 'md' })", "10_Model/Charger.md")
+            pg.wait_for_selector("header >> text=Charger")
+            pg.locator("nav.workareas select[aria-label='Flow']").select_option("start:CHG")
+            pg.wait_for_selector(".mdfl >> text=Change flow")
+            sec = pg.locator(".mdfl details.fs", has_text="Pull the drawing")
+            self.assertEqual(sec.count(), 1)
+            sec.locator("summary").click()
+            self.assertIn("No drawing on Charger yet", sec.inner_text())
+            sec.locator("button", has_text="Find and add the drawing").click()
+            pg.wait_for_function("() => window.__attach")
+            self.assertEqual(pg.evaluate("window.__attach[0]"), "10_Model/Charger.md")
+            self.assertEqual(pg.evaluate("window.__attach[1]"), "drawing")
+            self.assertRegex(pg.evaluate("window.__attach[3]"), r"^CHG-\d{4}-0001$")
+            pg.wait_for_function("() => [...document.querySelectorAll('.mdfl details.fs')].some(d => d.textContent.includes('Pull the drawing') && d.querySelector(\"select[aria-label='Drawing']\") && d.querySelector(\"select[aria-label='Drawing']\").value === 'Added to the note')")
+            b.close()
         self.assertEqual(errors, [])
 
     def test_flow_menu_starts_a_change_flow_and_a_submitted_section_saves_its_record(self):

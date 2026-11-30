@@ -8133,12 +8133,12 @@
       "disposition": "review"
     },
     {
-      "key": "ea.tag.Webasto MBDV Profile::Allocation",
+      "key": "ea.tag.Company Profile::Allocation",
       "domain": "EA tag disposition",
       "source": "governance/schemas/ea-tag-dispositions.json",
       "definition": "Only ever holds a placeholder (unassigned or <memo>).",
       "details": {
-        "tag": "Webasto MBDV Profile::Allocation",
+        "tag": "Company Profile::Allocation",
         "disposition": "drop",
         "decision": "W-29",
         "note": "Only ever holds a placeholder (unassigned or <memo>)."
@@ -8146,25 +8146,25 @@
       "disposition": "review"
     },
     {
-      "key": "ea.tag.Webasto MBDV Profile::Applicability Comment",
+      "key": "ea.tag.Company Profile::Applicability Comment",
       "domain": "EA tag disposition",
       "source": "governance/schemas/ea-tag-dispositions.json",
-      "definition": "Body (W-91), below the EA GUID as a `- Webasto MBDV Profile::Applicability Comment: <text>` line (EA tag name, W-93), real values only. Written as is; the comment text is not edited.",
+      "definition": "Body (W-91), below the EA GUID as a `- Company Profile::Applicability Comment: <text>` line (EA tag name, W-93), real values only. Written as is; the comment text is not edited.",
       "details": {
-        "tag": "Webasto MBDV Profile::Applicability Comment",
+        "tag": "Company Profile::Applicability Comment",
         "disposition": "body",
         "decision": "W-91",
-        "note": "Body (W-91), below the EA GUID as a `- Webasto MBDV Profile::Applicability Comment: <text>` line (EA tag name, W-93), real values only. Written as is; the comment text is not edited."
+        "note": "Body (W-91), below the EA GUID as a `- Company Profile::Applicability Comment: <text>` line (EA tag name, W-93), real values only. Written as is; the comment text is not edited."
       },
       "disposition": "review"
     },
     {
-      "key": "ea.tag.Webasto MBDV Profile::Applicability Status",
+      "key": "ea.tag.Company Profile::Applicability Status",
       "domain": "EA tag disposition",
       "source": "governance/schemas/ea-tag-dispositions.json",
       "definition": "Dropped (W-89). Unreliable: unassigned 3,049, n.a. 678, Applicable 6.",
       "details": {
-        "tag": "Webasto MBDV Profile::Applicability Status",
+        "tag": "Company Profile::Applicability Status",
         "disposition": "drop",
         "decision": "W-89",
         "note": "Dropped (W-89). Unreliable: unassigned 3,049, n.a. 678, Applicable 6."
@@ -8172,12 +8172,12 @@
       "disposition": "review"
     },
     {
-      "key": "ea.tag.Webasto MBDV Profile::Application",
+      "key": "ea.tag.Company Profile::Application",
       "domain": "EA tag disposition",
       "source": "governance/schemas/ea-tag-dispositions.json",
       "definition": "Only ever holds a placeholder (unassigned or <memo>).",
       "details": {
-        "tag": "Webasto MBDV Profile::Application",
+        "tag": "Company Profile::Application",
         "disposition": "drop",
         "decision": "W-29",
         "note": "Only ever holds a placeholder (unassigned or <memo>)."
@@ -8185,12 +8185,12 @@
       "disposition": "review"
     },
     {
-      "key": "ea.tag.Webasto MBDV Profile::Category",
+      "key": "ea.tag.Company Profile::Category",
       "domain": "EA tag disposition",
       "source": "governance/schemas/ea-tag-dispositions.json",
       "definition": "Only ever holds a placeholder (unassigned or <memo>).",
       "details": {
-        "tag": "Webasto MBDV Profile::Category",
+        "tag": "Company Profile::Category",
         "disposition": "drop",
         "decision": "W-29",
         "note": "Only ever holds a placeholder (unassigned or <memo>)."
@@ -8198,12 +8198,12 @@
       "disposition": "review"
     },
     {
-      "key": "ea.tag.Webasto MBDV Profile::Cybersecurity-Trace",
+      "key": "ea.tag.Company Profile::Cybersecurity-Trace",
       "domain": "EA tag disposition",
       "source": "governance/schemas/ea-tag-dispositions.json",
       "definition": "Never has a value.",
       "details": {
-        "tag": "Webasto MBDV Profile::Cybersecurity-Trace",
+        "tag": "Company Profile::Cybersecurity-Trace",
         "disposition": "drop",
         "decision": "W-29",
         "note": "Never has a value."
@@ -8211,25 +8211,25 @@
       "disposition": "review"
     },
     {
-      "key": "ea.tag.Webasto MBDV Profile::External Reference",
+      "key": "ea.tag.Company Profile::External Reference",
       "domain": "EA tag disposition",
       "source": "governance/schemas/ea-tag-dispositions.json",
-      "definition": "Body (W-91), below the EA GUID as a `- Webasto MBDV Profile::External Reference: <text>` line (EA tag name, W-93), real values only. Written as is; the comment text is not edited.",
+      "definition": "Body (W-91), below the EA GUID as a `- Company Profile::External Reference: <text>` line (EA tag name, W-93), real values only. Written as is; the comment text is not edited.",
       "details": {
-        "tag": "Webasto MBDV Profile::External Reference",
+        "tag": "Company Profile::External Reference",
         "disposition": "body",
         "decision": "W-91",
-        "note": "Body (W-91), below the EA GUID as a `- Webasto MBDV Profile::External Reference: <text>` line (EA tag name, W-93), real values only. Written as is; the comment text is not edited."
+        "note": "Body (W-91), below the EA GUID as a `- Company Profile::External Reference: <text>` line (EA tag name, W-93), real values only. Written as is; the comment text is not edited."
       },
       "disposition": "review"
     },
     {
-      "key": "ea.tag.Webasto MBDV Profile::Identifier",
+      "key": "ea.tag.Company Profile::Identifier",
       "domain": "EA tag disposition",
       "source": "governance/schemas/ea-tag-dispositions.json",
       "definition": "Never has a value.",
       "details": {
-        "tag": "Webasto MBDV Profile::Identifier",
+        "tag": "Company Profile::Identifier",
         "disposition": "drop",
         "decision": "W-29",
         "note": "Never has a value."
@@ -8237,12 +8237,12 @@
       "disposition": "review"
     },
     {
-      "key": "ea.tag.Webasto MBDV Profile::Note",
+      "key": "ea.tag.Company Profile::Note",
       "domain": "EA tag disposition",
       "source": "governance/schemas/ea-tag-dispositions.json",
       "definition": "Never has a value.",
       "details": {
-        "tag": "Webasto MBDV Profile::Note",
+        "tag": "Company Profile::Note",
         "disposition": "drop",
         "decision": "W-29",
         "note": "Never has a value."
@@ -8250,12 +8250,12 @@
       "disposition": "review"
     },
     {
-      "key": "ea.tag.Webasto MBDV Profile::Object Type",
+      "key": "ea.tag.Company Profile::Object Type",
       "domain": "EA tag disposition",
       "source": "governance/schemas/ea-tag-dispositions.json",
       "definition": "Dropped (W-87). Information 2,254, Requirement 123, Heading 13, information 1 on 2,391 rows; a new analysis is run after import. Confirmed as drop in W-109 after the values were reviewed.",
       "details": {
-        "tag": "Webasto MBDV Profile::Object Type",
+        "tag": "Company Profile::Object Type",
         "disposition": "drop",
         "decision": "W-87",
         "note": "Dropped (W-87). Information 2,254, Requirement 123, Heading 13, information 1 on 2,391 rows; a new analysis is run after import. Confirmed as drop in W-109 after the values were reviewed."
@@ -8263,25 +8263,25 @@
       "disposition": "review"
     },
     {
-      "key": "ea.tag.Webasto MBDV Profile::Priority",
+      "key": "ea.tag.Company Profile::Priority",
       "domain": "EA tag disposition",
       "source": "governance/schemas/ea-tag-dispositions.json",
-      "definition": "Body (W-89), below the EA GUID as a `- Webasto MBDV Profile::Priority: <value>` line (EA tag name, W-93). Real values only (118 rows, all Requirement); unassigned (2,255) and blank (18) write nothing.",
+      "definition": "Body (W-89), below the EA GUID as a `- Company Profile::Priority: <value>` line (EA tag name, W-93). Real values only (118 rows, all Requirement); unassigned (2,255) and blank (18) write nothing.",
       "details": {
-        "tag": "Webasto MBDV Profile::Priority",
+        "tag": "Company Profile::Priority",
         "disposition": "body",
         "decision": "W-89",
-        "note": "Body (W-89), below the EA GUID as a `- Webasto MBDV Profile::Priority: <value>` line (EA tag name, W-93). Real values only (118 rows, all Requirement); unassigned (2,255) and blank (18) write nothing."
+        "note": "Body (W-89), below the EA GUID as a `- Company Profile::Priority: <value>` line (EA tag name, W-93). Real values only (118 rows, all Requirement); unassigned (2,255) and blank (18) write nothing."
       },
       "disposition": "review"
     },
     {
-      "key": "ea.tag.Webasto MBDV Profile::Priority-Trace",
+      "key": "ea.tag.Company Profile::Priority-Trace",
       "domain": "EA tag disposition",
       "source": "governance/schemas/ea-tag-dispositions.json",
       "definition": "Never has a value.",
       "details": {
-        "tag": "Webasto MBDV Profile::Priority-Trace",
+        "tag": "Company Profile::Priority-Trace",
         "disposition": "drop",
         "decision": "W-29",
         "note": "Never has a value."
@@ -8289,12 +8289,12 @@
       "disposition": "review"
     },
     {
-      "key": "ea.tag.Webasto MBDV Profile::Rationale",
+      "key": "ea.tag.Company Profile::Rationale",
       "domain": "EA tag disposition",
       "source": "governance/schemas/ea-tag-dispositions.json",
       "definition": "Never has a value.",
       "details": {
-        "tag": "Webasto MBDV Profile::Rationale",
+        "tag": "Company Profile::Rationale",
         "disposition": "drop",
         "decision": "W-29",
         "note": "Never has a value."
@@ -8302,12 +8302,12 @@
       "disposition": "review"
     },
     {
-      "key": "ea.tag.Webasto MBDV Profile::Responsible",
+      "key": "ea.tag.Company Profile::Responsible",
       "domain": "EA tag disposition",
       "source": "governance/schemas/ea-tag-dispositions.json",
       "definition": "Never has a value.",
       "details": {
-        "tag": "Webasto MBDV Profile::Responsible",
+        "tag": "Company Profile::Responsible",
         "disposition": "drop",
         "decision": "W-29",
         "note": "Never has a value."
@@ -8315,12 +8315,12 @@
       "disposition": "review"
     },
     {
-      "key": "ea.tag.Webasto MBDV Profile::Special Characteristic",
+      "key": "ea.tag.Company Profile::Special Characteristic",
       "domain": "EA tag disposition",
       "source": "governance/schemas/ea-tag-dispositions.json",
       "definition": "Only ever holds a placeholder (unassigned or <memo>).",
       "details": {
-        "tag": "Webasto MBDV Profile::Special Characteristic",
+        "tag": "Company Profile::Special Characteristic",
         "disposition": "drop",
         "decision": "W-29",
         "note": "Only ever holds a placeholder (unassigned or <memo>)."
@@ -8328,12 +8328,12 @@
       "disposition": "review"
     },
     {
-      "key": "ea.tag.Webasto MBDV Profile::Special Characteristic Comment",
+      "key": "ea.tag.Company Profile::Special Characteristic Comment",
       "domain": "EA tag disposition",
       "source": "governance/schemas/ea-tag-dispositions.json",
       "definition": "Never has a value.",
       "details": {
-        "tag": "Webasto MBDV Profile::Special Characteristic Comment",
+        "tag": "Company Profile::Special Characteristic Comment",
         "disposition": "drop",
         "decision": "W-29",
         "note": "Never has a value."
@@ -8341,12 +8341,12 @@
       "disposition": "review"
     },
     {
-      "key": "ea.tag.Webasto MBDV Profile::Stakeholder ID",
+      "key": "ea.tag.Company Profile::Stakeholder ID",
       "domain": "EA tag disposition",
       "source": "governance/schemas/ea-tag-dispositions.json",
       "definition": "Same as Stakeholder ID.",
       "details": {
-        "tag": "Webasto MBDV Profile::Stakeholder ID",
+        "tag": "Company Profile::Stakeholder ID",
         "disposition": "structure",
         "decision": "W-26",
         "note": "Same as Stakeholder ID."
@@ -8354,12 +8354,12 @@
       "disposition": "review"
     },
     {
-      "key": "ea.tag.Webasto MBDV Profile::Status",
+      "key": "ea.tag.Company Profile::Status",
       "domain": "EA tag disposition",
       "source": "governance/schemas/ea-tag-dispositions.json",
       "definition": "Dropped (W-87). Draft on all 2,391 rows.",
       "details": {
-        "tag": "Webasto MBDV Profile::Status",
+        "tag": "Company Profile::Status",
         "disposition": "drop",
         "decision": "W-87",
         "note": "Dropped (W-87). Draft on all 2,391 rows."
@@ -8367,12 +8367,12 @@
       "disposition": "review"
     },
     {
-      "key": "ea.tag.Webasto MBDV Profile::Supporting",
+      "key": "ea.tag.Company Profile::Supporting",
       "domain": "EA tag disposition",
       "source": "governance/schemas/ea-tag-dispositions.json",
       "definition": "Never has a value.",
       "details": {
-        "tag": "Webasto MBDV Profile::Supporting",
+        "tag": "Company Profile::Supporting",
         "disposition": "drop",
         "decision": "W-29",
         "note": "Never has a value."
@@ -8380,12 +8380,12 @@
       "disposition": "review"
     },
     {
-      "key": "ea.tag.Webasto MBDV Profile::Verification Comment",
+      "key": "ea.tag.Company Profile::Verification Comment",
       "domain": "EA tag disposition",
       "source": "governance/schemas/ea-tag-dispositions.json",
       "definition": "Never has a value.",
       "details": {
-        "tag": "Webasto MBDV Profile::Verification Comment",
+        "tag": "Company Profile::Verification Comment",
         "disposition": "drop",
         "decision": "W-29",
         "note": "Never has a value."
@@ -8393,12 +8393,12 @@
       "disposition": "review"
     },
     {
-      "key": "ea.tag.Webasto MBDV Profile::Verification Criterion",
+      "key": "ea.tag.Company Profile::Verification Criterion",
       "domain": "EA tag disposition",
       "source": "governance/schemas/ea-tag-dispositions.json",
       "definition": "Never has a value.",
       "details": {
-        "tag": "Webasto MBDV Profile::Verification Criterion",
+        "tag": "Company Profile::Verification Criterion",
         "disposition": "drop",
         "decision": "W-29",
         "note": "Never has a value."
@@ -8448,12 +8448,12 @@
       "key": "ea.tag.id",
       "domain": "EA tag disposition",
       "source": "governance/schemas/ea-tag-dispositions.json",
-      "definition": "Dropped when the value is a sequence-style number (Regulatory and Webasto requirements, 4,840). Kept in the body as \"id\" on design constraints and requirements (172, values like DG_0307_001_02).",
+      "definition": "Dropped when the value is a sequence-style number (Regulatory and the former parent company requirements, 4,840). Kept in the body as \"id\" on design constraints and requirements (172, values like DG_0307_001_02).",
       "details": {
         "tag": "id",
         "disposition": "body",
         "decision": "W-26/W-27",
-        "note": "Dropped when the value is a sequence-style number (Regulatory and Webasto requirements, 4,840). Kept in the body as \"id\" on design constraints and requirements (172, values like DG_0307_001_02)."
+        "note": "Dropped when the value is a sequence-style number (Regulatory and the former parent company requirements, 4,840). Kept in the body as \"id\" on design constraints and requirements (172, values like DG_0307_001_02)."
       },
       "disposition": "review"
     },
@@ -8631,12 +8631,12 @@
       "disposition": "review"
     },
     {
-      "key": "ea.family.element.Requirement:Webasto Requirement",
+      "key": "ea.family.element.Requirement:Company Requirement",
       "domain": "EA family mapping",
       "source": "governance/schemas/ea-family-mapping.json",
       "definition": "RequirementDefinition.",
       "details": {
-        "family": "Requirement:Webasto Requirement",
+        "family": "Requirement:Company Requirement",
         "disposition": "native_candidate",
         "native_kind": "RequirementDefinition",
         "conditional_evidence": [],

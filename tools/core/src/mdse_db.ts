@@ -31,8 +31,13 @@ export class MdseDb {
   readonly schema: DbSchema;
   /** prepared INSERT OR REPLACE statements, reused by put(); freed before export and close (sql.js frees them on export) */
   private stmts = new Map<string, SqlStatement>();
-  /** true when the contents changed since the last export */
-  dirty = false;
+  /** ADP-004: a counter raised by every change; `dirty` means the last generation written to disk is older */
+  generation = 0;
+  private savedGeneration = 0;
+  get dirty(): boolean { return this.generation !== this.savedGeneration; }
+  /** The host wrote the bytes it exported at generation `gen`: only then is that generation saved. */
+  markSaved(gen: number): void { if (gen > this.savedGeneration) this.savedGeneration = gen; }
+  private touch(): void { this.generation++; }
   /** what happened when the file was opened: new, opened, migrated (kept rows carried over), or reset (unreadable file) */
   readonly opened: "new" | "opened" | "migrated" | "reset";
 
@@ -47,7 +52,7 @@ export class MdseDb {
       const v = MdseDb.metaOf(db, "schema_version"), n = MdseDb.metaOf(db, "schema_name");
       if (n !== schema.name || Number(v) !== schema.version) { db = this.migrate(db); opened = "migrated"; }
     }
-    if (!db) { db = new SQL.Database(); this.create(db); this.dirty = true; }
+    if (!db) { db = new SQL.Database(); this.create(db); this.touch(); }
     this.db = db;
     this.opened = opened;
   }
@@ -74,7 +79,7 @@ export class MdseDb {
       const idx = cols.map((c) => r[0]!.columns.indexOf(c));
       for (const row of r[0].values) fresh.run(`INSERT OR REPLACE INTO ${t.name} (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`, idx.map((i) => row[i] ?? null));
     }
-    old.close(); this.dirty = true;
+    old.close(); this.touch();
     return fresh;
   }
 
@@ -85,7 +90,7 @@ export class MdseDb {
     return values.map((v) => Object.fromEntries(columns.map((c, i) => [c, v[i] ?? null])) as T);
   }
   one<T = Record<string, SqlValue>>(sql: string, params: SqlValue[] = []): T | null { return this.all<T>(sql, params)[0] ?? null; }
-  run(sql: string, params: SqlValue[] = []): void { this.db.run(sql, params); this.dirty = true; }
+  run(sql: string, params: SqlValue[] = []): void { this.db.run(sql, params); this.touch(); }
   /** Insert or replace one row from an object whose keys are column names. */
   put(table: string, row: Record<string, SqlValue | undefined>): void {
     const keys = Object.keys(row).filter((k) => row[k] !== undefined);
@@ -93,22 +98,41 @@ export class MdseDb {
     let st = this.stmts.get(sql);
     if (!st && this.db.prepare) { st = this.db.prepare(sql); this.stmts.set(sql, st); }
     if (st) st.run(params); else this.db.run(sql, params);
-    this.dirty = true;
+    this.touch();
   }
   /** All-or-nothing. */
   tx<T>(fn: () => T): T {
     this.db.run("BEGIN");
-    try { const r = fn(); this.db.run("COMMIT"); this.dirty = true; return r; }
+    try { const r = fn(); this.db.run("COMMIT"); this.touch(); return r; }
     catch (e) { this.db.run("ROLLBACK"); throw e; }
   }
   /** Empty every derived table (before a rebuild from the vault). */
-  clearDerived(): void { for (const t of this.schema.tables.filter((x) => !x.kept)) this.db.run(`DELETE FROM ${t.name}`); this.dirty = true; }
+  clearDerived(): void { for (const t of this.schema.tables.filter((x) => !x.kept)) this.db.run(`DELETE FROM ${t.name}`); this.touch(); }
   setMeta(key: string, value: string): void { this.put("meta", { key, value }); }
   meta(key: string): string | null { return MdseDb.metaOf(this.db, key); }
-  /** The file's bytes, to be written by the host. Clears `dirty`. */
-  export(): Uint8Array { this.freeStatements(); const b = this.db.export(); this.dirty = false; return b; }
+  /** The file's bytes, to be written by the host. Does not clear `dirty`: call `markSaved` with the generation read
+   * before exporting once the write succeeded, or use `saveDbFile`. */
+  export(): Uint8Array { this.freeStatements(); return this.db.export(); }
   close(): void { this.freeStatements(); this.db.close(); }
   private freeStatements(): void { for (const s of this.stmts.values()) { try { s.free(); } catch { /* already freed */ } } this.stmts.clear(); }
+}
+
+/** Write the database through the host, one save at a time per database (ADP-004). A failed write leaves the database
+ * dirty so the next save retries; a change made while a save runs is saved by the next call. Returns false when there
+ * was nothing to save. */
+const SAVING = new WeakMap<MdseDb, Promise<unknown>>();
+export function saveDbFile(db: MdseDb, write: (bytes: Uint8Array) => Promise<void>): Promise<boolean> {
+  const run = async (): Promise<boolean> => {
+    if (!db.dirty) return false;
+    const gen = db.generation, bytes = db.export();
+    await write(bytes);
+    db.markSaved(gen);
+    return true;
+  };
+  const prev = SAVING.get(db) ?? Promise.resolve();
+  const next = prev.catch(() => undefined).then(run);
+  SAVING.set(db, next);
+  return next;
 }
 
 /** Decode base64 (the WebAssembly binary is embedded in the plugin as text). */

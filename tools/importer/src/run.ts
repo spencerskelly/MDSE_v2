@@ -11,6 +11,7 @@ import MDSE from "../../core/src/mdse_core.js";
 import { readSourceGraph } from "./ea_source.ts";
 import type { ReaderLike, EaObject, EaConnector, SourceGraph } from "./ea_source.ts";
 import { buildResolver, classify, isUsageEntry, connectorKey, DEFINITION_KINDS } from "./ea_mapping.ts";
+import { companyTermsOf, governedTag, COMPANY_TERMS_PATH } from "./company_terms.ts";
 import type { FamilyMapping, ElementEntry } from "./ea_mapping.ts";
 import { allocateUids, allocateIds } from "./identity.ts";
 import type { AuthorOptions } from "./identity.ts";
@@ -81,6 +82,8 @@ export interface ImportResult {
   files: OutFile[];
   ledger: LedgerRow[];
   changes: ChangeEntry[];
+  /** D-0175: each translated note and the EA GUID of the element it is about, for the import check */
+  notes?: Array<{ path: string; guid: string }>;
   summary: ImportSummary;
   problems: string[];
   /** Things to look at that do not stop the write, such as an EA tag with no disposition yet. */
@@ -142,7 +145,8 @@ async function runImportInner(reader: ReaderLike, o: ImportOptions, track: { sta
   track.stage = "read source";
   const g = await readSourceGraph(reader);
   track.stage = "classify elements";
-  const resolver = buildResolver(o.mapping);
+  const termsOf = companyTermsOf([...(o.existing?.files ?? [])]), terms = termsOf.terms;   // D-0174: company EA profile and stereotype names
+  const resolver = buildResolver(o.mapping, terms);
   const existing = o.existing && o.existing.hasVault ? o.existing : null;
   const idx = existing ? MDSE_INDEX(existing) : null;
   const runLabel = labelOf(o.runDate);
@@ -374,7 +378,7 @@ async function runImportInner(reader: ReaderLike, o: ImportOptions, track: { sta
     owner.usages.push(ref); usageByObj.set(e.id, { owner, ref });
     // IMP-119 (V1 W-136, REG-142): what the EA says about this use of the part (PN, Piece Cost, Style...) belongs to the assembly, as a line on the owner's note
     if (kind === "PartUsage") {
-      const onUse = (g.tags.get(e.id) ?? []).filter(([k, v]) => !isPlaceholder(v) && tagDispOf.get(k) === "body");
+      const onUse = (g.tags.get(e.id) ?? []).filter(([k, v]) => !isPlaceholder(v) && tagDispOf.get(governedTag(k, terms)) === "body");
       if (onUse.length) owner.sourceLines.push(`- On ${ref.kind} ${name}: ${onUse.map(([k, v]) => `${k}: ${v.replace(/\s*\n\s*/g, " ")}`).join("; ")}`);
     }
     set(u.row, "native", kind, diag.split(";").find((x) => x.startsWith("UNRESOLVED")) ?? diag ?? "", diag ? "Review: usage written without a type" : "");
@@ -735,7 +739,7 @@ async function runImportInner(reader: ReaderLike, o: ImportOptions, track: { sta
       if (isPlaceholder(v)) continue;
       if (!partNumber && /^(PN|Part ?Number)$/i.test(k.trim())) partNumber = v.trim();   // MOD-173: the EA part number tag (tag names as in WKB-017; not checked against a real model)
       if (isReq && /^(SysML1\.\d::)?text$/i.test(k.trim())) { if (!reqText.includes(v.trim())) reqText = [reqText, v.trim()].filter(Boolean).join("\n\n"); continue; }     // requirement wording lives in `doc` (IMP-097)
-      const disp = tagDisp.get(k);
+      const disp = tagDisp.get(governedTag(k, terms));
       if (disp === undefined) { unlistedTags.set(k, (unlistedTags.get(k) ?? 0) + 1); }          // new to the list: kept in the body until someone decides (W-33)
       else if (disp !== "body") continue;
       src.push(`- ${k}: ${v.replace(/\s*\n\s*/g, " ")}`);
@@ -788,6 +792,10 @@ async function runImportInner(reader: ReaderLike, o: ImportOptions, track: { sta
   const expect: Record<string, number> = { t_package: g.counts.t_package, t_object: g.counts.t_object, t_connector: g.counts.t_connector };
   const warnings: string[] = [];
   for (const [k, n] of [...unlistedTags].sort()) warnings.push(`tag not in ea-tag-dispositions.json: "${k}" (${n} rows); kept in the body until it is given a disposition`);
+  // D-0174: a tag whose name after "::" is a Company Profile tag, from a profile not listed in Company Terms
+  const companyTags = new Set(o.tags.tags.filter((t) => t.tag.includes("::") && !/^SysML/i.test(t.tag)).map((t) => t.tag.slice(t.tag.indexOf("::"))));
+  const unknownProfiles = new Set([...unlistedTags.keys()].filter((k) => k.includes("::") && companyTags.has(k.slice(k.indexOf("::")))).map((k) => k.slice(0, k.indexOf("::"))));
+  for (const p of [...unknownProfiles].sort()) warnings.push(`EA profile "${p}" has the tags of the company profile but is not listed in ${COMPANY_TERMS_PATH}${termsOf.fromVault ? "" : " (the note is missing)"}; add it under EA profiles so its tags get their dispositions (D-0174)`);
   for (const t of LEDGER_ORDER) { const n = ledger.filter((l) => l.source_table === t).length; if (n !== expect[t]) problems.push(`ledger rows for ${t}: ${n}, source rows: ${expect[t]}`); }
   for (const l of ledger) if (!l.disposition) { l.disposition = "error"; l.diagnostic_code = "NO_DISPOSITION"; problems.push(`no disposition: ${l.source_table} ${l.source_pk}`); }
   ledger.sort((a, b) => (LEDGER_ORDER.indexOf(a.source_table) - LEDGER_ORDER.indexOf(b.source_table)) || (a.ea_guid < b.ea_guid ? -1 : a.ea_guid > b.ea_guid ? 1 : 0) || (+a.source_pk - +b.source_pk));
@@ -842,7 +850,7 @@ async function runImportInner(reader: ReaderLike, o: ImportOptions, track: { sta
   const dup = outFiles.map((f) => f.path.toLowerCase()).filter((p, i, a) => a.indexOf(p) !== i);
   if (dup.length) problems.push(`duplicate output paths: ${dup.slice(0, 5).join(", ")}`);
   const status = problems.length ? "FAILED" : existing && !plan.changed && !errors.length && !attachFiles.length ? "NO_CHANGES" : "WRITE_READY";
-  return { status, files: status === "FAILED" ? [] : outFiles, ledger, changes: plan.changes, problems, warnings, errors,
+  return { status, files: status === "FAILED" ? [] : outFiles, ledger, changes: plan.changes, problems, warnings, errors, notes: [...generated.values()].map((x) => ({ path: x.path, guid: x.guid })),
     summary: { elements: g.counts.t_object, connectors: g.counts.t_connector, packages: g.counts.t_package, notes: generated.size, dispositions, flags: flagCount, sysmlBlocks: blocks, baseVaultIncluded: baseIncluded, created: plan.created, unchanged: plan.unchanged, updated: plan.updated, conflicts: plan.conflicts, errors: errors.length } };
 }
 

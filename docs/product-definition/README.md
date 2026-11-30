@@ -2,6 +2,8 @@
 
 **Active home:** MDSE_v2 from 2026-11-28. MDSE_v2_live is paused, not deleted. This is the human-readable product definition; governance decisions, rules and schemas retain precedence. Actual behavior is established by source and acceptance evidence.
 
+**Owner direction 2026-11-29: no further planning passes.** Do not add dictionary, service, backlog or architecture passes until the toolset is further along (after the first real-Obsidian and real-data passes). Take implementation work from the confirmed audit findings and the owner's requests.
+
 ## Start here
 
 - [Current capabilities](CURRENT_CAPABILITIES.md) — source status and boundaries.

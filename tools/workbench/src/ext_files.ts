@@ -1,0 +1,170 @@
+/* External files (D-0173, WKB-080): drawings and datasheets that other systems own stay where those systems put them.
+ * A note references a file with an `mdse-file` block: the named folder (a setting on each computer), the path below it,
+ * the revision read from the file name, and the file's SHA-256, size and modified time when it was added. Nothing is
+ * copied into the vault. Plain data and text; the Obsidian shell lists folders, hashes files and draws the block. */
+import type { EditPlan } from "./edit.ts";
+
+export const EXT_BLOCK = "mdse-file";
+export const EXT_KINDS = ["drawing", "datasheet"] as const;
+export type ExtKind = (typeof EXT_KINDS)[number];
+/** The section heading each kind is written under, at the end of the note's user zone. */
+export const EXT_HEADING: Record<ExtKind, string> = { drawing: "## Drawing", datasheet: "## Datasheets" };
+/** One folder setting on this computer: a name the notes use, the kind of file kept there, and the folder's path here. */
+export interface ExtRoot { name: string; kind: ExtKind; path: string }
+export const DEFAULT_EXT_ROOTS: ExtRoot[] = [
+  { name: "drawings", kind: "drawing", path: "" },
+  { name: "datasheets", kind: "datasheet", path: "" },
+];
+export interface ExtRef {
+  kind: ExtKind; root: string; file: string; rev: string; sha256: string; size: number; mtime: number;
+  added: string; by: string; flow?: string;
+}
+/** A file found under a root, path relative to it with forward slashes. */
+export interface ExtEntry { root: string; file: string; size: number; mtime: number }
+
+const EXT_KEYS = ["kind", "root", "file", "rev", "sha256", "size", "mtime", "added", "by", "flow"] as const;
+/** YAML-safe single line: quoted when it holds anything but plain path characters. */
+const extQ = (v: string): string => (/^[\w./ ()#+-]*$/.test(v) && !/^[\s-]|\s$|: /.test(v) && v !== "" ? v : JSON.stringify(v));
+const extUnq = (v: string): string => { const t = v.trim(); if (t.startsWith('"')) { try { return JSON.parse(t) as string; } catch { return t; } } return t; };
+
+export function renderExtBlock(r: ExtRef): string {
+  const lines = ["```" + EXT_BLOCK];
+  for (const k of EXT_KEYS) { const v = r[k]; if (v === undefined || v === "") continue; lines.push(`${k}: ${typeof v === "number" ? String(v) : extQ(v)}`); }
+  lines.push("```");
+  return lines.join("\n");
+}
+/** The body of an `mdse-file` block (the text between the fences). Null when kind, root or file is missing. */
+export function parseExtBlock(body: string): ExtRef | null {
+  const m: Record<string, string> = {};
+  for (const line of body.split(/\r?\n/)) { const i = line.indexOf(":"); if (i > 0) m[line.slice(0, i).trim()] = extUnq(line.slice(i + 1)); }
+  const kind = m.kind as ExtKind;
+  if (!EXT_KINDS.includes(kind) || !m.root || !m.file) return null;
+  const r: ExtRef = { kind, root: m.root, file: m.file, rev: m.rev ?? "", sha256: (m.sha256 ?? "").toLowerCase(), size: Number(m.size) || 0, mtime: Number(m.mtime) || 0, added: m.added ?? "", by: m.by ?? "" };
+  if (m.flow) r.flow = m.flow;
+  return r;
+}
+const EXT_FENCE = new RegExp("^```" + EXT_BLOCK + "[ \\t]*\\r?\\n([\\s\\S]*?)\\r?\\n```[ \\t]*$", "gm");
+/** Every external-file block in a note, in order, with where it sits. */
+export function extRefsOf(text: string): Array<{ ref: ExtRef; start: number; end: number }> {
+  const out: Array<{ ref: ExtRef; start: number; end: number }> = [];
+  for (const m of text.matchAll(EXT_FENCE)) { const ref = parseExtBlock(m[1]!); if (ref) out.push({ ref, start: m.index!, end: m.index! + m[0].length }); }
+  return out;
+}
+
+/* ---- finding files ---- */
+const EXT_SEP = /[\s._\-–()[\]]/;
+/** The file's name is the part number, or starts with it followed by a separator: `3445547.pdf`, `3445547 B02.pdf`,
+ * `3445547-60 B02.pdf`; not `30414190.pdf`. Case is ignored. */
+export function nameMatchesPn(fileName: string, pn: string): boolean {
+  const base = fileName.slice(fileName.lastIndexOf("/") + 1).toLowerCase(), p = pn.trim().toLowerCase();
+  if (!p || !base.startsWith(p)) return false;
+  const next = base.charAt(p.length);
+  return next === "" || EXT_SEP.test(next);
+}
+const EXT_REV = /^(?:rev\.?\s*)?(-?[a-z]{1,2}\d{0,3}|#\d{1,3}|z\d{2})$/i;
+/** The revision written in a file name after the part number (`3445547 B02.pdf` → `B02`), or "" when none is readable. */
+export function revFromName(fileName: string, pn: string): string {
+  let base = fileName.slice(fileName.lastIndexOf("/") + 1); base = base.replace(/\.[^.]+$/, "");
+  if (pn && base.toLowerCase().startsWith(pn.toLowerCase())) base = base.slice(pn.length);
+  const toks = base.split(/[\s_]+/).filter(Boolean);
+  for (let i = toks.length - 1; i >= 0; i--) { const t = toks[i]!.replace(/^rev\.?/i, ""); const m = EXT_REV.exec(t); if (m && !/^-\d/.test(t)) return m[1]!.toUpperCase(); }
+  return "";
+}
+export const EXT_FILE_TYPES: Record<ExtKind, RegExp> = { drawing: /\.(pdf|png|jpe?g|tiff?)$/i, datasheet: /\.(pdf|png|jpe?g|html?)$/i };
+/** A name the folder walk skips: hidden files and Office lock files. */
+export const skippedName = (name: string): boolean => name.startsWith(".") || name.startsWith("~$");
+
+export interface ExtHit extends ExtEntry { rev: string; pnMatch: boolean; revMatch: boolean }
+/** Files under the roots for a kind: by part number when one is given, and by every word of the search text (in the
+ * path, case ignored). Part-number matches first, the wanted revision first among them, then by path. */
+export function findExtFiles(entries: ExtEntry[], o: { kind: ExtKind; pn?: string; rev?: string; text?: string; limit?: number }): { hits: ExtHit[]; total: number } {
+  const words = (o.text ?? "").toLowerCase().split(/\s+/).filter(Boolean), pn = (o.pn ?? "").trim(), want = (o.rev ?? "").toUpperCase();
+  const hits: ExtHit[] = [];
+  for (const e of entries) {
+    if (!EXT_FILE_TYPES[o.kind].test(e.file)) continue;
+    const pnMatch = !!pn && nameMatchesPn(e.file, pn), low = e.file.toLowerCase();
+    if (words.length ? !words.every((w) => low.includes(w)) : !pnMatch) continue;
+    const rev = revFromName(e.file, pnMatch ? pn : "");
+    hits.push({ ...e, rev, pnMatch, revMatch: !!want && rev === want });
+  }
+  hits.sort((a, b) => Number(b.pnMatch) - Number(a.pnMatch) || Number(b.revMatch) - Number(a.revMatch) || a.file.localeCompare(b.file));
+  return { hits: hits.slice(0, o.limit ?? 200), total: hits.length };
+}
+
+/* ---- writing the reference into a note ---- */
+/** Where the user zone ends: the first `## Source: EA` or `## SysML v2` heading outside a code fence, else the end. */
+export function userZoneEnd(text: string): number {
+  let fence = false, at = 0;
+  for (const line of text.split("\n")) {
+    if (/^```/.test(line)) fence = !fence;
+    else if (!fence && (/^## Source: EA\s*$/.test(line) || /^## SysML v2\s*$/.test(line))) return at;
+    at += line.length + 1;
+  }
+  return text.length;
+}
+const extReadable = (r: ExtRef): string => `${r.kind === "drawing" ? "Drawing" : "Datasheet"} \`${r.root}:${r.file}\`${r.rev ? `, revision ${r.rev} on the file name` : ""}, added ${r.added.slice(0, 10)} by ${r.by}${r.flow ? ` in ${r.flow}` : ""}. The file stays in its folder; it is shown here, not copied.`;
+/** The note with the reference added. A drawing replaces the note's drawing; a datasheet replaces one with the same
+ * root and path and is otherwise added. The section is written at the end of the user zone, so the importer and the
+ * EA merge never touch it. */
+export function withExtRef(text: string, ref: ExtRef): string {
+  const nl = text.includes("\r\n") ? "\r\n" : "\n", t = text.replace(/\r\n/g, "\n");
+  const keep = extRefsOf(t).filter((x) => x.ref.kind === ref.kind && (ref.kind === "drawing" || (x.ref.root === ref.root && x.ref.file === ref.file)));
+  let body = t;
+  for (const x of [...keep].reverse()) {                                 // drop the replaced block and its readable line
+    let s = x.start, e = x.end;
+    const after = body.slice(e); const line = /^\n[^\n]*The file stays in its folder; it is shown here, not copied\.[^\n]*/.exec(after); if (line) e += line[0].length;
+    body = body.slice(0, s).replace(/\n+$/, "\n") + body.slice(e).replace(/^\n+/, "\n");
+  }
+  const heading = EXT_HEADING[ref.kind], entry = `${renderExtBlock(ref)}\n${extReadable(ref)}\n`;
+  const hAt = new RegExp("^" + heading + "\\s*$", "m").exec(body.slice(0, userZoneEnd(body)));
+  if (hAt) {                                                             // add to the end of the existing section
+    const from = hAt.index + hAt[0].length, rest = body.slice(from), next = /\n## /.exec(rest), cut = Math.min(next ? next.index : rest.length, userZoneEnd(body) - from);
+    const sec = rest.slice(0, cut).replace(/\s+$/, "");
+    body = body.slice(0, from) + sec + "\n\n" + entry + "\n" + rest.slice(cut).replace(/^\n+/, "");
+  } else {
+    const at = userZoneEnd(body), head = body.slice(0, at).replace(/\s+$/, ""), tail = body.slice(at);
+    body = head + "\n\n" + heading + "\n\n" + entry + (tail ? "\n" + tail : "");
+  }
+  return nl === "\n" ? body : body.replace(/\n/g, nl);
+}
+/** The note with one reference removed, and its section when it becomes empty. */
+export function withoutExtRef(text: string, ref: Pick<ExtRef, "kind" | "root" | "file">): string {
+  const nl = text.includes("\r\n") ? "\r\n" : "\n"; let t = text.replace(/\r\n/g, "\n");
+  const hit = extRefsOf(t).find((x) => x.ref.kind === ref.kind && x.ref.root === ref.root && x.ref.file === ref.file);
+  if (!hit) return text;
+  let e = hit.end; const line = /^\n[^\n]*The file stays in its folder; it is shown here, not copied\.[^\n]*/.exec(t.slice(e)); if (line) e += line[0].length;
+  t = t.slice(0, hit.start).replace(/\n+$/, "\n") + t.slice(e).replace(/^\n+/, "\n");
+  const heading = EXT_HEADING[ref.kind];
+  if (!extRefsOf(t).some((x) => x.ref.kind === ref.kind)) t = t.replace(new RegExp("\\n*^" + heading + "[ \\t]*\\n+(?=## |\\s*$)", "m"), "\n\n").replace(/\n{3,}/g, "\n\n");
+  return nl === "\n" ? t : t.replace(/\n/g, nl);
+}
+export function planAddExtRef(files: Map<string, string>, notePath: string, ref: ExtRef): EditPlan {
+  const before = files.get(notePath), problems: string[] = [];
+  if (before === undefined) problems.push(`${notePath} is not in the vault.`);
+  const after = before === undefined ? "" : withExtRef(before, ref);
+  const what = ref.kind === "drawing" ? "drawing" : "datasheet";
+  return { summary: `Added the ${what} ${ref.file} to ${notePath.slice(notePath.lastIndexOf("/") + 1).replace(/\.md$/, "")}.`, writes: before === undefined || after === before ? [] : [{ path: notePath, before, after }], problems } as EditPlan;
+}
+export function planRemoveExtRef(files: Map<string, string>, notePath: string, ref: Pick<ExtRef, "kind" | "root" | "file">): EditPlan {
+  const before = files.get(notePath), problems: string[] = [];
+  if (before === undefined) problems.push(`${notePath} is not in the vault.`);
+  const after = before === undefined ? "" : withoutExtRef(before, ref);
+  return { summary: `Removed ${ref.file} from ${notePath.slice(notePath.lastIndexOf("/") + 1).replace(/\.md$/, "")}.`, writes: before === undefined || after === before ? [] : [{ path: notePath, before, after }], problems } as EditPlan;
+}
+
+/* ---- which note, and which part number ---- */
+/** The part number and revision to search for, from the note's frontmatter (`partNumber`, `revision`), else its file name. */
+export function extTargetOf(path: string, text: string): { pn: string; rev: string } {
+  const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? "";
+  const get = (k: string): string => extUnq(new RegExp(`^${k}:\\s*(.*)$`, "m").exec(fm)?.[1] ?? "").replace(/^['"]|['"]$/g, "");
+  const name = path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/i, "");
+  const pn = get("partNumber") || name.split(/\s+/)[0]!, rev = get("revision") || get("cl1") || (name.includes(" ") ? name.slice(name.indexOf(" ") + 1) : "");
+  return { pn, rev };
+}
+/** What the viewer can say about a referenced file on this computer, before drawing it. */
+export type ExtState = "no-root" | "missing" | "changed" | "ok" | "unchecked";
+export function extCheck(ref: ExtRef, stat: { size: number; mtime: number } | null, hash?: string): ExtState {
+  if (!stat) return "missing";
+  if (hash !== undefined) return hash.toLowerCase() === ref.sha256 ? "ok" : "changed";
+  return stat.size === ref.size && Math.abs(stat.mtime - ref.mtime) < 2000 ? "ok" : "unchecked";
+}

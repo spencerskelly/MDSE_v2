@@ -34,7 +34,7 @@ Rapidly investigate imported legacy requirements, verification cases, parts, fun
 |---|---|
 | Cross-type search | `cooling` lists matching Requirements, Verification and Objects under separate type headings with exact counts |
 | Evidence | Each hit shows what matched (name/alias/description/body/SysML/identity) plus a short excerpt |
-| Search precision | `battery cooling` requires both terms in the same note; `cool` does not match `cooling`; identifiers such as `CANH`, `5913495D` and `REQ-00123` are searchable |
+| Search precision | `battery cooling` requires both terms in the same note; `cool` does not match `cooling`; identifiers such as `CANH`, `3505989D` and `REQ-00123` are searchable |
 | Shared-word frequency | A repeated word counts one occurrence per note, with distinct type counts; common boilerplate words are not suggested |
 | Type selection | Choosing Verification limits the results to that type without clearing manually selected notes |
 | Search scale | Broad queries retain exact per-type totals and show limited result pages; building the index yields to the UI |

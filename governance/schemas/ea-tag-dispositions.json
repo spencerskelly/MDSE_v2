@@ -555,127 +555,127 @@
    "note": "Never has a value."
   },
   {
-   "tag": "Webasto MBDV Profile::Allocation",
+   "tag": "Company Profile::Allocation",
    "disposition": "drop",
    "decision": "W-29",
    "note": "Only ever holds a placeholder (unassigned or <memo>)."
   },
   {
-   "tag": "Webasto MBDV Profile::Applicability Comment",
+   "tag": "Company Profile::Applicability Comment",
    "disposition": "body",
    "decision": "W-91",
-   "note": "Body (W-91), below the EA GUID as a `- Webasto MBDV Profile::Applicability Comment: <text>` line (EA tag name, W-93), real values only. Written as is; the comment text is not edited."
+   "note": "Body (W-91), below the EA GUID as a `- Company Profile::Applicability Comment: <text>` line (EA tag name, W-93), real values only. Written as is; the comment text is not edited."
   },
   {
-   "tag": "Webasto MBDV Profile::Applicability Status",
+   "tag": "Company Profile::Applicability Status",
    "disposition": "drop",
    "decision": "W-89",
    "note": "Dropped (W-89). Unreliable: unassigned 3,049, n.a. 678, Applicable 6."
   },
   {
-   "tag": "Webasto MBDV Profile::Application",
+   "tag": "Company Profile::Application",
    "disposition": "drop",
    "decision": "W-29",
    "note": "Only ever holds a placeholder (unassigned or <memo>)."
   },
   {
-   "tag": "Webasto MBDV Profile::Category",
+   "tag": "Company Profile::Category",
    "disposition": "drop",
    "decision": "W-29",
    "note": "Only ever holds a placeholder (unassigned or <memo>)."
   },
   {
-   "tag": "Webasto MBDV Profile::Cybersecurity-Trace",
+   "tag": "Company Profile::Cybersecurity-Trace",
    "disposition": "drop",
    "decision": "W-29",
    "note": "Never has a value."
   },
   {
-   "tag": "Webasto MBDV Profile::External Reference",
+   "tag": "Company Profile::External Reference",
    "disposition": "body",
    "decision": "W-91",
-   "note": "Body (W-91), below the EA GUID as a `- Webasto MBDV Profile::External Reference: <text>` line (EA tag name, W-93), real values only. Written as is; the comment text is not edited."
+   "note": "Body (W-91), below the EA GUID as a `- Company Profile::External Reference: <text>` line (EA tag name, W-93), real values only. Written as is; the comment text is not edited."
   },
   {
-   "tag": "Webasto MBDV Profile::Identifier",
+   "tag": "Company Profile::Identifier",
    "disposition": "drop",
    "decision": "W-29",
    "note": "Never has a value."
   },
   {
-   "tag": "Webasto MBDV Profile::Note",
+   "tag": "Company Profile::Note",
    "disposition": "drop",
    "decision": "W-29",
    "note": "Never has a value."
   },
   {
-   "tag": "Webasto MBDV Profile::Object Type",
+   "tag": "Company Profile::Object Type",
    "disposition": "drop",
    "decision": "W-87",
    "note": "Dropped (W-87). Information 2,254, Requirement 123, Heading 13, information 1 on 2,391 rows; a new analysis is run after import. Confirmed as drop in W-109 after the values were reviewed."
   },
   {
-   "tag": "Webasto MBDV Profile::Priority",
+   "tag": "Company Profile::Priority",
    "disposition": "body",
    "decision": "W-89",
-   "note": "Body (W-89), below the EA GUID as a `- Webasto MBDV Profile::Priority: <value>` line (EA tag name, W-93). Real values only (118 rows, all Requirement); unassigned (2,255) and blank (18) write nothing."
+   "note": "Body (W-89), below the EA GUID as a `- Company Profile::Priority: <value>` line (EA tag name, W-93). Real values only (118 rows, all Requirement); unassigned (2,255) and blank (18) write nothing."
   },
   {
-   "tag": "Webasto MBDV Profile::Priority-Trace",
+   "tag": "Company Profile::Priority-Trace",
    "disposition": "drop",
    "decision": "W-29",
    "note": "Never has a value."
   },
   {
-   "tag": "Webasto MBDV Profile::Rationale",
+   "tag": "Company Profile::Rationale",
    "disposition": "drop",
    "decision": "W-29",
    "note": "Never has a value."
   },
   {
-   "tag": "Webasto MBDV Profile::Responsible",
+   "tag": "Company Profile::Responsible",
    "disposition": "drop",
    "decision": "W-29",
    "note": "Never has a value."
   },
   {
-   "tag": "Webasto MBDV Profile::Special Characteristic",
+   "tag": "Company Profile::Special Characteristic",
    "disposition": "drop",
    "decision": "W-29",
    "note": "Only ever holds a placeholder (unassigned or <memo>)."
   },
   {
-   "tag": "Webasto MBDV Profile::Special Characteristic Comment",
+   "tag": "Company Profile::Special Characteristic Comment",
    "disposition": "drop",
    "decision": "W-29",
    "note": "Never has a value."
   },
   {
-   "tag": "Webasto MBDV Profile::Stakeholder ID",
+   "tag": "Company Profile::Stakeholder ID",
    "disposition": "structure",
    "decision": "W-26",
    "note": "Same as Stakeholder ID."
   },
   {
-   "tag": "Webasto MBDV Profile::Status",
+   "tag": "Company Profile::Status",
    "disposition": "drop",
    "decision": "W-87",
    "note": "Dropped (W-87). Draft on all 2,391 rows."
   },
   {
-   "tag": "Webasto MBDV Profile::Supporting",
+   "tag": "Company Profile::Supporting",
    "disposition": "drop",
    "decision": "W-29",
    "note": "Never has a value."
   },
   {
-   "tag": "Webasto MBDV Profile::Verification Comment",
+   "tag": "Company Profile::Verification Comment",
    "disposition": "drop",
    "decision": "W-29",
    "note": "Never has a value."
   },
   {
-   "tag": "Webasto MBDV Profile::Verification Criterion",
+   "tag": "Company Profile::Verification Criterion",
    "disposition": "drop",
    "decision": "W-29",
    "note": "Never has a value."
@@ -702,7 +702,7 @@
    "tag": "id",
    "disposition": "body",
    "decision": "W-26/W-27",
-   "note": "Dropped when the value is a sequence-style number (Regulatory and Webasto requirements, 4,840). Kept in the body as \"id\" on design constraints and requirements (172, values like DG_0307_001_02)."
+   "note": "Dropped when the value is a sequence-style number (Regulatory and the former parent company requirements, 4,840). Kept in the body as \"id\" on design constraints and requirements (172, values like DG_0307_001_02)."
   },
   {
    "tag": "isEncapsulated",

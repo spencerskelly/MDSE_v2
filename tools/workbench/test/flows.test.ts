@@ -44,7 +44,7 @@ test("eleven flows, each with a unique prefix, a Driving reason first and Files 
 test("no sample record survives from the prototype (DAT-002): no part numbers, no sample rows outside the template tables", () => {
   const text = JSON.stringify(F.flowDefs());
   assert.doesNotMatch(text, /\b\d{4}-\d{4}\b/);
-  assert.doesNotMatch(text, /sidecar|charger control|PosiCharge|Ampure/i, "no product names from the prototype samples");
+  assert.doesNotMatch(text, /sidecar|charger control|ExampleCo|ExampleCo Group/i, "no product names from the prototype samples");
   const templ = new Set(["CHG:appr", "CHG:docs", "CHG:ready", "NEW:docs", "REV:appr", "ISS:follow"]);
   for (const d of F.flowDefs()) for (const b of d.blocks) if (b.t === "table" && (b.rows ?? []).length) assert.ok(templ.has(`${d.id}:${b.id}`), `${d.id}:${b.id} keeps rows`);
 });

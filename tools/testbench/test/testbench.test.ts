@@ -138,7 +138,7 @@ test("runs: parsed once per text, the index rebuilt only on change, and case sta
   f.set(R.runReportPath(a), R.renderReport(a));
   const b = R.startRun(ix, "V/Fault timing.md", AUTHOR, new Date(NOW.getTime() + 60_000), [a]); b.overall = "Pass";
   f.set(R.runReportPath(b), R.renderReport(b));
-  D.indexRuns(db, f); db.export();
+  D.indexRuns(db, f); db.markSaved(db.generation);
   const first = R.listRuns(f)[0]!.run;
   assert.equal(R.listRuns(f)[0]!.run, first, "same text, same parsed run");
   D.indexRuns(db, f);

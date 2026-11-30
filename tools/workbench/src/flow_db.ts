@@ -31,11 +31,11 @@ const BUILT = new WeakMap<MdseDb, number>();
 export function rebuildFlowIndex(db: MdseDb, files: Map<string, string>, force = false): number {
   const recs = F.listFlows(files), v = F.flowListVersion();
   if (!force && BUILT.get(db) === v) return recs.length;
-  BUILT.set(db, v);
   db.tx(() => {
     db.clearDerived();
     for (const { path, rec } of recs) indexRecord(db, rec, path);
   });
+  BUILT.set(db, v);   // ADP-009: only after the rebuild committed, so a failed rebuild is retried
   db.setMeta("rebuilt_at", new Date().toISOString());
   return recs.length;
 }

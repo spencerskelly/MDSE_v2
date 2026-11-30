@@ -5,6 +5,7 @@ import type { Child } from "./ui.ts";
 import type { ModelIndex } from "./index.ts";
 import type { EditPlan } from "./edit.ts";
 import * as F from "./flows.ts";
+import * as X from "./ext_files.ts";
 
 /** This computer's flow database (D-0170), when the host has one. Drafts are unsaved edits between submits. */
 export interface FlowStore {
@@ -22,6 +23,11 @@ export interface FlowHost {
   applyPlan(plan: EditPlan): Promise<{ message: string; undo: () => Promise<string> }>;
   /** open the flow's guide note (written from flow_guide.ts if missing or out of date) at a section heading */
   openGuide?(def: F.FlowDef, heading?: string): Promise<void>;
+  /** D-0173: search this computer's folders for a drawing or datasheet and add it to the note (preview, Apply, Undo).
+   * Resolves to the reference added, or null when the person closed the search. Desktop only. */
+  attachExternal?(notePath: string, kind: X.ExtKind, o: { flowId: string; rev: string }): Promise<X.ExtRef | null>;
+  /** open a referenced external file in the computer's default app */
+  openExternal?(ref: X.ExtRef): Promise<void>;
 }
 export interface FlowCtx {
   getIx(): ModelIndex | null;
@@ -174,6 +180,7 @@ export function flowView(ctx: FlowCtx): HTMLElement {
     if (b.t === "table") return table(rec, b);
     if (b.t === "yaml") return h("div", { class: "grp" }, h("b", {}, b.title ?? "YAML"), b.note ? h("div", { class: "cap" }, b.note) : "",
       h("div", { class: "yaml" }, ...F.firmwareYaml(def, rec).map((l) => h("div", { class: l.changed ? "c" : "" }, l.line, l.changed && l.was ? h("span", { class: "was" }, `   # was ${l.was}`) : ""))));
+    if (b.t === "ext") return extBlock(rec, b);
     if (b.t === "canvas") { const g = F.planGroups(rec, b); return h("div", { class: "grp" }, h("b", {}, b.title ?? "Plan"), b.note ? h("div", { class: "cap" }, b.note) : "",
       g.length ? h("ul", {}, ...g.map((x) => h("li", {}, h("b", {}, x.group + ": "), x.items.join(", ")))) : h("div", { class: "hint" }, "No test cases included yet."),
       h("div", { class: "hint" }, "The canvas file itself is not written in this version; the grouping is saved in the flow record.")); }
@@ -194,6 +201,23 @@ export function flowView(ctx: FlowCtx): HTMLElement {
     inp.addEventListener("input", () => { rec.vals[f.id] = (inp as HTMLInputElement).value; touched(); if (f.kind !== "select") mark(); });
     inp.addEventListener("change", () => { rec.vals[f.id] = (inp as HTMLInputElement).value; note = ""; touched(); if (f.kind === "select") redraw(); else mark(); });
     return box;
+  }
+
+  /** D-0173: the drawings or datasheets on the flow's note, and the search that adds one. */
+  function extBlock(rec: F.FlowRecord, b: F.FlowBlock): HTMLElement {
+    const kind = (b.item === "datasheet" ? "datasheet" : "drawing") as X.ExtKind, text = rec.pick ? ctx.host.files().get(rec.pick) : undefined;
+    const refs = text ? X.extRefsOf(text).map((x) => x.ref).filter((r) => r.kind === kind) : [];
+    const target = text ? X.extTargetOf(rec.pick, text) : { pn: "", rev: "" }, rev = rec.vals["p.new"] || rec.vals["cr.rev"] || target.rev;   // the change's new revision, else the affected one
+    const list = refs.length ? h("ul", {}, ...refs.map((r) => h("li", {}, `${r.root}: ${r.file}`, r.rev ? ` · revision ${r.rev}` : "", r.rev && rev && r.rev.toUpperCase() !== rev.toUpperCase() ? h("span", { class: "err" }, ` (differs from ${rev})`) : "",
+      ctx.host.openExternal ? h("button", { class: "sm", onclick: () => { ctx.host.openExternal!(r).catch((e) => { note = String((e as Error)?.message ?? e); redraw(); }); } }, "Open") : null)))
+      : h("div", { class: "hint" }, rec.pick ? `No ${kind} on ${rec.pickTitle || rec.pick} yet.` : "No note was selected when this flow started.");
+    const btn = rec.pick && ctx.host.attachExternal ? h("button", { class: "sm", disabled: busy || undefined, onclick: () => {
+      ctx.host.attachExternal!(rec.pick, kind, { flowId: rec.flowId, rev }).then((r) => {
+        if (r && kind === "drawing") { rec.vals["dw.state"] = "Added to the note"; touched(); }
+        redraw();
+      }, (e) => { note = "Could not add the file: " + String((e as Error)?.message ?? e); redraw(); });
+    } }, `Find and add ${kind === "drawing" ? "the drawing" : "a datasheet"}…`) : h("div", { class: "hint" }, "Adding a file needs the desktop app.");
+    return h("div", { class: "grp" }, h("b", {}, b.title ?? (kind === "drawing" ? "Drawing" : "Datasheets")), h("div", { class: "cap" }, `Searched by part number ${target.pn || "—"}${rev ? `, revision ${rev} first` : ""}. The file stays where it is.`), list, btn);
   }
 
   function table(rec: F.FlowRecord, b: F.FlowBlock): HTMLElement {

@@ -29,7 +29,7 @@ export interface FlowField {
 export interface FlowCol { k: string; label: string; edit?: boolean; opts?: string[] }
 export type FlowRow = Record<string, string>;
 export interface FlowBlock {
-  t: "head" | "group" | "table" | "yaml" | "canvas" | "evidence"; n?: number; title?: string; codes?: string; who?: string; intro?: string;
+  t: "head" | "group" | "table" | "yaml" | "canvas" | "evidence" | "ext"; n?: number; title?: string; codes?: string; who?: string; intro?: string;
   label?: string; crit?: boolean; caption?: string; fields?: FlowField[]; id?: string; note?: string; cols?: FlowCol[]; rows?: FlowRow[];
   /** mech | fw | asm | copy: shown only when that applies */
   show?: string;

@@ -14,7 +14,7 @@ Make MDSE understandable and implementable by a new software engineering team wi
 | Repository | Responsibility | Write policy |
 |---|---|---|
 | MDSE_v2 | Sole authority for tools, rules, schemas, tests, builds, documentation | Cleanup proposal and subsequent reviewed changes happen here |
-| Engineering_Data | Variable, private engineering source inputs: EA exports, BOMs, reference datasets | Read-only for MDSE work; no assumptions that any given QEAX or BOM must exist |
+| the private engineering data store | Variable, private engineering source inputs: EA exports, BOMs, reference datasets | Read-only for MDSE work; no assumptions that any given QEAX or BOM must exist |
 | MDSE_v2_02git | Historical generated import and quality evidence | Preserve as comparison until a new import is accepted; never maintain tools independently |
 
 Shipped plugin binaries, schemas, templates and configuration inside generated vaults are *reproducible release copies*, not competing tool authority.
@@ -152,7 +152,7 @@ Initial review candidates (not pre-decided): `GOV-006`, `GOV-010`, `GOV-018`, `M
 - Every rule has logical topic and component applicability.
 - Known V1/V2 migration gaps appear as actionable findings, not guessed fixes.
 - Only MDSE_v2 owns maintained tool source and normative governance.
-- No changes to Engineering_Data or MDSE_v2_02git.
+- No changes to the private engineering data store or MDSE_v2_02git.
 - `main` remains untouched until the proposal is reviewed and approved.
 
 ## Open feedback

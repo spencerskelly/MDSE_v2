@@ -74,12 +74,12 @@ ol.how{padding-left:20px;margin:8px 0}ol.how li{margin:6px 0}
 
 <section class="card" id="cGen" aria-labelledby="h-gen"><h2 id="h-gen"><span class="badge">4</span>Build the vault</h2>
 <div class="row"><label>Vault name <input type="text" id="vname" value="MDSE Vault"></label><label>Source lineage <input type="text" id="lineage" value="EA8647" size="10"></label></div>
-<div class="row" style="margin-top:10px"><button id="genCheck" class="alt" disabled title="Runs the whole translation in memory and lists every flag it would write. Nothing is written.">Check for flags first</button><button id="genNew" disabled>Build new vault (ZIP)</button><button id="genAdd" disabled>Write to chosen folder</button><span id="genHint" class="mut"></span></div>
+<div class="row" style="margin-top:10px"><button id="genCheck" class="alt" disabled title="Runs the whole translation in memory and lists every flag it would write. Nothing is written.">Check for flags first</button><button id="genNew" disabled>Build new vault (ZIP)</button><button id="genAdd" disabled>Write to chosen folder</button><button id="checkNow" class="alt" disabled title="Compares every record of the chosen QEAX and BOM with the chosen vault and lists what is not in it. Nothing is written.">Check import</button><span id="genHint" class="mut"></span></div>
 <div id="prog" hidden style="margin-top:14px" role="status" aria-live="polite">
  <div class="row" style="justify-content:space-between"><b id="plabel">Working…</b><span id="ppct" class="mut"></span></div>
  <div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="pbar"><div class="pfill" id="pfill"></div></div>
  <ol class="stages" id="pstages"></ol></div>
-<p id="genStatus" style="margin:10px 0 0"></p><div id="genOut"></div></section>
+<p id="genStatus" style="margin:10px 0 0"></p><div id="genOut"></div><div id="checkOut"></div></section>
 
 <section class="card" id="cBomUpd" aria-labelledby="h-bu"><h2 id="h-bu">Update an existing vault from a BOM</h2>
 <p class="lead">For a later BOM export. Choose the BOM in step 2 and the vault folder in step 3 (read &amp; write), then scan. Nothing is written by the scan. You get the changes grouped by category. Additions (data the note lacks) are ticked for you; changes and removals are not. Tick or untick a whole category or single items. Only what the BOM wrote is compared and changed: in a note merged with its EA element, the ports, satisfy, connect and everything else from the model stay as they are. Notes whose BOM-written parts were edited after the last import are compared too: the BOM's value is offered back and every item for them is marked <i>[edited since last import]</i>, because applying it replaces the edit. Notes with no import stamp are listed and left alone.</p>
@@ -242,11 +242,14 @@ $("scanInput").addEventListener("change", async (ev) => {
   reportVault(files); $("vaultStatus").innerHTML = `<span class=ok>${esc((list[0].webkitRelativePath || "").split("/")[0] || "folder")}</span> · read-only check`;
 });
 const allPaths = new Set();
+/* Recovery copies of replaced files (99_System/11_Import/<run>/Replaced/…) are kept for manual recovery. They are not
+ * notes: a scan that read them would see a second copy of every replaced note, with its old content. */
+const RECOVERY_COPY = /^99_System\/11_Import\/[^/]+\/Replaced\//;
 async function walkDir(dir, prefix, out) {
   for await (const [name, h] of dir.entries()) {
     if (name === ".git" || name === ".obsidian") continue;
     if (h.kind === "directory") await walkDir(h, prefix + name + "/", out);
-    else { allPaths.add(prefix + name); if (/\.md$/i.test(name)) out.push([prefix + name, await (await h.getFile()).text()]); }
+    else { allPaths.add(prefix + name); if (/\.md$/i.test(name) && !RECOVERY_COPY.test(prefix + name)) out.push([prefix + name, await (await h.getFile()).text()]); }
   }
 }
 const has = async (dir, name, kind) => { try { await (kind === "dir" ? dir.getDirectoryHandle(name) : dir.getFileHandle(name)); return true; } catch (_) { return false; } };
@@ -280,7 +283,7 @@ function unsafeFolderReason() {
 }
 function refreshButtons() {
   const ready = !!person && (!!source || !!bom);
-  $("genCheck").disabled = !ready; $("genNew").disabled = !ready; $("genAdd").disabled = !(ready && vaultHandle && !unsafeFolderReason()); $("updPreview").disabled = !vaultHandle; $("bomScan").disabled = !(person && bom && vaultHandle && vaultExists); if ($("bomScan").disabled) $("bomApply").disabled = true; if (!vaultHandle) $("updApply").disabled = true;
+  $("genCheck").disabled = !ready; $("genNew").disabled = !ready; $("genAdd").disabled = !(ready && vaultHandle && !unsafeFolderReason()); $("checkNow").disabled = !(person && (source || bom) && vaultHandle && vaultExists); $("updPreview").disabled = !vaultHandle; $("bomScan").disabled = !(person && bom && vaultHandle && vaultExists); if ($("bomScan").disabled) $("bomApply").disabled = true; if (!vaultHandle) $("updApply").disabled = true;
   $("genHint").textContent = !person ? "Enter your name first." : !(source || bom) ? "Choose a QEAX or a BOM first." : "";
   $("st2").className = source || bom ? "done" : person ? "now" : ""; $("st3").className = vaultHandle ? "done" : (source || bom) ? "now" : "";
 }
@@ -560,7 +563,9 @@ const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i
 /** Apply imported notes and attachments with a recoverable before-image.
  * A missed permission/race/conflict aborts instead of silently overwriting an edited note.
  * Recovery archives are intentionally left in place even after successful Apply. */
-async function safeImportWrite(files, originallyScanned, onProgress) {
+let lastWrittenPaths = [];
+async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) {
+  lastWrittenPaths = [];
   const paths = badPaths(files);
   if (paths.length) throw new Error("Unsafe Windows/macOS output: " + paths.slice(0, 3).join("; "));
   const caseConflicts = await pathNameConflicts(vaultHandle, files.map((f) => f.path));
@@ -571,6 +576,9 @@ async function safeImportWrite(files, originallyScanned, onProgress) {
     if (file) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const oldText = originallyScanned.get(f.path);
+      // ADP-002: a planner that knows every file it read (BOM update) refuses a target that appeared after its scan
+      if (opts.strictNew && oldText === undefined)
+        throw new Error("A note was created after the scan: " + f.path + ". Scan again before Apply.");
       if (oldText !== undefined && /\.md$/i.test(f.path) &&
           new TextDecoder().decode(bytes) !== oldText)
         throw new Error("Engineering note was edited during import preparation: " + f.path + ". Rescan before Apply.");
@@ -580,6 +588,7 @@ async function safeImportWrite(files, originallyScanned, onProgress) {
     } else originals.set(f.path, null);
     writes.push(f);
   }
+  lastWrittenPaths = writes.map((f) => f.path);
   if (!writes.length) return 0;
   const stamp = localIso().replace("T", " ").replace(/:/g, ".");
   const backupRoot = `99_System/11_Import/Import ${stamp}/Replaced/`;
@@ -630,6 +639,45 @@ async function safeImportWrite(files, originallyScanned, onProgress) {
     throw new Error(`Import stopped and attempted rollback: ${err.message || err}.${failures.length ? " INCOMPLETE rollback: " + failures.slice(0, 5).join("; ") : " Original files restored where possible."} Recovery archives remain under ${backupRoot}`);
   }
 }
+/* ---- D-0175: import check. After every import the vault is read again and every record of the source is looked for
+ * in it; the result is written to 99_System/11_Import/Import Check <time>.md (after a write) or offered as a file. ---- */
+async function bomCheckOptions(existingFiles) {
+  return { sourceName: bom.file.name, fingerprint: await fileSha256(bom.file), runDate: localIso(), authorCode: person.code, classes: CLASSES, existing: { hasVault: true, files: existingFiles, allPaths: new Set(allPaths) }, pending: [], revisionNotes: true, sales: sales ? sales.totals : null, salesSource: sales ? sales.file.name : undefined };
+}
+async function runImportCheck({ eaRun, withBom, written, afterWrite }) {
+  await rescanVault();
+  const files = new Map(vaultFiles), checks = [], w = new Set(written || []);
+  if (eaRun && source) checks.push(checkEaImport(source.file.name, eaRun, files, w, new Set(allPaths)));
+  if (withBom && bom) { const sc = scanBomUpdate(bom.grid, await bomCheckOptions(files)); checks.push(checkBomImport(bom.file.name, sc, parseBom(bom.grid).skipped, w)); }
+  if (!checks.length) return null;
+  const runDate = localIso(), label = runDate.slice(0, 16).replace("T", " ").replace(/:/g, "."), text = renderImportCheck(checks, { label, runDate, afterWrite });
+  let saved = "";
+  if (afterWrite) {
+    let path = importCheckPath(label), n = 2; while (await existingVaultFile(path)) path = importCheckPath(`${label} (${n++})`);
+    try { await writeFile(vaultHandle, path, text); saved = path; } catch (e) { saved = ""; log("import check report not written: " + (e.message || e)); }
+  }
+  const ok = checks.every((c) => c.complete), url = URL.createObjectURL(new Blob([text], { type: "text/markdown" }));
+  $("checkOut").innerHTML = `<h3>Import check</h3><p class="${ok ? "ok" : "bad"}">${ok ? "Complete: every record of the source is in the vault, or was left out by a rule." : "Not complete: some records of the source are not in the vault as the source has them."}</p>` +
+    checks.map((c) => `<p><b>${esc(c.kind)}</b> <code>${esc(c.source)}</code>: ${Object.entries(c.counts).filter(([, n]) => n).map(([k, n]) => `${esc(CHECK_TEXT[k])} ${n}`).join(" · ")}</p>`).join("") +
+    `<p>${saved ? `Report: <code>${esc(saved)}</code> · ` : ""}<a href="${url}" download="${esc(importCheckPath(label).split("/").pop())}">Download the report</a></p>`;
+  log(`import check ${ok ? "complete" : "NOT complete"}: ${checks.map((c) => `${c.kind} ${JSON.stringify(c.counts)}`).join("; ")}`);
+  return { ok, checks, saved };
+}
+$("checkNow").addEventListener("click", async () => {
+  try {
+    $("checkOut").innerHTML = "<p>Checking the vault against the chosen files. A large model takes a minute or two…</p>"; await tick(); await rescanVault();
+    let eaRun = null;
+    if (source) {
+      const fingerprint = await fileSha256(source.file), existing = { hasVault: true, files: new Map(vaultFiles), allPaths: new Set(allPaths) };
+      const opts = { sourceName: source.file.name, fingerprint, runDate: localIso(), lineage: $("lineage").value.trim() || "EA", vaultName: $("vname").value.trim() || "MDSE Vault",
+        authors: { authorMap: {}, fallbackCode: person.code, unmappedNames: ["", "7.1.0-2"] }, omitRootPackages: ["Model", "IPC !"], person: { name: person.name, timezone: tz() },
+        releaseVersion: RELEASE, classes: CLASSES, mapping: MAPPING, tags: TAGS, baseFiles: BASEVAULT, existing, preApproved: [], emitNative: true };
+      eaRun = await runImport(source.reader, opts);
+      if (eaRun.status === "FAILED") throw new Error("The QEAX could not be translated: " + eaRun.problems.join(" "));
+    }
+    await runImportCheck({ eaRun, withBom: !!bom, written: [], afterWrite: false });
+  } catch (e) { $("checkOut").innerHTML = `<p class=bad>Check failed: ${esc(e.message || String(e))}</p>`; reportFailure(e, "import check"); }
+});
 $("genAdd").addEventListener("click", async () => {
   try {
     progStart(STAGES); await rescanVault();
@@ -653,7 +701,8 @@ $("genAdd").addEventListener("click", async () => {
     if (clash.length) { progFail(); $("genStatus").innerHTML = `<span class=bad>${clash.length} note(s) would replace or duplicate a different note in this folder; nothing was written.</span><pre>${esc(clash.slice(0, 25).join("\n"))}${clash.length > 25 ? "\n… and " + (clash.length - 25) + " more" : ""}</pre>`; return; }
     if (!confirm(`Write up to ${r.files.length} file(s) into "${vaultHandle.name}"? Existing files will be archived before changes; nothing will be deleted unless recovering a failed write.`)) { progFail(); $("genStatus").textContent = "Cancelled."; return; }
     const n = await safeImportWrite(r.files, new Map(vaultFiles || []), (done, total) => stageAt(4, done / total, `Writing/verifying files (${done} of ${total})`));
-    progDone(`Wrote ${n} files`); $("genStatus").innerHTML = `<span class=ok>Wrote and verified ${n} changed file(s) into ${esc(vaultHandle.name)}. Recovery copies retained for existing files.</span>`; showTrust(`in the folder “${esc(vaultHandle.name)}”`); await rescanVault();
+    progDone(`Wrote ${n} files`); $("genStatus").innerHTML = `<span class=ok>Wrote and verified ${n} changed file(s) into ${esc(vaultHandle.name)}. Recovery copies retained for existing files.</span>`; showTrust(`in the folder “${esc(vaultHandle.name)}”`);
+    await runImportCheck({ eaRun: r.res, withBom: !!r.bomRes, written: lastWrittenPaths, afterWrite: true });   // D-0175
   } catch (e) { reportFailure(e, "write to folder"); }
 });
 
@@ -768,7 +817,7 @@ $("bomScan").addEventListener("click", async () => {
     const fp = await fileSha256(bom.file), runDate = localIso();
     const sc = scanBomUpdate(bom.grid, { sourceName: bom.file.name, fingerprint: fp, runDate, authorCode: person.code, classes: CLASSES, existing: { hasVault: true, files: new Map(vaultFiles), allPaths: new Set(allPaths) }, pending: [], revisionNotes: true, sales: sales ? sales.totals : null, salesSource: sales ? sales.file.name : undefined });
     if (sc.result.status !== "WRITE_READY") { $("bomUpdStatus").innerHTML = `<span class=bad>${esc(sc.result.problems.join(" ") || "The BOM cannot be read.")}</span>`; return; }
-    bomScanned = sc; sc.runDate = runDate; sc.hiddenIds = [];
+    bomScanned = sc; sc.runDate = runDate; sc.hiddenIds = []; sc.scanFiles = new Map(vaultFiles);   // ADP-002: what Apply checks the vault against
     const KIND_TEXT = { add: "Additions", change: "Changes", remove: "Removals" }, kindN = { add: 0, change: 0, remove: 0 }; for (const it of sc.items) kindN[it.kind]++;
     let kindOn; try { kindOn = new Set(JSON.parse(localStorage.getItem("mdse.updKinds") || '["add"]')); } catch { kindOn = new Set(["add"]); }
     const byCat = new Map(); for (const it of sc.items) (byCat.get(it.category) ?? byCat.set(it.category, []).get(it.category)).push(it);
@@ -803,10 +852,13 @@ $("bomApply").addEventListener("click", async () => {
     const approved = bomApprovedIds(), r = applyBomUpdate(bomScanned, { approved, sourceName: bom.file.name, runDate: bomScanned.runDate });
     const bad = badPaths(r.writes); if (bad.length) { $("bomUpdStatus").innerHTML = `<span class=bad>${bad.length} file name(s) cannot be written; nothing was written.</span>`; return; }
     if (!confirm(`Apply ${r.applied.length} change(s)${r.alsoAdded.length ? ` (including ${r.alsoAdded.length} new part note(s) that an approved change refers to)` : ""}? ${r.writes.length} file(s) will be written into "${vaultHandle.name}" (${r.writes.length - 1} notes and a report). Nothing is deleted.`)) { $("bomUpdStatus").textContent = "Cancelled."; return; }
-    $("bomApply").disabled = true; let n = 0;
-    for (const f of r.writes) { await writeFile(vaultHandle, f.path, f.content); noteWritten(f); n++; if (n % 20 === 0) { $("bomUpdStatus").textContent = `Writing ${n} of ${r.writes.length}…`; await tick(); } }
-    bomScanned = null; $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").innerHTML = `<span class=ok>Applied ${r.applied.length} change(s) in ${n - 1} note(s). The report is in 99_System/11_Import. Scan again to see what is left.</span>`; log(`bom update applied: ${r.applied.length} changes, ${n} files`);
-  } catch (e) { reportFailure(e, "apply BOM changes"); }
+    $("bomApply").disabled = true;
+    // ADP-002: the same guarded write as an import: collision checks, verified recovery copies, an unchanged-since-scan
+    // check before each write, read-back after it, and rollback if anything fails
+    const scanned = bomScanned; bomScanned = null;
+    const n = await safeImportWrite(r.writes, scanned.scanFiles, (done, total) => { $("bomUpdStatus").textContent = `Writing and checking ${done} of ${total}…`; }, { strictNew: true });
+    $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").innerHTML = `<span class=ok>Applied ${r.applied.length} change(s); wrote and verified ${n} file(s), including the report in 99_System/11_Import. Recovery copies of replaced notes are in 99_System/11_Import. Scan again to see what is left.</span>`; log(`bom update applied: ${r.applied.length} changes, ${n} files`); await runImportCheck({ eaRun: null, withBom: true, written: lastWrittenPaths, afterWrite: true });   // D-0175
+  } catch (e) { $("bomApply").disabled = true; reportFailure(e, "apply BOM changes"); $("bomUpdStatus").innerHTML = `<span class=bad>${esc(e.message || String(e))} Scan again before applying.</span>`; }
 });
 /* Every button press is acknowledged: the button dips for a moment and a small note names what was pressed (D-0093). */
 (() => {
