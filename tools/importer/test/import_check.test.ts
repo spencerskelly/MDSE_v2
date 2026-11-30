@@ -8,9 +8,8 @@ import { runImport } from "../src/run.ts";
 import { parseDelimited, parseBom, buildBom } from "../src/bom.ts";
 import { scanBomUpdate } from "../src/bom_update.ts";
 import * as C from "../src/import_check.ts";
-import { sqliteReader, defaultOptions } from "./harness.ts";
+import { sqliteReader, defaultOptions, ROOT } from "./harness.ts";
 
-const ROOT = new URL("../../../", import.meta.url).pathname;
 const classes = JSON.parse(readFileSync(ROOT + "tools/core/src/classes.json", "utf8"));
 const dir = mkdtempSync(join(tmpdir(), "mdse-chk-"));
 const qeax = join(dir, "syn.qeax");
