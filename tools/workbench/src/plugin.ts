@@ -550,6 +550,72 @@ class ExtFileModal extends obsidian.Modal {
   }
 }
 
+
+/** A single preview/apply surface for vault, selected-part and ECO document linking. */
+class DocumentLinkScanModal extends obsidian.Modal {
+  plugin: any; mode: "vault" | "part" | "eco"; current: string; prepared: any[] = []; busy = false;
+  constructor(app: any, plugin: any, mode: "vault" | "part" | "eco", current = "") {
+    super(app); this.plugin = plugin; this.mode = mode; this.current = current;
+  }
+  onOpen() {
+    const el = this.contentEl; el.empty();
+    el.createEl("h3", { text: this.mode === "vault" ? "Link documents across vault" : this.mode === "eco" ? "Link documents for ECO parts" : "Link documents for this part" });
+    const status = el.createDiv({ cls: "setting-item-description", text: "Scan filenames and preview proposed links before any note is changed." });
+    const controls = el.createDiv({ cls: "mdse-ext-row" }), refresh = controls.createEl("button", { text: "Rescan folders" }), apply = controls.createEl("button", { text: "Apply reviewed links" });
+    apply.disabled = true;
+    const results = el.createDiv();
+    const prepare = async (force = false) => {
+      if (this.busy) return;
+      this.busy = true; apply.disabled = true; refresh.disabled = true; results.empty();
+      try {
+        const out = await this.plugin.documentLinkCandidates(this.mode, this.current, force, (m: string) => status.setText(m));
+        this.prepared = out.additions;
+        const total = this.prepared.reduce((n: number, x: any) => n + x.entries.length, 0);
+        status.setText(out.files + " files indexed; " + this.prepared.length + " notes, " + total + " proposed links; " +
+          out.skipped + " possible matches need manual review." + (out.warnings.length ? " " + out.warnings.join("; ") : ""));
+        const list = results.createEl("div");
+        for (const a of this.prepared.slice(0, 100)) {
+          const row = list.createDiv();
+          row.createEl("strong", { text: a.path + " (" + a.entries.length + ")" });
+          row.createEl("div", { cls: "setting-item-description", text: a.entries.slice(0, 5).map((e: any) => e.root + ":" + e.file).join("; ") +
+            (a.entries.length > 5 ? " …" : "") });
+        }
+        if (this.prepared.length > 100) results.createDiv({ cls: "setting-item-description", text: "Showing first 100 affected notes; all proposed notes are included in Apply." });
+        apply.disabled = !total || !!out.warnings.length;
+      } catch (e: any) { status.setText("Scan failed: " + String(e?.message ?? e)); }
+      finally { this.busy = false; refresh.disabled = false; }
+    };
+    refresh.onclick = () => { void prepare(true); };
+    apply.onclick = async () => {
+      if (this.busy) return;
+      this.busy = true; apply.disabled = true;
+      try {
+        const refs: any[] = [];
+        for (const a of this.prepared) {
+          const selected: any[] = [];
+          for (const entry of a.entries) {
+            const abs = entry.root === "vault" ? extAbs(this.plugin.app.vault.adapter.basePath, entry.file) :
+              extAbs(this.plugin.extRootOf({ root: entry.root })?.path ?? "", entry.file);
+            if (!abs) throw new Error("Cannot resolve " + entry.root + ":" + entry.file);
+            const stat = await require("fs").promises.stat(abs);
+            selected.push({ kind: entry.kind, root: entry.root, file: entry.file, rev: entry.rev, sha256: await sha256File(abs),
+              size: stat.size, mtime: Math.round(stat.mtimeMs), added: new Date().toISOString().slice(0, 19), by: this.plugin.author || "unknown" });
+          }
+          refs.push({ path: a.path, refs: selected });
+        }
+        const plan = WB.planAddExtRefs(this.plugin.files, refs);
+        if (plan.problems.length) throw new Error(plan.problems[0]);
+        if (!plan.writes.length) { status.setText("No changes: these documents are already linked."); return; }
+        const result = await this.plugin.applyPlan(plan);
+        undoNotice(result.message, result.undo);
+        this.close();
+      } catch (e: any) { status.setText("Could not apply: " + String(e?.message ?? e)); apply.disabled = false; }
+      finally { this.busy = false; }
+    };
+    void prepare();
+  }
+}
+
 /** Host callbacks shared by the panel (right) and the table view (main). */
 function hostFor(plugin: any): any {
   return {
@@ -772,7 +838,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     if ((await this.noteText(notePath)) === undefined) throw new Error(`${notePath} is not in the vault.`);
     return await new Promise((ok) => new ExtFileModal(this.app, this, notePath, kind, o, ok).open());
   }
-  extRootOf(ref: any): any { return this.settings.extRoots.find((r: any) => r.name === ref.root); }
+  extRootOf(ref: any): any { return ref.root === "vault" ? { name: "vault", path: this.app.vault.adapter.basePath } : this.settings.extRoots.find((r: any) => r.name === ref.root); }
   async openExternal(ref: any) {
     const root = this.extRootOf(ref), abs = root?.path ? extAbs(root.path, ref.file) : null;
     if (!abs) throw new Error(`The folder ${ref.root} is not set on this computer.`);
@@ -1414,7 +1480,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const noteOpen = (chk: boolean, fn: (f: any) => void): boolean => { const f = this.app.workspace.getActiveFile(); if (!f || f.extension !== "md") return false; if (!chk) fn(f); return true; };
     const lensPick = (placeholder: string, only: (l: string) => boolean, fn: (l: string) => void) => new PickModal(this.app, placeholder, WB.LENSES.filter(([k]) => only(k)), (x: any) => x[1], (x: any) => fn(x[0])).open();
     this.registerMarkdownCodeBlockProcessor?.(WB.EXT_BLOCK, (src: string, el: any, ctx: any) => { this.renderExtBlock(src, el, ctx).catch((e: any) => el.createDiv({ text: "MDSE: " + String(e?.message ?? e) })); });
-    this.addCommand({ id: "add-drawing", name: "Find and add a drawing to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "drawing"); }) });
+    this.addCommand({ id: "scan-documents-vault", name: "Scan drawings and documents — entire vault", callback: () => new DocumentLinkScanModal(this.app, this, "vault").open() });\n    this.addCommand({ id: "scan-documents-part", name: "Scan drawings and documents — current part", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => new DocumentLinkScanModal(this.app, this, "part", f.path).open()) });\n    this.addCommand({ id: "scan-documents-eco", name: "Scan drawings and documents — parts in current ECO", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => new DocumentLinkScanModal(this.app, this, "eco", f.path).open()) });\n    this.addCommand({ id: "add-drawing", name: "Find and add a drawing to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "drawing"); }) });
     this.addCommand({ id: "add-datasheet", name: "Find and add a datasheet to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "datasheet"); }) });
     this.addCommand({ id: "open", name: "Open MDSE Workbench", callback: () => this.openPanel() });
     this.addCommand({ id: "open-popout", name: "Open MDSE Workbench in a pop-out window", callback: () => this.openPanel(true) });
