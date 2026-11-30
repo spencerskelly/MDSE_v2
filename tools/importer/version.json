@@ -1,6 +1,12 @@
 {
-  "version": "0.14.1",
+  "version": "0.15.0",
   "history": [
+    {
+      "version": "0.15.0",
+      "date": "2026-11-29",
+      "status": "candidate",
+      "summary": "External files: drawings and datasheets stay in their folders and are shown in notes from an mdse-file block; separate drawing and datasheet folders per computer; Find and add commands and the Change flow's Pull the drawing section (D-0173, WKB-080)"
+    },
     {
       "version": "0.14.1",
       "date": "2026-11-29",

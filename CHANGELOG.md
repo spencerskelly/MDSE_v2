@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.15.0 — External files (2026-11-29)
+
+- **Workbench 0.13.0 / Testbench 0.2.0 / Importer and toolset 0.15.0:** External files: drawings and datasheets stay in their folders and are shown in notes from an mdse-file block; separate drawing and datasheet folders per computer; Find and add commands and the Change flow's Pull the drawing section (D-0173, WKB-080)
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.14.1 — Write safety (2026-11-29)
 
 - **Workbench 0.12.5 / Testbench 0.1.5 / Importer and toolset 0.14.1:** Write safety: BOM update Apply uses the guarded import write, recovery copies are not read as notes, local databases count as saved only after the write, failed rebuilds retry, Testbench compares inside the write (ADP-002, ADP-004, ADP-006, ADP-009)

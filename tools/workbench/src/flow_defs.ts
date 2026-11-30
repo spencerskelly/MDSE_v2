@@ -988,6 +988,46 @@ export const FLOW_DEFS: FlowDef[] = [
    {
     "t": "head",
     "n": 8,
+    "title": "Pull the drawing",
+    "codes": "PDM drawing · D-0173",
+    "who": "Design engineer, before approval.",
+    "intro": "Find the released drawing for this part in the drawing folder on this computer and add it to the part's note. The file stays in PDM; the note shows it and records its path, revision and hash."
+   },
+   {
+    "t": "ext",
+    "item": "drawing",
+    "title": "Drawing on the note"
+   },
+   {
+    "t": "group",
+    "label": "Drawing",
+    "fields": [
+     {
+      "id": "dw.state",
+      "label": "Drawing",
+      "kind": "select",
+      "req": true,
+      "opts": [
+       "",
+       "Added to the note",
+       "No drawing: bought part",
+       "No drawing: not released yet",
+       "No drawing: other"
+      ],
+      "hint": "Set to Added to the note by the Find and add button. Choose a No drawing reason otherwise."
+     },
+     {
+      "id": "dw.why",
+      "label": "Why",
+      "kind": "area",
+      "ph": "Why there is no drawing, or why the revision on the file name differs from the change",
+      "hint": "Fill in when there is no drawing or the revision differs."
+     }
+    ]
+   },
+   {
+    "t": "head",
+    "n": 9,
     "title": "Release and close the loop",
     "codes": "04.13.04 · 04.10.02 · 04.09.01",
     "who": "Lead Engineer approves.",

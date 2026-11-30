@@ -433,6 +433,120 @@ class MdseSettingTab extends obsidian.PluginSettingTab {
     new obsidian.Setting(this.containerEl).setName("Open Workbench in a pop-out window")
       .setDesc("Use a separate Obsidian window for the Workbench. The regular command follows this preference; the explicit pop-out command always requests a window.")
       .addToggle((t: any) => t.setValue(this.plugin.settings.popout).onChange(async (v: boolean) => { this.plugin.settings.popout = v; await this.plugin.saveSettings(); }));
+    // D-0173: the folders on this computer where drawings and datasheets are kept. Kept in this plugin's settings, which Git ignores.
+    new obsidian.Setting(this.containerEl).setName("External file folders").setHeading();
+    this.containerEl.createEl("p", { cls: "setting-item-description", text: "Drawings and datasheets stay in these folders and are shown in the notes, never copied into the vault. Notes refer to a folder by its name, so give the same folder the same name on every computer. Desktop only." });
+    const roots: any[] = this.plugin.settings.extRoots;
+    roots.forEach((r: any, i: number) => {
+      new obsidian.Setting(this.containerEl).setName(r.name).setDesc(r.kind === "drawing" ? "Drawings (for example the PDM vault folder)" : "Datasheets")
+        .addText((t: any) => t.setPlaceholder((globalThis as any).process?.platform === "win32" ? "C:\\PDM\\Drawings" : "/Volumes/PDM/Drawings").setValue(r.path).onChange(async (v: string) => { r.path = v.trim(); this.plugin.extCache.delete(r.name); await this.plugin.saveSettings(); }))
+        .addExtraButton((b: any) => b.setIcon("trash").setTooltip("Remove this folder").onClick(async () => { roots.splice(i, 1); this.plugin.extCache.delete(r.name); await this.plugin.saveSettings(); this.display(); }));
+    });
+    let nm = "", kd = "datasheet";
+    new obsidian.Setting(this.containerEl).setName("Add a folder").setDesc("A name the notes will use (letters, digits, - and _), and what it holds.")
+      .addText((t: any) => t.setPlaceholder("pdm-datasheets").onChange((v: string) => { nm = v.trim(); }))
+      .addDropdown((d: any) => d.addOption("datasheet", "Datasheets").addOption("drawing", "Drawings").setValue(kd).onChange((v: string) => { kd = v; }))
+      .addButton((b: any) => b.setButtonText("Add").onClick(async () => {
+        if (!/^[A-Za-z0-9_-]+$/.test(nm) || roots.some((r: any) => r.name === nm)) { new obsidian.Notice("MDSE: give the folder a new name of letters, digits, - and _."); return; }
+        roots.push({ name: nm, kind: kd, path: "" }); await this.plugin.saveSettings(); this.display();
+      }));
+  }
+}
+
+/* ---- D-0173: external files (drawings, datasheets) ---- */
+function extRootsFrom(v: unknown): any[] {
+  const ok = Array.isArray(v) ? v.filter((r: any) => r && typeof r.name === "string" && WB.EXT_KINDS.includes(r.kind)).map((r: any) => ({ name: r.name, kind: r.kind, path: String(r.path ?? "") })) : [];
+  for (const d of WB.DEFAULT_EXT_ROOTS) if (!ok.some((r: any) => r.name === d.name)) ok.push({ ...d });
+  return ok;
+}
+const nodeFs = (): any => (obsidian.Platform?.isDesktopApp ? require("fs") : null);
+/** The absolute path of a file below a root, or null when the path would leave the root. */
+function extAbs(root: string, file: string): string | null {
+  const path = require("path"), base = path.resolve(root), abs = path.resolve(base, ...file.split("/"));
+  return abs === base || abs.startsWith(base + path.sep) ? abs : null;
+}
+async function sha256File(abs: string): Promise<string> {
+  const crypto = require("crypto"), fs = require("fs");
+  return await new Promise((ok, fail) => { const hsh = crypto.createHash("sha256"), st = fs.createReadStream(abs); st.on("data", (c: any) => hsh.update(c)); st.on("error", fail); st.on("end", () => ok(hsh.digest("hex"))); });
+}
+/** Every file below a folder (relative paths, forward slashes); hidden and Office lock files skipped; stops at 200,000. */
+async function walkExt(rootName: string, dir: string, onProgress: (n: number) => void): Promise<{ entries: any[]; capped: boolean }> {
+  const fsp = require("fs").promises, path = require("path"), out: any[] = [], LIMIT = 200_000;
+  const stack: string[] = [""]; let dirs = 0;
+  while (stack.length) {
+    const rel = stack.pop()!; let items: any[];
+    try { items = await fsp.readdir(rel ? path.join(dir, ...rel.split("/")) : dir, { withFileTypes: true }); } catch { continue; }
+    for (const it of items) {
+      if (WB.skippedName(it.name)) continue;
+      const r = rel ? rel + "/" + it.name : it.name;
+      if (it.isDirectory()) stack.push(r); else if (it.isFile()) { out.push({ root: rootName, file: r, size: 0, mtime: 0 }); if (out.length >= LIMIT) return { entries: out, capped: true }; }
+    }
+    if (++dirs % 200 === 0) { onProgress(out.length); await tick(); }
+  }
+  return { entries: out, capped: false };
+}
+/** Notice text with an Undo button. */
+function undoNotice(message: string, undo: () => Promise<string>): void {
+  const frag = document.createDocumentFragment(), sp = document.createElement("span"), b = document.createElement("button");
+  sp.textContent = "MDSE: " + message + " "; b.textContent = "Undo"; frag.append(sp, b);
+  const n = new obsidian.Notice(frag, 12000);
+  b.onclick = () => { n.hide?.(); undo().then((m) => new obsidian.Notice("MDSE: " + m), (e: any) => new obsidian.Notice("MDSE: " + String(e?.message ?? e), 8000)); };
+}
+
+/** Search the folders of one kind and add the chosen file to a note: pick, preview, Apply (with Undo). */
+class ExtFileModal extends obsidian.Modal {
+  plugin: any; notePath: string; kind: string; o: { flowId?: string; rev?: string }; done: (r: any) => void; result: any = null;
+  constructor(app: any, plugin: any, notePath: string, kind: string, o: { flowId?: string; rev?: string }, done: (r: any) => void) {
+    super(app); this.plugin = plugin; this.notePath = notePath; this.kind = kind; this.o = o; this.done = done;
+  }
+  onOpen() { this.draw(""); }
+  onClose() { this.contentEl.empty(); this.done(this.result); }
+  async draw(text: string, force = false) {
+    const el = this.contentEl; el.empty();
+    const note = this.plugin.files.get(this.notePath) ?? "", target = WB.extTargetOf(this.notePath, note), rev = this.o.rev || target.rev;
+    el.createEl("h3", { text: `Add a ${this.kind} to ${this.notePath.slice(this.notePath.lastIndexOf("/") + 1).replace(/\.md$/, "")}` });
+    const row = el.createDiv({ cls: "mdse-ext-row" });
+    const kindSel = row.createEl("select"); for (const k of WB.EXT_KINDS) kindSel.createEl("option", { value: k, text: k === "drawing" ? "Drawings" : "Datasheets" }); kindSel.value = this.kind;
+    kindSel.onchange = () => { this.kind = kindSel.value; this.draw(inp.value); };
+    const inp = row.createEl("input", { type: "text", placeholder: `Search the file names (empty: part number ${target.pn || "—"})` }); inp.value = text; inp.style.width = "60%";
+    const go = row.createEl("button", { text: "Search" }), again = row.createEl("button", { text: "Rescan folders" });
+    go.onclick = () => this.draw(inp.value); inp.onkeydown = (e: KeyboardEvent) => { if (e.key === "Enter") this.draw(inp.value); };
+    again.onclick = () => this.draw(inp.value, true);
+    const status = el.createDiv({ cls: "setting-item-description" }), list = el.createDiv();
+    const roots = this.plugin.settings.extRoots.filter((r: any) => r.kind === this.kind);
+    if (!nodeFs()) { status.setText("Adding external files needs the desktop app."); return; }
+    const unset = roots.filter((r: any) => !r.path);
+    if (!roots.length || unset.length === roots.length) { status.setText(`No ${this.kind} folder is set on this computer. Set it in Settings → MDSE Workbench → External file folders.`); return; }
+    let entries: any[] = [], capped: string[] = [];
+    for (const r of roots.filter((x: any) => x.path)) {
+      const got = await this.plugin.extEntries(r, force, (n: number) => status.setText(`Reading ${r.name}: ${n.toLocaleString()} files…`));
+      if (got.error) { status.setText(`${r.name}: ${got.error}`); continue; }
+      entries = entries.concat(got.entries); if (got.capped) capped.push(r.name);
+    }
+    const res = WB.findExtFiles(entries, { kind: this.kind, pn: target.pn, rev, text, limit: 100 });
+    status.setText(`${res.total} match${res.total === 1 ? "" : "es"} in ${entries.length.toLocaleString()} files${text ? "" : ` for part number ${target.pn}`}${rev ? `; revision ${rev} first` : ""}.${capped.length ? ` Stopped at 200,000 files in ${capped.join(", ")}: search a narrower folder.` : ""}${res.total > res.hits.length ? ` Showing ${res.hits.length}.` : ""}`);
+    const fs = nodeFs(), tbl = list.createEl("table"); tbl.style.width = "100%";
+    for (const hit of res.hits) {
+      const root = roots.find((r: any) => r.name === hit.root), abs = extAbs(root.path, hit.file); let st: any = null; try { st = abs ? fs.statSync(abs) : null; } catch { /* gone */ }
+      const tr = tbl.createEl("tr");
+      tr.createEl("td", { text: `${hit.root}: ${hit.file}` });
+      tr.createEl("td", { text: hit.rev ? (rev && hit.rev !== rev.toUpperCase() ? `${hit.rev} (differs)` : hit.rev) : "—" });
+      tr.createEl("td", { text: st ? `${Math.round(st.size / 1024).toLocaleString()} KB · ${new Date(st.mtimeMs).toISOString().slice(0, 10)}` : "not readable" });
+      const b = tr.createEl("td").createEl("button", { text: "Add" }); b.disabled = !st;
+      b.onclick = async () => {
+        b.disabled = true; b.setText("Checking…");
+        try {
+          const ref: any = { kind: this.kind, root: hit.root, file: hit.file, rev: hit.rev, sha256: await sha256File(abs!), size: st.size, mtime: Math.round(st.mtimeMs), added: new Date().toISOString().slice(0, 19), by: this.plugin.author || "unknown" };
+          if (this.o.flowId) ref.flow = this.o.flowId;
+          const plan = WB.planAddExtRef(this.plugin.files, this.notePath, ref);
+          if (plan.problems.length) throw new Error(plan.problems[0]);
+          if (!plan.writes.length) { new obsidian.Notice("MDSE: that file is already on the note."); this.result = ref; this.close(); return; }
+          const r = await this.plugin.applyPlan(plan);
+          this.result = ref; undoNotice(r.message, r.undo); this.close();
+        } catch (e: any) { b.setText("Add"); b.disabled = false; new obsidian.Notice("MDSE: " + String(e?.message ?? e), 10000); }
+      };
+    }
+    if (!res.hits.length) list.createDiv({ cls: "setting-item-description", text: "Nothing matched. Try other words, or Rescan folders if the file was added since." });
   }
 }
 
@@ -479,6 +593,8 @@ function hostFor(plugin: any): any {
       applyPlan: (plan: any) => plugin.applyPlan(plan),
       get store() { return plugin.flowStore(); },
       openGuide: (def: any, heading?: string) => plugin.openFlowGuide(def, heading),
+      attachExternal: (notePath: string, kind: string, o: any) => plugin.attachExternal(notePath, kind, o),
+      openExternal: (ref: any) => plugin.openExternal(ref),
     },
   };
 }
@@ -517,7 +633,7 @@ class TableView extends obsidian.ItemView {
 
 module.exports = class MdseWorkbench extends obsidian.Plugin {
   files: Map<string, string> = new Map(); ix: any = null; building: Promise<void> | null = null; apps: Set<any> = new Set(); selected = ""; rebuildTimer: any = null;
-  preview: { path: string; fileName: string; edgeIds: Set<string>; saveFolder?: string; discovery?: { workflow: "document" | "define" | "structure" | "verify"; all: boolean } } | null = null; previews: Map<string, { path: string; fileName: string; edgeIds: Set<string>; saveFolder?: string; discovery?: { workflow: "document" | "define" | "structure" | "verify"; all: boolean } }> = new Map(); previewSeq = 0; settings: { defaultFolder: string; lastFolder: string; popout: boolean } = { defaultFolder: "", lastFolder: "", popout: false };
+  preview: { path: string; fileName: string; edgeIds: Set<string>; saveFolder?: string; discovery?: { workflow: "document" | "define" | "structure" | "verify"; all: boolean } } | null = null; previews: Map<string, { path: string; fileName: string; edgeIds: Set<string>; saveFolder?: string; discovery?: { workflow: "document" | "define" | "structure" | "verify"; all: boolean } }> = new Map(); previewSeq = 0; settings: { defaultFolder: string; lastFolder: string; popout: boolean; extRoots: any[] } = { defaultFolder: "", lastFolder: "", popout: false, extRoots: [] };
   flowDb: any = null; flowDbTimer: any = null; rebuilding = false;
   author = ""; drawTimer: any = null; drawBusy: Set<string> = new Set(); drawQueue: Promise<void> = Promise.resolve();
 
@@ -636,6 +752,78 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       else { await ensureFolder(this.app, path.slice(0, path.lastIndexOf("/"))); await this.app.vault.create(path, wanted); }
     }
     await this.app.workspace.openLinkText(path + (heading ? "#" + heading : ""), "", "tab");
+  }
+  /* ---- D-0173: external files ---- */
+  extCache = new Map<string, { path: string; entries: any[]; capped: boolean }>();
+  /** The files below a root, read once per session (or again when asked). */
+  async extEntries(root: any, force: boolean, onProgress: (n: number) => void): Promise<{ entries: any[]; capped?: boolean; error?: string }> {
+    const hit = this.extCache.get(root.name);
+    if (hit && hit.path === root.path && !force) return hit;
+    try { const st = require("fs").statSync(root.path); if (!st.isDirectory()) return { entries: [], error: "not a folder" }; } catch { return { entries: [], error: `cannot read ${root.path} (not connected?)` }; }
+    const got = await walkExt(root.name, root.path, onProgress), entry = { path: root.path, ...got };
+    this.extCache.set(root.name, entry); return entry;
+  }
+  /** The note's text in the plugin's file map, read from the vault when the map does not have it yet. */
+  async noteText(path: string): Promise<string | undefined> {
+    if (!this.files.has(path)) { const f = this.app.vault.getAbstractFileByPath(path); if (f) this.files.set(path, await this.app.vault.read(f)); }
+    return this.files.get(path);
+  }
+  async attachExternal(notePath: string, kind: string, o: any = {}): Promise<any> {
+    if ((await this.noteText(notePath)) === undefined) throw new Error(`${notePath} is not in the vault.`);
+    return await new Promise((ok) => new ExtFileModal(this.app, this, notePath, kind, o, ok).open());
+  }
+  extRootOf(ref: any): any { return this.settings.extRoots.find((r: any) => r.name === ref.root); }
+  async openExternal(ref: any) {
+    const root = this.extRootOf(ref), abs = root?.path ? extAbs(root.path, ref.file) : null;
+    if (!abs) throw new Error(`The folder ${ref.root} is not set on this computer.`);
+    const shell = require("electron")?.shell; const err = shell ? await shell.openPath(abs) : "no shell";
+    if (err) throw new Error(`Could not open ${abs}: ${err}`);
+  }
+  /** Draws an mdse-file block: what it refers to, whether this computer can reach it unchanged, and the file itself. */
+  async renderExtBlock(source: string, el: any, ctx: any) {
+    const ref = WB.parseExtBlock(source); el.addClass("mdse-ext");
+    Object.assign(el.style, { border: "1px solid var(--background-modifier-border)", borderRadius: "8px", padding: "8px 10px", margin: "8px 0" });
+    const warn = (e: any) => { e.style.color = "var(--text-error)"; };
+    if (!ref) { el.createDiv({ cls: "mdse-ext-warn", text: "MDSE: this external file block needs kind, root and file." }); return; }
+    const head = el.createDiv({ cls: "mdse-ext-head" });
+    head.createEl("b", { text: `${ref.kind === "drawing" ? "Drawing" : "Datasheet"}: ` }); head.createSpan({ text: `${ref.root}: ${ref.file}${ref.rev ? ` · revision ${ref.rev}` : ""}` });
+    const say = el.createDiv({ cls: "mdse-ext-state" }), acts = el.createDiv({ cls: "mdse-ext-acts" }), view = el.createDiv({ cls: "mdse-ext-view" });
+    acts.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"; say.style.fontSize = "12.5px";
+    const btn = (t: string, fn: () => void) => { const b = acts.createEl("button", { text: t }); b.onclick = fn; return b; };
+    btn("Remove from note", async () => {
+      try { await this.noteText(ctx.sourcePath); const plan = WB.planRemoveExtRef(this.files, ctx.sourcePath, ref); if (plan.problems.length || !plan.writes.length) throw new Error(plan.problems[0] ?? "Already removed."); const r = await this.applyPlan(plan); undoNotice(r.message, r.undo); }
+      catch (e: any) { new obsidian.Notice("MDSE: " + String(e?.message ?? e), 8000); }
+    });
+    if (!nodeFs()) { say.setText("The file is shown in the desktop app only. Its path and hash are recorded in this block."); return; }
+    const root = this.extRootOf(ref);
+    if (!root?.path) { say.setText(`The folder "${ref.root}" is not set on this computer. Set it in Settings → MDSE Workbench → External file folders.`); return; }
+    const abs = extAbs(root.path, ref.file);
+    if (!abs) { say.setText("The path in this block leaves its folder; it is not opened."); return; }
+    let st: any = null; try { st = require("fs").statSync(abs); } catch { /* missing */ }
+    let state = WB.extCheck(ref, st ? { size: st.size, mtime: st.mtimeMs } : null);
+    if (state === "missing") { say.setText(`Cannot reach ${abs}. Is the share connected?`); warn(say); return; }
+    if (state === "unchecked") { say.setText("The file's size or date changed; checking its hash…"); state = WB.extCheck(ref, st, await sha256File(abs)); }
+    say.setText(state === "ok" ? `Reached on this computer and unchanged since it was added (${ref.added.slice(0, 10)}, by ${ref.by}).` : "The file has changed in its folder since it was added to this note. Check the revision, then add it again if it is right.");
+    if (state === "changed") warn(say);
+    btn("Open in default app", () => { this.openExternal(ref).catch((e: any) => new obsidian.Notice("MDSE: " + String(e?.message ?? e), 8000)); });
+    const bytes = new Uint8Array(await require("fs").promises.readFile(abs));
+    if (/\.pdf$/i.test(ref.file)) {
+      try {
+        const pdfjs = await obsidian.loadPdfJs(), doc = await pdfjs.getDocument({ data: bytes }).promise;
+        let shown = 0;
+        const more = async (upto: number) => {
+          for (let i = shown + 1; i <= Math.min(upto, doc.numPages); i++) {
+            const page = await doc.getPage(i), w = Math.max(320, Math.min(view.clientWidth || 700, 1400)), v1 = page.getViewport({ scale: 1 }), sc = w / v1.width, dpr = window.devicePixelRatio || 1, vp = page.getViewport({ scale: sc * dpr });
+            const c = view.createEl("canvas"); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height); c.style.width = `${Math.floor(vp.width / dpr)}px`; c.style.display = "block"; c.style.marginBottom = "8px";
+            await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise; shown = i;
+          }
+          if (shown < doc.numPages && !allBtn) allBtn = btn(`Show all ${doc.numPages} pages`, () => { allBtn?.remove(); more(doc.numPages); });
+        };
+        let allBtn: any = null; await more(3);
+      } catch (e: any) { view.createDiv({ cls: "mdse-ext-warn", text: "Could not draw the PDF: " + String(e?.message ?? e) }); }
+    } else if (/\.(png|jpe?g|gif)$/i.test(ref.file)) {
+      const img = view.createEl("img"); img.src = URL.createObjectURL(new Blob([bytes])); img.style.maxWidth = "100%";
+    } else view.createDiv({ cls: "setting-item-description", text: "This file type is not drawn here; use Open in default app." });
   }
   flowStore() {
     const plugin = this, db = () => plugin.flowDb;
@@ -1215,7 +1403,8 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   async onload() {
     const saved = (await this.loadData()) ?? {};
     this.loadFlowDb();
-    this.settings = { defaultFolder: String(saved.defaultFolder || WB.SAVED_DIR), lastFolder: String(saved.lastFolder || ""), popout: !!saved.popout };
+    this.settings = { defaultFolder: String(saved.defaultFolder || WB.SAVED_DIR), lastFolder: String(saved.lastFolder || ""), popout: !!saved.popout,
+      extRoots: extRootsFrom(saved.extRoots) };
     this.addSettingTab(new MdseSettingTab(this.app, this));
     this.registerView(PANEL, (leaf: any) => new PanelView(leaf, this));
     // Legacy table views are retired: tools navigate inside the Workbench panel.
@@ -1224,6 +1413,9 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     this.addRibbonIcon("network", "Open MDSE Workbench", () => this.openPanel());
     const noteOpen = (chk: boolean, fn: (f: any) => void): boolean => { const f = this.app.workspace.getActiveFile(); if (!f || f.extension !== "md") return false; if (!chk) fn(f); return true; };
     const lensPick = (placeholder: string, only: (l: string) => boolean, fn: (l: string) => void) => new PickModal(this.app, placeholder, WB.LENSES.filter(([k]) => only(k)), (x: any) => x[1], (x: any) => fn(x[0])).open();
+    this.registerMarkdownCodeBlockProcessor?.(WB.EXT_BLOCK, (src: string, el: any, ctx: any) => { this.renderExtBlock(src, el, ctx).catch((e: any) => el.createDiv({ text: "MDSE: " + String(e?.message ?? e) })); });
+    this.addCommand({ id: "add-drawing", name: "Find and add a drawing to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "drawing"); }) });
+    this.addCommand({ id: "add-datasheet", name: "Find and add a datasheet to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "datasheet"); }) });
     this.addCommand({ id: "open", name: "Open MDSE Workbench", callback: () => this.openPanel() });
     this.addCommand({ id: "open-popout", name: "Open MDSE Workbench in a pop-out window", callback: () => this.openPanel(true) });
     this.addCommand({ id: "edit-canvas-line", name: "Edit the relationship selected on the canvas", checkCallback: (chk: boolean) => {
