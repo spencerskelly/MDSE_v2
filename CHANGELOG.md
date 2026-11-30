@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.18.0 — Scoped document discovery (2026-11-30)
+
+- **Workbench 0.15.0 / Importer and toolset 0.18.0:** source-level three-mode document scan (vault, current part, ECO), revision-exact note linking, manufacturer-part-number candidates, multi-drawing preservation, preview/Apply/Undo; generated bundles and staging acceptance pending.
+
+
 ### Candidate toolset 0.17.0 — Import check (2026-11-29)
 
 - **Importer and toolset 0.17.0:** Import check: after every import the vault is read again and every record of the source is looked for in it; Check import runs it without writing (D-0175, IMP-140)
