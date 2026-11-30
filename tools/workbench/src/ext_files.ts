@@ -161,7 +161,7 @@ export function extTargetOf(path: string, text: string): { pn: string; rev: stri
   const name = path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/i, "");
   const pn = get("partNumber") || name.split(/\s+/)[0]!;
   const suffix = name.includes(" ") ? name.slice(name.indexOf(" ") + 1).trim() : "";
-  const rev = get("revision") || get("cl1") || (/^[A-Za-z]{1,2}\\d{0,3}$/.test(suffix) ? suffix : "");
+  const rev = get("revision") || get("cl1") || (/^[A-Za-z]{1,2}\d{0,3}$/.test(suffix) ? suffix : "");
   const manufacturerPn = ["manufacturerPartNumber", "manufacturerPn", "mfrPartNumber", "mfgPartNumber", "mpn", "manufacturerPartNo"].map(get).filter(Boolean);
   return { pn, rev, manufacturerPn: [...new Set(manufacturerPn)] };
 }
