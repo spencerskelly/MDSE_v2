@@ -11,6 +11,7 @@ Proof that the tools follow the rules. Unit tests live next to their tool (`tool
 | `fixtures/golden-charger/` | Synthetic Charger model: three notes, SysML exports, parser gate scripts, parser pin | `npm run test:fixtures`; parser: CI `parser` job (every push to `main`, or on demand) |
 | `fixtures/sample-instrument/` | One synthetic note used by the note-format tests | via oracles |
 | `fixtures/charger-connections/` | Synthetic connection/interface candidate. Not yet in CI | — |
+| `STAGING_CHECKLIST.md` | The first real-Obsidian and real-data pass, row by row: copy into the staging vault and tick it there | — |
 | `REAL_DATA_TEST_LOG.md` | Index of private real-data runs that found issues | — |
 | `requirements.txt` | Python test dependencies | `pip install -r testing/requirements.txt` |
 
