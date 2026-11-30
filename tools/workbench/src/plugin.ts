@@ -830,6 +830,96 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     this.extCache.set(root.name, entry); return entry;
   }
   /** The note's text in the plugin's file map, read from the vault when the map does not have it yet. */
+
+  /** One inventory per session: vault attachments plus cached configured external roots. */
+  async documentInventory(force: boolean, progress: (s: string) => void): Promise<{ entries: any[]; warnings: string[] }> {
+    if (!nodeFs()) throw new Error("Document linking requires desktop Obsidian.");
+    const entries: any[] = [], warnings: string[] = [], seen = new Set<string>();
+    for (const file of this.app.vault.getFiles()) {
+      if (file.extension === "md" || !/\.(pdf|png|jpe?g|tiff?|docx?|xlsx?|csv|txt|html?)$/i.test(file.path)) continue;
+      const key = "vault:" + file.path.toLowerCase();
+      if (!seen.has(key)) { entries.push({ root: "vault", file: file.path, size: file.stat?.size ?? 0, mtime: file.stat?.mtime ?? 0 }); seen.add(key); }
+    }
+    for (const root of this.settings.extRoots.filter((r: any) => r.path)) {
+      progress("Indexing " + root.name + "…");
+      const found = await this.extEntries(root, force, (n: number) => progress("Indexing " + root.name + ": " + n.toLocaleString()));
+      if (found.error) { warnings.push(root.name + ": " + found.error); continue; }
+      if (found.capped) warnings.push(root.name + ": capped at 200,000 files");
+      for (const e of found.entries) {
+        const key = e.root.toLowerCase() + ":" + e.file.toLowerCase();
+        if (!seen.has(key)) { entries.push(e); seen.add(key); }
+      }
+    }
+    return { entries, warnings };
+  }
+  /** Match all notes, one part note or just existing parts explicitly referenced by an ECO. */
+  async documentLinkCandidates(mode: "vault" | "part" | "eco", current: string, force: boolean, progress: (s: string) => void): Promise<any> {
+    await this.ensureIndex();
+    const targets = new Map<string, any>();
+    for (const [path, note] of this.files) {
+      if (!path.endsWith(".md") || !note.startsWith("---")) continue;
+      const meta = WB.extTargetOf(path, note);
+      if (!meta.pn || !/^[\w-]+$/.test(meta.pn)) continue;
+      if (!/(?:^|\n)(?:type|class|kind):\s*["']?(?:Part|PartRevision|PartDefinition|BOMPart|PartNumber)\b/im.test(note) &&
+          !/(?:^|\/)Parts?\//i.test(path)) continue;
+      targets.set(path, meta);
+    }
+    let selected = [...targets.entries()];
+    if (mode === "part") {
+      const meta = targets.get(current);
+      if (!meta) throw new Error("Open a part or part-revision note first.");
+      selected = [[current, meta]];
+    } else if (mode === "eco") {
+      const body = await this.noteText(current);
+      if (!body) throw new Error("Open an ECO note first.");
+      const lower = body.toLowerCase();
+      selected = selected.filter(([path, meta]) => {
+        const base = path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/i, "").toLowerCase();
+        if (lower.includes("[[" + path.toLowerCase()) || lower.includes("[[" + base)) return true;
+        const pn = meta.pn.toLowerCase();
+        if (pn.length < 5) return false;
+        let from = 0, pos = -1;
+        while ((pos = lower.indexOf(pn, from)) !== -1) {
+          const before = pos ? lower[pos - 1] : "", after = lower[pos + pn.length] ?? "";
+          if (!/[a-z0-9]/.test(before) && !/[a-z0-9]/.test(after)) return true;
+          from = pos + pn.length;
+        }
+        return false;
+      });
+      if (!selected.length) throw new Error("No part notes referenced by the ECO. Add part links or explicit part numbers.");
+    }
+    progress("Reading documents for " + selected.length + " parts…");
+    const inventory = await this.documentInventory(force, progress);
+    // Prefix-bucket the filename inventory: avoid quadratic vault-wide note/file matching.
+    const byPrefix = new Map<string, any[]>();
+    for (const e of inventory.entries) {
+      const base = e.file.slice(e.file.lastIndexOf("/") + 1).toLowerCase();
+      const key = base.slice(0, 5);
+      if (!byPrefix.has(key)) byPrefix.set(key, []);
+      byPrefix.get(key)!.push(e);
+    }
+    const additions: any[] = [];
+    for (const [path, target] of selected) {
+      const matches: any[] = [], seen = new Set<string>();
+      const existing = WB.extRefsOf(this.files.get(path) ?? "");
+      for (const pn of [target.pn, ...target.manufacturerPn]) {
+        for (const e of byPrefix.get(pn.toLowerCase().slice(0, 5)) ?? []) {
+          const fileName = e.file.slice(e.file.lastIndexOf("/") + 1);
+          const rootKind = e.root === "vault" ? "vault" : this.settings.extRoots.find((r: any) => r.name === e.root)?.kind;
+          const kind = rootKind === "vault" ? (/\.(docx?|xlsx?|csv|txt|html?)$/i.test(fileName) ? "document" : "drawing") : rootKind;
+          if (!kind || !WB.EXT_FILE_TYPES[kind]?.test(fileName)) continue;
+          const match = WB.matchDocumentToPart(fileName, target);
+          if (!match.matched) continue;
+          const id = kind + ":" + e.root + ":" + e.file;
+          if (seen.has(id) || existing.some((x: any) => x.ref.kind === kind && x.ref.root === e.root && x.ref.file === e.file)) continue;
+          seen.add(id); matches.push({ ...e, kind, rev: match.revision });
+        }
+      }
+      if (matches.length) additions.push({ path, entries: matches });
+    }
+    return { additions, files: inventory.entries.length, warnings: inventory.warnings, skipped: 0 };
+  }
+
   async noteText(path: string): Promise<string | undefined> {
     if (!this.files.has(path)) { const f = this.app.vault.getAbstractFileByPath(path); if (f) this.files.set(path, await this.app.vault.read(f)); }
     return this.files.get(path);
@@ -1480,7 +1570,10 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const noteOpen = (chk: boolean, fn: (f: any) => void): boolean => { const f = this.app.workspace.getActiveFile(); if (!f || f.extension !== "md") return false; if (!chk) fn(f); return true; };
     const lensPick = (placeholder: string, only: (l: string) => boolean, fn: (l: string) => void) => new PickModal(this.app, placeholder, WB.LENSES.filter(([k]) => only(k)), (x: any) => x[1], (x: any) => fn(x[0])).open();
     this.registerMarkdownCodeBlockProcessor?.(WB.EXT_BLOCK, (src: string, el: any, ctx: any) => { this.renderExtBlock(src, el, ctx).catch((e: any) => el.createDiv({ text: "MDSE: " + String(e?.message ?? e) })); });
-    this.addCommand({ id: "scan-documents-vault", name: "Scan drawings and documents — entire vault", callback: () => new DocumentLinkScanModal(this.app, this, "vault").open() });\n    this.addCommand({ id: "scan-documents-part", name: "Scan drawings and documents — current part", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => new DocumentLinkScanModal(this.app, this, "part", f.path).open()) });\n    this.addCommand({ id: "scan-documents-eco", name: "Scan drawings and documents — parts in current ECO", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => new DocumentLinkScanModal(this.app, this, "eco", f.path).open()) });\n    this.addCommand({ id: "add-drawing", name: "Find and add a drawing to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "drawing"); }) });
+    this.addCommand({ id: "scan-documents-vault", name: "Scan drawings and documents — entire vault", callback: () => new DocumentLinkScanModal(this.app, this, "vault").open() });
+    this.addCommand({ id: "scan-documents-part", name: "Scan drawings and documents — current part", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => new DocumentLinkScanModal(this.app, this, "part", f.path).open()) });
+    this.addCommand({ id: "scan-documents-eco", name: "Scan drawings and documents — parts in current ECO", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => new DocumentLinkScanModal(this.app, this, "eco", f.path).open()) });
+    this.addCommand({ id: "add-drawing", name: "Find and add a drawing to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "drawing"); }) });
     this.addCommand({ id: "add-datasheet", name: "Find and add a datasheet to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "datasheet"); }) });
     this.addCommand({ id: "open", name: "Open MDSE Workbench", callback: () => this.openPanel() });
     this.addCommand({ id: "open-popout", name: "Open MDSE Workbench in a pop-out window", callback: () => this.openPanel(true) });
