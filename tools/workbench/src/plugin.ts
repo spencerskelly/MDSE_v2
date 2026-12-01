@@ -284,7 +284,8 @@ class NumberingModal extends obsidian.Modal {
       return;
     }
     el.createEl("p", { cls: "setting-item-description", text:
-      "The part-number start is NOT approved. The previous candidate is retained only for compatibility. Numbered part creation is blocked until company allocation rules are approved." });
+      policy.status === "draft" ? "The part-number start is NOT approved. The previous candidate is retained only for compatibility; numbered part creation is blocked." :
+      "An approved range is configured. Issuance remains vault-local and requires enterprise reconciliation before production." });
     const issued = entries.filter((e: any) => e.status === "issued");
     const voided = entries.filter((e: any) => e.status === "voided");
     const reserved = entries.filter((e: any) => e.status === "reserved");
