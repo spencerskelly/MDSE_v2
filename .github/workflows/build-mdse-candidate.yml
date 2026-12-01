@@ -1,0 +1,51 @@
+name: Build MDSE candidate artifacts
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/build-mdse-candidate.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mdse-candidate-build
+  cancel-in-progress: false
+
+jobs:
+  build-and-commit:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Install pinned build dependencies
+        run: npm ci
+      - name: Validate source types and Workbench tests
+        run: |
+          npm run check:types
+          npm run test:workbench
+      - name: Build synchronized Workbench, Testbench, and Importer artifacts
+        run: npm run build
+      - name: Verify generated artifacts
+        run: |
+          npm run check:workbench
+          npm run check:testbench
+          npm run check:importer
+      - name: Commit generated candidate artifacts to main
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add tools/workbench/dist tools/testbench/dist tools/importer/dist
+          if git diff --cached --quiet; then
+            echo 'No distributable changes.'
+            exit 0
+          fi
+          git commit -m 'build: synchronize 0.19.0 test candidate artifacts'
+          git push origin HEAD:main
