@@ -1,6 +1,12 @@
 {
-  "version": "0.18.0",
+  "version": "0.19.0",
   "history": [
+    {
+      "version": "0.19.0",
+      "date": "2026-11-30",
+      "status": "candidate",
+      "summary": "Contextual table restored with BOM and where-used parent views; newly created ECOs allocated ECO-YYMMDD with same-day suffix; new part masters allocated sequential numbers beginning 42000000"
+    },
     {
       "version": "0.18.0",
       "date": "2026-11-30",
