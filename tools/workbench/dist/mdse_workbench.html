@@ -1636,7 +1636,7 @@ const lensHasTable = (l      )          => l !== "dashboard" && l !== "note" && 
                                                                                                                                                                                                                                                                                                                          
 const C = (ix            , path               , fallback = "")       => ({ text: path ? nm(ix, path, path) : fallback, path });
 const Cs = (ix            , paths          )         => paths.map((p) => C(ix, p));
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       
 
 /** Part lifecycle is independent of note review status. Legacy parts with no field remain
  * current until specifically classified; proposed replacements are visible under All. */
@@ -1735,8 +1735,12 @@ function lensTables(ix            , lens      , sel        , o              = {}
       rows: rows.map((r) => ({ req: { text: (r.id ? r.id + "  " : "") + r.title, path: r.path }        , sub: r.subtype, txt: r.text, sat: Cs(ix, r.satisfiedBy), ver: Cs(ix, r.verifiedBy), from: Cs(ix, r.derivedFrom), der: Cs(ix, r.derives), alloc: Cs(ix, r.allocatedTo), gaps: { text: r.gaps.join(", "), cls: r.gaps.length ? "gap" : "" } })                                        ), empty: has ? "No requirements are related to this note. Use Search to find unrelated elements." : "Select a governed engineering note to see its related requirements.",
       note: `${rows.length} requirement(s) related to the selected element.` });
   } else if (lens === "tables") {
-    const which = o.table === "usages" ? "usages" : "relationships";
-    if (which === "usages") {
+    const which = o.table ?? "relationships";
+    if (which === "bom" || which === "where-used") {
+      const structureTables = lensTables(ix, "structure", sel, o);
+      const target = structureTables.find((t) => t.id === (which === "bom" ? "bom" : "where"));
+      if (target) out.push(target);
+    } else if (which === "usages") {
       const u = n?.def?.usages ?? [];
       out.push({ id: "usages", title: n ? `Usages in ${n.title}` : "Usages", columns: [{ key: "kind", label: "Kind" }, { key: "name", label: "Name" }, { key: "type", label: "Type" }, { key: "mult", label: "Multiplicity" }], rows: u.map((x) => ({ kind: (x.dir ? x.dir + " " : "") + x.kind, name: x.name, type: x.type ? ({ text: ix.bySymbol.get(x.type) ? nm(ix, ix.bySymbol.get(x.type) , x.type) : x.type + " (not in vault)", path: ix.bySymbol.get(x.type) ?? null }        ) : { text: "untyped", cls: "gap" }        , mult: x.mult ?? "" })), empty: n ? "No usages." : "Select a note." });
     } else {
@@ -3368,6 +3372,7 @@ function bomReportCsv(r           )         {
 const ED = { edIdent, edUsageIdent, edAuthor, edUid, edNextId, edKeyword, edElementKinds, planAddElement, edCloseOf, edFindDef, edInsert, edWithBlock, ED_RELS, edRelsFor, edTargets, edUsageKinds, planAddRelationship, planSetRequirementText, edDiff };
 const V = { qtyOf, LIMIT_LEVELS, structure, measuredOf, bom, bomCategoryOfNote, bomByCategory, whereUsed, requirementText, isRequirement, traceMatrix, behavior, designTypes, portsOfType, internalStructure, INHERIT_FROM, inheritedMembers, interfaces, TYPE_COLOR, SUBTYPE_COLOR, PORT_COLOR, typeColor, EDGE_COLOR, edgeName, edgeLook, muted, PROFILES, defaultSpec, specIsDefault, CLASSIFIERS, classOf, traverse, collapseGraph, layoutRadial, tableRows, relationshipRows, edgeKinds, folderTree, reviewQueue, objectsWithoutPort, dashboard, search, pickRows, statusChoices, functionalTrace, LENSES, LENS_GROUPS, TOOLBAR_GROUPS, LENS_PROFILE, lensHasCanvas, lensHasTable, viewPartLifecycle, viewIsPart, lensTables };
 
+
 const ECO_ACTIONS = [["alter-cl1", "Alter (CL1)"], ["alter-cl2", "Alter (CL2)"], ["adjust-usage", "Adjust usage"]]         ;
                                                  
                                                                                                                                                                                                                  
@@ -3436,12 +3441,19 @@ function planCreateEco(ix            , classes           , o          )         
   if (!key) problems.push("No Jira key: type it, or use a link that contains it (for example .../browse/ABC-123).");
   for (const c of ecoChecks(ix, o.items)) if (c.level === "error") problems.push(`${c.item}: ${c.text}`);
   if (problems.length) return bad(problems);
-  const name = (key + " " + reason).slice(0, 90).trim();
+  const now = o.now ?? new Date();
+  const ecoNumber = nextEcoNumber(ix, new Map(), now);
+  const name = (ecoNumber + " " + reason).slice(0, 90).trim();
   const base = ED.planAddElement(ix, classes, { type: "Info", subtype: "change", title: name, folder: o.folder, author: o.author, now: o.now });
   if (base.problems.length) return base;
   const w = base.writes[0] , notes = o.items.map((i) => ({ i, n: ix.notes.get(i.path)  }));
+  const ecoFolder = o.folder.replace(/^\/+|\/+$/g, "");
+  const ecoPath = (ecoFolder ? ecoFolder + "/" : "") + ecoNumber + ".md";
+  if (ix.notes.has(ecoPath)) return bad(["ECO " + ecoNumber + " already exists. Reopen creation to allocate the next available identifier."]);
+  w.path = ecoPath;
   const links = notes.map((x) => plmLink(x.n)).sort();
-  const yaml = [`reason: ${q(reason)}`, `owner: ${q(owner)}`, `ecrDate: ${date}`, `jiraKey: ${q(key)}`, `jiraUrl: ${JSON.stringify(url)}`, ...((o.branch ?? "").trim() ? [`branch: ${q(o.branch .trim())}`] : []), `drives: [${links.map((l) => JSON.stringify(l)).join(", ")}]`].join("\n");
+  const openedOn = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+  const yaml = [`ecoNumber: ${ecoNumber}`, `openedOn: ${openedOn}`, `reason: ${q(reason)}`, `owner: ${q(owner)}`, `ecrDate: ${date}`, `jiraKey: ${q(key)}`, `jiraUrl: ${JSON.stringify(url)}`, ...((o.branch ?? "").trim() ? [`branch: ${q(o.branch .trim())}`] : []), `drives: [${links.map((l) => JSON.stringify(l)).join(", ")}]`].join("\n");
   const label = (a           )         => ECO_ACTIONS.find((x) => x[0] === a) [1];
   const table = ["| Item | Action | From | To | Responsible |", "|---|---|---|---|---|", ...notes.map(({ i, n }) => `| ${plmLink(n)} | ${label(i.action)} | ${cell(String(n.meta.revision ?? ""))} | ${cell(i.to ?? "")} | ${cell(i.person)} |`)].join("\n");
   const after = w.after.replace(/^(name: .*)$/m, `$1\n${yaml}`).replace(/^(# .*\n)/m, `$1\n## Description\n\n${desc}\n\n## Items\n\n${table}\n`);
@@ -5566,6 +5578,7 @@ const PT = { ED_PORT_OWNERS, ED_PORT_LABEL, edPortKindsFor, edMultText, edResolv
 const MG = { mgRead, mgAliasPairs, planAliasMark, planAliasClear, planAliasMarkMany, mgSuggest, mgMembers, mgOwnerRows, planMergePairs, planNoteMerge };
 
 const EC = { ECO_ACTIONS, ecoImpact, ecoDrives, ecoChecks, planCreateEco };
+const QC = { QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, contextLinkChoices, previewContextLinks, partLifecycle, isPartNote, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle };
 
 
                     
@@ -5935,7 +5948,9 @@ function editView(c         )              {
     const drawHint = ()       => { const kw = ED.edKeyword(type, subtype); hint.textContent = kw ? `Written as a SysML \`${kw}\`.${kw === "requirement def" ? " The text becomes its doc comment." : ""}` : "This class has no SysML form: a plain note."; };
     const typeSel = h("select", { "aria-label": "Class", onchange: (e       ) => { type = (e.target                     ).value; drawSub(); } }, ...opts(kinds.map((k) => [k.type, k.type]), type));
     drawSub();
-    const compute = ()       => showPlan(ED.planAddElement(ix, host.classes(), { type, subtype, title: title.value, folder: folder.value, text: text.value, author: host.author() }));
+    const compute = ()       => showPlan(type === "Object" && subtype === "part"
+      ? QC.planCreateNumberedPart(ix, host.files(), host.classes(), { title: title.value, folder: folder.value, text: text.value, author: host.author() })
+      : ED.planAddElement(ix, host.classes(), { type, subtype, title: title.value, folder: folder.value, text: text.value, author: host.author() }));
     return h("div", {}, field("Class", typeSel), subWrap, hint, field("Name", title), field("Text", text), field("Folder", folder), dl, h("div", { class: "acts2" }, h("button", { class: "sm", onclick: compute }, "Preview")), previewBox, applyRow);
   }
 
@@ -6138,7 +6153,8 @@ const QUICK_TEMPLATES                           = [
   { id: "function", label: "Function", area: "define", kind: "governed", type: "Behavior", subtype: "function" },
   { id: "design", label: "Design", area: "define", kind: "governed", type: "Condition", subtype: "design" },
   { id: "state", label: "State", area: "define", kind: "governed", type: "Condition", subtype: "state" },
-  { id: "part", label: "Part / assembly definition", area: "structure", kind: "governed", type: "Object", subtype: "part" },
+  { id: "part", label: "New numbered part / assembly", area: "structure", kind: "governed", type: "Object", subtype: "part" },
+  { id: "eco", label: "New numbered ECO", area: "structure", kind: "governed", type: "Info", subtype: "change" },
   { id: "part-replacement", label: "Replace selected part (copy definition)", area: "structure", kind: "governed", type: "Object", subtype: "part" },
   { id: "part-obsolete", label: "Mark selected part obsolete", area: "structure", kind: "governed", type: "Object", subtype: "part" },
   { id: "part-current", label: "Mark selected part current", area: "structure", kind: "governed", type: "Object", subtype: "part" },
@@ -6243,6 +6259,93 @@ const qcReplaceFm = (text        , key        , value        )         => {
   const next = re.test(current) ? current.replace(re, key + ": " + value) : current + "\n" + key + ": " + value;
   return text.replace(fm[0], "---\n" + next + "\n---");
 };
+/** Assign the next monotonically increasing 8-digit part number at or above 42000000.
+ * The index and file paths are both searched. A preview is not a reservation: callers must
+ * recalculate at Apply to protect against a second engineer using the same number. */
+function nextPartNumber(ix            , files                             , start = 42000000)         {
+  const used = new Set        ();
+  for (const n of ix.notes.values()) {
+    const pn = String(n.meta.partNumber ?? "").trim();
+    if (/^\d{8}$/.test(pn)) used.add(pn);
+    const stem = n.path.split("/").pop()?.replace(/\.md$/i, "") ?? "";
+    if (/^\d{8}$/.test(stem)) used.add(stem);
+  }
+  for (const path of files.keys()) {
+    const stem = path.split("/").pop()?.replace(/\.md$/i, "") ?? "";
+    if (/^\d{8}$/.test(stem)) used.add(stem);
+    const text = files.get(path) ?? "";
+    const pn = /^partNumber:\s*["']?(\d{8})["']?\s*$/m.exec(text)?.[1];
+    if (pn) used.add(pn);
+  }
+  const highest = [...used].map(Number).filter((n) => n >= start && n <= 99999999).reduce((a, b) => Math.max(a, b), start - 1);
+  if (highest < 99999999) return String(highest + 1);
+  throw new Error("The eight-digit part number range is exhausted.");
+}
+function ecoDateNumber(date      )         {
+  const yy = String(date.getFullYear() % 100).padStart(2, "0");
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const dd = String(date.getDate()).padStart(2, "0");
+  return "ECO-" + yy + mm + dd;
+}
+/** One ECO uses ECO-YYMMDD; additional ones opened the same date receive -02, -03...
+ * This prevents two records from sharing a number without changing the date meaning. */
+function nextEcoNumber(ix            , files                             , date      )         {
+  const base = ecoDateNumber(date), used = new Set        ();
+  const add = (text        )       => {
+    const found = text.match(/\bECO-\d{6}(?:-\d{2,})?\b/gi) ?? [];
+    for (const x of found) used.add(x.toUpperCase());
+  };
+  for (const n of ix.notes.values()) {
+    if (n.type === "Info" && n.subtype === "change") {
+      add(n.path); add(n.title); add(String(n.meta.ecoNumber ?? ""));
+    }
+  }
+  for (const [path, content] of files) {
+    if (!/(?:ECO|change)/i.test(path) && !/^ecoNumber:/m.test(content)) continue;
+    add(path);
+    const val = /^ecoNumber:\s*["']?(ECO-\d{6}(?:-\d{2,})?)/im.exec(content)?.[1];
+    if (val) add(val);
+  }
+  if (!used.has(base)) return base;
+  for (let n = 2; n < 10000; n++) {
+    const value = base + "-" + String(n).padStart(2, "0");
+    if (!used.has(value)) return value;
+  }
+  throw new Error("No ECO number available for this date.");
+}
+/** Numbered part creation reuses the validated SysML writer, with a distinct model ID and PN.
+ * An unrevisioned part master is named for the PN so the BOM importer can find it. */
+function planCreateNumberedPart(ix            , files                     , classes           ,
+  o                                                                             )                                    {
+  const pn = nextPartNumber(ix, files);
+  const plan = planAddElement(ix, classes, { type: "Object", subtype: "part", title: o.title, folder: o.folder, text: o.text, author: o.author, now: o.now });
+  if (plan.problems.length || !plan.writes.length) return plan;
+  const w = plan.writes[0] ;
+  const folder = o.folder.replace(/^\/+|\/+$/g, "");
+  const path = (folder ? folder + "/" : "") + pn + ".md";
+  if (files.has(path) || ix.notes.has(path)) return { summary: "", writes: [], problems: ["Part note already exists: " + path] };
+  w.path = path;
+  w.after = qcReplaceFm(qcReplaceFm(w.after, "partNumber", qcYamlScalar(pn)), "partLifecycle", "proposed");
+  plan.summary = "Create part master " + pn + " with governed model identity at " + path + ".";
+  return plan;
+}
+/** Create a new ECO record at opening time; its code is its filename and YAML identity.
+ * Its SysML/Info model identity remains separately governed by planAddElement. */
+function planCreateNumberedEco(ix            , files                     , classes           ,
+  o                                                                             )                                    {
+  const now = o.now ?? new Date(), number = nextEcoNumber(ix, files, now);
+  const label = o.title.trim() || number;
+  const plan = planAddElement(ix, classes, { type: "Info", subtype: "change", title: label, folder: o.folder, text: o.text, author: o.author, now });
+  if (plan.problems.length || !plan.writes.length) return plan;
+  const w = plan.writes[0] , folder = o.folder.replace(/^\/+|\/+$/g, "");
+  const path = (folder ? folder + "/" : "") + number + ".md";
+  if (files.has(path) || ix.notes.has(path)) return { summary: "", writes: [], problems: ["ECO note already exists: " + path] };
+  w.path = path;
+  w.after = qcReplaceFm(qcReplaceFm(w.after, "ecoNumber", qcYamlScalar(number)), "openedOn",
+    qcYamlScalar(now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0")));
+  plan.summary = "Open ECO " + number + " in " + path + ". Scope, reasons, approvals and affected items can be added through the Change workflow.";
+  return plan;
+}
                                                                                                                                
 /** Preview-first clone: new identity and SysML namespace, copied engineering definition,
  * explicit native dependency tagged supersedes, unchanged predecessor. */
@@ -6464,10 +6567,10 @@ function base64Bytes(b64        )             {
  * copied into the vault. Plain data and text; the Obsidian shell lists folders, hashes files and draws the block. */
 
 const EXT_BLOCK = "mdse-file";
-const EXT_KINDS = ["drawing", "datasheet"]         ;
+const EXT_KINDS = ["drawing", "datasheet", "document"]         ;
                                           
 /** The section heading each kind is written under, at the end of the note's user zone. */
-const EXT_HEADING                          = { drawing: "## Drawing", datasheet: "## Datasheets" };
+const EXT_HEADING                          = { drawing: "## Drawing", datasheet: "## Datasheets", document: "## Documents" };
 /** One folder setting on this computer: a name the notes use, the kind of file kept there, and the folder's path here. */
                                                                
 const DEFAULT_EXT_ROOTS            = [
@@ -6529,7 +6632,7 @@ function revFromName(fileName        , pn        )         {
   for (let i = toks.length - 1; i >= 0; i--) { const t = toks[i] .replace(/^rev\.?/i, ""); const m = EXT_REV.exec(t); if (m && !/^-\d/.test(t)) return m[1] .toUpperCase(); }
   return "";
 }
-const EXT_FILE_TYPES                          = { drawing: /\.(pdf|png|jpe?g|tiff?)$/i, datasheet: /\.(pdf|png|jpe?g|html?)$/i };
+const EXT_FILE_TYPES                          = { drawing: /\.(pdf|png|jpe?g|tiff?)$/i, datasheet: /\.(pdf|png|jpe?g|html?)$/i, document: /\.(pdf|docx?|xlsx?|csv|txt|html?)$/i };
 /** A name the folder walk skips: hidden files and Office lock files. */
 const skippedName = (name        )          => name.startsWith(".") || name.startsWith("~$");
 
@@ -6561,13 +6664,13 @@ function userZoneEnd(text        )         {
   }
   return text.length;
 }
-const extReadable = (r        )         => `${r.kind === "drawing" ? "Drawing" : "Datasheet"} \`${r.root}:${r.file}\`${r.rev ? `, revision ${r.rev} on the file name` : ""}, added ${r.added.slice(0, 10)} by ${r.by}${r.flow ? ` in ${r.flow}` : ""}. The file stays in its folder; it is shown here, not copied.`;
+const extReadable = (r        )         => `${r.kind === "drawing" ? "Drawing" : r.kind === "datasheet" ? "Datasheet" : "Document"} \`${r.root}:${r.file}\`${r.rev ? `, revision ${r.rev} on the file name` : ""}, added ${r.added.slice(0, 10)} by ${r.by}${r.flow ? ` in ${r.flow}` : ""}. The file stays in its folder; it is shown here, not copied.`;
 /** The note with the reference added. A drawing replaces the note's drawing; a datasheet replaces one with the same
  * root and path and is otherwise added. The section is written at the end of the user zone, so the importer and the
  * EA merge never touch it. */
 function withExtRef(text        , ref        )         {
   const nl = text.includes("\r\n") ? "\r\n" : "\n", t = text.replace(/\r\n/g, "\n");
-  const keep = extRefsOf(t).filter((x) => x.ref.kind === ref.kind && (ref.kind === "drawing" || (x.ref.root === ref.root && x.ref.file === ref.file)));
+  const keep = extRefsOf(t).filter((x) => x.ref.kind === ref.kind && x.ref.root === ref.root && x.ref.file === ref.file);
   let body = t;
   for (const x of [...keep].reverse()) {                                 // drop the replaced block and its readable line
     let s = x.start, e = x.end;
@@ -6600,7 +6703,8 @@ function withoutExtRef(text        , ref                                        
 function planAddExtRef(files                     , notePath        , ref        )           {
   const before = files.get(notePath), problems           = [];
   if (before === undefined) problems.push(`${notePath} is not in the vault.`);
-  const after = before === undefined ? "" : withExtRef(before, ref);
+  const same = before === undefined ? null : extRefsOf(before).find((x) => x.ref.kind === ref.kind && x.ref.root === ref.root && x.ref.file === ref.file)?.ref;
+  const after = before === undefined ? "" : same && same.sha256 === ref.sha256 && same.size === ref.size && same.mtime === ref.mtime ? before : withExtRef(before, ref);
   const what = ref.kind === "drawing" ? "drawing" : "datasheet";
   return { summary: `Added the ${what} ${ref.file} to ${notePath.slice(notePath.lastIndexOf("/") + 1).replace(/\.md$/, "")}.`, writes: before === undefined || after === before ? [] : [{ path: notePath, before, after }], problems }            ;
 }
@@ -6613,12 +6717,15 @@ function planRemoveExtRef(files                     , notePath        , ref     
 
 /* ---- which note, and which part number ---- */
 /** The part number and revision to search for, from the note's frontmatter (`partNumber`, `revision`), else its file name. */
-function extTargetOf(path        , text        )                              {
+function extTargetOf(path        , text        )                                                        {
   const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? "";
   const get = (k        )         => extUnq(new RegExp(`^${k}:\\s*(.*)$`, "m").exec(fm)?.[1] ?? "").replace(/^['"]|['"]$/g, "");
   const name = path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/i, "");
-  const pn = get("partNumber") || name.split(/\s+/)[0] , rev = get("revision") || get("cl1") || (name.includes(" ") ? name.slice(name.indexOf(" ") + 1) : "");
-  return { pn, rev };
+  const pn = get("partNumber") || name.split(/\s+/)[0] ;
+  const suffix = name.includes(" ") ? name.slice(name.indexOf(" ") + 1).trim() : "";
+  const rev = get("revision") || get("cl1") || (/^[A-Za-z]{1,2}\d{0,3}$/.test(suffix) ? suffix : "");
+  const manufacturerPn = ["manufacturerPartNumber", "manufacturerPn", "mfrPartNumber", "mfgPartNumber", "mpn", "manufacturerPartNo"].map(get).filter(Boolean);
+  return { pn, rev, manufacturerPn: [...new Set(manufacturerPn)] };
 }
 /** What the viewer can say about a referenced file on this computer, before drawing it. */
                                                                        
@@ -6626,6 +6733,40 @@ function extCheck(ref        , stat                                        , has
   if (!stat) return "missing";
   if (hash !== undefined) return hash.toLowerCase() === ref.sha256 ? "ok" : "changed";
   return stat.size === ref.size && Math.abs(stat.mtime - ref.mtime) < 2000 ? "ok" : "unchecked";
+}
+
+/** A conservative, filename-only association. A revision note never inherits an unrevisioned drawing.
+ * The master accepts family and explicit revision names. MPNs are alternate identities, not replacement PNs. */
+function matchDocumentToPart(fileName        , target                                )                                                        {
+  const stem = fileName.slice(fileName.lastIndexOf("/") + 1).replace(/\.[^.]+$/, "");
+  for (const pn of [target.pn, ...target.manufacturerPn]) {
+    if (!pn) continue;
+    const direct = nameMatchesPn(fileName, pn);
+    const appended = stem.toUpperCase().startsWith(pn.toUpperCase()) &&
+      /^[A-Z](?:$|[\s._\-–()[\]])/i.test(stem.slice(pn.length));
+    if (!direct && !appended) continue;
+    const rev = appended ? stem.slice(pn.length, pn.length + 1).toUpperCase() : revFromName(fileName, pn);
+    if (target.rev && rev.toUpperCase() !== target.rev.toUpperCase()) continue;
+    return { matched: true, revision: rev, basis: pn === target.pn ? "part-number" : "manufacturer-part-number" };
+  }
+  return { matched: false, revision: "", basis: "" };
+}
+
+/** Plans all requested links for one note, without replacing unrelated links. */
+function planAddExtRefs(files                     , additions                                         )           {
+  const writes                                                         = [], problems           = [];
+  for (const item of additions) {
+    const before = files.get(item.path);
+    if (before === undefined) { problems.push(item.path + " is not in the vault."); continue; }
+    let after = before;
+    for (const ref of item.refs) {
+      const same = extRefsOf(after).find((x) => x.ref.kind === ref.kind && x.ref.root === ref.root && x.ref.file === ref.file)?.ref;
+      if (same && same.sha256 === ref.sha256 && same.size === ref.size && same.mtime === ref.mtime) continue;
+      after = withExtRef(after, ref);
+    }
+    if (after !== before) writes.push({ path: item.path, before, after });
+  }
+  return { summary: "Linked documents to " + writes.length + " part notes.", writes, problems }            ;
 }
 
 /* flow_defs.ts */
@@ -12013,7 +12154,7 @@ function planSaveFlow(def         , rec            , files                     )
 
 
 const F = { FLOWS_DIR, FLOW_GROUPS, flowDefs, flowDef, flowSections, allFields, noteValue, dynValue, linkedRequirements, flowTableRows, authorName, nextFlowId, flowPath, startFlow, flowShown, submittable, fieldOptions, sectionContent, flowHash, sectionState, missingRequired, submitSection, firmwareYaml, planGroups, renderFlowNote, parseFlowNote, flowListVersion, listFlows, planSaveFlow };
-const X = { EXT_BLOCK, EXT_KINDS, EXT_HEADING, DEFAULT_EXT_ROOTS, renderExtBlock, parseExtBlock, extRefsOf, nameMatchesPn, revFromName, EXT_FILE_TYPES, skippedName, findExtFiles, userZoneEnd, withExtRef, withoutExtRef, planAddExtRef, planRemoveExtRef, extTargetOf, extCheck };
+const X = { EXT_BLOCK, EXT_KINDS, EXT_HEADING, DEFAULT_EXT_ROOTS, renderExtBlock, parseExtBlock, extRefsOf, nameMatchesPn, revFromName, EXT_FILE_TYPES, skippedName, findExtFiles, userZoneEnd, withExtRef, withoutExtRef, planAddExtRef, planRemoveExtRef, extTargetOf, extCheck, matchDocumentToPart, planAddExtRefs };
 /** This computer's flow database (D-0170), when the host has one. Drafts are unsaved edits between submits. */
                      
                                      
@@ -12625,7 +12766,6 @@ function flowDates(db        , guid        )                                    
 
 const OL = { buildOutline, visibleRows, collapseFromLevel, toggled, shownDepth };
 
-const QC = { QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, contextLinkChoices, previewContextLinks, partLifecycle, isPartNote, planReplacePart, planPartLifecycle };
 const MN = { memberDetails };
 const TD = { TERM_FIELDS, tokenizeTerms, emptyTermCatalog, addTermNote, buildTermCatalog, commonTerms, searchTermCatalog };
 
@@ -12762,7 +12902,7 @@ function mountPanel(root             , host           , opt                     
   let ix                    = null, sel = opt.selected ?? "", lens         = opt.lens ?? "dashboard", loading = "Reading notes…", msg = "", undo                                 = null;
   let workArea                                                 = opt.area ?? "document", reviewReturn         = "note", searchText = "", discoveryAll = false;
   const searchPicked = new Set        (); // Persistent across global-search filters; independent of the active workflow/Canvas
-  let table                             = "relationships", text = "", spec                      = {}, revFilter = "", pinned = !!opt.fixedContext, inherit                  = [];   // D-0101
+  let table                                                    = "bom", text = "", spec                      = {}, revFilter = "", pinned = !!opt.fixedContext, inherit                  = [];   // D-0101
 
   const note = (p                           )                   => (p ? ix?.notes.get(p) : undefined);
   const link = (p                           , label         , cls = "")       => {
@@ -13119,7 +13259,7 @@ function mountPanel(root             , host           , opt                     
       ? h("div", { class: "chips" },
           h("span", { class: "mut" }, "Selected element and its relationships"),
           h("select", { "aria-label": "Table", onchange: (e       ) => { table = (e.target                     ).value                ; draw(); } },
-            ...([["relationships", "Relationships"], ["usages", "Usages"]]         ).map(([v, l]) => h("option", { value: v, selected: v === table }, l))),
+            ...([["bom", "Parts / BOM"], ["where-used", "Where used (parents)"], ["relationships", "Relationships"], ["usages", "Usages"]]         ).map(([v, l]) => h("option", { value: v, selected: v === table }, l))),
           h("input", { type: "search", placeholder: "filter relationships", value: text, style: "width:140px",
             onchange: (e       ) => { text = (e.target                    ).value; draw(); } }))
       : h("div", { class: "mut" }, "Showing only functions or requirements related to the selected element. Use Search to add unrelated notes to a Canvas.");
@@ -13537,6 +13677,7 @@ function mountPanel(root             , host           , opt                     
         target ? `Target Canvas: ${target}` : "No open Canvas — open a Canvas tab to add search results."), hits, actions);
     }
     const toolbar = h("div", { class: "fnrow" }, fnSelect);
+    if (compact && ix) toolbar.append(h("button", { class: "sm", title: "Create a contextual table: BOM, where used, relationships or usages", onclick: () => { lens = "tables"; table = "bom"; draw(); } }, "Create table"));
     const acts = h("div", { class: "acts" });
     if (compact && ix && lens !== "flow") {                                    // a flow has its own controls
       // A direct, all-relationships canvas launcher on the Workbench home screen.
@@ -13652,7 +13793,7 @@ function mountPanel(root             , host           , opt                     
   };
 }
 
-return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planRemoveExtRef, extTargetOf, extCheck, skippedName };
+return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, extCheck, skippedName };
 })();
 </script>
 <script>

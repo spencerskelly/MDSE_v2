@@ -1503,7 +1503,7 @@ const lensHasTable = (l      )          => l !== "dashboard" && l !== "note" && 
                                                                                                                                                                                                                                                                                                                          
 const C = (ix            , path               , fallback = "")       => ({ text: path ? nm(ix, path, path) : fallback, path });
 const Cs = (ix            , paths          )         => paths.map((p) => C(ix, p));
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       
 
 /** Part lifecycle is independent of note review status. Legacy parts with no field remain
  * current until specifically classified; proposed replacements are visible under All. */
@@ -1602,8 +1602,12 @@ function lensTables(ix            , lens      , sel        , o              = {}
       rows: rows.map((r) => ({ req: { text: (r.id ? r.id + "  " : "") + r.title, path: r.path }        , sub: r.subtype, txt: r.text, sat: Cs(ix, r.satisfiedBy), ver: Cs(ix, r.verifiedBy), from: Cs(ix, r.derivedFrom), der: Cs(ix, r.derives), alloc: Cs(ix, r.allocatedTo), gaps: { text: r.gaps.join(", "), cls: r.gaps.length ? "gap" : "" } })                                        ), empty: has ? "No requirements are related to this note. Use Search to find unrelated elements." : "Select a governed engineering note to see its related requirements.",
       note: `${rows.length} requirement(s) related to the selected element.` });
   } else if (lens === "tables") {
-    const which = o.table === "usages" ? "usages" : "relationships";
-    if (which === "usages") {
+    const which = o.table ?? "relationships";
+    if (which === "bom" || which === "where-used") {
+      const structureTables = lensTables(ix, "structure", sel, o);
+      const target = structureTables.find((t) => t.id === (which === "bom" ? "bom" : "where"));
+      if (target) out.push(target);
+    } else if (which === "usages") {
       const u = n?.def?.usages ?? [];
       out.push({ id: "usages", title: n ? `Usages in ${n.title}` : "Usages", columns: [{ key: "kind", label: "Kind" }, { key: "name", label: "Name" }, { key: "type", label: "Type" }, { key: "mult", label: "Multiplicity" }], rows: u.map((x) => ({ kind: (x.dir ? x.dir + " " : "") + x.kind, name: x.name, type: x.type ? ({ text: ix.bySymbol.get(x.type) ? nm(ix, ix.bySymbol.get(x.type) , x.type) : x.type + " (not in vault)", path: ix.bySymbol.get(x.type) ?? null }        ) : { text: "untyped", cls: "gap" }        , mult: x.mult ?? "" })), empty: n ? "No usages." : "Select a note." });
     } else {
@@ -1912,10 +1916,10 @@ function edDiff(before               , after        )                           
  * copied into the vault. Plain data and text; the Obsidian shell lists folders, hashes files and draws the block. */
 
 const EXT_BLOCK = "mdse-file";
-const EXT_KINDS = ["drawing", "datasheet"]         ;
+const EXT_KINDS = ["drawing", "datasheet", "document"]         ;
                                           
 /** The section heading each kind is written under, at the end of the note's user zone. */
-const EXT_HEADING                          = { drawing: "## Drawing", datasheet: "## Datasheets" };
+const EXT_HEADING                          = { drawing: "## Drawing", datasheet: "## Datasheets", document: "## Documents" };
 /** One folder setting on this computer: a name the notes use, the kind of file kept there, and the folder's path here. */
                                                                
 const DEFAULT_EXT_ROOTS            = [
@@ -1977,7 +1981,7 @@ function revFromName(fileName        , pn        )         {
   for (let i = toks.length - 1; i >= 0; i--) { const t = toks[i] .replace(/^rev\.?/i, ""); const m = EXT_REV.exec(t); if (m && !/^-\d/.test(t)) return m[1] .toUpperCase(); }
   return "";
 }
-const EXT_FILE_TYPES                          = { drawing: /\.(pdf|png|jpe?g|tiff?)$/i, datasheet: /\.(pdf|png|jpe?g|html?)$/i };
+const EXT_FILE_TYPES                          = { drawing: /\.(pdf|png|jpe?g|tiff?)$/i, datasheet: /\.(pdf|png|jpe?g|html?)$/i, document: /\.(pdf|docx?|xlsx?|csv|txt|html?)$/i };
 /** A name the folder walk skips: hidden files and Office lock files. */
 const skippedName = (name        )          => name.startsWith(".") || name.startsWith("~$");
 
@@ -2009,13 +2013,13 @@ function userZoneEnd(text        )         {
   }
   return text.length;
 }
-const extReadable = (r        )         => `${r.kind === "drawing" ? "Drawing" : "Datasheet"} \`${r.root}:${r.file}\`${r.rev ? `, revision ${r.rev} on the file name` : ""}, added ${r.added.slice(0, 10)} by ${r.by}${r.flow ? ` in ${r.flow}` : ""}. The file stays in its folder; it is shown here, not copied.`;
+const extReadable = (r        )         => `${r.kind === "drawing" ? "Drawing" : r.kind === "datasheet" ? "Datasheet" : "Document"} \`${r.root}:${r.file}\`${r.rev ? `, revision ${r.rev} on the file name` : ""}, added ${r.added.slice(0, 10)} by ${r.by}${r.flow ? ` in ${r.flow}` : ""}. The file stays in its folder; it is shown here, not copied.`;
 /** The note with the reference added. A drawing replaces the note's drawing; a datasheet replaces one with the same
  * root and path and is otherwise added. The section is written at the end of the user zone, so the importer and the
  * EA merge never touch it. */
 function withExtRef(text        , ref        )         {
   const nl = text.includes("\r\n") ? "\r\n" : "\n", t = text.replace(/\r\n/g, "\n");
-  const keep = extRefsOf(t).filter((x) => x.ref.kind === ref.kind && (ref.kind === "drawing" || (x.ref.root === ref.root && x.ref.file === ref.file)));
+  const keep = extRefsOf(t).filter((x) => x.ref.kind === ref.kind && x.ref.root === ref.root && x.ref.file === ref.file);
   let body = t;
   for (const x of [...keep].reverse()) {                                 // drop the replaced block and its readable line
     let s = x.start, e = x.end;
@@ -2048,7 +2052,8 @@ function withoutExtRef(text        , ref                                        
 function planAddExtRef(files                     , notePath        , ref        )           {
   const before = files.get(notePath), problems           = [];
   if (before === undefined) problems.push(`${notePath} is not in the vault.`);
-  const after = before === undefined ? "" : withExtRef(before, ref);
+  const same = before === undefined ? null : extRefsOf(before).find((x) => x.ref.kind === ref.kind && x.ref.root === ref.root && x.ref.file === ref.file)?.ref;
+  const after = before === undefined ? "" : same && same.sha256 === ref.sha256 && same.size === ref.size && same.mtime === ref.mtime ? before : withExtRef(before, ref);
   const what = ref.kind === "drawing" ? "drawing" : "datasheet";
   return { summary: `Added the ${what} ${ref.file} to ${notePath.slice(notePath.lastIndexOf("/") + 1).replace(/\.md$/, "")}.`, writes: before === undefined || after === before ? [] : [{ path: notePath, before, after }], problems }            ;
 }
@@ -2061,12 +2066,15 @@ function planRemoveExtRef(files                     , notePath        , ref     
 
 /* ---- which note, and which part number ---- */
 /** The part number and revision to search for, from the note's frontmatter (`partNumber`, `revision`), else its file name. */
-function extTargetOf(path        , text        )                              {
+function extTargetOf(path        , text        )                                                        {
   const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? "";
   const get = (k        )         => extUnq(new RegExp(`^${k}:\\s*(.*)$`, "m").exec(fm)?.[1] ?? "").replace(/^['"]|['"]$/g, "");
   const name = path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/i, "");
-  const pn = get("partNumber") || name.split(/\s+/)[0] , rev = get("revision") || get("cl1") || (name.includes(" ") ? name.slice(name.indexOf(" ") + 1) : "");
-  return { pn, rev };
+  const pn = get("partNumber") || name.split(/\s+/)[0] ;
+  const suffix = name.includes(" ") ? name.slice(name.indexOf(" ") + 1).trim() : "";
+  const rev = get("revision") || get("cl1") || (/^[A-Za-z]{1,2}\d{0,3}$/.test(suffix) ? suffix : "");
+  const manufacturerPn = ["manufacturerPartNumber", "manufacturerPn", "mfrPartNumber", "mfgPartNumber", "mpn", "manufacturerPartNo"].map(get).filter(Boolean);
+  return { pn, rev, manufacturerPn: [...new Set(manufacturerPn)] };
 }
 /** What the viewer can say about a referenced file on this computer, before drawing it. */
                                                                        
@@ -2074,6 +2082,40 @@ function extCheck(ref        , stat                                        , has
   if (!stat) return "missing";
   if (hash !== undefined) return hash.toLowerCase() === ref.sha256 ? "ok" : "changed";
   return stat.size === ref.size && Math.abs(stat.mtime - ref.mtime) < 2000 ? "ok" : "unchecked";
+}
+
+/** A conservative, filename-only association. A revision note never inherits an unrevisioned drawing.
+ * The master accepts family and explicit revision names. MPNs are alternate identities, not replacement PNs. */
+function matchDocumentToPart(fileName        , target                                )                                                        {
+  const stem = fileName.slice(fileName.lastIndexOf("/") + 1).replace(/\.[^.]+$/, "");
+  for (const pn of [target.pn, ...target.manufacturerPn]) {
+    if (!pn) continue;
+    const direct = nameMatchesPn(fileName, pn);
+    const appended = stem.toUpperCase().startsWith(pn.toUpperCase()) &&
+      /^[A-Z](?:$|[\s._\-–()[\]])/i.test(stem.slice(pn.length));
+    if (!direct && !appended) continue;
+    const rev = appended ? stem.slice(pn.length, pn.length + 1).toUpperCase() : revFromName(fileName, pn);
+    if (target.rev && rev.toUpperCase() !== target.rev.toUpperCase()) continue;
+    return { matched: true, revision: rev, basis: pn === target.pn ? "part-number" : "manufacturer-part-number" };
+  }
+  return { matched: false, revision: "", basis: "" };
+}
+
+/** Plans all requested links for one note, without replacing unrelated links. */
+function planAddExtRefs(files                     , additions                                         )           {
+  const writes                                                         = [], problems           = [];
+  for (const item of additions) {
+    const before = files.get(item.path);
+    if (before === undefined) { problems.push(item.path + " is not in the vault."); continue; }
+    let after = before;
+    for (const ref of item.refs) {
+      const same = extRefsOf(after).find((x) => x.ref.kind === ref.kind && x.ref.root === ref.root && x.ref.file === ref.file)?.ref;
+      if (same && same.sha256 === ref.sha256 && same.size === ref.size && same.mtime === ref.mtime) continue;
+      after = withExtRef(after, ref);
+    }
+    if (after !== before) writes.push({ path: item.path, before, after });
+  }
+  return { summary: "Linked documents to " + writes.length + " part notes.", writes, problems }            ;
 }
 
 /* ../workbench/src/flow_defs.ts */
@@ -7477,7 +7519,7 @@ function h(tag        , attrs                          = {}, ...kids         )  
 
 
 const F = { FLOWS_DIR, FLOW_GROUPS, flowDefs, flowDef, flowSections, allFields, noteValue, dynValue, linkedRequirements, flowTableRows, authorName, nextFlowId, flowPath, startFlow, flowShown, submittable, fieldOptions, sectionContent, flowHash, sectionState, missingRequired, submitSection, firmwareYaml, planGroups, renderFlowNote, parseFlowNote, flowListVersion, listFlows, planSaveFlow };
-const X = { EXT_BLOCK, EXT_KINDS, EXT_HEADING, DEFAULT_EXT_ROOTS, renderExtBlock, parseExtBlock, extRefsOf, nameMatchesPn, revFromName, EXT_FILE_TYPES, skippedName, findExtFiles, userZoneEnd, withExtRef, withoutExtRef, planAddExtRef, planRemoveExtRef, extTargetOf, extCheck };
+const X = { EXT_BLOCK, EXT_KINDS, EXT_HEADING, DEFAULT_EXT_ROOTS, renderExtBlock, parseExtBlock, extRefsOf, nameMatchesPn, revFromName, EXT_FILE_TYPES, skippedName, findExtFiles, userZoneEnd, withExtRef, withoutExtRef, planAddExtRef, planRemoveExtRef, extTargetOf, extCheck, matchDocumentToPart, planAddExtRefs };
 /** This computer's flow database (D-0170), when the host has one. Drafts are unsaved edits between submits. */
                      
                                      
