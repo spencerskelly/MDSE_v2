@@ -1541,10 +1541,11 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
           const newIsMaster = newPart && !/^(?:revision|cl1):\s*\S+/mi.test(w.after);
           for (const [otherPath, otherText] of this.files) {
             if (otherPath.toLowerCase() === w.path.toLowerCase()) continue;
-            if (newEco && new RegExp("^ecoNumber:\\\\s*['\\\"]?" + newEco + "['\\\"]?\\\\s*$", "mi").test(otherText))
+            const otherEco = /^ecoNumber:\s*["']?(ECO-\d{6}(?:-\d{2,})?)/im.exec(otherText)?.[1]?.toUpperCase();
+            const otherPn = /^partNumber:\s*["']?(42\d{6})["']?\s*$/m.exec(otherText)?.[1];
+            if (newEco && newEco === otherEco)
               throw new Error("ECO number " + newEco + " was allocated elsewhere. Preview again.");
-            if (newIsMaster && !/^(?:revision|cl1):\s*\S+/mi.test(otherText) &&
-                new RegExp("^partNumber:\\\\s*['\\\"]?" + newPart + "['\\\"]?\\\\s*$", "mi").test(otherText))
+            if (newIsMaster && newPart === otherPn && !/^(?:revision|cl1):\s*\S+/mi.test(otherText))
               throw new Error("Part number " + newPart + " was allocated elsewhere. Preview again.");
           }
           await ensureFolder(this.app, w.path.includes("/") ? w.path.slice(0, w.path.lastIndexOf("/")) : "");
