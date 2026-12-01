@@ -784,7 +784,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
     const lensArea = (v: V.Lens): typeof workArea | null => {
       if (v === "review") return null;
       // Discovery and canvas utilities are cross-workflow; they must not reset an active work-area filter.
-      if (["common", "pick", "terms", "similar", "layout", "compare", "flow"].includes(v)) return workArea;
+      if (["common", "pick", "terms", "similar", "layout", "compare", "flow", "tables"].includes(v)) return workArea;
       // Requirements is shared: Define edits intent; Verify initially examines verification coverage.
       if (v === "requirements" && workArea === "verify") return "verify";
       if (["structure", "internal", "keywords", "compare", "merge", "layout"].includes(v)) return "structure";
