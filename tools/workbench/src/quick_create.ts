@@ -138,7 +138,7 @@ export function nextPartNumber(ix: ModelIndex, files: ReadonlyMap<string, string
   }
   return NUM.nextPartNumberFromFiles(files);
 }
-export const ecoDateNumber = NUM.ecoDateNumber;
+export const ecoDateNumber = NUM.ecoOpeningDateCode;
 export function nextEcoNumber(ix: ModelIndex, files: ReadonlyMap<string,string>, date: Date): string {
   // The index can contain unsaved/imported records not yet in the raw file map.
   const available=new Map(files);
