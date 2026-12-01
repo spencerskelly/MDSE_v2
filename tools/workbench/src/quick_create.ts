@@ -154,6 +154,8 @@ export function nextEcoNumber(ix: ModelIndex, files: ReadonlyMap<string,string>,
  * An unrevisioned part master is named for the PN so the BOM importer can find it. */
 export function planCreateNumberedPart(ix: ModelIndex, files: Map<string, string>, classes: EdClasses,
   o: { title: string; folder: string; text: string; author: string; now?: Date }): ReturnType<typeof planAddElement> {
+  if (NUM.parseNumberPolicy(files.get(NUM.NUMBER_POLICY_PATH)).status !== "approved")
+    return {summary:"",writes:[],problems:["Part-number policy remains Draft. Review the range in the Numbering Register before issuing a number; you can still define an unnumbered part."]};
   const pn = nextPartNumber(ix, files);
   const plan = planAddElement(ix, classes, { type: "Object", subtype: "part", title: o.title, folder: o.folder, text: o.text, author: o.author, now: o.now });
   if (plan.problems.length || !plan.writes.length) return plan;
