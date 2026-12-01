@@ -266,6 +266,80 @@ class PartLifecycleModal extends obsidian.Modal {
   }
 }
 
+
+/** Number administration is a contextual Workbench dialog, not a new editor tab.
+ * Draft policy edits are safe; approval remains a separate controlled governance action. */
+class NumberingModal extends obsidian.Modal {
+  plugin: any;
+  constructor(plugin: any) { super(plugin.app); this.plugin = plugin; }
+  onOpen() {
+    const p = this.plugin, el = this.contentEl;
+    el.empty(); el.createEl("h3", { text: "MDSE number register" });
+    let policy: any, entries: any[];
+    try {
+      policy = WB.parseNumberPolicy(p.files.get(WB.NUMBER_POLICY_PATH));
+      entries = WB.parseNumberRegister(p.files.get(WB.NUMBER_REGISTER_PATH));
+    } catch (err: any) {
+      el.createEl("p", { text: "Numbering data needs review: " + String(err?.message ?? err) });
+      return;
+    }
+    el.createEl("p", { cls: "setting-item-description", text:
+      "The part-number start is NOT approved. The previous candidate is retained only for compatibility. Numbered part creation is blocked until company allocation rules are approved." });
+    const issued = entries.filter((e: any) => e.status === "issued");
+    const voided = entries.filter((e: any) => e.status === "voided");
+    const reserved = entries.filter((e: any) => e.status === "reserved");
+    el.createEl("p", { text: "Policy: " + policy.status.toUpperCase() +
+      " · Issued: " + issued.length + " · Reserved: " + reserved.length + " · Voided: " + voided.length });
+    el.createEl("p", { text: "Next ECO candidate: " + WB.nextEcoNumberFromFiles(p.files, new Date()) +
+      " · Next part candidate: " + WB.nextPartNumberFromFiles(p.files) });
+    let start = policy.partStart, end = policy.partEnd, plan: any = null;
+    const preview = el.createEl("pre"); preview.style.whiteSpace = "pre-wrap";
+    preview.style.maxHeight = "200px"; preview.style.overflow = "auto";
+    const status = el.createEl("p", { cls: "setting-item-description" });
+    new obsidian.Setting(el).setName("Candidate start").setDesc("Not a released part number.")
+      .addText((x: any) => x.setValue(start).onChange((v: string) => { start = v.trim(); plan = null; preview.setText(""); }));
+    new obsidian.Setting(el).setName("Candidate end").setDesc("Inclusive capacity limit.")
+      .addText((x: any) => x.setValue(end).onChange((v: string) => { end = v.trim(); plan = null; preview.setText(""); }));
+    const actions = el.createDiv({ cls: "modal-button-container" });
+    actions.createEl("button", { text: "Preview draft policy" }).onclick = () => {
+      try {
+        const before = p.files.get(WB.NUMBER_POLICY_PATH) ?? null;
+        const after = WB.renderNumberPolicy({ partStart: start, partEnd: end, status: "draft" });
+        plan = { summary: "Set draft part-number candidate range; no controlled numbers issued.",
+          writes: [{ path: WB.NUMBER_POLICY_PATH, before, after }], problems: [] };
+        preview.setText(WB.NUMBER_POLICY_PATH + "\n\n" + after);
+        status.setText("Preview only: this does not approve or issue any part number.");
+      } catch (err: any) { plan = null; status.setText("Invalid range: " + String(err?.message ?? err)); }
+    };
+    actions.createEl("button", { text: "Apply draft policy" }).onclick = async () => {
+      if (!plan) { status.setText("Preview a valid draft policy first."); return; }
+      try {
+        const result = await p.applyPlan(plan);
+        status.setText(result.message + " Changes can be undone with the standard Workbench Undo.");
+        const undo = actions.createEl("button", { text: "Undo draft policy change" });
+        undo.onclick = async () => {
+          try { status.setText(await result.undo()); undo.remove(); }
+          catch (err: any) { status.setText("Undo blocked: " + String(err?.message ?? err)); }
+        };
+        plan = null;
+      } catch (err: any) { status.setText("Apply failed: " + String(err?.message ?? err)); plan = null; }
+    };
+    const recent = entries.slice(-30).reverse();
+    if (recent.length) {
+      el.createEl("h4", { text: "Recent allocation history" });
+      for (const e of recent) el.createDiv({ cls: "setting-item-description",
+        text: e.kind.toUpperCase() + " " + e.number + " · " + e.status + " · " + e.path +
+          " · " + e.by + " · " + e.at.slice(0, 10) });
+    } else el.createDiv({ cls: "setting-item-description",
+      text: "No controlled allocations recorded in this vault yet. A register is created when a new numbered record is applied." });
+    actions.createEl("button", { text: "Open number register" }).onclick = async () => {
+      const file = p.app.vault.getAbstractFileByPath(WB.NUMBER_REGISTER_PATH);
+      if (!file) { status.setText("No allocations yet; the register has not been created."); return; }
+      await mainLeaf(p.app).openFile(file);
+    };
+  }
+}
+
 /** A preview-first workflow creation dialog. New model notes reuse planAddElement/applyPlan.
  * Ordinary notes are plain Markdown and do not become SysML elements implicitly. */
 class QuickCreateModal extends obsidian.Modal {
@@ -279,13 +353,13 @@ class QuickCreateModal extends obsidian.Modal {
         "Governed model record: uses the existing identity and SysML creation plan, with preview and undo." });
     const originFolder = p.ix?.notes.get(this.origin)?.folder ?? "";
     const today = new Date(), dateLabel = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"), String(today.getDate()).padStart(2, "0")].join("-");
-    let title = t.id === "daily" ? dateLabel : t.id === "part-replacement" ? (p.ix?.notes.get(this.origin)?.title ?? "") + " Replacement" : "", folder = originFolder, detail = "", partNumber = t.id === "part-replacement" ? WB.nextPartNumber(p.ix, p.files) : "";
+    let title = t.id === "daily" ? dateLabel : t.id === "part-replacement" ? (p.ix?.notes.get(this.origin)?.title ?? "") + " Replacement" : "", folder = originFolder, detail = "", partNumber = t.id === "part-replacement" && WB.parseNumberPolicy(p.files.get(WB.NUMBER_POLICY_PATH)).status === "approved" ? WB.nextPartNumber(p.ix, p.files) : "";
     new obsidian.Setting(el).setName("Name").addText((x: any) =>
       x.setPlaceholder("New note title").setValue(title).onChange((v: string) => { title = v; invalidate(); }));
     new obsidian.Setting(el).setName("Folder").setDesc("Vault-relative path; leave blank for the vault root.")
       .addText((x: any) => x.setValue(folder).onChange((v: string) => { folder = v; invalidate(); }));
     if (t.id === "part-replacement") new obsidian.Setting(el).setName("New part number")
-      .setDesc("Do not reuse the predecessor's part number. Leave blank until the new PN is assigned.")
+      .setDesc("Unassigned until the number policy is approved; do not reuse the predecessor number.")
       .addText((x: any) => x.setPlaceholder("New PN").setValue(partNumber).onChange((v: string) => { partNumber = v; invalidate(); }));
     if (t.kind === "governed") new obsidian.Setting(el).setName(t.id === "part-replacement" ? "What is changing? (required)" : "Description / requirement text")
       .addTextArea((x: any) => x.setValue(detail).onChange((v: string) => { detail = v; invalidate(); }));
@@ -1586,6 +1660,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const noteOpen = (chk: boolean, fn: (f: any) => void): boolean => { const f = this.app.workspace.getActiveFile(); if (!f || f.extension !== "md") return false; if (!chk) fn(f); return true; };
     const lensPick = (placeholder: string, only: (l: string) => boolean, fn: (l: string) => void) => new PickModal(this.app, placeholder, WB.LENSES.filter(([k]) => only(k)), (x: any) => x[1], (x: any) => fn(x[0])).open();
     this.registerMarkdownCodeBlockProcessor?.(WB.EXT_BLOCK, (src: string, el: any, ctx: any) => { this.renderExtBlock(src, el, ctx).catch((e: any) => el.createDiv({ text: "MDSE: " + String(e?.message ?? e) })); });
+    this.addCommand({ id: "number-register", name: "Review part-number policy and ECO/part register", callback: async () => { await this.ensureIndex(); new NumberingModal(this).open(); } });
     this.addCommand({ id: "scan-documents-vault", name: "Scan drawings and documents — entire vault", callback: () => new DocumentLinkScanModal(this.app, this, "vault").open() });
     this.addCommand({ id: "scan-documents-part", name: "Scan drawings and documents — current part", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => new DocumentLinkScanModal(this.app, this, "part", f.path).open()) });
     this.addCommand({ id: "scan-documents-eco", name: "Scan drawings and documents — parts in current ECO", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => new DocumentLinkScanModal(this.app, this, "eco", f.path).open()) });
