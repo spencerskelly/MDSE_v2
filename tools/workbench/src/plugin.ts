@@ -1511,9 +1511,19 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   /* ---- Edit lens (D-0030): apply a previewed plan; every file is checked against what the preview was built from ---- */
   async applyPlan(plan: { summary: string; writes: Array<{ path: string; before: string | null; after: string; remove?: boolean }>; problems: string[] }): Promise<{ message: string; undo: () => Promise<string> }> {
     if (plan.problems.length || !plan.writes.length) throw new Error(plan.problems[0] ?? "Nothing to write.");
+    const numberedWrites = WB.withNumberRegister(this.files, plan.writes, this.author || "unknown", new Date());
+    const numberedPaths = new Set(plan.writes.filter((w: any) => w.before === null && WB.newNumberIdentity(w.after)).map((w: any) => w.path));
     const done: Array<{ path: string; before: string | null; after: string; remove?: boolean }> = [];
-    const back = async (): Promise<void> => {
+    const back = async (markVoided = false): Promise<void> => {
       for (const w of done.reverse()) {
+        if (markVoided && w.path === WB.NUMBER_REGISTER_PATH && numberedPaths.size) {
+          const f = this.app.vault.getAbstractFileByPath(w.path);
+          if (!f) throw new Error("Number register is missing; identifiers cannot be safely undone.");
+          const voided = WB.voidNumbers(w.after, numberedPaths);
+          await this.app.vault.process(f, (cur: string) => { if (cur !== w.after) throw new Error("Number register changed; manual review required."); return voided; });
+          this.files.set(w.path, voided);
+          continue;
+        }
         if ((w as { remove?: boolean }).remove) { await restoreRemoved(w); continue; }
         const f = this.app.vault.getAbstractFileByPath(w.path);
         if (!f) continue;
@@ -1527,7 +1537,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       await this.app.vault.create(w.path, w.before ?? ""); this.files.set(w.path, w.before ?? "");
     };
     try {
-      for (const w of plan.writes) {
+      for (const w of numberedWrites) {
         if ((w as { remove?: boolean }).remove) {
           const f = this.app.vault.getAbstractFileByPath(w.path);
           if (!f) throw new Error(`${w.path} is gone. Preview again.`);
@@ -1535,19 +1545,6 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
           await this.app.vault.delete(f); this.files.delete(w.path);
         } else if (w.before === null) {
           if (this.app.vault.getAbstractFileByPath(w.path)) throw new Error(`${w.path} already exists. Preview again.`);
-          // Candidate identifiers are checked again at Apply, not just Preview.
-          const newEco = /^ecoNumber:\s*["']?(ECO-\d{6}(?:-\d{2,})?)/im.exec(w.after)?.[1]?.toUpperCase();
-          const newPart = /^partNumber:\s*["']?(42\d{6})["']?\s*$/m.exec(w.after)?.[1];
-          const newIsMaster = newPart && !/^(?:revision|cl1):\s*\S+/mi.test(w.after);
-          for (const [otherPath, otherText] of this.files) {
-            if (otherPath.toLowerCase() === w.path.toLowerCase()) continue;
-            const otherEco = /^ecoNumber:\s*["']?(ECO-\d{6}(?:-\d{2,})?)/im.exec(otherText)?.[1]?.toUpperCase();
-            const otherPn = /^partNumber:\s*["']?(42\d{6})["']?\s*$/m.exec(otherText)?.[1];
-            if (newEco && newEco === otherEco)
-              throw new Error("ECO number " + newEco + " was allocated elsewhere. Preview again.");
-            if (newIsMaster && newPart === otherPn && !/^(?:revision|cl1):\s*\S+/mi.test(otherText))
-              throw new Error("Part number " + newPart + " was allocated elsewhere. Preview again.");
-          }
           await ensureFolder(this.app, w.path.includes("/") ? w.path.slice(0, w.path.lastIndexOf("/")) : "");
           await this.app.vault.create(w.path, w.after);
         } else {
@@ -1569,7 +1566,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
         const cur = await this.app.vault.read(f);
         if (cur !== w.after) throw new Error(`"${w.path}" changed since; not undone.`);
       }
-      done.length = 0; done.push(...applied); await back(); this.laterRebuild(200); return "Undone.";
+      done.length = 0; done.push(...applied); await back(true); this.laterRebuild(200); return "Undone; issued business numbers remain voided in the allocation register.";
     };
     return { message: plan.summary, undo };
   }
