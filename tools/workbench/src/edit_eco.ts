@@ -62,7 +62,7 @@ const cell = (s: string): string => s.replace(/\|/g, "\\|").replace(/\s*\n\s*/g,
 const jiraKeyOf = (url: string): string => /\b([A-Z][A-Z0-9]+-\d+)\b/.exec(url)?.[1] ?? "";
 
 /** The ECO note: `reason`, `owner`, `ecrDate`, `jiraKey`, `jiraUrl`, `branch` and the `drives` list in YAML, the description as the text, and a table of the items with their responsible people. */
-export function planCreateEco(ix: ModelIndex, classes: EdClasses, o: EcoInput): EditPlan {
+export function planCreateEco(ix: ModelIndex, classes: EdClasses, o: EcoInput, files: ReadonlyMap<string, string> = new Map()): EditPlan {
   const bad = (p: string[]): EditPlan => ({ summary: "", writes: [], problems: p });
   const reason = o.reason.replace(/\s+/g, " ").trim(), desc = o.description.replace(/\r\n/g, "\n").trim(), owner = o.owner.trim(), url = o.jiraUrl.trim(), date = o.ecrDate.trim();
   const problems: string[] = [];
@@ -77,7 +77,7 @@ export function planCreateEco(ix: ModelIndex, classes: EdClasses, o: EcoInput): 
   for (const c of ecoChecks(ix, o.items)) if (c.level === "error") problems.push(`${c.item}: ${c.text}`);
   if (problems.length) return bad(problems);
   const now = o.now ?? new Date();
-  const ecoNumber = nextEcoNumber(ix, new Map(), now);
+  const ecoNumber = nextEcoNumber(ix, files, now);
   const name = (ecoNumber + " " + reason).slice(0, 90).trim();
   const base = ED.planAddElement(ix, classes, { type: "Info", subtype: "change", title: name, folder: o.folder, author: o.author, now: o.now });
   if (base.problems.length) return base;
