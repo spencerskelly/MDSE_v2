@@ -4,6 +4,12 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.0 — Controlled number registry (2026-11-30)
+
+- **Workbench 0.17.0:** candidate PN range is a draft configuration; controlled part numbering is disabled until approved. New unnumbered part definitions carry `numberingStatus: Review`. New and newly numbered part/ECO notes append to `_ops/Numbering/Number Register.md`, with provenance; Undo voids allocations and they cannot be reused. The Structure Workbench includes Numbers for policy review, candidate next numbers and reconciliation findings. The ISO date-style `ECO-YYMMDD[-NN]` scheme is retained.
+- **Production boundary:** cross-vault/branch reservation and central serialization remain future work. Source/build acceptance and Obsidian staging are required.
+
+
 ### Candidate toolset 0.19.0 — Tables and controlled numbering (2026-11-30)
 
 - **Workbench 0.16.0 / Importer and toolset 0.19.0:** restore Create table in the Workbench; select Parts / BOM, Where used (parents), Relationships or Usages. New part masters receive sequential part numbers beginning 42000000. New ECOs use ECO-YYMMDD, with -02, -03 on same-day collisions; ECO date and identifier are saved separately from SysML model identity. Changes remain candidate until CI and staging checks pass.
