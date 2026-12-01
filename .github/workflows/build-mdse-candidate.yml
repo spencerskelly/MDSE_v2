@@ -1,5 +1,5 @@
 name: Build MDSE candidate artifacts
-# Candidate 0.20.0 final staged build with deferred PN assignment and allocation ledger.
+# Candidate 0.20.0 acceptance rebuild including governed YAML number fields.
 on:
   workflow_dispatch:
   push:
