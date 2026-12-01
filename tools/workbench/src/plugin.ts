@@ -1535,6 +1535,18 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
           await this.app.vault.delete(f); this.files.delete(w.path);
         } else if (w.before === null) {
           if (this.app.vault.getAbstractFileByPath(w.path)) throw new Error(`${w.path} already exists. Preview again.`);
+          // Candidate identifiers are checked again at Apply, not just Preview.
+          const newEco = /^ecoNumber:\s*["']?(ECO-\d{6}(?:-\d{2,})?)/im.exec(w.after)?.[1]?.toUpperCase();
+          const newPart = /^partNumber:\s*["']?(42\d{6})["']?\s*$/m.exec(w.after)?.[1];
+          const newIsMaster = newPart && !/^(?:revision|cl1):\s*\S+/mi.test(w.after);
+          for (const [otherPath, otherText] of this.files) {
+            if (otherPath.toLowerCase() === w.path.toLowerCase()) continue;
+            if (newEco && new RegExp("^ecoNumber:\\\\s*['\\\"]?" + newEco + "['\\\"]?\\\\s*$", "mi").test(otherText))
+              throw new Error("ECO number " + newEco + " was allocated elsewhere. Preview again.");
+            if (newIsMaster && !/^(?:revision|cl1):\s*\S+/mi.test(otherText) &&
+                new RegExp("^partNumber:\\\\s*['\\\"]?" + newPart + "['\\\"]?\\\\s*$", "mi").test(otherText))
+              throw new Error("Part number " + newPart + " was allocated elsewhere. Preview again.");
+          }
           await ensureFolder(this.app, w.path.includes("/") ? w.path.slice(0, w.path.lastIndexOf("/")) : "");
           await this.app.vault.create(w.path, w.after);
         } else {
