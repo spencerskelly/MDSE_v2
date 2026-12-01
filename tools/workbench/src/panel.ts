@@ -29,6 +29,8 @@ export interface PanelHost {
   openWorkflow?(area: "document" | "define" | "structure" | "verify", lens: V.Lens, selected: string): Promise<void>;
   /** Create a document or governed model note from a workflow-specific template, with preview before Apply. */
   quickCreate?(templateId: string, selectedPath: string): Promise<string>;
+  /** Inspect governed number issuance and edit only the draft candidate range. */
+  openNumbering?(): void;
   /** Open the canvas for a lens in the main window (a transient preview). */
   openCanvas(lens: V.Lens, spec: Partial<V.ViewSpec>): Promise<string>;
   /** Show one usage and its actual SysML connect/bind/flow endpoints in a new scratch Canvas tab. */
@@ -851,6 +853,10 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
         ...available.map((t) => h("option", { value: t.id }, t.label + (t.kind === "plain" ? " (Markdown)" : " (model)"))));
       workareas.append(menu);
     }
+    if (host.openNumbering && workArea === "structure") workareas.append(h("button", {
+      type: "button", class: "sm", title: "Review ECO/part numbering register and candidate ranges",
+      onclick: () => host.openNumbering!()
+    }, "Numbers"));
     // Reuse the existing ranked model-note search for this first navigation increment.
     // Full search unification, structured result metadata and performance tests remain separate passes.
     const searchInput = h("input", { type: "search", "aria-label": "Search engineering information",
