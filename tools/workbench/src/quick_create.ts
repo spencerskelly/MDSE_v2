@@ -194,6 +194,23 @@ export function planCreateNumberedPart(ix: ModelIndex, files: Map<string, string
   plan.summary = "Create part master " + pn + " with governed model identity at " + path + ".";
   return plan;
 }
+/** Create a new ECO record at opening time; its code is its filename and YAML identity.
+ * Its SysML/Info model identity remains separately governed by planAddElement. */
+export function planCreateNumberedEco(ix: ModelIndex, files: Map<string, string>, classes: EdClasses,
+  o: { title: string; folder: string; text: string; author: string; now?: Date }): ReturnType<typeof planAddElement> {
+  const now = o.now ?? new Date(), number = nextEcoNumber(ix, files, now);
+  const label = o.title.trim() || number;
+  const plan = planAddElement(ix, classes, { type: "Info", subtype: "change", title: label, folder: o.folder, text: o.text, author: o.author, now });
+  if (plan.problems.length || !plan.writes.length) return plan;
+  const w = plan.writes[0]!, folder = o.folder.replace(/^\/+|\/+$/g, "");
+  const path = (folder ? folder + "/" : "") + number + ".md";
+  if (files.has(path) || ix.notes.has(path)) return { summary: "", writes: [], problems: ["ECO note already exists: " + path] };
+  w.path = path;
+  w.after = qcReplaceFm(qcReplaceFm(w.after, "ecoNumber", qcYamlScalar(number)), "openedOn",
+    qcYamlScalar(now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0")));
+  plan.summary = "Open ECO " + number + " in " + path + ". Scope, reasons, approvals and affected items can be added through the Change workflow.";
+  return plan;
+}
 export interface PartReplaceOptions { title: string; folder: string; change: string; partNumber?: string; author: string; now?: Date }
 /** Preview-first clone: new identity and SysML namespace, copied engineering definition,
  * explicit native dependency tagged supersedes, unchanged predecessor. */
