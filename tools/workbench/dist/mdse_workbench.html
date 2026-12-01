@@ -3143,6 +3143,185 @@ function edDiff(before               , after        )                           
   return { removed: a.slice(s, ea), added: b.slice(s, eb) };
 }
 
+/* numbering.ts */
+/** Controlled, vault-local business number policy and allocation ledger.
+ * The starting range is DRAFT and can be changed; issued numbers cannot be reused.
+ */
+const NUMBER_POLICY_PATH = "_ops/Numbering/Policy.md";
+const NUMBER_REGISTER_PATH = "_ops/Numbering/Number Register.md";
+                                 
+                                                     
+                       
+                                                                         
+                                        
+ 
+                                                                                           
+const DEFAULT_NUMBER_POLICY               = { partStart: "42000000", partEnd: "99999999", status: "draft" };
+const START = "<!-- MDSE_NUMBER_DATA_START -->";
+const END = "<!-- MDSE_NUMBER_DATA_END -->";
+function payload(text                    )          {
+  if (!text) return null;
+  const a=text.indexOf(START), b=text.indexOf(END);
+  if (a<0 || b<=a) throw new Error("Numbering record has no readable data block.");
+  return JSON.parse(text.slice(a+START.length,b).trim());
+}
+function parseNumberPolicy(text                    )               {
+  const p = (payload(text) ?? DEFAULT_NUMBER_POLICY)                ;
+  if (!/^[1-9]\d{3,7}$/.test(p.partStart) || !/^[1-9]\d{3,7}$/.test(p.partEnd) ||
+      p.partStart.length !== p.partEnd.length ||
+      Number(p.partStart)>Number(p.partEnd) || !["draft","approved"].includes(p.status))
+    throw new Error("Part-number policy must have equal-width 4–8-digit start/end and draft/approved status.");
+  return p;
+}
+function renderNumberPolicy(p              )         {
+  parseNumberPolicy(START+"\n"+JSON.stringify(p)+"\n"+END);
+  return "# Part Number Policy\n\n" +
+    (p.status==="draft" ? "**DRAFT: candidate range; ERP/PDM allocation approval pending.**" : "**Approved range**")+
+    "\n\n"+START+"\n"+JSON.stringify(p,null,2)+"\n"+END+"\n";
+}
+function parseNumberRegister(text                    )                {
+  const rows = payload(text) ?? [];
+  if (!Array.isArray(rows)) throw new Error("Number register must contain an array.");
+  const keys=new Set        ();
+  for (const e of rows                 ) {
+    if (!["part","eco"].includes(e.kind) || !["issued","reserved","voided"].includes(e.status) ||
+        !e.number || !e.path || !e.at || !e.by) throw new Error("Malformed number register entry.");
+    const k=e.kind+":"+e.number.toUpperCase();
+    if(keys.has(k)) throw new Error("Duplicate recorded allocation "+k);
+    keys.add(k);
+  }
+  return rows                 ;
+}
+function renderNumberRegister(rows               )         {
+  return "# Number Allocation Register\n\n" +
+    "Immutable number history: undo marks an issued number VOIDED; never recycle it.\n\n"+
+    START+"\n"+JSON.stringify(rows,null,2)+"\n"+END+"\n";
+}
+const prop = (s       , key       )         => {
+  const fm=/^---\r?\n([\s\S]*?)\r?\n---/.exec(s)?.[1] ?? "";
+  const line=fm.split(/\r?\n/).find(x=>x.startsWith(key+":"));
+  return line ? line.slice(key.length+1).trim().replace(/^["']|["']$/g,"") : "";
+};
+function newNumberIdentity(text       )                                       {
+  if (prop(text,"type")==="Object" && prop(text,"subtype")==="part" && !prop(text,"revision") && !prop(text,"cl1")) {
+    const n=prop(text,"partNumber"); if(n)return {kind:"part",number:n};
+  }
+  if (prop(text,"type")==="Info" && prop(text,"subtype")==="change") {
+    const n=prop(text,"ecoNumber");if(n)return {kind:"eco",number:n.toUpperCase()};
+  }
+  return null;
+}
+function usedNumbers(files                           ,kind           )             {
+  const used=new Set        ();
+  for (const e of parseNumberRegister(files.get(NUMBER_REGISTER_PATH))) if(e.kind===kind) used.add(e.number.toUpperCase());
+  for(const [path,s] of files) {
+    const v=newNumberIdentity(s);
+    if(v?.kind===kind)used.add(v.number.toUpperCase());
+    if(kind==="part") {
+      const part=/^partNumber:\s*["']?([A-Za-z0-9._-]+)["']?\s*$/m.exec(s)?.[1];
+      if(part)used.add(part.toUpperCase());
+      const stem=path.split("/").pop()?.replace(/\.md$/i,"");
+      if(stem && /^\d{4,8}$/.test(stem))used.add(stem);
+    } else {
+      const eco=/^ecoNumber:\s*["']?(ECO-\d{6}(?:-\d{2,})?)/im.exec(s)?.[1];
+      if(eco)used.add(eco.toUpperCase());
+      const stem=path.split("/").pop()?.replace(/\.md$/i,"")??"";
+      if(/^ECO-\d{6}(?:-\d{2,})?$/i.test(stem)) used.add(stem.toUpperCase());
+    }
+  }
+  return used;
+}
+function nextPartNumberFromFiles(files                           )        {
+  const p=parseNumberPolicy(files.get(NUMBER_POLICY_PATH));
+  const start=Number(p.partStart),end=Number(p.partEnd);
+  let high=start-1;
+  for(const s of usedNumbers(files,"part"))if(/^\d+$/.test(s)) {
+    const n=Number(s);if(n>=start && n<=end)high=Math.max(high,n);
+  }
+  if(high===end)throw new Error("The configured part-number range is exhausted.");
+  return String(high+1).padStart(p.partStart.length,"0");
+}
+function ecoOpeningDateCode(date     )        {
+  return "ECO-"+String(date.getFullYear()%100).padStart(2,"0")+
+    String(date.getMonth()+1).padStart(2,"0")+String(date.getDate()).padStart(2,"0");
+}
+function nextEcoNumberFromFiles(files                           ,date     )        {
+  const base=ecoOpeningDateCode(date),used=usedNumbers(files,"eco");
+  if(!used.has(base))return base;
+  for(let i=2;i<10000;i++) {
+    const next=base+"-"+String(i).padStart(2,"0");
+    if(!used.has(next))return next;
+  }
+  throw new Error("The daily ECO number range is exhausted.");
+}
+function withNumberRegister(files                           ,
+  writes                                                     ,by       ,now     
+)                                                      {
+  const entries=parseNumberRegister(files.get(NUMBER_REGISTER_PATH));
+  const keys=new Set(entries.map(e=>e.kind+":"+e.number.toUpperCase()));
+  const add              =[];
+  for(const w of writes) {
+    const prior=w.before===null ? null : newNumberIdentity(w.before);
+    const v=newNumberIdentity(w.after);
+    if(prior && (!v || prior.kind!==v.kind || prior.number.toUpperCase()!==v.number.toUpperCase()))
+      throw new Error("Existing controlled identity cannot be changed or deleted through a generic edit; create a reviewed replacement.");
+    if(!v || prior)continue;
+    if(v.kind==="part" && parseNumberPolicy(files.get(NUMBER_POLICY_PATH)).status!=="approved")
+      throw new Error("Part-number range is still DRAFT. Do not issue final part numbers before ERP/PDM range approval.");
+    const k=v.kind+":"+v.number.toUpperCase();
+    if(keys.has(k) || usedNumbers(files,v.kind).has(v.number.toUpperCase()))
+      throw new Error("Identifier already issued, reserved, or present in vault: "+v.number);
+    for(const [otherPath,other] of files) {
+      if(otherPath===w.path || otherPath===NUMBER_REGISTER_PATH)continue;
+      const existing=newNumberIdentity(other);
+      if(existing?.kind===v.kind && existing.number.toUpperCase()===v.number.toUpperCase())
+        throw new Error("Identifier already assigned in "+otherPath);
+    }
+    keys.add(k);
+    add.push({...v,path:w.path,at:now.toISOString(),by,status:"issued"});
+  }
+  if(!add.length)return writes;
+  return [...writes,{path:NUMBER_REGISTER_PATH,before:files.get(NUMBER_REGISTER_PATH)??null,
+    after:renderNumberRegister([...entries,...add])}];
+}
+function voidNumbers(text       ,createdPaths            )        {
+  const rows=parseNumberRegister(text);
+  return renderNumberRegister(rows.map(e=>createdPaths.has(e.path) && e.status==="issued"
+    ? {...e,status:"voided"         ,reason:"creation undone; identifier remains consumed"}:e));
+}
+
+                              
+                                                                                                      
+ 
+/** Read-only cross-check between imported/current master notes and the allocation journal.
+ * Legacy/imported numbers are not backfilled automatically; they remain review candidates. */
+function auditNumbers(files                           )                      {
+  const records=parseNumberRegister(files.get(NUMBER_REGISTER_PATH));
+  const registered=new Set(records.map(e=>e.kind+":"+e.number.toUpperCase()));
+  const allocated=new Map                 ();
+  for(const [path,body] of files) {
+    const id=newNumberIdentity(body);if(!id)continue;
+    const key=id.kind+":"+id.number.toUpperCase();
+    const found=allocated.get(key)??[];
+    found.push(path);allocated.set(key,found);
+  }
+  const issues                     =[];
+  for(const [key,paths] of allocated) {
+    const split=key.indexOf(":"),kind=key.slice(0,split)              ,number=key.slice(split+1);
+    for(const path of paths) {
+      if(!registered.has(key))issues.push({kind,number,path,issue:"unregistered"});
+      if(paths.length>1)issues.push({kind,number,path,issue:"duplicate-master"});
+    }
+  }
+  for(const entry of records) {
+    if(entry.status!=="issued")continue;
+    const id=newNumberIdentity(files.get(entry.path)??"");
+    if(!id || id.kind!==entry.kind || id.number.toUpperCase()!==entry.number.toUpperCase())
+      issues.push({kind:entry.kind,number:entry.number,path:entry.path,issue:"missing-note"});
+  }
+  return issues;
+}
+
 /* edit_plm.ts */
 /* Part fields and the links a Part or a document writes in YAML (D-0128): level, makeBuy, sourcing and businessLine
  * (MOD-178, BOM-061, MOD-188) and the `implements` and `describes` links (MOD-185, MOD-184). Every function here only
@@ -3427,7 +3606,7 @@ const cell = (s        )         => s.replace(/\|/g, "\\|").replace(/\s*\n\s*/g,
 const jiraKeyOf = (url        )         => /\b([A-Z][A-Z0-9]+-\d+)\b/.exec(url)?.[1] ?? "";
 
 /** The ECO note: `reason`, `owner`, `ecrDate`, `jiraKey`, `jiraUrl`, `branch` and the `drives` list in YAML, the description as the text, and a table of the items with their responsible people. */
-function planCreateEco(ix            , classes           , o          )           {
+function planCreateEco(ix            , classes           , o          , files                              = new Map())           {
   const bad = (p          )           => ({ summary: "", writes: [], problems: p });
   const reason = o.reason.replace(/\s+/g, " ").trim(), desc = o.description.replace(/\r\n/g, "\n").trim(), owner = o.owner.trim(), url = o.jiraUrl.trim(), date = o.ecrDate.trim();
   const problems           = [];
@@ -3442,7 +3621,7 @@ function planCreateEco(ix            , classes           , o          )         
   for (const c of ecoChecks(ix, o.items)) if (c.level === "error") problems.push(`${c.item}: ${c.text}`);
   if (problems.length) return bad(problems);
   const now = o.now ?? new Date();
-  const ecoNumber = nextEcoNumber(ix, new Map(), now);
+  const ecoNumber = nextEcoNumber(ix, files, now);
   const name = (ecoNumber + " " + reason).slice(0, 90).trim();
   const base = ED.planAddElement(ix, classes, { type: "Info", subtype: "change", title: name, folder: o.folder, author: o.author, now: o.now });
   if (base.problems.length) return base;
@@ -5565,6 +5744,274 @@ function mountWorkbench(root             , host       = {})      {
   };
 }
 
+/* quick_create.ts */
+/* Contextual "New" choices for the four Workbench workflows.
+ * A governed record uses the existing planAddElement() writer and its ID/UID/SysML checks.
+ * An ordinary document is deliberately plain Markdown: never assign model identity implicitly. */
+                                                                
+                         
+                                                                         
+                                                                
+ 
+/** Exact types/subtypes from governance/schemas/element-types.yaml (do not invent model classes). */
+const QUICK_TEMPLATES                           = [
+  { id: "daily", label: "Daily note", area: "document", kind: "plain", sections: ["Priorities", "Activity", "Follow-up"] },
+  { id: "meeting", label: "Meeting note", area: "document", kind: "plain", sections: ["Participants", "Agenda", "Discussion", "Decisions", "Actions"] },
+  { id: "transcript", label: "Transcript", area: "document", kind: "plain", sections: ["Source", "Transcript", "Summary"] },
+  { id: "engineering-note", label: "Engineering note", area: "document", kind: "plain", sections: ["Context", "Findings", "References"] },
+  { id: "governed-document", label: "Governed document", area: "document", kind: "governed", type: "Document", subtype: "" },
+  { id: "stakeholder-need", label: "Stakeholder need", area: "define", kind: "governed", type: "Requirement", subtype: "stakeholder" },
+  { id: "use-case", label: "Use case", area: "define", kind: "governed", type: "Use Case", subtype: "what" },
+  { id: "requirement", label: "Requirement", area: "define", kind: "governed", type: "Requirement", subtype: "functional" },
+  { id: "function", label: "Function", area: "define", kind: "governed", type: "Behavior", subtype: "function" },
+  { id: "design", label: "Design", area: "define", kind: "governed", type: "Condition", subtype: "design" },
+  { id: "state", label: "State", area: "define", kind: "governed", type: "Condition", subtype: "state" },
+  { id: "part", label: "New numbered part / assembly", area: "structure", kind: "governed", type: "Object", subtype: "part" },
+  { id: "part-unassigned", label: "Part / assembly — number pending (Review)", area: "structure", kind: "governed", type: "Object", subtype: "part" },
+  { id: "eco", label: "New numbered ECO", area: "structure", kind: "governed", type: "Info", subtype: "change" },
+  { id: "part-replacement", label: "Replace selected part (copy definition)", area: "structure", kind: "governed", type: "Object", subtype: "part" },
+  { id: "part-obsolete", label: "Mark selected part obsolete", area: "structure", kind: "governed", type: "Object", subtype: "part" },
+  { id: "part-current", label: "Mark selected part current", area: "structure", kind: "governed", type: "Object", subtype: "part" },
+  { id: "interface", label: "Interface definition", area: "structure", kind: "governed", type: "Object", subtype: "interface" },
+  { id: "configuration-procedure", label: "Configuration procedure", area: "structure", kind: "governed", type: "Procedure", subtype: "configuration" },
+  { id: "verify-requirement", label: "Requirement", area: "verify", kind: "governed", type: "Requirement", subtype: "functional" },
+  { id: "verification-case", label: "Verification case (test)", area: "verify", kind: "governed", type: "Verification", subtype: "test" },
+  { id: "test-plan", label: "Test plan", area: "verify", kind: "governed", type: "Plan", subtype: "" },
+  { id: "test-procedure", label: "Test procedure", area: "verify", kind: "governed", type: "Procedure", subtype: "test" },
+  { id: "test-result", label: "Test result record", area: "verify", kind: "governed", type: "Result", subtype: "" },
+];
+function quickTemplatesFor(area           )                  {
+  return QUICK_TEMPLATES.filter((t) => t.area === area);
+}
+function quickTemplate(id        )                            { return QUICK_TEMPLATES.find((t) => t.id === id); }
+                                                                                                                             
+const invalid = (message        )                => ({ summary: "", writes: [], problems: [message] });
+function planPlainNote(template               , title        , folder        , existing                     )                {
+  if (template.kind !== "plain") return invalid("A governed model note must use the governed element writer.");
+  const name = title.trim().replace(/\s+/g, " ");
+  if (!name || name === "." || name === ".." || /[\\/:*?"<>|\[\]#^]/.test(name)) return invalid("Enter a file-safe note title without path separators or reserved characters.");
+  const parent = folder.trim().replace(/^\/+|\/+$/g, "");
+  if (parent && parent.split("/").some((p) => p === "." || p === ".." || !p || /[\\:*?"<>|\[\]#^]/.test(p))) return invalid("Choose a vault folder, not a relative or invalid path.");
+  const path = (parent ? parent + "/" : "") + name + ".md";
+  if ([...existing].some((p) => p.toLowerCase() === path.toLowerCase())) return invalid("A note already exists at " + path + ".");
+  const after = "# " + name + "\n\n" + (template.sections ?? []).map((x) => "## " + x + "\n\n").join("");
+  return { summary: 'Create ordinary Markdown note "' + name + '" at ' + path + " (no SysML or governed UID).",
+    writes: [{ path, before: null, after }], problems: [] };
+}
+
+/** Eligible context relationships are proposals only; nothing is written until a second
+ * explicit preview + Apply. Both native directions are considered because SysML relationship
+ * ownership and endpoint order depend on the two modeled definitions. */
+
+
+                                                                                                                                                
+function contextLinkChoices(ix            , files                     , origin        , created        )                      {
+  if (!origin || !created || origin === created || !ix.notes.has(origin) || !ix.notes.has(created)) return [];
+  const out                      = [];
+  for (const [from, to] of [[origin, created], [created, origin]]                           ) {
+    for (const choice of cdChoices(ix, files, from, to)) {
+      if (!choice.ok) continue;
+      out.push({ rel: choice.rel.id, label: choice.rel.label, from, to,
+        help: choice.rel.help, inputs: choice.rel.inputs, usageKind: choice.usageKind });
+    }
+  }
+  return out;
+}
+
+/** Evaluate a *proposed*, not-yet-written governed note against the selected existing note.
+ * Parse only the source and hypothetical target into a two-note index. This avoids rescanning
+ * a vault with tens of thousands of notes on every modal Preview. Neither the cached index nor
+ * the vault file map is mutated. Eligibility is re-evaluated after creation.
+ * No relationship is automatically attached or stored in the proposed note. */
+
+                                                                                                                
+function previewContextLinks(ix            , files                     , origin        ,
+  plan                                                                                               )                           {
+  const none = (message        )                           => ({ choices: [], message, createdPath: null });
+  if (plan.problems.length || plan.writes.length !== 1 || plan.writes[0] .before !== null)
+    return none("Preview a valid new governed element before checking relationships.");
+  if (!origin || !ix.notes.has(origin) || !files.has(origin))
+    return none("No governed source element selected. This new note will remain independent.");
+  const candidate = plan.writes[0] ;
+  if (files.has(candidate.path)) return none("The proposed note already exists. Preview again.");
+  const simulated = new Map                ([
+    [origin, files.get(origin) ], [candidate.path, candidate.after],
+  ]);
+  const stagedIndex = buildIndex(simulated);
+  if (!stagedIndex.notes.has(candidate.path) || !stagedIndex.notes.get(candidate.path)?.def)
+    return none("The proposed note has no native SysML definition to relate.");
+  const choices = contextLinkChoices(stagedIndex, simulated, origin, candidate.path);
+  const priority                         = { verify: 0, satisfy: 1, derivedFrom: 2, perform: 3,
+    owns: 4, specializes: 5, include: 6, extend: 7, allocate: 8, refines: 9, dependsOn: 10 };
+  choices.sort((a, b) => (priority[a.rel] ?? 50) - (priority[b.rel] ?? 50) ||
+    a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.rel.localeCompare(b.rel));
+  return { choices, createdPath: candidate.path, message: choices.length
+    ? "Potential native relationships (not saved). Choose Create, then separately review and Apply a relationship."
+    : "No native SysML relationship is currently eligible. You can create the note independently." };
+}
+
+
+/* Part replacement is engineering change, not a SysML generalization or an automatic BOM edit.
+ * Keeping the old and new part definitions distinct preserves as-built configuration history.
+ * partLifecycle is separate from note review status (Draft/Approved/Retired). */
+
+
+const NUM = { NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, newNumberIdentity, usedNumbers, nextPartNumberFromFiles, ecoOpeningDateCode, nextEcoNumberFromFiles, withNumberRegister, voidNumbers, auditNumbers };
+                                                         
+const partLifecycle = (n                                                                                  )                => {
+  if (String(n.meta.partLifecycle ?? "").toLowerCase() === "obsolete" || n.status === "Retired" || n.meta.mergedInto) return "obsolete";
+  if (String(n.meta.partLifecycle ?? "").toLowerCase() === "proposed") return "proposed";
+  return "current"; // legacy parts without an explicit lifecycle remain visible by default
+};
+const isPartNote = (n                                                                     )          =>
+  n.type === "Object" && (n.subtype === "part" || n.def?.keyword === "part def");
+const qcYamlScalar = (s        )         => JSON.stringify(s);
+const qcReplaceFm = (text        , key        , value        )         => {
+  const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
+  if (!fm) throw new Error("The governed note has no YAML frontmatter.");
+  const re = new RegExp("^" + key + ":[^\\r\\n]*$", "m");
+  const current = fm[1] ;
+  const next = re.test(current) ? current.replace(re, key + ": " + value) : current + "\n" + key + ": " + value;
+  return text.replace(fm[0], "---\n" + next + "\n---");
+};
+/** The candidate part-number range lives in the editable vault policy; no number is final until approved. */
+function nextPartNumber(ix            , files                             , start         )         {
+  if (start !== undefined) {
+    const cloned=new Map(files);
+    const width=String(start).length;
+    cloned.set(NUM.NUMBER_POLICY_PATH,NUM.renderNumberPolicy({
+      partStart:String(start),partEnd:"9".repeat(width),status:"draft"
+    }));
+    return NUM.nextPartNumberFromFiles(cloned);
+  }
+  return NUM.nextPartNumberFromFiles(files);
+}
+const ecoDateNumber = NUM.ecoOpeningDateCode;
+function nextEcoNumber(ix            , files                            , date      )         {
+  // The index can contain unsaved/imported records not yet in the raw file map.
+  const available=new Map(files);
+  for(const n of ix.notes.values()) {
+    if(available.has(n.path))continue;
+    const pn=String(n.meta.partNumber??"").trim();
+    const en=String(n.meta.ecoNumber??"").trim();
+    if(pn || en)available.set(n.path,"---\n"+(pn?"partNumber: "+pn+"\n":"")+(en?"ecoNumber: "+en+"\n":"")+"---\n");
+  }
+  return NUM.nextEcoNumberFromFiles(available,date);
+}
+/** Define a part before the business PN range has been approved. No candidate PN is consumed. */
+function planCreateUnnumberedPart(ix            , classes           ,
+  o                                                                             )                                    {
+  const plan = planAddElement(ix, classes, { type: "Object", subtype: "part",
+    title: o.title, folder: o.folder, text: o.text, author: o.author, now: o.now });
+  if (plan.problems.length || !plan.writes.length) return plan;
+  plan.writes[0] .after = plan.writes[0] .after.replace(/^status: Draft$/m, "status: Draft\nnumberingStatus: Review");
+  plan.summary = "Define part with numberingStatus: Review. No company part number issued.";
+  return plan;
+}
+/** Numbered part creation reuses the validated SysML writer, with a distinct model ID and PN.
+ * An unrevisioned part master is named for the PN so the BOM importer can find it. */
+function planCreateNumberedPart(ix            , files                     , classes           ,
+  o                                                                             )                                    {
+  if (NUM.parseNumberPolicy(files.get(NUM.NUMBER_POLICY_PATH)).status !== "approved")
+    return {summary:"",writes:[],problems:["Part-number policy remains Draft. Review the range in the Numbering Register before issuing a number; you can still define an unnumbered part."]};
+  const pn = nextPartNumber(ix, files);
+  const plan = planAddElement(ix, classes, { type: "Object", subtype: "part", title: o.title, folder: o.folder, text: o.text, author: o.author, now: o.now });
+  if (plan.problems.length || !plan.writes.length) return plan;
+  const w = plan.writes[0] ;
+  const folder = o.folder.replace(/^\/+|\/+$/g, "");
+  const path = (folder ? folder + "/" : "") + pn + ".md";
+  if (files.has(path) || ix.notes.has(path)) return { summary: "", writes: [], problems: ["Part note already exists: " + path] };
+  w.path = path;
+  w.after = qcReplaceFm(qcReplaceFm(w.after, "partNumber", qcYamlScalar(pn)), "partLifecycle", "proposed");
+  plan.summary = "Create part master " + pn + " with governed model identity at " + path + ".";
+  return plan;
+}
+/** Create a new ECO record at opening time; its code is its filename and YAML identity.
+ * Its SysML/Info model identity remains separately governed by planAddElement. */
+function planCreateNumberedEco(ix            , files                     , classes           ,
+  o                                                                             )                                    {
+  const now = o.now ?? new Date(), number = nextEcoNumber(ix, files, now);
+  const label = o.title.trim() || number;
+  const plan = planAddElement(ix, classes, { type: "Info", subtype: "change", title: label, folder: o.folder, text: o.text, author: o.author, now });
+  if (plan.problems.length || !plan.writes.length) return plan;
+  const w = plan.writes[0] , folder = o.folder.replace(/^\/+|\/+$/g, "");
+  const path = (folder ? folder + "/" : "") + number + ".md";
+  if (files.has(path) || ix.notes.has(path)) return { summary: "", writes: [], problems: ["ECO note already exists: " + path] };
+  w.path = path;
+  w.after = qcReplaceFm(qcReplaceFm(w.after, "ecoNumber", qcYamlScalar(number)), "openedOn",
+    qcYamlScalar(now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0")));
+  plan.summary = "Open ECO " + number + " in " + path + ". Scope, reasons, approvals and affected items can be added through the Change workflow.";
+  return plan;
+}
+                                                                                                                               
+/** Preview-first clone: new identity and SysML namespace, copied engineering definition,
+ * explicit native dependency tagged supersedes, unchanged predecessor. */
+function planReplacePart(ix            , files                     , classes           ,
+  sourcePath        , o                    )                                                                                                                 {
+  const bad = (why        ) => ({ summary: "", writes: [], problems: [why] });
+  const source = ix.notes.get(sourcePath), original = files.get(sourcePath);
+  if (!source || !isPartNote(source) || !original || source.def?.keyword !== "part def")
+    return bad("Select a governed Object/part containing a native SysML part definition.");
+  if (partLifecycle(source) === "obsolete") return bad("Select a current or proposed source part; obsolete parts require an explicit exception.");
+  if (!o.change.trim()) return bad("Document what is changing before previewing the replacement.");
+  const partNumber = (o.partNumber ?? "").trim();
+  if (partNumber && (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(partNumber) ||
+    [...ix.notes.values()].some((n) => String(n.meta.partNumber ?? "").toLowerCase() === partNumber.toLowerCase())))
+    return bad("A new part number must be file-safe and not already assigned to another modeled part.");
+  const plan = planAddElement(ix, classes, { type: source.type, subtype: source.subtype, title: o.title,
+    folder: o.folder || source.folder, text: "", author: o.author, now: o.now });
+  if (plan.problems.length || !plan.writes.length) return plan;
+  const record = plan.writes[0] ;
+  const oldBlock = MDSE.extractSysml(original)                 ;
+  const newBlock = MDSE.extractSysml(record.after)                 ;
+  const oldSpot = oldBlock && edFindDef(oldBlock, source.def.keyword, source.def.name);
+  const newName = /part def\s+([A-Za-z_]\w*)\s*;/.exec(newBlock ?? "")?.[1] ?? "";
+  const newSpot = newBlock && edFindDef(newBlock, "part def", newName);
+  if (!oldBlock || !newBlock || !oldSpot || !newSpot) return bad("Could not safely locate both native part definitions. No copy was made.");
+  const oldStart = oldBlock.lastIndexOf("\n", oldSpot.nameEnd) + 1;
+  const oldEnd = oldSpot.open ? oldSpot.close + 1 : oldSpot.term + 1;
+  const oldDef = oldBlock.slice(oldStart, oldEnd);
+  const clone = oldDef.replace(/\bpart\s+def\s+[A-Za-z_]\w*/, "part def " + newName);
+  if (clone === oldDef && source.def.name !== newName) return bad("Could not rename the copied definition.");
+  const newStart = newBlock.lastIndexOf("\n", newSpot.nameEnd) + 1;
+  const newEnd = newSpot.open ? newSpot.close + 1 : newSpot.term + 1;
+  const dependency = "dependency from " + record.after.match(/^primarySymbol:\s*(.+)$/m) [1] +
+    " to " + source.def.symbol + "; // supersedes";
+  // Place dependency INSIDE the part definition: the current scanner associates statements
+  // with the containing definition, not with a package-level trailing statement.
+  const closeAt = clone.lastIndexOf("}");
+  const joined = oldSpot.open && closeAt >= 0
+    ? clone.slice(0, closeAt).replace(/[ \t]*$/, "") + "\n        " + dependency + "\n    " + clone.slice(closeAt)
+    : clone.replace(/;\s*$/, " {\n        " + dependency + "\n    }");
+  let after = MDSE.replaceSysmlBlock(record.after, newBlock.slice(0, newStart) +
+    joined + newBlock.slice(newEnd));
+  if (partNumber) after = qcReplaceFm(after, "partNumber", qcYamlScalar(partNumber));
+  after = qcReplaceFm(after, "partLifecycle", "proposed");
+  after = qcReplaceFm(after, "replaces", qcYamlScalar("[[" + sourcePath.replace(/\.md$/i, "") + "]]"));
+  after = qcReplaceFm(after, "changeSummary", qcYamlScalar(o.change.trim()));
+  record.after = after;
+  plan.summary = "Create proposed replacement " + record.path + " from " + sourcePath +
+    ". Definition copied with fresh ID/UID/symbol; the predecessor stays current and every BOM usage remains unchanged.";
+  return plan;
+}
+/** Lifecycle update does not rewrite model status, replace part usages, or delete history. */
+function planPartLifecycle(ix            , files                     , path        ,
+  next                        , replacement         )                                                                                                                 {
+  const bad = (why        ) => ({ summary: "", writes: [], problems: [why] });
+  const n = ix.notes.get(path), before = files.get(path);
+  if (!n || !isPartNote(n) || !before) return bad("Select a governed Object/part.");
+  if (replacement && (!ix.notes.has(replacement) || !isPartNote(ix.notes.get(replacement) )))
+    return bad("The replacement must be an existing governed part.");
+  if (replacement === path) return bad("A part cannot replace itself.");
+  let after = qcReplaceFm(before, "partLifecycle", next);
+  if (replacement && next === "obsolete") after = qcReplaceFm(after, "replacedBy", qcYamlScalar("[[" + replacement.replace(/\.md$/i, "") + "]]"));
+  if (after === before) return bad("The part already has the requested lifecycle.");
+  const whereUsed = ix.edges.filter((e) => e.to === path && e.kind === "hasPart" && !e.reverse);
+  return { summary: "Set part " + n.title + " to " + next +
+    (whereUsed.length ? ". ATTENTION: used by " + whereUsed.length + " modeled assemblies; their usage remains unchanged." : ".") +
+    " No BOM is rewritten.", writes: [{ path, before, after }], problems: [] };
+}
+
 /* edit_ui.ts */
 /* The Edit lens (D-0030): add a relationship from the selected note, add an element, set a requirement's text.
  * Choices are drop-downs; targets are picked from a searchable, folder-grouped browser. Every edit is previewed as a
@@ -5578,7 +6025,8 @@ const PT = { ED_PORT_OWNERS, ED_PORT_LABEL, edPortKindsFor, edMultText, edResolv
 const MG = { mgRead, mgAliasPairs, planAliasMark, planAliasClear, planAliasMarkMany, mgSuggest, mgMembers, mgOwnerRows, planMergePairs, planNoteMerge };
 
 const EC = { ECO_ACTIONS, ecoImpact, ecoDrives, ecoChecks, planCreateEco };
-const QC = { QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, contextLinkChoices, previewContextLinks, partLifecycle, isPartNote, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle };
+const QC = { QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, contextLinkChoices, previewContextLinks, partLifecycle, isPartNote, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateUnnumberedPart, planCreateNumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle };
+
 
 
                     
@@ -5948,10 +6396,20 @@ function editView(c         )              {
     const drawHint = ()       => { const kw = ED.edKeyword(type, subtype); hint.textContent = kw ? `Written as a SysML \`${kw}\`.${kw === "requirement def" ? " The text becomes its doc comment." : ""}` : "This class has no SysML form: a plain note."; };
     const typeSel = h("select", { "aria-label": "Class", onchange: (e       ) => { type = (e.target                     ).value; drawSub(); } }, ...opts(kinds.map((k) => [k.type, k.type]), type));
     drawSub();
+    let numberMode                     = NUM.parseNumberPolicy(host.files().get(NUM.NUMBER_POLICY_PATH)).status === "approved" ? "issue" : "review";
+    const modePicker = h("select", { "aria-label": "New part numbering mode",
+      onchange: (e       ) => { numberMode = (e.target                     ).value                     ; showPlan(null); } },
+      h("option", { value: "review", selected: numberMode === "review" }, "Number pending (Review)"),
+      h("option", { value: "issue", selected: numberMode === "issue" }, "Issue next sequential PN (approved range only)"));
     const compute = ()       => showPlan(type === "Object" && subtype === "part"
-      ? QC.planCreateNumberedPart(ix, host.files(), host.classes(), { title: title.value, folder: folder.value, text: text.value, author: host.author() })
+      ? numberMode === "review"
+        ? QC.planCreateUnnumberedPart(ix, host.classes(), { title: title.value, folder: folder.value, text: text.value, author: host.author() })
+        : QC.planCreateNumberedPart(ix, host.files(), host.classes(), { title: title.value, folder: folder.value, text: text.value, author: host.author() })
       : ED.planAddElement(ix, host.classes(), { type, subtype, title: title.value, folder: folder.value, text: text.value, author: host.author() }));
-    return h("div", {}, field("Class", typeSel), subWrap, hint, field("Name", title), field("Text", text), field("Folder", folder), dl, h("div", { class: "acts2" }, h("button", { class: "sm", onclick: compute }, "Preview")), previewBox, applyRow);
+    return h("div", {}, field("Class", typeSel), subWrap, hint,
+      ...(type === "Object" && subtype === "part" ? [field("Numbering", modePicker)] : []),
+      field("Name", title), field("Text", text), field("Folder", folder), dl,
+      h("div", { class: "acts2" }, h("button", { class: "sm", onclick: compute }, "Preview")), previewBox, applyRow);
   }
 
   /* ---- requirement text ---- */
@@ -6115,7 +6573,7 @@ function editView(c         )              {
     });
     const addOpen = from && String(from.meta.partNumber ?? "").trim() && !E.items.some((x) => x.path === from .path) ? h("button", { class: "sm", onclick: () => { E.items.push({ path: from .path, action: "alter-cl1", person: host.author() }); draw(); } }, "Add the open note") : null;
     v.append(h("div", { class: "mut", style: "font-size:12px;margin-top:10px" }, "Changed items (the ECO's parts; written as `drives`)"), itemsBox, addOpen || "", search, res, impactBox, checkBox,
-      h("div", { class: "acts2" }, h("button", { class: "sm pri", onclick: () => showPlan(EC.planCreateEco(ix, host.classes(), { reason: E.reason, description: E.description, owner: E.owner, ecrDate: E.ecrDate, jiraUrl: E.jiraUrl, jiraKey: E.jiraKey, items: E.items, folder: E.folder, author: host.author() })) }, "Preview ECO note"), h("button", { class: "sm", onclick: () => { Object.assign(E, { reason: "", description: "", jiraUrl: "", jiraKey: "", items: [] }); render(); } }, "Clear")),
+      h("div", { class: "acts2" }, h("button", { class: "sm pri", onclick: () => showPlan(EC.planCreateEco(ix, host.classes(), { reason: E.reason, description: E.description, owner: E.owner, ecrDate: E.ecrDate, jiraUrl: E.jiraUrl, jiraKey: E.jiraKey, items: E.items, folder: E.folder, author: host.author() }, host.files())) }, "Preview ECO note"), h("button", { class: "sm", onclick: () => { Object.assign(E, { reason: "", description: "", jiraUrl: "", jiraKey: "", items: [] }); render(); } }, "Clear")),
       h("div", { class: "mut", style: "font-size:12px" }, "You create the branch yourself (GOV-028). The ECO is approved in Jira, never here. Open ECOs on other branches are not visible to the check (OD-26)."), previewBox, applyRow);
     draw(); return v;
   }
@@ -6129,290 +6587,6 @@ function editView(c         )              {
   void plan;
   render();
   return box;
-}
-
-/* quick_create.ts */
-/* Contextual "New" choices for the four Workbench workflows.
- * A governed record uses the existing planAddElement() writer and its ID/UID/SysML checks.
- * An ordinary document is deliberately plain Markdown: never assign model identity implicitly. */
-                                                                
-                         
-                                                                         
-                                                                
- 
-/** Exact types/subtypes from governance/schemas/element-types.yaml (do not invent model classes). */
-const QUICK_TEMPLATES                           = [
-  { id: "daily", label: "Daily note", area: "document", kind: "plain", sections: ["Priorities", "Activity", "Follow-up"] },
-  { id: "meeting", label: "Meeting note", area: "document", kind: "plain", sections: ["Participants", "Agenda", "Discussion", "Decisions", "Actions"] },
-  { id: "transcript", label: "Transcript", area: "document", kind: "plain", sections: ["Source", "Transcript", "Summary"] },
-  { id: "engineering-note", label: "Engineering note", area: "document", kind: "plain", sections: ["Context", "Findings", "References"] },
-  { id: "governed-document", label: "Governed document", area: "document", kind: "governed", type: "Document", subtype: "" },
-  { id: "stakeholder-need", label: "Stakeholder need", area: "define", kind: "governed", type: "Requirement", subtype: "stakeholder" },
-  { id: "use-case", label: "Use case", area: "define", kind: "governed", type: "Use Case", subtype: "what" },
-  { id: "requirement", label: "Requirement", area: "define", kind: "governed", type: "Requirement", subtype: "functional" },
-  { id: "function", label: "Function", area: "define", kind: "governed", type: "Behavior", subtype: "function" },
-  { id: "design", label: "Design", area: "define", kind: "governed", type: "Condition", subtype: "design" },
-  { id: "state", label: "State", area: "define", kind: "governed", type: "Condition", subtype: "state" },
-  { id: "part", label: "New numbered part / assembly", area: "structure", kind: "governed", type: "Object", subtype: "part" },
-  { id: "eco", label: "New numbered ECO", area: "structure", kind: "governed", type: "Info", subtype: "change" },
-  { id: "part-replacement", label: "Replace selected part (copy definition)", area: "structure", kind: "governed", type: "Object", subtype: "part" },
-  { id: "part-obsolete", label: "Mark selected part obsolete", area: "structure", kind: "governed", type: "Object", subtype: "part" },
-  { id: "part-current", label: "Mark selected part current", area: "structure", kind: "governed", type: "Object", subtype: "part" },
-  { id: "interface", label: "Interface definition", area: "structure", kind: "governed", type: "Object", subtype: "interface" },
-  { id: "configuration-procedure", label: "Configuration procedure", area: "structure", kind: "governed", type: "Procedure", subtype: "configuration" },
-  { id: "verify-requirement", label: "Requirement", area: "verify", kind: "governed", type: "Requirement", subtype: "functional" },
-  { id: "verification-case", label: "Verification case (test)", area: "verify", kind: "governed", type: "Verification", subtype: "test" },
-  { id: "test-plan", label: "Test plan", area: "verify", kind: "governed", type: "Plan", subtype: "" },
-  { id: "test-procedure", label: "Test procedure", area: "verify", kind: "governed", type: "Procedure", subtype: "test" },
-  { id: "test-result", label: "Test result record", area: "verify", kind: "governed", type: "Result", subtype: "" },
-];
-function quickTemplatesFor(area           )                  {
-  return QUICK_TEMPLATES.filter((t) => t.area === area);
-}
-function quickTemplate(id        )                            { return QUICK_TEMPLATES.find((t) => t.id === id); }
-                                                                                                                             
-const invalid = (message        )                => ({ summary: "", writes: [], problems: [message] });
-function planPlainNote(template               , title        , folder        , existing                     )                {
-  if (template.kind !== "plain") return invalid("A governed model note must use the governed element writer.");
-  const name = title.trim().replace(/\s+/g, " ");
-  if (!name || name === "." || name === ".." || /[\\/:*?"<>|\[\]#^]/.test(name)) return invalid("Enter a file-safe note title without path separators or reserved characters.");
-  const parent = folder.trim().replace(/^\/+|\/+$/g, "");
-  if (parent && parent.split("/").some((p) => p === "." || p === ".." || !p || /[\\:*?"<>|\[\]#^]/.test(p))) return invalid("Choose a vault folder, not a relative or invalid path.");
-  const path = (parent ? parent + "/" : "") + name + ".md";
-  if ([...existing].some((p) => p.toLowerCase() === path.toLowerCase())) return invalid("A note already exists at " + path + ".");
-  const after = "# " + name + "\n\n" + (template.sections ?? []).map((x) => "## " + x + "\n\n").join("");
-  return { summary: 'Create ordinary Markdown note "' + name + '" at ' + path + " (no SysML or governed UID).",
-    writes: [{ path, before: null, after }], problems: [] };
-}
-
-/** Eligible context relationships are proposals only; nothing is written until a second
- * explicit preview + Apply. Both native directions are considered because SysML relationship
- * ownership and endpoint order depend on the two modeled definitions. */
-
-
-                                                                                                                                                
-function contextLinkChoices(ix            , files                     , origin        , created        )                      {
-  if (!origin || !created || origin === created || !ix.notes.has(origin) || !ix.notes.has(created)) return [];
-  const out                      = [];
-  for (const [from, to] of [[origin, created], [created, origin]]                           ) {
-    for (const choice of cdChoices(ix, files, from, to)) {
-      if (!choice.ok) continue;
-      out.push({ rel: choice.rel.id, label: choice.rel.label, from, to,
-        help: choice.rel.help, inputs: choice.rel.inputs, usageKind: choice.usageKind });
-    }
-  }
-  return out;
-}
-
-/** Evaluate a *proposed*, not-yet-written governed note against the selected existing note.
- * Parse only the source and hypothetical target into a two-note index. This avoids rescanning
- * a vault with tens of thousands of notes on every modal Preview. Neither the cached index nor
- * the vault file map is mutated. Eligibility is re-evaluated after creation.
- * No relationship is automatically attached or stored in the proposed note. */
-
-                                                                                                                
-function previewContextLinks(ix            , files                     , origin        ,
-  plan                                                                                               )                           {
-  const none = (message        )                           => ({ choices: [], message, createdPath: null });
-  if (plan.problems.length || plan.writes.length !== 1 || plan.writes[0] .before !== null)
-    return none("Preview a valid new governed element before checking relationships.");
-  if (!origin || !ix.notes.has(origin) || !files.has(origin))
-    return none("No governed source element selected. This new note will remain independent.");
-  const candidate = plan.writes[0] ;
-  if (files.has(candidate.path)) return none("The proposed note already exists. Preview again.");
-  const simulated = new Map                ([
-    [origin, files.get(origin) ], [candidate.path, candidate.after],
-  ]);
-  const stagedIndex = buildIndex(simulated);
-  if (!stagedIndex.notes.has(candidate.path) || !stagedIndex.notes.get(candidate.path)?.def)
-    return none("The proposed note has no native SysML definition to relate.");
-  const choices = contextLinkChoices(stagedIndex, simulated, origin, candidate.path);
-  const priority                         = { verify: 0, satisfy: 1, derivedFrom: 2, perform: 3,
-    owns: 4, specializes: 5, include: 6, extend: 7, allocate: 8, refines: 9, dependsOn: 10 };
-  choices.sort((a, b) => (priority[a.rel] ?? 50) - (priority[b.rel] ?? 50) ||
-    a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.rel.localeCompare(b.rel));
-  return { choices, createdPath: candidate.path, message: choices.length
-    ? "Potential native relationships (not saved). Choose Create, then separately review and Apply a relationship."
-    : "No native SysML relationship is currently eligible. You can create the note independently." };
-}
-
-
-/* Part replacement is engineering change, not a SysML generalization or an automatic BOM edit.
- * Keeping the old and new part definitions distinct preserves as-built configuration history.
- * partLifecycle is separate from note review status (Draft/Approved/Retired). */
-
-
-                                                         
-const partLifecycle = (n                                                                                  )                => {
-  if (String(n.meta.partLifecycle ?? "").toLowerCase() === "obsolete" || n.status === "Retired" || n.meta.mergedInto) return "obsolete";
-  if (String(n.meta.partLifecycle ?? "").toLowerCase() === "proposed") return "proposed";
-  return "current"; // legacy parts without an explicit lifecycle remain visible by default
-};
-const isPartNote = (n                                                                     )          =>
-  n.type === "Object" && (n.subtype === "part" || n.def?.keyword === "part def");
-const qcYamlScalar = (s        )         => JSON.stringify(s);
-const qcReplaceFm = (text        , key        , value        )         => {
-  const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
-  if (!fm) throw new Error("The governed note has no YAML frontmatter.");
-  const re = new RegExp("^" + key + ":[^\\r\\n]*$", "m");
-  const current = fm[1] ;
-  const next = re.test(current) ? current.replace(re, key + ": " + value) : current + "\n" + key + ": " + value;
-  return text.replace(fm[0], "---\n" + next + "\n---");
-};
-/** Assign the next monotonically increasing 8-digit part number at or above 42000000.
- * The index and file paths are both searched. A preview is not a reservation: callers must
- * recalculate at Apply to protect against a second engineer using the same number. */
-function nextPartNumber(ix            , files                             , start = 42000000)         {
-  const used = new Set        ();
-  for (const n of ix.notes.values()) {
-    const pn = String(n.meta.partNumber ?? "").trim();
-    if (/^\d{8}$/.test(pn)) used.add(pn);
-    const stem = n.path.split("/").pop()?.replace(/\.md$/i, "") ?? "";
-    if (/^\d{8}$/.test(stem)) used.add(stem);
-  }
-  for (const path of files.keys()) {
-    const stem = path.split("/").pop()?.replace(/\.md$/i, "") ?? "";
-    if (/^\d{8}$/.test(stem)) used.add(stem);
-    const text = files.get(path) ?? "";
-    const pn = /^partNumber:\s*["']?(\d{8})["']?\s*$/m.exec(text)?.[1];
-    if (pn) used.add(pn);
-  }
-  const highest = [...used].map(Number).filter((n) => n >= start && n <= 99999999).reduce((a, b) => Math.max(a, b), start - 1);
-  if (highest < 99999999) return String(highest + 1);
-  throw new Error("The eight-digit part number range is exhausted.");
-}
-function ecoDateNumber(date      )         {
-  const yy = String(date.getFullYear() % 100).padStart(2, "0");
-  const mm = String(date.getMonth() + 1).padStart(2, "0");
-  const dd = String(date.getDate()).padStart(2, "0");
-  return "ECO-" + yy + mm + dd;
-}
-/** One ECO uses ECO-YYMMDD; additional ones opened the same date receive -02, -03...
- * This prevents two records from sharing a number without changing the date meaning. */
-function nextEcoNumber(ix            , files                             , date      )         {
-  const base = ecoDateNumber(date), used = new Set        ();
-  const add = (text        )       => {
-    const found = text.match(/\bECO-\d{6}(?:-\d{2,})?\b/gi) ?? [];
-    for (const x of found) used.add(x.toUpperCase());
-  };
-  for (const n of ix.notes.values()) {
-    if (n.type === "Info" && n.subtype === "change") {
-      add(n.path); add(n.title); add(String(n.meta.ecoNumber ?? ""));
-    }
-  }
-  for (const [path, content] of files) {
-    if (!/(?:ECO|change)/i.test(path) && !/^ecoNumber:/m.test(content)) continue;
-    add(path);
-    const val = /^ecoNumber:\s*["']?(ECO-\d{6}(?:-\d{2,})?)/im.exec(content)?.[1];
-    if (val) add(val);
-  }
-  if (!used.has(base)) return base;
-  for (let n = 2; n < 10000; n++) {
-    const value = base + "-" + String(n).padStart(2, "0");
-    if (!used.has(value)) return value;
-  }
-  throw new Error("No ECO number available for this date.");
-}
-/** Numbered part creation reuses the validated SysML writer, with a distinct model ID and PN.
- * An unrevisioned part master is named for the PN so the BOM importer can find it. */
-function planCreateNumberedPart(ix            , files                     , classes           ,
-  o                                                                             )                                    {
-  const pn = nextPartNumber(ix, files);
-  const plan = planAddElement(ix, classes, { type: "Object", subtype: "part", title: o.title, folder: o.folder, text: o.text, author: o.author, now: o.now });
-  if (plan.problems.length || !plan.writes.length) return plan;
-  const w = plan.writes[0] ;
-  const folder = o.folder.replace(/^\/+|\/+$/g, "");
-  const path = (folder ? folder + "/" : "") + pn + ".md";
-  if (files.has(path) || ix.notes.has(path)) return { summary: "", writes: [], problems: ["Part note already exists: " + path] };
-  w.path = path;
-  w.after = qcReplaceFm(qcReplaceFm(w.after, "partNumber", qcYamlScalar(pn)), "partLifecycle", "proposed");
-  plan.summary = "Create part master " + pn + " with governed model identity at " + path + ".";
-  return plan;
-}
-/** Create a new ECO record at opening time; its code is its filename and YAML identity.
- * Its SysML/Info model identity remains separately governed by planAddElement. */
-function planCreateNumberedEco(ix            , files                     , classes           ,
-  o                                                                             )                                    {
-  const now = o.now ?? new Date(), number = nextEcoNumber(ix, files, now);
-  const label = o.title.trim() || number;
-  const plan = planAddElement(ix, classes, { type: "Info", subtype: "change", title: label, folder: o.folder, text: o.text, author: o.author, now });
-  if (plan.problems.length || !plan.writes.length) return plan;
-  const w = plan.writes[0] , folder = o.folder.replace(/^\/+|\/+$/g, "");
-  const path = (folder ? folder + "/" : "") + number + ".md";
-  if (files.has(path) || ix.notes.has(path)) return { summary: "", writes: [], problems: ["ECO note already exists: " + path] };
-  w.path = path;
-  w.after = qcReplaceFm(qcReplaceFm(w.after, "ecoNumber", qcYamlScalar(number)), "openedOn",
-    qcYamlScalar(now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0")));
-  plan.summary = "Open ECO " + number + " in " + path + ". Scope, reasons, approvals and affected items can be added through the Change workflow.";
-  return plan;
-}
-                                                                                                                               
-/** Preview-first clone: new identity and SysML namespace, copied engineering definition,
- * explicit native dependency tagged supersedes, unchanged predecessor. */
-function planReplacePart(ix            , files                     , classes           ,
-  sourcePath        , o                    )                                                                                                                 {
-  const bad = (why        ) => ({ summary: "", writes: [], problems: [why] });
-  const source = ix.notes.get(sourcePath), original = files.get(sourcePath);
-  if (!source || !isPartNote(source) || !original || source.def?.keyword !== "part def")
-    return bad("Select a governed Object/part containing a native SysML part definition.");
-  if (partLifecycle(source) === "obsolete") return bad("Select a current or proposed source part; obsolete parts require an explicit exception.");
-  if (!o.change.trim()) return bad("Document what is changing before previewing the replacement.");
-  const partNumber = (o.partNumber ?? "").trim();
-  if (partNumber && (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(partNumber) ||
-    [...ix.notes.values()].some((n) => String(n.meta.partNumber ?? "").toLowerCase() === partNumber.toLowerCase())))
-    return bad("A new part number must be file-safe and not already assigned to another modeled part.");
-  const plan = planAddElement(ix, classes, { type: source.type, subtype: source.subtype, title: o.title,
-    folder: o.folder || source.folder, text: "", author: o.author, now: o.now });
-  if (plan.problems.length || !plan.writes.length) return plan;
-  const record = plan.writes[0] ;
-  const oldBlock = MDSE.extractSysml(original)                 ;
-  const newBlock = MDSE.extractSysml(record.after)                 ;
-  const oldSpot = oldBlock && edFindDef(oldBlock, source.def.keyword, source.def.name);
-  const newName = /part def\s+([A-Za-z_]\w*)\s*;/.exec(newBlock ?? "")?.[1] ?? "";
-  const newSpot = newBlock && edFindDef(newBlock, "part def", newName);
-  if (!oldBlock || !newBlock || !oldSpot || !newSpot) return bad("Could not safely locate both native part definitions. No copy was made.");
-  const oldStart = oldBlock.lastIndexOf("\n", oldSpot.nameEnd) + 1;
-  const oldEnd = oldSpot.open ? oldSpot.close + 1 : oldSpot.term + 1;
-  const oldDef = oldBlock.slice(oldStart, oldEnd);
-  const clone = oldDef.replace(/\bpart\s+def\s+[A-Za-z_]\w*/, "part def " + newName);
-  if (clone === oldDef && source.def.name !== newName) return bad("Could not rename the copied definition.");
-  const newStart = newBlock.lastIndexOf("\n", newSpot.nameEnd) + 1;
-  const newEnd = newSpot.open ? newSpot.close + 1 : newSpot.term + 1;
-  const dependency = "dependency from " + record.after.match(/^primarySymbol:\s*(.+)$/m) [1] +
-    " to " + source.def.symbol + "; // supersedes";
-  // Place dependency INSIDE the part definition: the current scanner associates statements
-  // with the containing definition, not with a package-level trailing statement.
-  const closeAt = clone.lastIndexOf("}");
-  const joined = oldSpot.open && closeAt >= 0
-    ? clone.slice(0, closeAt).replace(/[ \t]*$/, "") + "\n        " + dependency + "\n    " + clone.slice(closeAt)
-    : clone.replace(/;\s*$/, " {\n        " + dependency + "\n    }");
-  let after = MDSE.replaceSysmlBlock(record.after, newBlock.slice(0, newStart) +
-    joined + newBlock.slice(newEnd));
-  if (partNumber) after = qcReplaceFm(after, "partNumber", qcYamlScalar(partNumber));
-  after = qcReplaceFm(after, "partLifecycle", "proposed");
-  after = qcReplaceFm(after, "replaces", qcYamlScalar("[[" + sourcePath.replace(/\.md$/i, "") + "]]"));
-  after = qcReplaceFm(after, "changeSummary", qcYamlScalar(o.change.trim()));
-  record.after = after;
-  plan.summary = "Create proposed replacement " + record.path + " from " + sourcePath +
-    ". Definition copied with fresh ID/UID/symbol; the predecessor stays current and every BOM usage remains unchanged.";
-  return plan;
-}
-/** Lifecycle update does not rewrite model status, replace part usages, or delete history. */
-function planPartLifecycle(ix            , files                     , path        ,
-  next                        , replacement         )                                                                                                                 {
-  const bad = (why        ) => ({ summary: "", writes: [], problems: [why] });
-  const n = ix.notes.get(path), before = files.get(path);
-  if (!n || !isPartNote(n) || !before) return bad("Select a governed Object/part.");
-  if (replacement && (!ix.notes.has(replacement) || !isPartNote(ix.notes.get(replacement) )))
-    return bad("The replacement must be an existing governed part.");
-  if (replacement === path) return bad("A part cannot replace itself.");
-  let after = qcReplaceFm(before, "partLifecycle", next);
-  if (replacement && next === "obsolete") after = qcReplaceFm(after, "replacedBy", qcYamlScalar("[[" + replacement.replace(/\.md$/i, "") + "]]"));
-  if (after === before) return bad("The part already has the requested lifecycle.");
-  const whereUsed = ix.edges.filter((e) => e.to === path && e.kind === "hasPart" && !e.reverse);
-  return { summary: "Set part " + n.title + " to " + next +
-    (whereUsed.length ? ". ATTENTION: used by " + whereUsed.length + " modeled assemblies; their usage remains unchanged." : ".") +
-    " No BOM is rewritten.", writes: [{ path, before, after }], problems: [] };
 }
 
 /* ../../core/src/mdse_db.ts */
@@ -12785,6 +12959,8 @@ const FU = { currentFlow, closeFlow, beginFlow, openFlowRecord, openDraft, flowM
                                                                                                                      
                                                                                                                
                                                                           
+                                                                                  
+                         
                                                                              
                                                                        
                                                                                                      
@@ -13607,6 +13783,10 @@ function mountPanel(root             , host           , opt                     
         ...available.map((t) => h("option", { value: t.id }, t.label + (t.kind === "plain" ? " (Markdown)" : " (model)"))));
       workareas.append(menu);
     }
+    if (host.openNumbering && workArea === "structure") workareas.append(h("button", {
+      type: "button", class: "sm", title: "Review ECO/part numbering register and candidate ranges",
+      onclick: () => host.openNumbering ()
+    }, "Numbers"));
     // Reuse the existing ranked model-note search for this first navigation increment.
     // Full search unification, structured result metadata and performance tests remain separate passes.
     const searchInput = h("input", { type: "search", "aria-label": "Search engineering information",
@@ -13793,7 +13973,7 @@ function mountPanel(root             , host           , opt                     
   };
 }
 
-return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, extCheck, skippedName };
+return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, extCheck, skippedName };
 })();
 </script>
 <script>
