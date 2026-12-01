@@ -140,3 +140,35 @@ export function voidNumbers(text:string,createdPaths:Set<string>):string {
   return renderNumberRegister(rows.map(e=>createdPaths.has(e.path) && e.status==="issued"
     ? {...e,status:"voided" as const,reason:"creation undone; identifier remains consumed"}:e));
 }
+
+export interface NumberAuditFinding {
+  kind:NumberKind; number:string; path:string; issue:"unregistered"|"missing-note"|"duplicate-master";
+}
+/** Read-only cross-check between imported/current master notes and the allocation journal.
+ * Legacy/imported numbers are not backfilled automatically; they remain review candidates. */
+export function auditNumbers(files:ReadonlyMap<string,string>):NumberAuditFinding[] {
+  const records=parseNumberRegister(files.get(NUMBER_REGISTER_PATH));
+  const registered=new Set(records.map(e=>e.kind+":"+e.number.toUpperCase()));
+  const allocated=new Map<string,string[]>();
+  for(const [path,body] of files) {
+    const id=newNumberIdentity(body);if(!id)continue;
+    const key=id.kind+":"+id.number.toUpperCase();
+    const found=allocated.get(key)??[];
+    found.push(path);allocated.set(key,found);
+  }
+  const issues:NumberAuditFinding[]=[];
+  for(const [key,paths] of allocated) {
+    const split=key.indexOf(":"),kind=key.slice(0,split) as NumberKind,number=key.slice(split+1);
+    for(const path of paths) {
+      if(!registered.has(key))issues.push({kind,number,path,issue:"unregistered"});
+      if(paths.length>1)issues.push({kind,number,path,issue:"duplicate-master"});
+    }
+  }
+  for(const entry of records) {
+    if(entry.status!=="issued")continue;
+    const id=newNumberIdentity(files.get(entry.path)??"");
+    if(!id || id.kind!==entry.kind || id.number.toUpperCase()!==entry.number.toUpperCase())
+      issues.push({kind:entry.kind,number:entry.number,path:entry.path,issue:"missing-note"});
+  }
+  return issues;
+}
