@@ -146,7 +146,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
   let ix: ModelIndex | null = null, sel = opt.selected ?? "", lens: V.Lens = opt.lens ?? "dashboard", loading = "Reading notes…", msg = "", undo: (() => Promise<string>) | null = null;
   let workArea: "document" | "define" | "structure" | "verify" = opt.area ?? "document", reviewReturn: V.Lens = "note", searchText = "", discoveryAll = false;
   const searchPicked = new Set<string>(); // Persistent across global-search filters; independent of the active workflow/Canvas
-  let table: "relationships" | "usages" = "relationships", text = "", spec: Partial<V.ViewSpec> = {}, revFilter = "", pinned = !!opt.fixedContext, inherit: V.InheritFrom[] = [];   // D-0101
+  let table: "relationships" | "usages" | "bom" | "where-used" = "bom", text = "", spec: Partial<V.ViewSpec> = {}, revFilter = "", pinned = !!opt.fixedContext, inherit: V.InheritFrom[] = [];   // D-0101
 
   const note = (p: string | null | undefined): Note | undefined => (p ? ix?.notes.get(p) : undefined);
   const link = (p: string | null | undefined, label?: string, cls = ""): Node => {
@@ -503,7 +503,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
       ? h("div", { class: "chips" },
           h("span", { class: "mut" }, "Selected element and its relationships"),
           h("select", { "aria-label": "Table", onchange: (e: Event) => { table = (e.target as HTMLSelectElement).value as typeof table; draw(); } },
-            ...([["relationships", "Relationships"], ["usages", "Usages"]] as const).map(([v, l]) => h("option", { value: v, selected: v === table }, l))),
+            ...([["bom", "Parts / BOM"], ["where-used", "Where used (parents)"], ["relationships", "Relationships"], ["usages", "Usages"]] as const).map(([v, l]) => h("option", { value: v, selected: v === table }, l))),
           h("input", { type: "search", placeholder: "filter relationships", value: text, style: "width:140px",
             onchange: (e: Event) => { text = (e.target as HTMLInputElement).value; draw(); } }))
       : h("div", { class: "mut" }, "Showing only functions or requirements related to the selected element. Use Search to add unrelated notes to a Canvas.");
@@ -921,6 +921,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
         target ? `Target Canvas: ${target}` : "No open Canvas — open a Canvas tab to add search results."), hits, actions);
     }
     const toolbar = h("div", { class: "fnrow" }, fnSelect);
+    if (compact && ix) toolbar.append(h("button", { class: "sm", title: "Create a contextual table: BOM, where used, relationships or usages", onclick: () => { lens = "tables"; table = "bom"; draw(); } }, "Create table"));
     const acts = h("div", { class: "acts" });
     if (compact && ix && lens !== "flow") {                                    // a flow has its own controls
       // A direct, all-relationships canvas launcher on the Workbench home screen.
