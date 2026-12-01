@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, nextPartNumber, nextEcoNumber, ecoDateNumber, planCreateNumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, partLifecycle, contextLinkChoices, previewContextLinks } from "../src/quick_create.ts";
+import { QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, nextPartNumber, nextEcoNumber, ecoDateNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, partLifecycle, contextLinkChoices, previewContextLinks } from "../src/quick_create.ts";
 import { planAddElement, planAddRelationship } from "../src/edit.ts";
 import { buildIndex } from "../src/index.ts";
 import * as NUM from "../src/numbering.ts";
@@ -269,4 +269,15 @@ test("ECO number uses opening date and adds a suffix for more than one ECO that 
   assert.match(first.writes[0]!.after, /^ecoNumber: "ECO-261130"$/m);
   blank.set(first.writes[0]!.path, first.writes[0]!.after);
   assert.equal(nextEcoNumber(buildIndex(blank, { classes }), blank, d), "ECO-261130-02");
+});
+
+test("unapproved PN policy still allows a governed unnumbered part with Review", () => {
+  const files=new Map<string,string>(), ix=buildIndex(files,{classes});
+  const plan=planCreateUnnumberedPart(ix,classes,{title:"Controller bracket",folder:"Parts",text:"Pending ERP item assignment",author:"skellyspencer"});
+  assert.deepEqual(plan.problems, []);
+  assert.match(plan.writes[0]!.after,/^numberingStatus: Review$/m);
+  assert.doesNotMatch(plan.writes[0]!.after,/^partNumber:/m);
+  assert.match(plan.writes[0]!.after,/part def/);
+  assert.equal(NUM.withNumberRegister(files,plan.writes,"skellyspencer",new Date()).length,1,
+    "unnumbered definitions do not allocate an ECO or PN");
 });
