@@ -494,6 +494,14 @@ export function editView(c: EditCtx): HTMLElement {
     const n = from, isPart = PL.plmIsPart(n), isDoc = PL.plmIsDocLike(n), cur = (k: string): string => String(n.meta[k] ?? "");
     const sels = new Map<string, HTMLSelectElement>(), v = h("div", {});
     v.append(h("div", {}, h("b", {}, n.title), " ", h("span", { class: "mut" }, `${n.id || n.name}${isPart ? " · part " + cur("partNumber") : ""}`)));
+    if (n.type === "Object" && n.subtype === "part" && !isPart) {
+      const approved = NUM.parseNumberPolicy(host.files().get(NUM.NUMBER_POLICY_PATH)).status === "approved";
+      v.append(h("div", { class: "mut", style: "margin:8px 0" },
+        approved ? "Part number pending. The next controlled PN can be assigned while preserving the model UID and SysML."
+          : "Part number: Review. Allocation is blocked until the company PN range is approved."));
+      if (approved) v.append(h("button", { class: "sm pri", onclick: () =>
+        showPlan(QC.planAssignPartNumber(ix, host.files(), n.path)) }, "Preview assignment of next PN"));
+    }
     const pick = (k: string, label: string): HTMLElement => {
       const vals = PL.PLM_LISTS[k]!, own = cur(k), extra = own && !vals.includes(own) ? [h("option", { value: own, selected: true }, `${own} (not in the list)`)] : [];
       const s = h("select", { "aria-label": label, onchange: () => showPlan(null) }, h("option", { value: "" }, "(not set)"), ...vals.map((x) => h("option", { value: x, selected: x === own ? true : undefined }, x)), ...extra) as HTMLSelectElement;
