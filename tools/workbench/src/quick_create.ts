@@ -125,7 +125,7 @@ const qcReplaceFm = (text: string, key: string, value: string): string => {
   const next = re.test(current) ? current.replace(re, key + ": " + value) : current + "\n" + key + ": " + value;
   return text.replace(fm[0], "---\n" + next + "\n---");
 };
-/** Assign the lowest unallocated 8-digit part number at or above 42000000.
+/** Assign the next monotonically increasing 8-digit part number at or above 42000000.
  * The index and file paths are both searched. A preview is not a reservation: callers must
  * recalculate at Apply to protect against a second engineer using the same number. */
 export function nextPartNumber(ix: ModelIndex, files: ReadonlyMap<string, string>, start = 42000000): string {
@@ -143,7 +143,8 @@ export function nextPartNumber(ix: ModelIndex, files: ReadonlyMap<string, string
     const pn = /^partNumber:\s*["']?(\d{8})["']?\s*$/m.exec(text)?.[1];
     if (pn) used.add(pn);
   }
-  for (let number = start; number <= 99999999; number++) if (!used.has(String(number))) return String(number);
+  const highest = [...used].map(Number).filter((n) => n >= start && n <= 99999999).reduce((a, b) => Math.max(a, b), start - 1);
+  if (highest < 99999999) return String(highest + 1);
   throw new Error("The eight-digit part number range is exhausted.");
 }
 export function ecoDateNumber(date: Date): string {
