@@ -2067,3 +2067,11 @@ Rules: GOV-025, GOV-028, GOV-030 (changed); +WKB-081. Open: OD-24 (answered in p
 
 Rules: none yet.
 
+
+## D-0178 — Compact CL2 history, revision-specific sources and effectivity
+
+2026-11-30 · Owner · Accepted (PLM project chat)
+
+Each identified CL2 is a line in the CL1 note body. Do not duplicate the undated BOM data for each CL2. Preserve dates when supplied and retain their actual usage context. Alternative manufacturers can be revision-specific: retain observed revision scope and do not infer wider qualification. Existing engineering text and history are not deleted. The owner confirmed the workbook loads and a scan identifies many changes without writing, and the sampled assembly seems correct. A complete source-row reconciliation and additive first-import behavior remain separate open implementation work; do not equate a successful scan with row-level coverage.
+
+Rules: ~BOM-049 ~BOM-066; clarifies BOM-028 and BOM-045.

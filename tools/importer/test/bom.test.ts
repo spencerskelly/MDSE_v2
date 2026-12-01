@@ -565,14 +565,14 @@ test("revision notes (D-0127, D-0135): a part number note without structure, a n
   assert.equal(new Set(ids).size, ids.length, "every note has its own id");
 });
 
-test("revision notes: several CL2 values under one CL1 each get a section; one CL2 is listed in the body", () => {
+test("revision notes: several CL2 values under one CL1 are compact body lines", () => {
   const row = (cl2: string, line: string, child: string): string => { const c = FLAT_ROWS[0]!.split("\t"); c[0] = "ASM"; c[1] = "B"; c[2] = cl2; c[3] = "ASSEMBLY"; c[6] = line; c[7] = child; c[8] = "A"; c[9] = "01"; c[10] = "PART " + child; return c.join("\t"); };
   const head = FLAT_HEAD.split("\t").length;
   const t = [FLAT_HEAD, row("02", "1", "C1"), row("03", "1", "C1"), row("03", "2", "C2")].join("\n");
   const r = buildBom(parseDelimited(t), { ...baseOpts, revisionNotes: true });
   assert.ok(head > 10);
   const note = r.files.find((f) => f.path.endsWith("ASM B.md"))?.content ?? "";
-  assert.match(note, /^### CL2 02$/m); assert.match(note, /^### CL2 03$/m);
+  assert.match(note, /^CL2 value 02: seen in/m); assert.match(note, /^CL2 value 03: seen in/m); assert.doesNotMatch(note, /^### CL2 /m);
   assert.match(note, /^revision: "?B03"?$/m, "the latest CL2 value is the note's revision");
   const sysml = note.slice(note.indexOf("part def"));
   assert.equal((sysml.match(/^\s+part \w+ : /gm) ?? []).length, 2, "the structure is the latest CL2 value's lines");

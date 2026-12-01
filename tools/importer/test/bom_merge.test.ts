@@ -30,7 +30,7 @@ test("the same BOM again finds nothing to change", () => {
   assert.deepEqual(s.items.map((i) => `${i.category} ${i.summary}`), []);
 });
 
-test("a new CL2 value for a CL1 the vault has is added to that note, with a section for each value; nothing is lost (BOM-066)", () => {
+test("a new CL2 value for a CL1 the vault has is added to that note, with a compact line for each value; existing data stays (BOM-066)", () => {
   const v = vaultFrom(FIRST), second: R[] = [
     { p: "ASM-1", pc1: "A", pc2: "02", line: "1", c: "SCR-1", cc1: "A", cc2: "01", cn: "SCREW M3", q: "4" },
     { p: "ASM-1", pc1: "A", pc2: "02", line: "2", c: "NUT-1", cc1: "A", cc2: "01", cn: "NUT M3", q: "4" },
@@ -40,7 +40,7 @@ test("a new CL2 value for a CL1 the vault has is added to that note, with a sect
   assert.ok(s.items.some((i) => i.category === "NEW_CL2" && /02/.test(i.summary)), "the CL2 value is offered");
   assert.ok(s.items.some((i) => i.category === "NEW_PART" && /WSH-1/.test(i.summary)), "the new washer part is offered");
   const note = find(next, "ASM-1 A");
-  assert.match(note, /^### CL2 01$/m); assert.match(note, /^### CL2 02$/m);
+  assert.match(note, /^CL2 value 01:/m); assert.match(note, /^CL2 value 02:/m); assert.doesNotMatch(note, /^### CL2 /m);
   assert.match(note, /^revision: "?A02"?$/m, "the revision becomes the highest label");
   assert.match(note, /line = 3;/, "the new line is added");
   assert.match(note, /line = 1;/); assert.match(note, /line = 2;/);

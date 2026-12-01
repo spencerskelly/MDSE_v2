@@ -11,7 +11,7 @@ import { yamlScalar } from "./notes.ts";
 export type UpdateCategory = "NEW_CL2" | "SOURCE_LINES" | "NEW_PART" | "NEW_REVISION" | "DESCRIPTION" | "MANUFACTURER" | "PART_ATTRIBUTES" | "LINE_ADDED" | "LINE_REMOVED" | "LINE_CHANGED" | "DRAWING" | "SUPERSEDES" | "EARLIER_REVISIONS" | "PART_NUMBER" | "CATEGORY";
 export type HoldCode = "CONFLICT" | "NO_BASELINE" | "OLDER_IN_FILE" | "NOT_OWNED";
 export const UPDATE_CATEGORY_TEXT: Record<UpdateCategory, string> = {
-  NEW_CL2: "New CL2 value for a revision the vault has (added to its note)", SOURCE_LINES: "Alternate source lines added to a note",
+  NEW_CL2: "New CL2 value for a revision the vault has (added to its note)", SOURCE_LINES: "BOM source observations added to a note",
   NEW_PART: "New part (a note is created)", NEW_REVISION: "New revision of an assembly (becomes the active one)", DESCRIPTION: "Part description changed", MANUFACTURER: "Manufacturer data changed",
   PART_ATTRIBUTES: "Part source or drawing location changed", LINE_ADDED: "Assembly line added", LINE_REMOVED: "Assembly line no longer listed", LINE_CHANGED: "Assembly line changed (quantity, unit, revision, dates ...)",
   DRAWING: "Drawing reference added or removed", SUPERSEDES: "New part number replaces an old one", EARLIER_REVISIONS: "Lines of earlier assembly revisions added to the note body", PART_NUMBER: "partNumber property added (D-0065)", CATEGORY: "Category and role of the part (D-0072)",
@@ -281,15 +281,13 @@ const mfrList = (m: Array<[string, string]>): Array<{ k: number; m: string; p: s
 };
 const pairKey = (x: { m: string; p: string }): string => `${x.m.toLowerCase()}|${x.p.toLowerCase()}`;
 /** CL2 values a revision note records: `### CL2 x` headings, else the single `CL2 value x:` line. */
-const cl2Of = (t: string): string[] => { const h = [...t.matchAll(/^### CL2 (.+)$/gm)].map((m) => m[1]!.trim()); return h.length ? h : [...t.matchAll(/^CL2 value (\S+?):/gm)].map((m) => m[1]!); };
+const cl2Of = (t: string): string[] => [...new Set([...t.matchAll(/^### CL2 (.+)$/gm)].map((m) => m[1]!.trim()).concat([...t.matchAll(/^CL2 value (\S+?):/gm)].map((m) => m[1]!)))];
 /** The body block of one CL2 value in a generated note: its section, or the single line as a section. */
 function cl2Block(gen: string, v: string): string {
-  const ls = gen.split("\n"), at = ls.findIndex((l) => l.trim() === `### CL2 ${v}`);
-  if (at >= 0) { let end = ls.length; for (let i = at + 1; i < ls.length; i++) if (/^### CL2 /.test(ls[i]!) || /^## /.test(ls[i]!)) { end = i; break; } return ls.slice(at, end).join("\n").replace(/\n+$/, ""); }
-  const one = ls.find((l) => l.startsWith(`CL2 value ${v}:`)); return `### CL2 ${v}\n\n${one ? one.replace(/^CL2 value \S+?: /, "Seen: ") : "Seen in the BOM."}`;
+  return gen.split("\n").find((l) => l.startsWith(`CL2 value ${v}:`)) ?? `CL2 value ${v}: seen in the BOM.`;
 }
 const labelsOf = (t: string): string[] => [...(/^- Revisions in the BOM under this CL1: (.*)$/m.exec(t)?.[1] ?? "").matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]!);
-const altLines = (t: string): string[] => sourceSection(t).split("\n").filter((l) => /^- Alternates for line /.test(l));
+const altLines = (t: string): string[] => sourceSection(t).split("\n").filter((l) => /^- (?:Alternates for line |BOM effectivity: |BOM manufacturer: )/.test(l));
 const lineNo = (d: Decl): string => ATTR(d.lines, "line") || "?";
 
 const SALES_KEYS = ["salesRole", "avgSalePrice", "annualVolume"];
@@ -351,7 +349,7 @@ export function scanRevisionUpdate(grid: Grid, o: BomOptions): UpdateScan {
       for (const d of dO) if (!mG.has(d.key)) { if (newCl2.length) differ.push(`line ${lineNo(d)} not in the file`); else add("LINE_REMOVED", f.path, pn, `${title}: line ${lineNo(d)} no longer listed: ${lineWord(d)}`, d.lines.join("\n"), "", d.key, "remove"); }
       if (differ.length) result.findings.push({ level: "info", code: "CL2_STRUCTURE_DIFF", message: `${title}: the file's structure (CL2 ${cl2Of(gen).join(", ")}) differs from the vault's in ${differ.length} place(s): ${differ.slice(0, 6).join("; ")}${differ.length > 6 ? " …" : ""}. Only missing lines were offered as additions.` });
       const haveAlt = new Set(altLines(old)), missAlt = altLines(gen).filter((l) => !haveAlt.has(l));
-      if (missAlt.length) add("SOURCE_LINES", f.path, pn, `${title}: ${missAlt.length} alternate source line(s) added`, "", missAlt.join("\n"), "", "add");
+      if (missAlt.length) add("SOURCE_LINES", f.path, pn, `${title}: ${missAlt.length} BOM source observation(s) added`, "", missAlt.join("\n"), "", "add");
     }
     if (out.items.length === before) out.unchanged++;
   }
@@ -401,10 +399,10 @@ export function applyRevisionUpdate(scan: UpdateScan, o: ApplyOptions): ApplyRes
     }
     if (cats("NEW_CL2").length) {
       const have = new Set(cl2Of(note));
-      // a single `CL2 value x:` line becomes a section before another value is added
-      if (have.size === 1 && !/^### CL2 /m.test(note)) { const v = [...have][0]!; note = note.replace(new RegExp(`^CL2 value ${v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}: `, "m"), `### CL2 ${v}\n\nSeen: `); }
-      const blocks = cats("NEW_CL2").map((i) => i.after).filter((b) => b.startsWith("### CL2 ")).join("\n\n");
-      if (blocks) { const fresh = blocks.split(/\n(?=### CL2 )/).filter((b) => !have.has(/^### CL2 (.+)$/m.exec(b)![1]!.trim())); if (fresh.length) note = addToBody(note, fresh.join("\n\n")); }
+      const fresh = cats("NEW_CL2").flatMap((i) => i.after.split("\n")).filter((l) => {
+        const v = /^CL2 value (\S+?):/.exec(l)?.[1]; return !!v && !have.has(v);
+      });
+      if (fresh.length) note = addToBody(note, fresh.join("\n\n"));
       // the revision is the highest label (BOM-066), the list of labels is the union
       const rOld = /^revision: (.*)$/m.exec(note)?.[1]?.replace(/^"|"$/g, ""), rGen = /^revision: (.*)$/m.exec(gen)?.[1]?.replace(/^"|"$/g, "");
       if (rGen && (!rOld || bomRevCompare(rGen, rOld) > 0)) {

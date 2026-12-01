@@ -161,3 +161,17 @@ test("Z99 marks a migrated part; any other Z revision is reported for checking (
   const z = code(r, "REV_Z_CHECK")!;
   assert.match(z.message, /^1 part number/); assert.match(z.message, /100002: "Z01", "Z02"/); assert.doesNotMatch(z.message, /100001/);
 });
+
+
+test("revision source observations distinguish manufacturer CL2 and retain effectivity context", () => {
+  const r = run([
+    { p: "TOP-X", line: "1", c: "K-X", cc1: "A", cc2: "01", from: "1/Jan/20", to: "31/Dec/20", mfr: "ACME", mpn: "OLD" },
+    { p: "TOP-X", line: "1", c: "K-X", cc1: "A", cc2: "02", from: "1/Jan/21", mfr: "ACME", mpn: "NEW" },
+  ]);
+  const child = note(r, "K-X A");
+  assert.match(child, /^CL2 value 01:/m); assert.match(child, /^CL2 value 02:/m);
+  assert.match(child, /BOM manufacturer: revision "A01": ACME OLD/);
+  assert.match(child, /BOM manufacturer: revision "A02": ACME NEW/);
+  assert.match(child, /BOM effectivity: revision "A01", used by TOP-X "A01", line 1 \(from 2020-01-01 to 2020-12-31\)/);
+  assert.doesNotMatch(child, /^### CL2 /m);
+});
