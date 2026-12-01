@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.19.0 — Tables and controlled numbering (2026-11-30)
+
+- **Workbench 0.16.0 / Importer and toolset 0.19.0:** restore Create table in the Workbench; select Parts / BOM, Where used (parents), Relationships or Usages. New part masters receive sequential part numbers beginning 42000000. New ECOs use ECO-YYMMDD, with -02, -03 on same-day collisions; ECO date and identifier are saved separately from SysML model identity. Changes remain candidate until CI and staging checks pass.
+
+
 ### Candidate toolset 0.18.0 — Scoped document discovery (2026-11-30)
 
 - **Workbench 0.15.0 / Importer and toolset 0.18.0:** source-level three-mode document scan (vault, current part, ECO), revision-exact note linking, manufacturer-part-number candidates, multi-drawing preservation, preview/Apply/Undo; generated bundles and staging acceptance pending.
