@@ -19,7 +19,8 @@ export const QUICK_TEMPLATES: readonly QuickTemplate[] = [
   { id: "function", label: "Function", area: "define", kind: "governed", type: "Behavior", subtype: "function" },
   { id: "design", label: "Design", area: "define", kind: "governed", type: "Condition", subtype: "design" },
   { id: "state", label: "State", area: "define", kind: "governed", type: "Condition", subtype: "state" },
-  { id: "part", label: "Part / assembly definition", area: "structure", kind: "governed", type: "Object", subtype: "part" },
+  { id: "part", label: "New numbered part / assembly", area: "structure", kind: "governed", type: "Object", subtype: "part" },
+  { id: "eco", label: "New numbered ECO", area: "structure", kind: "governed", type: "Info", subtype: "change" },
   { id: "part-replacement", label: "Replace selected part (copy definition)", area: "structure", kind: "governed", type: "Object", subtype: "part" },
   { id: "part-obsolete", label: "Mark selected part obsolete", area: "structure", kind: "governed", type: "Object", subtype: "part" },
   { id: "part-current", label: "Mark selected part current", area: "structure", kind: "governed", type: "Object", subtype: "part" },
@@ -124,6 +125,75 @@ const qcReplaceFm = (text: string, key: string, value: string): string => {
   const next = re.test(current) ? current.replace(re, key + ": " + value) : current + "\n" + key + ": " + value;
   return text.replace(fm[0], "---\n" + next + "\n---");
 };
+/** Assign the lowest unallocated 8-digit part number at or above 42000000.
+ * The index and file paths are both searched. A preview is not a reservation: callers must
+ * recalculate at Apply to protect against a second engineer using the same number. */
+export function nextPartNumber(ix: ModelIndex, files: ReadonlyMap<string, string>, start = 42000000): string {
+  const used = new Set<string>();
+  for (const n of ix.notes.values()) {
+    const pn = String(n.meta.partNumber ?? "").trim();
+    if (/^\d{8}$/.test(pn)) used.add(pn);
+    const stem = n.path.split("/").pop()?.replace(/\.md$/i, "") ?? "";
+    if (/^\d{8}$/.test(stem)) used.add(stem);
+  }
+  for (const path of files.keys()) {
+    const stem = path.split("/").pop()?.replace(/\.md$/i, "") ?? "";
+    if (/^\d{8}$/.test(stem)) used.add(stem);
+    const text = files.get(path) ?? "";
+    const pn = /^partNumber:\s*["']?(\d{8})["']?\s*$/m.exec(text)?.[1];
+    if (pn) used.add(pn);
+  }
+  for (let number = start; number <= 99999999; number++) if (!used.has(String(number))) return String(number);
+  throw new Error("The eight-digit part number range is exhausted.");
+}
+export function ecoDateNumber(date: Date): string {
+  const yy = String(date.getFullYear() % 100).padStart(2, "0");
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const dd = String(date.getDate()).padStart(2, "0");
+  return "ECO-" + yy + mm + dd;
+}
+/** One ECO uses ECO-YYMMDD; additional ones opened the same date receive -02, -03...
+ * This prevents two records from sharing a number without changing the date meaning. */
+export function nextEcoNumber(ix: ModelIndex, files: ReadonlyMap<string, string>, date: Date): string {
+  const base = ecoDateNumber(date), used = new Set<string>();
+  const add = (text: string): void => {
+    const found = text.match(/\bECO-\d{6}(?:-\d{2,})?\b/gi) ?? [];
+    for (const x of found) used.add(x.toUpperCase());
+  };
+  for (const n of ix.notes.values()) {
+    if (n.type === "Info" && n.subtype === "change") {
+      add(n.path); add(n.title); add(String(n.meta.ecoNumber ?? ""));
+    }
+  }
+  for (const [path, content] of files) {
+    if (!/(?:ECO|change)/i.test(path) && !/^ecoNumber:/m.test(content)) continue;
+    add(path);
+    const val = /^ecoNumber:\s*["']?(ECO-\d{6}(?:-\d{2,})?)/im.exec(content)?.[1];
+    if (val) add(val);
+  }
+  if (!used.has(base)) return base;
+  for (let n = 2; n < 10000; n++) {
+    const value = base + "-" + String(n).padStart(2, "0");
+    if (!used.has(value)) return value;
+  }
+  throw new Error("No ECO number available for this date.");
+}
+/** Numbered part creation reuses the validated SysML writer, with a distinct model ID and PN.
+ * An unrevisioned part master is named for the PN so the BOM importer can find it. */
+export function planCreateNumberedPart(ix: ModelIndex, files: Map<string, string>, classes: EdClasses,
+  o: { title: string; folder: string; text: string; author: string; now?: Date }): ReturnType<typeof planAddElement> {
+  const pn = nextPartNumber(ix, files);
+  const plan = planAddElement(ix, classes, { type: "Object", subtype: "part", title: o.title, folder: o.folder, text: o.text, author: o.author, now: o.now });
+  if (plan.problems.length || !plan.writes.length) return plan;
+  const w = plan.writes[0]!;
+  const folder = o.folder.replace(/^\/+|\/+$/g, "");
+  const path = (folder ? folder + "/" : "") + pn + ".md";
+  if (files.has(path) || ix.notes.has(path)) return { summary: "", writes: [], problems: ["Part note already exists: " + path] };
+  w.path = path;
+  w.after = qcReplaceFm(qcReplaceFm(w.after, "partNumber", qcYamlScalar(pn)), "partLifecycle", "proposed");
+  plan.summary = "Create part master " + pn + " with governed model identity at " + path + ".";
+  return plan;
+}
 export interface PartReplaceOptions { title: string; folder: string; change: string; partNumber?: string; author: string; now?: Date }
 /** Preview-first clone: new identity and SysML namespace, copied engineering definition,
  * explicit native dependency tagged supersedes, unchanged predecessor. */
