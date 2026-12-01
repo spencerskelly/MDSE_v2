@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, nextPartNumber, nextEcoNumber, ecoDateNumber, planCreateNumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, partLifecycle, contextLinkChoices, previewContextLinks } from "../src/quick_create.ts";
 import { planAddElement, planAddRelationship } from "../src/edit.ts";
 import { buildIndex } from "../src/index.ts";
+import * as NUM from "../src/numbering.ts";
 import { buildBaseVault } from "../../base-vault/src/base_vault.ts";
 import { classes } from "./harness.ts";
 
@@ -229,17 +230,32 @@ test("part lifecycle is independent of model review status and does not rewrite 
 });
 
 
-test("sequential part numbers begin at 42000000 and skip modeled/imported identities", () => {
-  const blank = new Map<string, string>();
-  assert.equal(nextPartNumber(buildIndex(blank, { classes }), blank), "42000000");
-  const first = planCreateNumberedPart(buildIndex(blank, { classes }), blank, classes,
-    { title: "New bracket", folder: "Parts", text: "", author: "skellyspencer", now: new Date("2026-11-30T12:00:00") });
+test("part numbering remains draft until an external range is explicitly approved", () => {
+  const files = new Map<string,string>();
+  const ix = buildIndex(files, { classes });
+  const options = { title: "New bracket", folder: "Parts", text: "", author: "skellyspencer",
+    now: new Date("2026-11-30T12:00:00") };
+  assert.equal(NUM.parseNumberPolicy(undefined).status, "draft");
+  assert.match(planCreateNumberedPart(ix, files, classes, options).problems.join("|"), /Draft/);
+  files.set(NUM.NUMBER_POLICY_PATH, NUM.renderNumberPolicy({
+    partStart: "42000000", partEnd: "99999999", status: "approved"
+  }));
+  assert.equal(nextPartNumber(buildIndex(files, { classes }), files), "42000000");
+  const first = planCreateNumberedPart(buildIndex(files, { classes }), files, classes, options);
   assert.deepEqual(first.problems, []);
   assert.equal(first.writes[0]?.path, "Parts/42000000.md");
   assert.match(first.writes[0]!.after, /^partNumber: "42000000"$/m);
-  blank.set(first.writes[0]!.path, first.writes[0]!.after);
-  blank.set("Imported/42000001.md", "---\npartNumber: 42000001\n---\n");
-  assert.equal(nextPartNumber(buildIndex(blank, { classes }), blank), "42000002");
+  const numbered = NUM.withNumberRegister(files, first.writes, options.author, options.now);
+  assert.equal(numbered.length, 2);
+  files.set(first.writes[0]!.path, first.writes[0]!.after);
+  files.set(NUM.NUMBER_REGISTER_PATH, numbered[1]!.after);
+  files.set("Imported/42000001.md", "---\\npartNumber: 42000001\\n---\\n");
+  assert.equal(nextPartNumber(buildIndex(files, { classes }), files), "42000002");
+  const voided = NUM.voidNumbers(files.get(NUM.NUMBER_REGISTER_PATH)!, new Set([first.writes[0]!.path]));
+  files.delete(first.writes[0]!.path);
+  files.set(NUM.NUMBER_REGISTER_PATH, voided);
+  assert.equal(NUM.parseNumberRegister(voided)[0]!.status, "voided");
+  assert.equal(nextPartNumber(buildIndex(files, { classes }), files), "42000002", "undo does not reissue numbers");
 });
 
 test("ECO number uses opening date and adds a suffix for more than one ECO that day", () => {
