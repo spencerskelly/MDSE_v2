@@ -303,7 +303,9 @@ class QuickCreateModal extends obsidian.Modal {
     invalidate();
     see.addEventListener("click", () => {
       const existing = new Set<string>([...p.files.keys(), ...[...p.ix.notes.keys()]]);
-      plan = t.kind === "plain" ? WB.planPlainNote(t, title, folder, existing) : t.id === "part"\n        ? WB.planCreateNumberedPart(p.ix, p.files, CLASSES, { title, folder, text: detail, author: p.author }) : t.id === "eco"\n        ? WB.planCreateNumberedEco(p.ix, p.files, CLASSES, { title, folder, text: detail, author: p.author }) : t.id === "part-replacement"
+      plan = t.kind === "plain" ? WB.planPlainNote(t, title, folder, existing) : t.id === "part"
+        ? WB.planCreateNumberedPart(p.ix, p.files, CLASSES, { title, folder, text: detail, author: p.author }) : t.id === "eco"
+        ? WB.planCreateNumberedEco(p.ix, p.files, CLASSES, { title, folder, text: detail, author: p.author }) : t.id === "part-replacement"
         ? WB.planReplacePart(p.ix, p.files, CLASSES, this.origin, { title, folder, change: detail, partNumber, author: p.author })
         : WB.planAddElement(p.ix, CLASSES, { type: t.type, subtype: t.subtype ?? "", title, folder, text: detail, author: p.author });
       relationshipPreview.empty();
