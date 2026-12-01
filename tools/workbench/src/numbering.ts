@@ -95,12 +95,12 @@ export function nextPartNumberFromFiles(files:ReadonlyMap<string,string>):string
   if(high===end)throw new Error("The configured part-number range is exhausted.");
   return String(high+1).padStart(p.partStart.length,"0");
 }
-export function ecoDateNumber(date:Date):string {
+export function ecoOpeningDateCode(date:Date):string {
   return "ECO-"+String(date.getFullYear()%100).padStart(2,"0")+
     String(date.getMonth()+1).padStart(2,"0")+String(date.getDate()).padStart(2,"0");
 }
 export function nextEcoNumberFromFiles(files:ReadonlyMap<string,string>,date:Date):string {
-  const base=ecoDateNumber(date),used=usedNumbers(files,"eco");
+  const base=ecoOpeningDateCode(date),used=usedNumbers(files,"eco");
   if(!used.has(base))return base;
   for(let i=2;i<10000;i++) {
     const next=base+"-"+String(i).padStart(2,"0");
