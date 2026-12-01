@@ -1,5 +1,5 @@
 name: Build MDSE candidate artifacts
-# Candidate 0.20.0 rebuild after draft-gated numbering and allocation register tests.
+# Candidate 0.20.0 final staged build with deferred PN assignment and allocation ledger.
 on:
   workflow_dispatch:
   push:
