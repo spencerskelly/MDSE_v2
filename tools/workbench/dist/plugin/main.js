@@ -13533,7 +13533,7 @@ function mountPanel(root             , host           , opt                     
     const lensArea = (v        )                         => {
       if (v === "review") return null;
       // Discovery and canvas utilities are cross-workflow; they must not reset an active work-area filter.
-      if (["common", "pick", "terms", "similar", "layout", "compare", "flow"].includes(v)) return workArea;
+      if (["common", "pick", "terms", "similar", "layout", "compare", "flow", "tables"].includes(v)) return workArea;
       // Requirements is shared: Define edits intent; Verify initially examines verification coverage.
       if (v === "requirements" && workArea === "verify") return "verify";
       if (["structure", "internal", "keywords", "compare", "merge", "layout"].includes(v)) return "structure";
@@ -14287,12 +14287,12 @@ class QuickCreateModal extends obsidian.Modal {
         "Governed model record: uses the existing identity and SysML creation plan, with preview and undo." });
     const originFolder = p.ix?.notes.get(this.origin)?.folder ?? "";
     const today = new Date(), dateLabel = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"), String(today.getDate()).padStart(2, "0")].join("-");
-    let title = t.id === "daily" ? dateLabel : t.id === "part-replacement" ? (p.ix?.notes.get(this.origin)?.title ?? "") + " Replacement" : "", folder = originFolder, detail = "", partNumber = "";
+    let title = t.id === "daily" ? dateLabel : t.id === "part-replacement" ? (p.ix?.notes.get(this.origin)?.title ?? "") + " Replacement" : "", folder = originFolder, detail = "", partNumber = t.id === "part-replacement" ? WB.nextPartNumber(p.ix, p.files) : "";
     new obsidian.Setting(el).setName("Name").addText((x     ) =>
       x.setPlaceholder("New note title").setValue(title).onChange((v        ) => { title = v; invalidate(); }));
     new obsidian.Setting(el).setName("Folder").setDesc("Vault-relative path; leave blank for the vault root.")
       .addText((x     ) => x.setValue(folder).onChange((v        ) => { folder = v; invalidate(); }));
-    if (t.id === "part-replacement") new obsidian.Setting(el).setName("New part number (optional)")
+    if (t.id === "part-replacement") new obsidian.Setting(el).setName("New part number")
       .setDesc("Do not reuse the predecessor's part number. Leave blank until the new PN is assigned.")
       .addText((x     ) => x.setPlaceholder("New PN").setValue(partNumber).onChange((v        ) => { partNumber = v; invalidate(); }));
     if (t.kind === "governed") new obsidian.Setting(el).setName(t.id === "part-replacement" ? "What is changing? (required)" : "Description / requirement text")
@@ -15543,6 +15543,19 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
           await this.app.vault.delete(f); this.files.delete(w.path);
         } else if (w.before === null) {
           if (this.app.vault.getAbstractFileByPath(w.path)) throw new Error(`${w.path} already exists. Preview again.`);
+          // Candidate identifiers are checked again at Apply, not just Preview.
+          const newEco = /^ecoNumber:\s*["']?(ECO-\d{6}(?:-\d{2,})?)/im.exec(w.after)?.[1]?.toUpperCase();
+          const newPart = /^partNumber:\s*["']?(42\d{6})["']?\s*$/m.exec(w.after)?.[1];
+          const newIsMaster = newPart && !/^(?:revision|cl1):\s*\S+/mi.test(w.after);
+          for (const [otherPath, otherText] of this.files) {
+            if (otherPath.toLowerCase() === w.path.toLowerCase()) continue;
+            const otherEco = /^ecoNumber:\s*["']?(ECO-\d{6}(?:-\d{2,})?)/im.exec(otherText)?.[1]?.toUpperCase();
+            const otherPn = /^partNumber:\s*["']?(42\d{6})["']?\s*$/m.exec(otherText)?.[1];
+            if (newEco && newEco === otherEco)
+              throw new Error("ECO number " + newEco + " was allocated elsewhere. Preview again.");
+            if (newIsMaster && newPart === otherPn && !/^(?:revision|cl1):\s*\S+/mi.test(otherText))
+              throw new Error("Part number " + newPart + " was allocated elsewhere. Preview again.");
+          }
           await ensureFolder(this.app, w.path.includes("/") ? w.path.slice(0, w.path.lastIndexOf("/")) : "");
           await this.app.vault.create(w.path, w.after);
         } else {
