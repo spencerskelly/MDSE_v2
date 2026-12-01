@@ -1596,7 +1596,11 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   async applyPlan(plan: { summary: string; writes: Array<{ path: string; before: string | null; after: string; remove?: boolean }>; problems: string[] }): Promise<{ message: string; undo: () => Promise<string> }> {
     if (plan.problems.length || !plan.writes.length) throw new Error(plan.problems[0] ?? "Nothing to write.");
     const numberedWrites = WB.withNumberRegister(this.files, plan.writes, this.author || "unknown", new Date());
-    const numberedPaths = new Set(plan.writes.filter((w: any) => w.before === null && WB.newNumberIdentity(w.after)).map((w: any) => w.path));
+    const numberedPaths = new Set(plan.writes.filter((w: any) => {
+      const next = WB.newNumberIdentity(w.after);
+      const previous = w.before === null ? null : WB.newNumberIdentity(w.before);
+      return next && !previous;
+    }).map((w: any) => w.path));
     const done: Array<{ path: string; before: string | null; after: string; remove?: boolean }> = [];
     const back = async (markVoided = false): Promise<void> => {
       for (const w of done.reverse()) {
