@@ -1,6 +1,6 @@
 # Workbench tables and controlled numbering — staging acceptance
 
-Status: Internal candidate toolset 0.19.0 / Workbench 0.16.0 (2026-11-30). Not approved for production.
+Status: Internal candidate toolset 0.19.0 / Workbench 0.16.0 (2026-11-30). Generated synchronized plugin/Importer artifacts committed at `405f941009d29b9f4ce1f4d178c9e45f6bc82e4f`; not approved for production.
 
 ## How to install the test candidate
 
