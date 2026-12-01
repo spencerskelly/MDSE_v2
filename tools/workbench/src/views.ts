@@ -598,7 +598,7 @@ export type TableCell = Cell | Cell[] | string;
 export interface TableData { id: string; title: string; columns: Array<{ key: string; label: string; wide?: boolean }>; rows: Array<Record<string, TableCell>>; empty: string; note?: string; /** D-0150: rows are depth-first and each has a `level`; the first column's cell can be folded and unfolded */ outline?: boolean }
 const C = (ix: ModelIndex, path: string | null, fallback = ""): Cell => ({ text: path ? nm(ix, path, path) : fallback, path });
 const Cs = (ix: ModelIndex, paths: string[]): Cell[] => paths.map((p) => C(ix, p));
-export interface LensOptions { /** Legacy scope is accepted but ignored: workflow tables never traverse the entire vault. */ scope?: "selected" | "all"; partScope?: "current" | "all"; table?: "relationships" | "usages"; text?: string; /** structure lens: the whole tree (default) or only the direct parts (D-0085) */ tree?: "full" | "direct"; /** compare lens: the second note (D-0092) */ other?: string; /** D-0101: inherited ports and parts to show on the Internal structure lens */ inherit?: readonly InheritFrom[] }
+export interface LensOptions { /** Legacy scope is accepted but ignored: workflow tables never traverse the entire vault. */ scope?: "selected" | "all"; partScope?: "current" | "all"; table?: "relationships" | "usages" | "bom" | "where-used"; text?: string; /** structure lens: the whole tree (default) or only the direct parts (D-0085) */ tree?: "full" | "direct"; /** compare lens: the second note (D-0092) */ other?: string; /** D-0101: inherited ports and parts to show on the Internal structure lens */ inherit?: readonly InheritFrom[] }
 
 /** Part lifecycle is independent of note review status. Legacy parts with no field remain
  * current until specifically classified; proposed replacements are visible under All. */
@@ -697,8 +697,12 @@ export function lensTables(ix: ModelIndex, lens: Lens, sel: string, o: LensOptio
       rows: rows.map((r) => ({ req: { text: (r.id ? r.id + "  " : "") + r.title, path: r.path } as Cell, sub: r.subtype, txt: r.text, sat: Cs(ix, r.satisfiedBy), ver: Cs(ix, r.verifiedBy), from: Cs(ix, r.derivedFrom), der: Cs(ix, r.derives), alloc: Cs(ix, r.allocatedTo), gaps: { text: r.gaps.join(", "), cls: r.gaps.length ? "gap" : "" } }) as unknown as Record<string, TableCell>), empty: has ? "No requirements are related to this note. Use Search to find unrelated elements." : "Select a governed engineering note to see its related requirements.",
       note: `${rows.length} requirement(s) related to the selected element.` });
   } else if (lens === "tables") {
-    const which = o.table === "usages" ? "usages" : "relationships";
-    if (which === "usages") {
+    const which = o.table ?? "relationships";
+    if (which === "bom" || which === "where-used") {
+      const structureTables = lensTables(ix, "structure", sel, o);
+      const target = structureTables.find((t) => t.id === (which === "bom" ? "bom" : "where"));
+      if (target) out.push(target);
+    } else if (which === "usages") {
       const u = n?.def?.usages ?? [];
       out.push({ id: "usages", title: n ? `Usages in ${n.title}` : "Usages", columns: [{ key: "kind", label: "Kind" }, { key: "name", label: "Name" }, { key: "type", label: "Type" }, { key: "mult", label: "Multiplicity" }], rows: u.map((x) => ({ kind: (x.dir ? x.dir + " " : "") + x.kind, name: x.name, type: x.type ? ({ text: ix.bySymbol.get(x.type) ? nm(ix, ix.bySymbol.get(x.type)!, x.type) : x.type + " (not in vault)", path: ix.bySymbol.get(x.type) ?? null } as Cell) : { text: "untyped", cls: "gap" } as Cell, mult: x.mult ?? "" })), empty: n ? "No usages." : "Select a note." });
     } else {
