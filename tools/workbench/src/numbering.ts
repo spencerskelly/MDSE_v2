@@ -117,6 +117,8 @@ export function withNumberRegister(files:ReadonlyMap<string,string>,
   for(const w of writes) {
     if(w.before!==null)continue;
     const v=newNumberIdentity(w.after);if(!v)continue;
+    if(v.kind==="part" && parseNumberPolicy(files.get(NUMBER_POLICY_PATH)).status!=="approved")
+      throw new Error("Part-number range is still DRAFT. Do not issue final part numbers before ERP/PDM range approval.");
     const k=v.kind+":"+v.number.toUpperCase();
     if(keys.has(k))throw new Error("Identifier already issued or reserved: "+v.number);
     for(const [otherPath,other] of files) {
