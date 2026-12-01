@@ -288,8 +288,10 @@ class NumberingModal extends obsidian.Modal {
     const issued = entries.filter((e: any) => e.status === "issued");
     const voided = entries.filter((e: any) => e.status === "voided");
     const reserved = entries.filter((e: any) => e.status === "reserved");
+    const findings = WB.auditNumbers(p.files);
     el.createEl("p", { text: "Policy: " + policy.status.toUpperCase() +
-      " · Issued: " + issued.length + " · Reserved: " + reserved.length + " · Voided: " + voided.length });
+      " · Issued: " + issued.length + " · Reserved: " + reserved.length + " · Voided: " + voided.length +
+      " · Review: " + findings.length });
     el.createEl("p", { text: "Next ECO candidate: " + WB.nextEcoNumberFromFiles(p.files, new Date()) +
       " · Next part candidate: " + WB.nextPartNumberFromFiles(p.files) });
     let start = policy.partStart, end = policy.partEnd, plan: any = null;
@@ -324,6 +326,13 @@ class NumberingModal extends obsidian.Modal {
         plan = null;
       } catch (err: any) { status.setText("Apply failed: " + String(err?.message ?? err)); plan = null; }
     };
+    if (findings.length) {
+      el.createEl("h4", { text: "Reconciliation review (" + findings.length + ")" });
+      for (const f of findings.slice(0, 25)) el.createDiv({ cls: "setting-item-description",
+        text: f.issue + " · " + f.kind + " " + f.number + " · " + f.path });
+      if (findings.length > 25) el.createDiv({ cls: "setting-item-description",
+        text: "First 25 issues shown; use number-register audit for the full list." });
+    }
     const recent = entries.slice(-30).reverse();
     if (recent.length) {
       el.createEl("h4", { text: "Recent allocation history" });
