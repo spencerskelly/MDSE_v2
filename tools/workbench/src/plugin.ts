@@ -703,6 +703,7 @@ function hostFor(plugin: any): any {
     currentSelection: () => plugin.selected || null,
     openWorkflow: (area: string, lens: string, selected: string) => plugin.showWorkflowInPanel(area, lens, selected),
     quickCreate: (templateId: string, selectedPath: string) => plugin.openQuickCreate(templateId, selectedPath),
+    openNumbering: () => new NumberingModal(plugin).open(),
     openCanvas: (lens: string, spec: unknown) => plugin.openCanvas(lens, spec),
     openMemberCanvas: (owner: string, key: string) => plugin.openMemberCanvas(owner, key),
     addToCanvas: (anchor: string, paths: string[], expectedCanvasPath?: string) => plugin.addToCanvasPreview(anchor, paths, true, false, null, expectedCanvasPath),
