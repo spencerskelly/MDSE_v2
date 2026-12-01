@@ -1,6 +1,6 @@
 # MDSE Number Register and ECO / Part Identity Control
 
-Status: **candidate implementation, policy not approved** — November 30, 2026.
+Status: **candidate implementation, policy not approved** — November 30, 2026. The synchronized 0.20.0 candidate build passed its Workbench tests, TypeScript checks, and generated-artifact checks at build commit `be14bc8`; full repository CI and Obsidian staging remain separate acceptance gates.
 
 ## Explicitly undecided
 
