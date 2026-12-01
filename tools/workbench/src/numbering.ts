@@ -115,8 +115,11 @@ export function withNumberRegister(files:ReadonlyMap<string,string>,
   const keys=new Set(entries.map(e=>e.kind+":"+e.number.toUpperCase()));
   const add:NumberEntry[]=[];
   for(const w of writes) {
-    if(w.before!==null)continue;
-    const v=newNumberIdentity(w.after);if(!v)continue;
+    const prior=w.before===null ? null : newNumberIdentity(w.before);
+    const v=newNumberIdentity(w.after);
+    if(prior && (!v || prior.kind!==v.kind || prior.number.toUpperCase()!==v.number.toUpperCase()))
+      throw new Error("Existing controlled identity cannot be changed or deleted through a generic edit; create a reviewed replacement.");
+    if(!v || prior)continue;
     if(v.kind==="part" && parseNumberPolicy(files.get(NUMBER_POLICY_PATH)).status!=="approved")
       throw new Error("Part-number range is still DRAFT. Do not issue final part numbers before ERP/PDM range approval.");
     const k=v.kind+":"+v.number.toUpperCase();
