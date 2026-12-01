@@ -53,8 +53,8 @@ export function renderNumberRegister(rows: NumberEntry[]): string {
 }
 const prop = (s:string, key:string): string => {
   const fm=/^---\r?\n([\s\S]*?)\r?\n---/.exec(s)?.[1] ?? "";
-  const match=new RegExp("^"+key+":\\s*[\\"']?([^\\r\\n\\"']+)[\\"']?\\s*$","m").exec(fm);
-  return match?.[1]?.trim() ?? "";
+  const line=fm.split(/\r?\n/).find(x=>x.startsWith(key+":"));
+  return line ? line.slice(key.length+1).trim().replace(/^["']|["']$/g,"") : "";
 };
 export function newNumberIdentity(text:string): {kind:NumberKind;number:string}|null {
   if (prop(text,"type")==="Object" && prop(text,"subtype")==="part" && !prop(text,"revision") && !prop(text,"cl1")) {
