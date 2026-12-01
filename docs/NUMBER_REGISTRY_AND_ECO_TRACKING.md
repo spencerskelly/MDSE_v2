@@ -24,7 +24,7 @@ Draft policy is stored at `_ops/Numbering/Policy.md` with an `MDSE_NUMBER_DATA`-
 
 - **New part master:** When the policy is explicitly approved in the governed policy record, assign the next number above the highest existing/issued/reserved/voided number within the configured range. No filling holes, no reuse. Range width and end are configurable (4–8 digits). One authoritative master may have many revision notes; revisions are not new assignments.
 - **New unnumbered part:** Create a real SysML v2 `Object/part` with `numberingStatus: Review`, without a `partNumber`. It may be linked to requirements, interfaces, usages and ECOs pending business identity.
-- **Number assignment to existing part:** A previously unnumbered master may acquire its first PN through an explicit previewed edit after range approval; the same register records its first issuance. Changing or removing an existing controlled identity through a generic edit is blocked and requires a reviewed replacement or correction workflow.
+- **Number assignment to existing part:** A previously unnumbered master may acquire its first PN through **Edit → Part and links → Preview assignment of next PN** after range approval; the same register records its first issuance. Its original SysML and UID remain unchanged. Changing or removing an existing controlled identity through a generic edit is blocked and requires a reviewed replacement or correction workflow.
 - **ECO:** Continue `ECO-YYMMDD` from the **local date it is opened**; a second ECO on the same day receives `-02`, then `-03`, etc. The ECO creation form and the New menu use the same occupied-number registry. An ECO remains a separate controlled business record with its own model `id` and `uid`.
 
 ## Issuance journal
@@ -50,7 +50,7 @@ All writes are previewed, and the vault's file text is compared before modificat
 1. **No enterprise allocator yet.** Two engineers with independently cloned vaults can still issue the same next number before synchronization. Git conflicts and duplicate reconciliation must block release; a centrally serialized service or approved Git-controlled reservation workflow is required for multi-user production use.
 2. **No final PN range.** Approved status must be governed after enterprise source checks; Workbench draft UI does not offer an approval shortcut.
 3. Existing ECO/part notes without journal entries are **not automatically backfilled**; these are read-only review findings.
-4. Existing **part-number change** workflows, rename/relocation updates, explicit reservations, cancellations and ERP/PDM assignment reconciliation need additional formal lifecycle controls.
+4. Existing **part-number correction** workflows, rename/relocation updates, explicit reservations, cancellations and ERP/PDM assignment reconciliation need additional formal lifecycle controls. An existing unnumbered note retains its original file path when first numbered; path migration requires explicit review.
 5. The database is vault-local. Cross-vault collisions need aggregation before release.
 
 ## Candidate acceptance checks
