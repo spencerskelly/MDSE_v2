@@ -27,6 +27,10 @@ Draft policy is stored at `_ops/Numbering/Policy.md` with an `MDSE_NUMBER_DATA`-
 - **Number assignment to existing part:** A previously unnumbered master may acquire its first PN through **Edit → Part and links → Preview assignment of next PN** after range approval; the same register records its first issuance. Its original SysML and UID remain unchanged. Changing or removing an existing controlled identity through a generic edit is blocked and requires a reviewed replacement or correction workflow.
 - **ECO:** Continue `ECO-YYMMDD` from the **local date it is opened**; a second ECO on the same day receives `-02`, then `-03`, etc. The ECO creation form and the New menu use the same occupied-number registry. An ECO remains a separate controlled business record with its own model `id` and `uid`.
 
+## YAML governance
+
+`numberingStatus`, `partLifecycle`, `ecoNumber` and `openedOn` are registered in `governance/schemas/properties.json` v1.8. `partNumber` remains a string and is marked `bom+person` ownership to allow controlled first assignment without changing imported data.
+
 ## Issuance journal
 
 `_ops/Numbering/Number Register.md` holds records:
