@@ -16,7 +16,7 @@ test("part number range is configurable and draft blocks issue",()=>{
   assert.equal(N.nextPartNumberFromFiles(files),"50000");
   files.set("Old/50004.md",part("50004"));
   assert.equal(N.nextPartNumberFromFiles(files),"50005","never fill holes below highest issued value");
-  assert.throws(()=>N.parseNumberPolicy(N.renderNumberPolicy({partStart:"50000",partEnd:"59999",status:"approved"}).replace("59999","60000")),/equal-width|Invalid|range/);
+  assert.throws(()=>N.parseNumberPolicy(N.renderNumberPolicy({partStart:"50000",partEnd:"59999",status:"approved"}).replace("59999","6000")),/equal-width|Invalid|range/);
 });
 
 test("issued and voided part numbers remain consumed and prove provenance",()=>{
