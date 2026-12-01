@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, nextPartNumber, nextEcoNumber, ecoDateNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, partLifecycle, contextLinkChoices, previewContextLinks } from "../src/quick_create.ts";
+import { QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, nextPartNumber, nextEcoNumber, ecoDateNumber, planCreateNumberedPart, planCreateUnnumberedPart, planAssignPartNumber, planCreateNumberedEco, planReplacePart, planPartLifecycle, partLifecycle, contextLinkChoices, previewContextLinks } from "../src/quick_create.ts";
 import { planAddElement, planAddRelationship } from "../src/edit.ts";
 import { buildIndex } from "../src/index.ts";
 import * as NUM from "../src/numbering.ts";
@@ -280,4 +280,24 @@ test("unapproved PN policy still allows a governed unnumbered part with Review",
   assert.match(plan.writes[0]!.after,/part def/);
   assert.equal(NUM.withNumberRegister(files,plan.writes,"skellyspencer",new Date()).length,1,
     "unnumbered definitions do not allocate an ECO or PN");
+});
+
+test("assign a controlled number later without changing the modeled part UID", () => {
+  const files=new Map<string,string>();
+  const draft=planCreateUnnumberedPart(buildIndex(files,{classes}),classes,
+    {title:"Harness retainer",folder:"Parts",text:"Pending item creation",author:"skellyspencer"});
+  assert.deepEqual(draft.problems, []);
+  const path=draft.writes[0]!.path, previous=draft.writes[0]!.after;
+  files.set(path,previous);
+  assert.match(planAssignPartNumber(buildIndex(files,{classes}),files,path).problems.join("|"),/Draft/);
+  files.set(NUM.NUMBER_POLICY_PATH,NUM.renderNumberPolicy({partStart:"50000",partEnd:"59999",status:"approved"}));
+  const planned=planAssignPartNumber(buildIndex(files,{classes}),files,path);
+  assert.deepEqual(planned.problems, []);
+  assert.match(planned.writes[0]!.after,/^partNumber: "50000"$/m);
+  assert.match(planned.writes[0]!.after,/^numberingStatus: Assigned$/m);
+  assert.equal((/^uid: (.+)$/m.exec(planned.writes[0]!.after) ?? [])[1],
+    (/^uid: (.+)$/m.exec(previous) ?? [])[1]);
+  const joined=NUM.withNumberRegister(files,planned.writes,"skellyspencer",new Date());
+  assert.equal(joined.length,2);
+  assert.equal(NUM.parseNumberRegister(joined[1]!.after)[0]?.number,"50000");
 });
