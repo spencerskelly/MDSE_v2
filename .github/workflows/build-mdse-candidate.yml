@@ -1,5 +1,5 @@
 name: Build MDSE candidate artifacts
-# Candidate 0.19.0 rebuild after table and numbering source acceptance changes.
+# Candidate 0.20.0 rebuild after draft-gated numbering and allocation register tests.
 on:
   workflow_dispatch:
   push:
@@ -48,5 +48,5 @@ jobs:
             echo 'No distributable changes.'
             exit 0
           fi
-          git commit -m 'build: synchronize 0.19.0 test candidate artifacts'
+          git commit -m 'build: synchronize 0.20.0 numbering candidate artifacts'
           git push origin HEAD:main
