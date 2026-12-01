@@ -26,8 +26,8 @@ test("the ECO note holds the six fields, a sorted drives list, and a table namin
   assert.deepEqual(plan.problems, []);
   const w = plan.writes[0]!;
   assert.equal(w.before, null);
-  assert.match(w.path, /^Changes\/ECO-00001\.md$/);
-  for (const re of [/^type: Info$/m, /^subtype: change$/m, /^reason: Screw too short$/m, /^owner: SKY$/m, /^ecrDate: 2026-11-05$/m, /^jiraKey: ENG-42$/m, /^jiraUrl: "https:\/\/example\.atlassian\.net\/browse\/ENG-42"$/m, /^drives: \["\[\[SCR-1\|SCR-1\]\]"\]$/m, /^## Description$/m, /Check torque\./, /\| \[\[SCR-1\|SCR-1\]\] \| Alter \(CL1\) \| A01 \| B02 \| SKY \|/])
+  assert.match(w.path, /^Changes\/ECO-261105\.md$/);
+  for (const re of [/^ecoNumber: ECO-261105$/m, /^openedOn: 2026-11-05$/m, /^type: Info$/m, /^subtype: change$/m, /^reason: Screw too short$/m, /^owner: SKY$/m, /^ecrDate: 2026-11-05$/m, /^jiraKey: ENG-42$/m, /^jiraUrl: "https:\/\/example\.atlassian\.net\/browse\/ENG-42"$/m, /^drives: \["\[\[SCR-1\|SCR-1\]\]"\]$/m, /^## Description$/m, /Check torque\./, /\| \[\[SCR-1\|SCR-1\]\] \| Alter \(CL1\) \| A01 \| B02 \| SKY \|/])
     assert.match(w.after, re, String(re));
   f.set(w.path, w.after);
   const ix = idx(f), eco = ix.notes.get(w.path)!;
@@ -55,7 +55,7 @@ test("GOV-031 in this tree: a part already driven by an unapproved ECO is refuse
   const first = E.planCreateEco(idx(f), classes, input()).writes[0]!;
   f.set(first.path, first.after);
   const ix = idx(f), item = input().items;
-  assert.match(E.ecoChecks(ix, item).map((c) => c.text).join("|"), /Already driven by .*ECO-00001.*GOV-031/);
+  assert.match(E.ecoChecks(ix, item).map((c) => c.text).join("|"), /Already driven by .*ECO-261105.*GOV-031/);
   assert.match(E.planCreateEco(ix, classes, input()).problems.join("|"), /Already driven/);
   f.set(first.path, first.after.replace(/^(jiraUrl: .*)$/m, "$1\napprover: SKY\napprovedOn: 2026-11-06"));
   assert.equal(E.ecoChecks(idx(f), item).filter((c) => c.level === "error").length, 0, "approved = released");
