@@ -109,6 +109,7 @@ export function previewContextLinks(ix: ModelIndex, files: Map<string, string>, 
  * partLifecycle is separate from note review status (Draft/Approved/Retired). */
 import MDSE from "../../core/src/mdse_core.js";
 import { planAddElement, edFindDef, type EdClasses } from "./edit.ts";
+import { plmSetYaml } from "./edit_plm.ts";
 import * as NUM from "./numbering.ts";
 export type PartLifecycle = "proposed" | "current" | "obsolete";
 export const partLifecycle = (n: { type: string; subtype: string; status: string; meta: Record<string, unknown> }): PartLifecycle => {
@@ -160,6 +161,23 @@ export function planCreateUnnumberedPart(ix: ModelIndex, classes: EdClasses,
   plan.writes[0]!.after = plan.writes[0]!.after.replace(/^status: Draft$/m, "status: Draft\nnumberingStatus: Review");
   plan.summary = "Define part with numberingStatus: Review. No company part number issued.";
   return plan;
+}
+/** First assignment to a previously modeled, unnumbered part master. Keep its UID and SysML unchanged.
+ * The Workbench apply transaction appends the assignment to the number register.
+ */
+export function planAssignPartNumber(ix: ModelIndex, files: Map<string,string>, path: string): {
+  summary: string; writes: Array<{path:string;before:string|null;after:string}>; problems: string[]
+} {
+  const bad=(message:string)=>({summary:"",writes:[],problems:[message]});
+  const note=ix.notes.get(path),before=files.get(path);
+  if(!note || !isPartNote(note) || before===undefined) return bad("Choose a modeled part or assembly note.");
+  if(String(note.meta.partNumber??"").trim())return bad("This part already has a controlled number; renumbering requires a reviewed replacement.");
+  if(NUM.parseNumberPolicy(files.get(NUM.NUMBER_POLICY_PATH)).status!=="approved")
+    return bad("Part-number policy is Draft. Keep numberingStatus: Review until approved.");
+  const pn=nextPartNumber(ix,files);
+  const after=plmSetYaml(plmSetYaml(before,"partNumber",JSON.stringify(pn)),"numberingStatus","Assigned");
+  return {summary:"Assign first controlled part number "+pn+" to "+path+" (UID/definition retained).",
+    writes:[{path,before,after}],problems:[]};
 }
 /** Numbered part creation reuses the validated SysML writer, with a distinct model ID and PN.
  * An unrevisioned part master is named for the PN so the BOM importer can find it. */
