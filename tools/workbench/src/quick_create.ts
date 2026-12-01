@@ -108,6 +108,7 @@ export function previewContextLinks(ix: ModelIndex, files: Map<string, string>, 
  * partLifecycle is separate from note review status (Draft/Approved/Retired). */
 import MDSE from "../../core/src/mdse_core.js";
 import { planAddElement, edFindDef, type EdClasses } from "./edit.ts";
+import * as NUM from "./numbering.ts";
 export type PartLifecycle = "proposed" | "current" | "obsolete";
 export const partLifecycle = (n: { type: string; subtype: string; status: string; meta: Record<string, unknown> }): PartLifecycle => {
   if (String(n.meta.partLifecycle ?? "").toLowerCase() === "obsolete" || n.status === "Retired" || n.meta.mergedInto) return "obsolete";
@@ -125,59 +126,29 @@ const qcReplaceFm = (text: string, key: string, value: string): string => {
   const next = re.test(current) ? current.replace(re, key + ": " + value) : current + "\n" + key + ": " + value;
   return text.replace(fm[0], "---\n" + next + "\n---");
 };
-/** Assign the next monotonically increasing 8-digit part number at or above 42000000.
- * The index and file paths are both searched. A preview is not a reservation: callers must
- * recalculate at Apply to protect against a second engineer using the same number. */
-export function nextPartNumber(ix: ModelIndex, files: ReadonlyMap<string, string>, start = 42000000): string {
-  const used = new Set<string>();
-  for (const n of ix.notes.values()) {
-    const pn = String(n.meta.partNumber ?? "").trim();
-    if (/^\d{8}$/.test(pn)) used.add(pn);
-    const stem = n.path.split("/").pop()?.replace(/\.md$/i, "") ?? "";
-    if (/^\d{8}$/.test(stem)) used.add(stem);
+/** The candidate part-number range lives in the editable vault policy; no number is final until approved. */
+export function nextPartNumber(ix: ModelIndex, files: ReadonlyMap<string, string>, start?: number): string {
+  if (start !== undefined) {
+    const cloned=new Map(files);
+    const width=String(start).length;
+    cloned.set(NUM.NUMBER_POLICY_PATH,NUM.renderNumberPolicy({
+      partStart:String(start),partEnd:"9".repeat(width),status:"draft"
+    }));
+    return NUM.nextPartNumberFromFiles(cloned);
   }
-  for (const path of files.keys()) {
-    const stem = path.split("/").pop()?.replace(/\.md$/i, "") ?? "";
-    if (/^\d{8}$/.test(stem)) used.add(stem);
-    const text = files.get(path) ?? "";
-    const pn = /^partNumber:\s*["']?(\d{8})["']?\s*$/m.exec(text)?.[1];
-    if (pn) used.add(pn);
-  }
-  const highest = [...used].map(Number).filter((n) => n >= start && n <= 99999999).reduce((a, b) => Math.max(a, b), start - 1);
-  if (highest < 99999999) return String(highest + 1);
-  throw new Error("The eight-digit part number range is exhausted.");
+  return NUM.nextPartNumberFromFiles(files);
 }
-export function ecoDateNumber(date: Date): string {
-  const yy = String(date.getFullYear() % 100).padStart(2, "0");
-  const mm = String(date.getMonth() + 1).padStart(2, "0");
-  const dd = String(date.getDate()).padStart(2, "0");
-  return "ECO-" + yy + mm + dd;
-}
-/** One ECO uses ECO-YYMMDD; additional ones opened the same date receive -02, -03...
- * This prevents two records from sharing a number without changing the date meaning. */
-export function nextEcoNumber(ix: ModelIndex, files: ReadonlyMap<string, string>, date: Date): string {
-  const base = ecoDateNumber(date), used = new Set<string>();
-  const add = (text: string): void => {
-    const found = text.match(/\bECO-\d{6}(?:-\d{2,})?\b/gi) ?? [];
-    for (const x of found) used.add(x.toUpperCase());
-  };
-  for (const n of ix.notes.values()) {
-    if (n.type === "Info" && n.subtype === "change") {
-      add(n.path); add(n.title); add(String(n.meta.ecoNumber ?? ""));
-    }
+export const ecoDateNumber = NUM.ecoDateNumber;
+export function nextEcoNumber(ix: ModelIndex, files: ReadonlyMap<string,string>, date: Date): string {
+  // The index can contain unsaved/imported records not yet in the raw file map.
+  const available=new Map(files);
+  for(const n of ix.notes.values()) {
+    if(available.has(n.path))continue;
+    const pn=String(n.meta.partNumber??"").trim();
+    const en=String(n.meta.ecoNumber??"").trim();
+    if(pn || en)available.set(n.path,"---\n"+(pn?"partNumber: "+pn+"\n":"")+(en?"ecoNumber: "+en+"\n":"")+"---\n");
   }
-  for (const [path, content] of files) {
-    if (!/(?:ECO|change)/i.test(path) && !/^ecoNumber:/m.test(content)) continue;
-    add(path);
-    const val = /^ecoNumber:\s*["']?(ECO-\d{6}(?:-\d{2,})?)/im.exec(content)?.[1];
-    if (val) add(val);
-  }
-  if (!used.has(base)) return base;
-  for (let n = 2; n < 10000; n++) {
-    const value = base + "-" + String(n).padStart(2, "0");
-    if (!used.has(value)) return value;
-  }
-  throw new Error("No ECO number available for this date.");
+  return NUM.nextEcoNumberFromFiles(available,date);
 }
 /** Numbered part creation reuses the validated SysML writer, with a distinct model ID and PN.
  * An unrevisioned part master is named for the PN so the BOM importer can find it. */
