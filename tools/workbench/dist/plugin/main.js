@@ -5849,6 +5849,7 @@ function previewContextLinks(ix            , files                     , origin 
  * partLifecycle is separate from note review status (Draft/Approved/Retired). */
 
 
+
 const NUM = { NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, newNumberIdentity, usedNumbers, nextPartNumberFromFiles, ecoOpeningDateCode, nextEcoNumberFromFiles, withNumberRegister, voidNumbers, auditNumbers };
                                                          
 const partLifecycle = (n                                                                                  )                => {
@@ -5900,6 +5901,23 @@ function planCreateUnnumberedPart(ix            , classes           ,
   plan.writes[0] .after = plan.writes[0] .after.replace(/^status: Draft$/m, "status: Draft\nnumberingStatus: Review");
   plan.summary = "Define part with numberingStatus: Review. No company part number issued.";
   return plan;
+}
+/** First assignment to a previously modeled, unnumbered part master. Keep its UID and SysML unchanged.
+ * The Workbench apply transaction appends the assignment to the number register.
+ */
+function planAssignPartNumber(ix            , files                    , path        )   
+                                                                                                   
+  {
+  const bad=(message       )=>({summary:"",writes:[],problems:[message]});
+  const note=ix.notes.get(path),before=files.get(path);
+  if(!note || !isPartNote(note) || before===undefined) return bad("Choose a modeled part or assembly note.");
+  if(String(note.meta.partNumber??"").trim())return bad("This part already has a controlled number; renumbering requires a reviewed replacement.");
+  if(NUM.parseNumberPolicy(files.get(NUM.NUMBER_POLICY_PATH)).status!=="approved")
+    return bad("Part-number policy is Draft. Keep numberingStatus: Review until approved.");
+  const pn=nextPartNumber(ix,files);
+  const after=plmSetYaml(plmSetYaml(before,"partNumber",JSON.stringify(pn)),"numberingStatus","Assigned");
+  return {summary:"Assign first controlled part number "+pn+" to "+path+" (UID/definition retained).",
+    writes:[{path,before,after}],problems:[]};
 }
 /** Numbered part creation reuses the validated SysML writer, with a distinct model ID and PN.
  * An unrevisioned part master is named for the PN so the BOM importer can find it. */
@@ -6018,7 +6036,7 @@ const PT = { ED_PORT_OWNERS, ED_PORT_LABEL, edPortKindsFor, edMultText, edResolv
 const MG = { mgRead, mgAliasPairs, planAliasMark, planAliasClear, planAliasMarkMany, mgSuggest, mgMembers, mgOwnerRows, planMergePairs, planNoteMerge };
 
 const EC = { ECO_ACTIONS, ecoImpact, ecoDrives, ecoChecks, planCreateEco };
-const QC = { QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, contextLinkChoices, previewContextLinks, partLifecycle, isPartNote, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateUnnumberedPart, planCreateNumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle };
+const QC = { QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, contextLinkChoices, previewContextLinks, partLifecycle, isPartNote, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateUnnumberedPart, planAssignPartNumber, planCreateNumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle };
 
 
 
@@ -6500,6 +6518,14 @@ function editView(c         )              {
     const n = from, isPart = PL.plmIsPart(n), isDoc = PL.plmIsDocLike(n), cur = (k        )         => String(n.meta[k] ?? "");
     const sels = new Map                           (), v = h("div", {});
     v.append(h("div", {}, h("b", {}, n.title), " ", h("span", { class: "mut" }, `${n.id || n.name}${isPart ? " · part " + cur("partNumber") : ""}`)));
+    if (n.type === "Object" && n.subtype === "part" && !isPart) {
+      const approved = NUM.parseNumberPolicy(host.files().get(NUM.NUMBER_POLICY_PATH)).status === "approved";
+      v.append(h("div", { class: "mut", style: "margin:8px 0" },
+        approved ? "Part number pending. The next controlled PN can be assigned while preserving the model UID and SysML."
+          : "Part number: Review. Allocation is blocked until the company PN range is approved."));
+      if (approved) v.append(h("button", { class: "sm pri", onclick: () =>
+        showPlan(QC.planAssignPartNumber(ix, host.files(), n.path)) }, "Preview assignment of next PN"));
+    }
     const pick = (k        , label        )              => {
       const vals = PL.PLM_LISTS[k] , own = cur(k), extra = own && !vals.includes(own) ? [h("option", { value: own, selected: true }, `${own} (not in the list)`)] : [];
       const s = h("select", { "aria-label": label, onchange: () => showPlan(null) }, h("option", { value: "" }, "(not set)"), ...vals.map((x) => h("option", { value: x, selected: x === own ? true : undefined }, x)), ...extra)                     ;
@@ -14472,7 +14498,8 @@ class NumberingModal extends obsidian.Modal {
       return;
     }
     el.createEl("p", { cls: "setting-item-description", text:
-      "The part-number start is NOT approved. The previous candidate is retained only for compatibility. Numbered part creation is blocked until company allocation rules are approved." });
+      policy.status === "draft" ? "The part-number start is NOT approved. The previous candidate is retained only for compatibility; numbered part creation is blocked." :
+      "An approved range is configured. Issuance remains vault-local and requires enterprise reconciliation before production." });
     const issued = entries.filter((e     ) => e.status === "issued");
     const voided = entries.filter((e     ) => e.status === "voided");
     const reserved = entries.filter((e     ) => e.status === "reserved");
