@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildIndex } from "../src/index.ts";
 import * as E from "../src/edit_eco.ts";
+import * as V from "../src/views.ts";
 import { classes } from "./harness.ts";
 
 const fm = (o: Record<string, string>): string => Object.entries(o).map(([k, v]) => `${k}: ${v}`).join("\n");
@@ -61,4 +62,15 @@ test("GOV-031 in this tree: a part already driven by an unapproved ECO is refuse
   assert.equal(E.ecoChecks(idx(f), item).filter((c) => c.level === "error").length, 0, "approved = released");
   const noEl = E.ecoChecks(idx(f), [{ path: "P/ASM-1.md", action: "adjust-usage", person: "SKY" }]);
   assert.deepEqual(noEl.map((c) => [c.level, c.text.slice(0, 18)]), [["warn", "Implements no elem"]]);
+});
+
+test("Create table includes both a BOM view and reverse parent usage", () => {
+  const ix = idx(files());
+  const bom = V.lensTables(ix, "tables", "P/TOP-1.md", { table: "bom" });
+  assert.equal(bom[0]?.id, "bom");
+  assert.ok(bom[0]!.rows.some((r) => JSON.stringify(r.part).includes("SCR-1")));
+  const parents = V.lensTables(ix, "tables", "P/SCR-1.md", { table: "where-used" });
+  assert.equal(parents[0]?.id, "where");
+  assert.deepEqual(parents[0]!.rows.length, 2);
+  assert.ok(parents[0]!.rows.some((r) => JSON.stringify(r.assembly).includes("TOP-1")));
 });
