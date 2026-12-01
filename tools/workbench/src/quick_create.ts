@@ -20,6 +20,7 @@ export const QUICK_TEMPLATES: readonly QuickTemplate[] = [
   { id: "design", label: "Design", area: "define", kind: "governed", type: "Condition", subtype: "design" },
   { id: "state", label: "State", area: "define", kind: "governed", type: "Condition", subtype: "state" },
   { id: "part", label: "New numbered part / assembly", area: "structure", kind: "governed", type: "Object", subtype: "part" },
+  { id: "part-unassigned", label: "Part / assembly — number pending (Review)", area: "structure", kind: "governed", type: "Object", subtype: "part" },
   { id: "eco", label: "New numbered ECO", area: "structure", kind: "governed", type: "Info", subtype: "change" },
   { id: "part-replacement", label: "Replace selected part (copy definition)", area: "structure", kind: "governed", type: "Object", subtype: "part" },
   { id: "part-obsolete", label: "Mark selected part obsolete", area: "structure", kind: "governed", type: "Object", subtype: "part" },
@@ -149,6 +150,16 @@ export function nextEcoNumber(ix: ModelIndex, files: ReadonlyMap<string,string>,
     if(pn || en)available.set(n.path,"---\n"+(pn?"partNumber: "+pn+"\n":"")+(en?"ecoNumber: "+en+"\n":"")+"---\n");
   }
   return NUM.nextEcoNumberFromFiles(available,date);
+}
+/** Define a part before the business PN range has been approved. No candidate PN is consumed. */
+export function planCreateUnnumberedPart(ix: ModelIndex, classes: EdClasses,
+  o: { title: string; folder: string; text: string; author: string; now?: Date }): ReturnType<typeof planAddElement> {
+  const plan = planAddElement(ix, classes, { type: "Object", subtype: "part",
+    title: o.title, folder: o.folder, text: o.text, author: o.author, now: o.now });
+  if (plan.problems.length || !plan.writes.length) return plan;
+  plan.writes[0]!.after = plan.writes[0]!.after.replace(/^status: Draft$/m, "status: Draft\nnumberingStatus: Review");
+  plan.summary = "Define part with numberingStatus: Review. No company part number issued.";
+  return plan;
 }
 /** Numbered part creation reuses the validated SysML writer, with a distinct model ID and PN.
  * An unrevisioned part master is named for the PN so the BOM importer can find it. */
