@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, planReplacePart, planPartLifecycle, partLifecycle, contextLinkChoices, previewContextLinks } from "../src/quick_create.ts";
+import { QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, nextPartNumber, nextEcoNumber, ecoDateNumber, planCreateNumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, partLifecycle, contextLinkChoices, previewContextLinks } from "../src/quick_create.ts";
 import { planAddElement, planAddRelationship } from "../src/edit.ts";
 import { buildIndex } from "../src/index.ts";
 import { buildBaseVault } from "../../base-vault/src/base_vault.ts";
@@ -228,3 +228,29 @@ test("part lifecycle is independent of model review status and does not rewrite 
   assert.ok(planPartLifecycle(ix, vault, "missing.md", "obsolete").problems.length);
 });
 
+
+test("sequential part numbers begin at 42000000 and skip modeled/imported identities", () => {
+  const blank = new Map<string, string>();
+  assert.equal(nextPartNumber(buildIndex(blank, { classes }), blank), "42000000");
+  const first = planCreateNumberedPart(buildIndex(blank, { classes }), blank, classes,
+    { title: "New bracket", folder: "Parts", text: "", author: "skellyspencer", now: new Date("2026-11-30T12:00:00") });
+  assert.deepEqual(first.problems, []);
+  assert.equal(first.writes[0]?.path, "Parts/42000000.md");
+  assert.match(first.writes[0]!.after, /^partNumber: "42000000"$/m);
+  blank.set(first.writes[0]!.path, first.writes[0]!.after);
+  blank.set("Imported/42000001.md", "---\npartNumber: 42000001\n---\n");
+  assert.equal(nextPartNumber(buildIndex(blank, { classes }), blank), "42000002");
+});
+
+test("ECO number uses opening date and adds a suffix for more than one ECO that day", () => {
+  const d = new Date(2026, 10, 30, 14);
+  const blank = new Map<string, string>();
+  assert.equal(ecoDateNumber(d), "ECO-261130");
+  const first = planCreateNumberedEco(buildIndex(blank, { classes }), blank, classes,
+    { title: "Correct connector", folder: "Changes", text: "Reason under review", author: "skellyspencer", now: d });
+  assert.deepEqual(first.problems, []);
+  assert.equal(first.writes[0]?.path, "Changes/ECO-261130.md");
+  assert.match(first.writes[0]!.after, /^ecoNumber: "ECO-261130"$/m);
+  blank.set(first.writes[0]!.path, first.writes[0]!.after);
+  assert.equal(nextEcoNumber(buildIndex(blank, { classes }), blank, d), "ECO-261130-02");
+});
