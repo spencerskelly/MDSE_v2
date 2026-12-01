@@ -12,6 +12,7 @@ import * as MG from "./merge_ops.ts";
 import * as PL from "./edit_plm.ts";
 import * as EC from "./edit_eco.ts";
 import * as QC from "./quick_create.ts";
+import * as NUM from "./numbering.ts";
 import { ED_HELP } from "./edit_help.ts";
 import type { FlowStore } from "./flows_ui.ts";
 
@@ -382,10 +383,20 @@ export function editView(c: EditCtx): HTMLElement {
     const drawHint = (): void => { const kw = ED.edKeyword(type, subtype); hint.textContent = kw ? `Written as a SysML \`${kw}\`.${kw === "requirement def" ? " The text becomes its doc comment." : ""}` : "This class has no SysML form: a plain note."; };
     const typeSel = h("select", { "aria-label": "Class", onchange: (e: Event) => { type = (e.target as HTMLSelectElement).value; drawSub(); } }, ...opts(kinds.map((k) => [k.type, k.type]), type));
     drawSub();
+    let numberMode: "review" | "issue" = NUM.parseNumberPolicy(host.files().get(NUM.NUMBER_POLICY_PATH)).status === "approved" ? "issue" : "review";
+    const modePicker = h("select", { "aria-label": "New part numbering mode",
+      onchange: (e: Event) => { numberMode = (e.target as HTMLSelectElement).value as typeof numberMode; showPlan(null); } },
+      h("option", { value: "review", selected: numberMode === "review" }, "Number pending (Review)"),
+      h("option", { value: "issue", selected: numberMode === "issue" }, "Issue next sequential PN (approved range only)"));
     const compute = (): void => showPlan(type === "Object" && subtype === "part"
-      ? QC.planCreateNumberedPart(ix, host.files(), host.classes(), { title: title.value, folder: folder.value, text: text.value, author: host.author() })
+      ? numberMode === "review"
+        ? QC.planCreateUnnumberedPart(ix, host.classes(), { title: title.value, folder: folder.value, text: text.value, author: host.author() })
+        : QC.planCreateNumberedPart(ix, host.files(), host.classes(), { title: title.value, folder: folder.value, text: text.value, author: host.author() })
       : ED.planAddElement(ix, host.classes(), { type, subtype, title: title.value, folder: folder.value, text: text.value, author: host.author() }));
-    return h("div", {}, field("Class", typeSel), subWrap, hint, field("Name", title), field("Text", text), field("Folder", folder), dl, h("div", { class: "acts2" }, h("button", { class: "sm", onclick: compute }, "Preview")), previewBox, applyRow);
+    return h("div", {}, field("Class", typeSel), subWrap, hint,
+      ...(type === "Object" && subtype === "part" ? [field("Numbering", modePicker)] : []),
+      field("Name", title), field("Text", text), field("Folder", folder), dl,
+      h("div", { class: "acts2" }, h("button", { class: "sm", onclick: compute }, "Preview")), previewBox, applyRow);
   }
 
   /* ---- requirement text ---- */
