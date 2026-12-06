@@ -9,7 +9,7 @@ import type { OutFile } from "./merge.ts";
 import { yamlScalar } from "./notes.ts";
 
 export type UpdateCategory = "NEW_CL2" | "SOURCE_LINES" | "NEW_PART" | "NEW_REVISION" | "DESCRIPTION" | "MANUFACTURER" | "PART_ATTRIBUTES" | "LINE_ADDED" | "LINE_REMOVED" | "LINE_CHANGED" | "DRAWING" | "SUPERSEDES" | "EARLIER_REVISIONS" | "PART_NUMBER" | "CATEGORY";
-export type HoldCode = "CONFLICT" | "NO_BASELINE" | "OLDER_IN_FILE" | "NOT_OWNED";
+export type HoldCode = "CONFLICT" | "NO_BASELINE" | "OLDER_IN_FILE" | "NOT_OWNED" | "SPEC_REVIEW";
 export const UPDATE_CATEGORY_TEXT: Record<UpdateCategory, string> = {
   NEW_CL2: "New CL2 value for a revision the vault has (added to its note)", SOURCE_LINES: "BOM source observations added to a note",
   NEW_PART: "New part (a note is created)", NEW_REVISION: "New revision of an assembly (becomes the active one)", DESCRIPTION: "Part description changed", MANUFACTURER: "Manufacturer data changed",
@@ -17,6 +17,7 @@ export const UPDATE_CATEGORY_TEXT: Record<UpdateCategory, string> = {
   DRAWING: "Drawing reference added or removed", SUPERSEDES: "New part number replaces an old one", EARLIER_REVISIONS: "Lines of earlier assembly revisions added to the note body", PART_NUMBER: "partNumber property added (D-0065)", CATEGORY: "Category and role of the part (D-0072)",
 };
 export const HOLD_TEXT: Record<HoldCode, string> = {
+  SPEC_REVIEW: "Specification-controlled facts differ: engineering review required",
   CONFLICT: "SysML block not in the layout the importer writes: left alone", NO_BASELINE: "No import stamp: left alone", OLDER_IN_FILE: "File has an older revision than the vault: left alone", NOT_OWNED: "The model owns every area of the note (set at merge): left alone",
 };
 export type UpdateKind = "add" | "change" | "remove";
@@ -320,6 +321,15 @@ export function scanRevisionUpdate(grid: Grid, o: BomOptions): UpdateScan {
     if (!stamp) { out.holds.push({ code: "NO_BASELINE", path: f.path, pn, message: `${pn}: the note has no import stamp, so the scan cannot tell a BOM change from an edit.` }); continue; }
     edited = stamp !== bomOwnedHash(old);
     const before = out.items.length, title = nameOf(gen), yo = yamlOwned(old), yg = yamlOwned(gen);
+    if (!rev && /^controlMethod:\s*["']?specification["']?\s*$/m.test(old)) {
+      const seen = new Set(old.split("\n")), observations = gen.split("\n").filter(line=>line.startsWith("Specification revision ") && !seen.has(line));
+      if (observations.length) add("EARLIER_REVISIONS",f.path,pn,`${title}: ${observations.length} specification revision observation(s) added`,"",observations.join("\n"),"specHistory","add");
+      // Specification qualification cannot be inferred from a new manufacturer or structure.
+      const beforePairs = new Set(mfrList(yo.mfr).map(pairKey)), different = mfrList(yg.mfr).some(x=>!beforePairs.has(pairKey(x))) || (!!yg.description && yg.description!==yo.description);
+      if (different || observations.length) out.holds.push({code:"SPEC_REVIEW",path:f.path,pn,message:`${title}: review source changes against the controlled specification. Incompatible replacements require a new PN; no facts were overwritten.`});
+      if (out.items.length===before && !different) out.unchanged++;
+      continue;
+    }
     // description: a missing one is added; a different one is a change (unticked by the page, BOM-033)
     if (yg.description && !yo.description) add("DESCRIPTION", f.path, pn, `${title}: description added: ${yg.description}`, "", yg.description, "", "add");
     else if (yg.description && yg.description !== yo.description) add("DESCRIPTION", f.path, pn, `${title}: description differs: vault "${yo.description}", file "${yg.description}"`, yo.description, yg.description, "", "change");
@@ -409,6 +419,10 @@ export function applyRevisionUpdate(scan: UpdateScan, o: ApplyOptions): ApplyRes
       for (const it of structure) if (it.category === "LINE_REMOVED") decl = decl.filter((x) => x.key !== it.key);
       renameClashes(decl);
       note = MDSE.replaceSysmlBlock(note, [...po.head, ...decl.flatMap((d) => d.lines), ...po.tail].join("\n") + "\n");
+    }
+    if (cats("EARLIER_REVISIONS").some(i=>i.key==="specHistory")) {
+      const existing = new Set(note.split("\n")); const lines = cats("EARLIER_REVISIONS").filter(i=>i.key==="specHistory").flatMap(i=>i.after.split("\n")).filter(line=>!existing.has(line));
+      if (lines.length) note = addToBody(note,lines.join("\n"));
     }
     if (cats("NEW_CL2").length) {
       const have = new Set(cl2Of(note));

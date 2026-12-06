@@ -108,3 +108,13 @@ test("D-0180: master classification accepts compatible values and rejects revisi
   assert.match(P.planSetPartFields(ix,f,rev,{objectType:"Part",partCategory:"Hardware"}).problems[0]!,/part master/);
   assert.match(P.planSetPartFields(ix,f,path,{objectType:"Part",partCategory:"General"}).problems[0]!,/not a partCategory value/);
 });
+
+test("D-0181: explicit control method edit preserves all historical revision files",()=>{
+ const f=files(), path="BOM/Parts/Part/Fasteners/SCR-1.md", rev="BOM/Parts/Part/Fasteners/SCR-1 A.md";
+ f.set(rev,part("OBJ-00012","SCR-1",{revision:"A01"})); const ix=idx(f), old=f.get(path)!;
+ assert.match(P.planControlMethod(ix,f,path,"specification","").problems[0]!,/reason/);
+ assert.match(P.planControlMethod(ix,f,rev,"specification","test").problems[0]!,/master/);
+ const plan=P.planControlMethod(ix,f,path,"specification","Controlled drawing");
+ assert.deepEqual(plan.problems,[]); assert.equal(plan.writes.length,1); assert.equal(plan.writes[0]!.before,old);
+ assert.match(plan.writes[0]!.after,/^controlMethod: specification$/m); assert.match(plan.writes[0]!.after,/Reason: Controlled drawing/); assert.match(plan.writes[0]!.after,/uid: uOBJ-00010/);
+});

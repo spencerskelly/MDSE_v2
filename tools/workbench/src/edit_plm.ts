@@ -20,7 +20,7 @@ export const PLM_FIELDS = ["level", "sourcing", "makeBuy", "businessLine", "obje
 const PART_ONLY = new Set(["level", "sourcing", "makeBuy", "objectType", "partCategory"]);
 const MASTER_FIELDS = new Set(["objectType", "partCategory"]);
 export const plmIsMaster = (n: Note): boolean => plmIsPart(n) && n.type === "Object" && !String(n.meta.revision ?? "").trim();
-const AFTER_KEYS = ["bomCategory", "bomRole", ...PLM_FIELDS];
+const AFTER_KEYS = ["bomCategory", "bomRole", ...PLM_FIELDS, "controlMethod"];
 export const plmIsPart = (n: Note): boolean => !!String(n.meta.partNumber ?? "").trim();
 /** Notes that can carry `describes` (relationships.yaml: from Info, Artifact, Document). */
 export const plmIsDocLike = (n: Note): boolean => n.type === "Info" || n.type === "Artifact" || n.type === "Document";
@@ -80,6 +80,25 @@ export function planSetPartFields(ix: ModelIndex, files: Map<string, string>, pa
   }
   if (out === text) return bad("Nothing changed.");
   return { summary: `${n.title}: ${said.join(", ")}.`, writes: [{ path, before: text, after: out }], problems: [] };
+}
+
+/** Explicit control policy change: a master-only metadata edit, never a rewrite of
+ * a historic revision. A subsequent BOM reconciliation creates a new revision
+ * note only from an actual source CL1; no revision is invented by this edit. */
+export function planControlMethod(ix: ModelIndex, files: Map<string,string>, path: string, method: string, reason: string): EditPlan {
+  const n=ix.notes.get(path), before=files.get(path), bad=(m:string):EditPlan=>({summary:"",writes:[],problems:[m]});
+  if (!n || before===undefined || !plmIsMaster(n)) return bad("Select the part master, not a revision or document.");
+  if (!PLM_LISTS.controlMethod!.includes(method)) return bad("Select specification, revision or review.");
+  if (!reason.trim()) return bad("A reason is required for a control method change.");
+  const previous=String(n.meta.controlMethod ?? "review");
+  if (previous===method && n.meta.controlMethod) return bad("Nothing changed.");
+  const history=reason.trim().replace(/\s+/g," ").replace(/[<>]/g,"");
+  const after=plmSetYaml(before,"controlMethod",method);
+  if (after===before) return bad("The master front matter could not be changed.");
+  const marker="\n\n- Control method: " + previous + " → " + method + ". Reason: " + history + "\n";
+  const source=after.search(/\n## (?:Source: EA|Source: BOM|SysML v2)/);
+  const recorded=source<0 ? after+marker : after.slice(0,source)+marker+after.slice(source);
+  return {summary:`${n.title}: ${previous} → ${method}. Existing revision notes and references are preserved. Future source CL1 observations follow the new method.`,writes:[{path,before,after:recorded}],problems:[]};
 }
 
 /** Set the targets of `implements` (on a part) or `describes` (on an Info, Artifact or Document note). An empty list removes the field. */

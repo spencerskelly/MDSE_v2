@@ -533,7 +533,10 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
     const pn = /^- BOM revision of: (.+)$/m.exec(t)?.[1]?.trim(), cl1 = /^- CL1: (.*)$/m.exec(t)?.[1]?.trim(), id = /^id: (\S+)$/m.exec(t)?.[1];
     if (pn && cl1 !== undefined && id) existingRev.set(pn + "\0" + cl1, { id, base: p.split("/").pop()!.replace(/\.md$/i, ""), path: p, uid: /^uid: (\S+)$/m.exec(t)?.[1] ?? "" });
   }
-  const revPns = o.update ? partPns : newParts;
+  // D-0181: an explicit specification master does not acquire new revision notes.
+  // Retain historical identities, and never use a later revision as a substitute.
+  const specification = (pn: string): boolean => /^---\n[\s\S]*?\n---/.exec((existingBy.get(pn)?.text ?? "").replace(/\r\n/g,"\n"))?.[0].split("\n").some(line => /^controlMethod:\s*["']?specification["']?\s*$/.test(line)) ?? false;
+  const revPns = (o.update ? partPns : newParts).filter(pn => !specification(pn));
   const revReq = revMode ? revPns.flatMap((pn) => (inventory.get(pn) ?? []).filter((r) => !existingRev.has(pn + "\0" + r.cl1)).map((r) => ({ key: "r:" + pn + "\0" + r.cl1, prefix: o.classes["Object"]!.prefix, created: "", guid: pn + " " + r.cl1 }))) : [];
   const idReq = [...newParts.map((pn) => ({ key: "p:" + pn, prefix: o.classes["Object"]!.prefix, created: "", guid: pn })), ...salesNew.map((pn) => ({ key: "p:" + pn, prefix: o.classes["Object"]!.prefix, created: "", guid: pn })), ...revReq, ...newDrawings.filter((pn) => !existingBy.has(pn)).map((pn) => ({ key: "d:" + pn, prefix: o.classes["Document"]!.prefix, created: "", guid: pn }))];
   const ids = allocateIds(idReq, highest);
@@ -557,7 +560,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
   }
 
   // D-0127, D-0135: one note per CL1 revision a BOM names, in the folder of the part number's note
-  const revInfo = new Map<string, { id: string; base: string; path: string; uid: string }>();
+  const revInfo = new Map(existingRev);
   if (revMode) for (const pn of revPns) for (const r of inventory.get(pn) ?? []) {
     const had = existingRev.get(pn + "\0" + r.cl1); if (had) { revInfo.set(pn + "\0" + r.cl1, had); continue; }
     const key = "r:" + pn + "\0" + r.cl1, pnPath = info.get(pn)!.path, path = names.claim(pnPath.slice(0, pnPath.lastIndexOf("/")), safeName(bomRevNoteName(pn, r.cl1), bomRevNoteName(pn, r.cl1)), ".md");
@@ -601,7 +604,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
   let usageCount = 0, drawingCount = 0;
   // ---- D-0172: revision marks (BOM-071), ECO per part (BOM-072), "or equivalent" (BOM-070), and the line writer shared by revision notes and by a -0 assembly's part number note (BOM-073)
   const MARKS_NOTE = "BOM Revision Marks";
-  const hasRevNote = (pn: string, cl1: string): boolean => revMode && !!cl1 && cl1 !== BOM_DASH0_CL1 && (inventory.get(pn) ?? []).some((r) => r.cl1 === cl1);
+  const hasRevNote = (pn: string, cl1: string): boolean => revMode && !!cl1 && cl1 !== BOM_DASH0_CL1 && revInfo.has(pn + "\0" + cl1);
   /** marks and ECO numbers belong to the revision note of (pn, CL1); those no revision note takes go to the part number's note (cl1 "") */
   const atNote = (pn: string, cl1: string, x: { pn: string; cl1: string }): boolean => x.pn === pn && (hasRevNote(pn, x.cl1) ? x.cl1 === cl1 : cl1 === "");
   type MarkObs = { pn: string; cl1: string; rev: string; mark: string; row: number };
@@ -621,6 +624,11 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
     usageCount++;
     const name = scope.take(bomIdent(u.childName, u.child)), discrete = BOM_DISCRETE.has(u.unit.toLowerCase()) && /^\d+$/.test(u.amount) && +u.amount > 0, props: string[] = [];
     if (u.line) props.push(bomAttr("line", u.line)); props.push(bomAttr("childRevision", u.childRev));
+    const pinCl1 = cl1Of(u.childCl1, u.childRev);
+    if (specification(u.child) && pinCl1 && pinCl1 !== BOM_DASH0_CL1 && !hasRevNote(u.child, pinCl1)) {
+      const recorded = (existingBy.get(u.child)?.text ?? "").split("\n").some(line => line.startsWith("Specification revision " + JSON.stringify(u.childRev) + ":"));
+      if (!recorded) findings.push({level:"warn",code:"SPEC_PIN_REVIEW",message:`Row ${u.row}: ${u.child} pin ${JSON.stringify(u.childRev)} has no historical revision note or previously recorded specification observation. Usage refers to the master with the source pin retained; review required.`});
+    }
     if (!discrete && u.amount) { props.push(bomAttr("quantity", u.amount)); if (u.unit) props.push(bomAttr("unit", u.unit)); else if (!/^\d+$/.test(u.amount)) findings.push({ level: "warn", code: "QTY_NO_UNIT", message: `Row ${u.row}: quantity ${u.amount} for ${u.child} has no unit; none was assumed.` }); }
     if (!discrete && u.amount === "0") findings.push({ level: "warn", code: "QTY_ZERO", message: `Row ${u.row}: ${u.child} under ${u.parent} has quantity 0 and is not a document line.` });
     if (u.refDes) props.push(bomAttr("refDes", u.refDes)); if (withDates && u.from) props.push(bomAttr("effectiveFrom", u.from)); if (withDates && u.to) props.push(bomAttr("effectiveTo", u.to));
@@ -690,12 +698,21 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
     if (l.drawingLocation) head.push(`- Drawing location: ${l.drawingLocation}`);
     const role = bomRoleOf((childrenOf.get(pn) ?? 0) > 0, parentOf.has(pn));
     const extra: Array<[string, string]> = isDoc ? [["docType", docTypeOf.get(pn) ?? "DOC"]] : [["bomCategory", catForPn(pn, l)], ["bomRole", role], ["level", bomLevelOf(role)], ...(bomMakeBuyOf(l.source ?? "") ? [["makeBuy", bomMakeBuyOf(l.source ?? "")!] as [string, string]] : [])];   // D-0072, BOM-061 (D-0172: none when the file gives no value)
-    if (revMode && !isDoc) extra.push(...bomMasterClassification(bomLevelOf(role), catForPn(pn, l)));
+    if (revMode && !isDoc) {
+      extra.push(...bomMasterClassification(bomLevelOf(role), catForPn(pn, l)));
+      if (specification(pn)) {
+        const method = extra.find(x=>x[0]==="controlMethod")!; method[1]="specification";
+        for (const r of inventory.get(pn) ?? []) for (const label of r.labels) {
+          const dates = [...new Set((childObservations.get(pn) ?? []).filter(u=>u.childRev===label && (u.from || u.to)).map(u=>dateText(u.from,u.to).trim()))].sort();
+          body.push(`Specification revision ${JSON.stringify(label)}: CL1 ${JSON.stringify(r.cl1)}; source observation${dates.length ? "; " + dates.join("; ") : ""}.`);
+        }
+      }
+    }
     if (o.sales && !isDoc) {   // NS-01 (draft)
       const sr = salesRoleOf(salesIn(pn, l), terms); if (sr) extra.push(["salesRole", sr]);
       const sold = soldBy.get(pn); if (sold) { const sp = salesProps(sold, o.sales.months); if (sp.avgSalePrice !== null) extra.push(["avgSalePrice", String(sp.avgSalePrice)]); extra.push(["annualVolume", String(sp.annualVolume)]); }
     }
-    const factsHere = !revMode || !(inventory.get(pn) ?? []).length;   // D-0172: a part with no revision note (all -0, or no CL1) keeps its BOM facts on the part number's note
+    const factsHere = !revMode || specification(pn) || !(inventory.get(pn) ?? []).length;   // D-0172: a part with no revision note (all -0, or no CL1) keeps its BOM facts on the part number's note
     if (!isDoc) srcLines.push(...ecoSource(pn, ""), ...(factsHere ? equivSource(sources) : []));
     if (factsHere) sources.forEach((src, i) => { if (src.mfr) extra.push([`manufacturer${i + 1}`, src.mfr]); if (src.mpn) extra.push([`mfgPn${i + 1}`, src.mpn]); });
     const older = revisionReview.filter((r) => r.parent === pn);
@@ -710,7 +727,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
     files.push({ path: inf.path, content: bomStamp(renderNote({ type: cls, subtype: isDoc ? "" : "part", id: inf.id, uid: (o.update && existingBy.get(pn)?.uid) || uids.get((isDoc ? "d:" : "p:") + pn)!.uid, eaType: "BOM", title: pn,
       relFields: older.length || marksAt(pn, "").length ? [["noteReview", [...(older.length ? ["Old Revision Usage"] : []), ...(marksAt(pn, "").length ? [MARKS_NOTE] : [])]]] : [], extraFields: extra, extraLists: !isDoc && ecoAt(pn, "").length ? [["bomEco", ecoAt(pn, "")]] : [], partNumber: pn, ...(!isDoc && replaces.get(pn)?.size ? { aliases: [...replaces.get(pn)!].sort() } : {}), bodyText: body.join("\n"), ...(l.name && (factsHere || isDoc) ? { description: l.name } : {}), flags, sourceLines: [...head, ...srcLines], sysml,
       sourceRole: "authoritative-model", primarySymbol: isDoc ? bomDocSymOf(inf.id, pn) : bomSymOf(inf.id, pn) }), o.sourceName, o.runDate.slice(0, 10)) });
-    if (revMode && !isDoc) for (const r of inventory.get(pn) ?? []) {
+    if (revMode && !isDoc && !specification(pn)) for (const r of inventory.get(pn) ?? []) {
       // BOM-048, BOM-049, D-0127, D-0135: the revision note holds the BOM facts that change with a revision: description, manufacturers, revision, structure and the CL2 values
       const ri = revInfo.get(pn + "\0" + r.cl1)!, rscope = new IdentScope(), latestLabel = r.labels[r.labels.length - 1]!;
       const linesAt = (label: string): Usage[] => linesOf(pn, label);

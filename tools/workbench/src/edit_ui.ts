@@ -510,7 +510,9 @@ export function editView(c: EditCtx): HTMLElement {
     if (isPart) v.append(pick("level", "Level"), pick("makeBuy", "Make or buy"), pick("sourcing", "Sourcing"));
     if (PL.plmIsMaster(n)) {
       v.append(pick("objectType", "Object type"), pick("partCategory", "Part category"));
-      v.append(h("div", {class:"mut"}, "Control method: " + (cur("controlMethod") || "review") + " — changes require the next controlled revision-handling increment."));
+      const method = h("select", {"aria-label":"Control method"}, ...PL.PLM_LISTS.controlMethod!.map(x=>h("option",{value:x,selected:x===(cur("controlMethod")||"review")},x))) as HTMLSelectElement;
+      const reason = h("input",{type:"text","aria-label":"Control method change reason",placeholder:"Reason for control method change"}) as HTMLInputElement;
+      v.append(field("Control method",method),field("Reason",reason),h("button",{class:"sm",onclick:()=>showPlan(PL.planControlMethod(ix,host.files(),n.path,method.value,reason.value))},"Preview control method change"),h("div",{class:"mut"},"Historical revisions remain unchanged. New revision notes require source CL1 evidence; incompatible specifications require a new PN."));
     }
     v.append(pick("businessLine", "Business line"));
     v.append(h("div", { class: "acts2" }, h("button", { class: "sm pri", onclick: () => { const vals: Record<string, string> = {}; for (const [k, s] of sels) vals[k] = s.value; showPlan(PL.planSetPartFields(ix, host.files(), n.path, vals)); } }, "Preview field changes")));

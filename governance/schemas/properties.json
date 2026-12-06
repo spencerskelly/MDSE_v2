@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.9",
+  "schemaVersion": "1.10",
   "date": "2026-12-06",
   "decision": "D-0065, D-0124, D-0131, D-0136, D-0147, D-0163, D-0164, D-0172",
   "meaning": "Every YAML property a tool may write to a note. A property not listed here is a contract failure (testing: tools/importer/test/contract.test.ts). Relationship fields (a list of wiki links, relationships.yaml) are allowed without a row. Owner says who may change the value: bom, ea, person, tool, sales. Owner values: bom, ea, person, tool, sales (the NetSuite sales ledger), and \"bom+person\" for a value the BOM fills at import and a person may change afterwards. A row with `values` is a governed list: the value is one of them, and adding a value is a rules edit.",
@@ -644,7 +644,7 @@
         "revision",
         "review"
       ],
-      "meaning": "Engineering control method; review is temporary when the source cannot establish control. Specification uses a master, revision uses CL1 notes; existing revisions and historical references are preserved. This increment only seeds review; control transitions require the subsequent revision-handling increment.",
+      "meaning": "Engineering control method on master only; review is temporary. Changes are previewed with a reason; historical identities stay; specification records source observations on master and holds changed facts for review; revision creates notes from explicit CL1 evidence. See D-0181.",
       "source": "Engineering review"
     }
   ]

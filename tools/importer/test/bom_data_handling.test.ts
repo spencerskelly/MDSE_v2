@@ -200,3 +200,24 @@ test("D-0180: master classification is conservative; magnetics are electrical, u
   assert.match(after,/^controlMethod: specification$/m); assert.match(after,/^partCategory: Electronics$/m);
   assert.match(after,/^objectType: Part$/m);
 });
+
+test("D-0181: specification master keeps historic CL1 notes, new CL1 uses master and is reviewed",()=>{
+ const rows:R[]=[{p:"TOP-SPEC",line:"1",c:"SPEC-1",cc1:"A",cc2:"01",cn:"RESISTOR"}];
+ const first=run(rows), v=new Map(first.files.map(x=>[x.path,x.content]));
+ const mp=[...v.keys()].find(x=>x.endsWith("/SPEC-1.md"))!, rp=[...v.keys()].find(x=>x.endsWith("/SPEC-1 A.md"))!;
+ v.set(mp,v.get(mp)!.replace(/^controlMethod: review$/m,"controlMethod: specification"));
+ const r2:R[]=[...rows,{p:"TOP-SPEC",line:"2",c:"SPEC-1",cc1:"B",cc2:"02",cn:"RESISTOR NEW"}];
+ const sc=scanBomUpdate(parseDelimited(flat(r2)),opts({existing:{hasVault:true,files:v}}) as never);
+ assert.ok(!sc.items.some(i=>i.category==="NEW_REVISION"&&i.pn==="SPEC-1"));
+ assert.ok(!sc.items.some(i=>i.path===rp));
+ assert.ok(sc.result.findings.some(x=>x.code==="SPEC_PIN_REVIEW"));
+ assert.ok(sc.holds.some(x=>x.code==="SPEC_REVIEW"&&x.pn==="SPEC-1"));
+ const obs=sc.items.find(i=>i.key==="specHistory"&&i.pn==="SPEC-1")!;
+ const a=applyBomUpdate(sc,{approved:new Set([obs.id]),sourceName:"bom.tsv",runDate:"2026-12-06T12:00:00"});
+ assert.match(a.writes.find(w=>w.path===mp)!.content,/Specification revision "B02"/);
+ assert.ok(!a.writes.some(w=>w.path===rp));
+ assert.match(sc.generated.get([...sc.generated.keys()].find(k=>k.endsWith("/TOP-SPEC A.md"))!)!,/::P_SPEC_1_A/);
+ v.set(mp,v.get(mp)!.replace(/^controlMethod: specification$/m,"controlMethod: revision"));
+ const revScan=scanBomUpdate(parseDelimited(flat(r2)),opts({existing:{hasVault:true,files:v}}) as never);
+ assert.ok(revScan.items.some(i=>i.category==="NEW_REVISION"&&i.pn==="SPEC-1"&&i.path.endsWith("SPEC-1 B.md")));
+});

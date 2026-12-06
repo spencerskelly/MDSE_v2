@@ -2093,3 +2093,11 @@ Use Object with Product/Assembly/Part, one hierarchical partCategory, broad fold
 Increment 2A implements metadata and conservative mapping only: retains existing type (not yet renamed elementType), level, bomCategory, folders and revision generation; seeds review rather than inferring control from make/buy. Workbench edits the broad classification on masters; control method is read-only until transitions are implemented. Mapping of legacy categories is an implementation choice to validate against representative private data. No automatic migration or deletion.
 
 Rules: +BOM-074; existing MOD-178 and BOM-041/048 remain compatibility behavior until the next increment.
+
+## D-0181 — Forward control-method changes and specification import guard
+
+2026-12-05/06 · Owner · Accepted (Define Import Rules and alignment conversations; implementation 2026-12-06)
+
+Retain historical revision notes and apply the new control method going forward. For specification → revision, create a new revision note without replacing original history; this slice creates it from the next explicit BOM CL1, not an invented revision. Unknown historical revision links to master and remains flagged unresolved. Incompatible OTS replacements receive new PN. Implementation choice: explicit master-only Workbench preview with reason; specification reconciliation records source revision observations but holds changed facts for review rather than silently qualifying them. Existing historical pins stay exact. CL1-only YAML/SysML migration, structured manufacturer qualification, redline history, and ECO/new-PN enforcement remain separate work.
+
+Rules: +BOM-075.

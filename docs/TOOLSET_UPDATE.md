@@ -18,6 +18,8 @@
 
 **2026-12-06 (candidate 0.20.2, D-0180):** new revision-shape BOM masters get objectType, broad partCategory and controlMethod review; existing masters get missing fields via update scan only. Classification edits in Workbench are master-only; method transitions and folder migration are deferred to the next increment. Stage and check magnetics → Electrical, unknown → Review, and existing reviewed values preserved. No revision links or identities migrate in this increment.
 
+**2026-12-06 (candidate 0.20.3, D-0181):** stage a part with existing CL1 A; set specification with reason through Workbench preview, import a BOM naming B, confirm no new B revision note, preserved A identity, master history and review finding. Set revision and scan again: explicit B is proposed as a new revision note. No retroactive rewrites. Full CL1-only migration and new-PN enforcement are not in this slice.
+
 ## Version and age checks
 
 The Importer now has an **independent semantic version** in `tools/importer/version.json`. The offline header identifies **Importer vX.Y.Z**, **toolset vX.Y.Z** and a content build hash; `package.json` governs the paired toolset release. Workbench and Bootstrap versions are separately pinned in their `manifest.json` files and checked against installed versions by the Importer toolset comparison. For each shipped code change the applicable component and toolset version must increase; the CI version gate enforces this against PR base. The complete policy and release steps are in [VERSIONING.md](VERSIONING.md). An offline Importer cannot know if a newer release exists unless compared to an approved release record; do not infer currency from a matching file hash alone.

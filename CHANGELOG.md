@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.3 — Forward control-method transitions (2026-12-06)
+
+- Master-only control-method preview with reason; specification imports record observations and preserve historical pins, while holding changed facts for engineering review. D-0181.
+
 ### Candidate toolset 0.20.2 — Part master classification (2026-12-06)
 
 - Governed broad objectType and partCategory metadata, conservative BOM mapping, controlMethod review on master only, Workbench classification editing. Historical identities and revisions unchanged. D-0180.

@@ -1,6 +1,12 @@
 {
-  "version": "0.20.2",
+  "version": "0.20.3",
   "history": [
+    {
+      "version": "0.20.3",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "Explicit control method transitions and specification import protection (D-0181)"
+    },
     {
       "version": "0.20.2",
       "date": "2026-12-06",
