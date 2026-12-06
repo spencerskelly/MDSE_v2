@@ -123,3 +123,25 @@ export function parseCategoryRules(text: string): { rules: CategoryRule[] | null
   if (!rules.length && !problems.length) problems.push("no rule lines found");
   return { rules: problems.length ? null : rules, problems };
 }
+
+/** D-0180: conservative first-pass classification. Keep the old fine-grained
+ * BOM category as source context; an unfamiliar label is Review, not General.
+ * Make/buy is not evidence of specification vs revision control. */
+export function bomMasterClassification(level: BomLevel, category: string): Array<[string,string]> {
+  const objectType = LEVEL_FOLDER[level];
+  const key = category.trim().toLowerCase();
+  const groups: Record<string, string[]> = {
+    Electronics: ["electronics", "pcba", "pcb", "igbt", "capacitor", "sensor", "display", "firmware"],
+    Electrical: ["electrical", "transformer", "inductor", "magnetics", "bus bar", "fuse", "fuse holder", "switch", "contactor", "power supply"],
+    Interconnects: ["interconnects", "terminal block", "cable asm", "cable mgmt", "wire", "connector", "lug", "crimp"],
+    Mechanical: ["mechanical", "me part", "bracket", "panel", "lid", "door", "gasket", "fitting", "bushing"],
+    Hardware: ["hardware", "nut", "washer", "bolt", "stud", "spacer", "rivet", "screw"],
+    Thermal: ["thermal", "fan", "heatsink"],
+    Materials: ["materials", "adhesive", "tubing", "packaging"],
+    Identification: ["identification", "label"],
+  };
+  const partCategory = level === "product"
+    ? ({charger:"Charger", bmid:"BMID", kit:"Kit"} as Record<string,string>)[key] ?? "Review"
+    : Object.keys(groups).find(g => groups[g]!.includes(key)) ?? "Review";
+  return [["objectType",objectType],["partCategory",partCategory],["controlMethod","review"]];
+}

@@ -2083,3 +2083,13 @@ Rules: ~BOM-049 ~BOM-066; clarifies BOM-028 and BOM-045.
 No data removal is automatic. A new BOM may identify missing data; replacement and removal require Approve or Deny, and each change type supports bulk approval or denial. Implementation choice: keep Pending distinct from Deny, record both in the update report, preserve additive defaults for unedited additions only, and block the entire Apply if an approved change depends on an explicitly denied new note. A denied proposal can be reconsidered on a later scan. This does not authorize removing notes, changing part identity, or revising the storage architecture.
 
 Rules: ~BOM-032. First increment only; full first-import reconciliation and source-row accounting remain open.
+
+## D-0180 — Part classification and control method foundation
+
+2026-12-05 · Owner · Accepted (Define Import Rules; implementation 2026-12-06)
+
+Use Object with Product/Assembly/Part, one hierarchical partCategory, broad folders, Product Charger/BMID/Kit, shared Assembly/Part categories Electronics, Electrical, Interconnects, Mechanical, Hardware, Thermal, Materials, Identification; magnetics are Electrical; no General catch-all, use temporary Review. controlMethod on master only: specification, revision, review. Specification uses master and historical CL1/CL2 in body; revision uses CL1 notes. Change method without rewriting past identities, links or history; incompatible OTS replacement or controlled specification change gets a new PN, never retroactive renumbering. Unknown historical CL1 must remain unresolved rather than assume latest.
+
+Increment 2A implements metadata and conservative mapping only: retains existing type (not yet renamed elementType), level, bomCategory, folders and revision generation; seeds review rather than inferring control from make/buy. Workbench edits the broad classification on masters; control method is read-only until transitions are implemented. Mapping of legacy categories is an implementation choice to validate against representative private data. No automatic migration or deletion.
+
+Rules: +BOM-074; existing MOD-178 and BOM-041/048 remain compatibility behavior until the next increment.

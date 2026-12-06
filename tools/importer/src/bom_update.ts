@@ -340,6 +340,8 @@ export function scanRevisionUpdate(grid: Grid, o: BomOptions): UpdateScan {
         if (vG && (!vO || (k === "makeBuy" && vO === "other" && vG !== "other"))) add("PART_ATTRIBUTES", f.path, pn, `${pn}: ${k} ${vG}`, vO, vG, k, "add");
         else if (k === "makeBuy" && vG && vO && vO !== vG && vO !== "other") add("PART_ATTRIBUTES", f.path, pn, `${pn}: makeBuy differs: vault ${vO}, file ${vG}`, vO, vG, k, "change");   // D-0172 (BOM-061): the value follows the first source unless this change is applied
       }
+      // D-0180: seed missing master metadata only; never overwrite a reviewed classification or control method.
+      for (const k of ["objectType", "partCategory", "controlMethod"]) { const vO = prop(old, k), vG = prop(gen, k); if (vG && !vO) add("PART_ATTRIBUTES", f.path, pn, `${pn}: ${k} ${vG} (initial classification)`, "", vG, k, "add"); }
       // NS-01: the sales ledger owns salesRole, avgSalePrice and annualVolume; a missing value is added and a different one is a change (the page leaves changes unticked, D-0057)
       if (o.sales) for (const k of SALES_KEYS) { const vO = prop(old, k), vG = prop(gen, k); if (vG && vG !== vO) add("PART_ATTRIBUTES", f.path, pn, `${pn}: ${k} ${vG}${vO ? ` (the vault has ${vO})` : ""}`, vO, vG, k, vO ? "change" : "add"); }
     }
@@ -389,7 +391,7 @@ export function applyRevisionUpdate(scan: UpdateScan, o: ApplyOptions): ApplyRes
       const all2 = [...mine, ...mfrList(yg.mfr).filter((x) => !have.has(pairKey(x))).map((x) => ({ k: next++, m: x.m, p: x.p }))];
       note = setYamlOwned(note, null, all2.flatMap((x) => [...(x.m ? [[`manufacturer${x.k}`, x.m] as [string, string]] : []), ...(x.p ? [[`mfgPn${x.k}`, x.p] as [string, string]] : [])]));
     }
-    for (const it of items) if (it.key && (it.category === "CATEGORY" || it.category === "PART_ATTRIBUTES") && /^(bomCategory|level|makeBuy|salesRole|avgSalePrice|annualVolume|bomEco)$/.test(it.key)) {
+    for (const it of items) if (it.key && (it.category === "CATEGORY" || it.category === "PART_ATTRIBUTES") && /^(bomCategory|level|makeBuy|salesRole|avgSalePrice|annualVolume|bomEco|objectType|partCategory|controlMethod)$/.test(it.key)) {
       const ls = note.split("\n"), close = ls.indexOf("---", 1), at = ls.findIndex((l, i) => i < close && l.startsWith(it.key + ":")), line = it.key === "bomEco" ? `bomEco: ${it.after}` : `${it.key}: ${yamlScalar(it.after)}`;
       if (at >= 0) ls[at] = line; else { const t = ls.findIndex((l, i) => i < close && /^(sourceRole|primarySymbol):/.test(l)); ls.splice(t >= 0 ? t : close, 0, line); }
       note = ls.join("\n");

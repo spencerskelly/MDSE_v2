@@ -1,6 +1,12 @@
 {
-  "version": "0.20.1",
+  "version": "0.20.2",
   "history": [
+    {
+      "version": "0.20.2",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "Part master classification and control method foundation; no revision or identity migration (D-0180)"
+    },
     {
       "version": "0.20.1",
       "date": "2026-12-06",

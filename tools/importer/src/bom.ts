@@ -10,7 +10,7 @@ import { allocateIds, allocateUids } from "./identity.ts";
 import { safeName, NameRegistry, IdentScope, usageIdent } from "./naming.ts";
 import { renderNote, flagCallout, yamlScalar } from "./notes.ts";
 import { bomOwnedHash } from "../../core/src/bom_own.ts";
-import { bomCategoryOf, bomRoleOf, bomLevelOf, bomMakeBuyOf, bomNamedCategory, bomCategoryInTable, bomPartFolder, NO_CATEGORY, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, DEFAULT_CATEGORY_RULES } from "./bom_category.ts";
+import { bomMasterClassification, bomCategoryOf, bomRoleOf, bomLevelOf, bomMakeBuyOf, bomNamedCategory, bomCategoryInTable, bomPartFolder, NO_CATEGORY, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, DEFAULT_CATEGORY_RULES } from "./bom_category.ts";
 import type { SalesTotals, SalesItem } from "./sales.ts";
 import { salesKeys, salesProps } from "./sales.ts";
 import { salesRoleOf, salesCategoryOf } from "./sales_role.ts";
@@ -690,6 +690,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
     if (l.drawingLocation) head.push(`- Drawing location: ${l.drawingLocation}`);
     const role = bomRoleOf((childrenOf.get(pn) ?? 0) > 0, parentOf.has(pn));
     const extra: Array<[string, string]> = isDoc ? [["docType", docTypeOf.get(pn) ?? "DOC"]] : [["bomCategory", catForPn(pn, l)], ["bomRole", role], ["level", bomLevelOf(role)], ...(bomMakeBuyOf(l.source ?? "") ? [["makeBuy", bomMakeBuyOf(l.source ?? "")!] as [string, string]] : [])];   // D-0072, BOM-061 (D-0172: none when the file gives no value)
+    if (revMode && !isDoc) extra.push(...bomMasterClassification(bomLevelOf(role), catForPn(pn, l)));
     if (o.sales && !isDoc) {   // NS-01 (draft)
       const sr = salesRoleOf(salesIn(pn, l), terms); if (sr) extra.push(["salesRole", sr]);
       const sold = soldBy.get(pn); if (sold) { const sp = salesProps(sold, o.sales.months); if (sp.avgSalePrice !== null) extra.push(["avgSalePrice", String(sp.avgSalePrice)]); extra.push(["annualVolume", String(sp.annualVolume)]); }
@@ -812,7 +813,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
   for (const pn of salesNew) {
     const so = salesOnly.get(pn)!, id = ids.get("p:" + pn)!, sp = salesProps(so, o.sales!.months), itemNames = [...new Set(so.names)].sort();
     const path = names.claim(bomPartFolder(dir, "part", NO_CATEGORY), safeName(pn, pn), ".md");
-    const extra: Array<[string, string]> = [["bomCategory", NO_CATEGORY], ["bomRole", "unused"], ["level", "part"], ["salesRole", "spare"]];   // D-0172 (BOM-061): no makeBuy without a source value
+    const extra: Array<[string, string]> = [["bomCategory", NO_CATEGORY], ["bomRole", "unused"], ["level", "part"], ["salesRole", "spare"], ...(revMode ? bomMasterClassification("part", NO_CATEGORY) : [])];   // D-0172 (BOM-061): no makeBuy without a source value
     if (sp.avgSalePrice !== null) extra.push(["avgSalePrice", String(sp.avgSalePrice)]); extra.push(["annualVolume", String(sp.annualVolume)]);
     const sysml = `package ${id.replace("-", "_")} {\n    part def P_${pn.replace(/[^A-Za-z0-9]/g, "_")} {\n        attribute partNumber = ${JSON.stringify(pn)};\n    }\n}\n`;
     const flags = [flagCallout("flagImport", `Part number ${pn} is in no BOM read`, `\`${o.salesSource ?? "sales ledger"}\``, [`Made from the sales ledger as a spare (NS-01). The part number is the ledger item name${itemNames.length > 1 ? "s" : ""} ${itemNames.map((n) => JSON.stringify(n)).join(", ")} with any trailing CL1 removed: confirm it. Description, source and structure are unknown until a BOM lists the part.`])];

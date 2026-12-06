@@ -508,6 +508,10 @@ export function editView(c: EditCtx): HTMLElement {
       sels.set(k, s); return field(label, s);
     };
     if (isPart) v.append(pick("level", "Level"), pick("makeBuy", "Make or buy"), pick("sourcing", "Sourcing"));
+    if (PL.plmIsMaster(n)) {
+      v.append(pick("objectType", "Object type"), pick("partCategory", "Part category"));
+      v.append(h("div", {class:"mut"}, "Control method: " + (cur("controlMethod") || "review") + " — changes require the next controlled revision-handling increment."));
+    }
     v.append(pick("businessLine", "Business line"));
     v.append(h("div", { class: "acts2" }, h("button", { class: "sm pri", onclick: () => { const vals: Record<string, string> = {}; for (const [k, s] of sels) vals[k] = s.value; showPlan(PL.planSetPartFields(ix, host.files(), n.path, vals)); } }, "Preview field changes")));
     const linkEditor = (f: "implements" | "describes", title: string): HTMLElement => {

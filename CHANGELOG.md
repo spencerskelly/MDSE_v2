@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.2 — Part master classification (2026-12-06)
+
+- Governed broad objectType and partCategory metadata, conservative BOM mapping, controlMethod review on master only, Workbench classification editing. Historical identities and revisions unchanged. D-0180.
+
 ### Candidate toolset 0.20.1 — BOM decisions (2026-12-06)
 
 - Importer: explicit Approve, Deny and Pending; bulk by kind/category; no denied dependency can be implicitly approved; denied and pending proposals reported.

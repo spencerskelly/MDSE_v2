@@ -5,7 +5,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildBom, parseDelimited, parseBom } from "../src/bom.ts";
-import { scanBomUpdate } from "../src/bom_update.ts";
+import { bomMasterClassification } from "../src/bom_category.ts";
+import { scanBomUpdate, applyBomUpdate } from "../src/bom_update.ts";
 import { bomDocType, bomNumberText, bomMpnText, bomMfrSpellings } from "../src/bom_docs.ts";
 import { xlsxOf, gridOf } from "./xlsx_fixture.ts";
 import { ROOT } from "./harness.ts";
@@ -174,4 +175,28 @@ test("revision source observations distinguish manufacturer CL2 and retain effec
   assert.match(child, /BOM manufacturer: revision "A02": ACME NEW/);
   assert.match(child, /BOM effectivity: revision "A01", used by TOP-X "A01", line 1 \(from 2020-01-01 to 2020-12-31\)/);
   assert.doesNotMatch(child, /^### CL2 /m);
+});
+
+test("D-0180: master classification is conservative; magnetics are electrical, unknowns are Review, and buy does not imply control", () => {
+  const fields = (l: "product" | "assembly" | "part", c: string) => Object.fromEntries(bomMasterClassification(l,c));
+  assert.deepEqual(fields("part","Transformer"), {objectType:"Part",partCategory:"Electrical",controlMethod:"review"});
+  assert.equal(fields("assembly","Magnetics").partCategory,"Electrical");
+  assert.equal(fields("product","Charger").partCategory,"Charger");
+  assert.equal(fields("product","Transformer").partCategory,"Review");
+  assert.equal(fields("part","General").partCategory,"Review");
+  const rows: R[] = [{p:"TOP-CLASS",line:"1",c:"MAG-1",cn:"TRANSFORMER",cs:"buy"},{p:"TOP-CLASS",line:"2",c:"MISC-1",cn:"UNKNOWN"}];
+  const r = run(rows), master = note(r,"MAG-1");
+  assert.match(master,/^objectType: Part$/m); assert.match(master,/^partCategory: Electrical$/m); assert.match(master,/^controlMethod: review$/m);
+  assert.match(note(r,"MISC-1"),/^partCategory: Review$/m);
+  assert.doesNotMatch(note(r,"MAG-1 A"),/^controlMethod:/m);
+  const v = new Map(r.files.filter(x=>x.path.startsWith("BOM/")).map(x=>[x.path,x.content]));
+  const p = [...v.keys()].find(x=>x.endsWith("/MAG-1.md"))!;
+  v.set(p,v.get(p)!.replace(/^controlMethod: review$/m,"controlMethod: specification").replace(/^partCategory: Electrical$/m,"partCategory: Electronics").replace(/^objectType: Part\n/m,""));
+  const sc = scanBomUpdate(parseDelimited(flat(rows)),opts({existing:{hasVault:true,files:v}}) as never);
+  assert.ok(sc.items.some(i=>i.path===p && i.key==="objectType"));
+  assert.ok(!sc.items.some(i=>i.path===p && ["controlMethod","partCategory"].includes(i.key)));
+  const applied = applyBomUpdate(sc,{approved:new Set(sc.items.filter(i=>i.path===p && i.key==="objectType").map(i=>i.id)),sourceName:"bom.tsv",runDate:"2026-12-06T12:00:00"});
+  const after=applied.writes.find(w=>w.path===p)!.content;
+  assert.match(after,/^controlMethod: specification$/m); assert.match(after,/^partCategory: Electronics$/m);
+  assert.match(after,/^objectType: Part$/m);
 });

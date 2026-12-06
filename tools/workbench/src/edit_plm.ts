@@ -8,13 +8,18 @@ import type { EditPlan } from "./edit.ts";
 /** The governed lists of governance/schemas/properties.json (D-0124). A test compares them with the file, so they cannot drift. */
 export const PLM_LISTS: Record<string, string[]> = {
   level: ["product", "assembly", "part"],
+  objectType: ["Product", "Assembly", "Part"],
+  partCategory: ["Charger", "BMID", "Kit", "Electronics", "Electrical", "Interconnects", "Mechanical", "Hardware", "Thermal", "Materials", "Identification", "Review"],
+  controlMethod: ["specification", "revision", "review"],
   makeBuy: ["make", "buy", "other"],
   sourcing: ["designed", "standard hardware", "OTS"],
   businessLine: ["IPC", "GSE", "MHE", "BMID", "PD", "RV", "PT"],
 };
-export const PLM_FIELDS = ["level", "sourcing", "makeBuy", "businessLine"];
+export const PLM_FIELDS = ["level", "sourcing", "makeBuy", "businessLine", "objectType", "partCategory"];
 /** Fields only a Part has (a note with a part number); businessLine may also sit on an element a Part implements (MOD-188). */
-const PART_ONLY = new Set(["level", "sourcing", "makeBuy"]);
+const PART_ONLY = new Set(["level", "sourcing", "makeBuy", "objectType", "partCategory"]);
+const MASTER_FIELDS = new Set(["objectType", "partCategory"]);
+export const plmIsMaster = (n: Note): boolean => plmIsPart(n) && n.type === "Object" && !String(n.meta.revision ?? "").trim();
 const AFTER_KEYS = ["bomCategory", "bomRole", ...PLM_FIELDS];
 export const plmIsPart = (n: Note): boolean => !!String(n.meta.partNumber ?? "").trim();
 /** Notes that can carry `describes` (relationships.yaml: from Info, Artifact, Document). */
@@ -54,7 +59,7 @@ export function plmSources(ix: ModelIndex, n: Note, field: string): Note[] {
   return out;
 }
 
-export interface PartFields { level?: string; makeBuy?: string; sourcing?: string; businessLine?: string }
+export interface PartFields { level?: string; makeBuy?: string; sourcing?: string; businessLine?: string; objectType?: string; partCategory?: string }
 /** Set the part fields of one note. A value of "" removes the field. Values outside the governed lists are refused. */
 export function planSetPartFields(ix: ModelIndex, files: Map<string, string>, path: string, vals: PartFields): EditPlan {
   const n = ix.notes.get(path), text = files.get(path), bad = (m: string): EditPlan => ({ summary: "", writes: [], problems: [m] });
@@ -63,9 +68,15 @@ export function planSetPartFields(ix: ModelIndex, files: Map<string, string>, pa
   for (const k of PLM_FIELDS) {
     const v = (vals as Record<string, string | undefined>)[k]; if (v === undefined) continue;
     if (PART_ONLY.has(k) && !plmIsPart(n)) return bad(`${k} belongs to a part (a note with a part number).`);
+    if (MASTER_FIELDS.has(k) && !plmIsMaster(n)) return bad(`${k} belongs to a part master, not a revision or document.`);
     if (v !== "" && !PLM_LISTS[k]!.includes(v)) return bad(`"${v}" is not a ${k} value. Allowed: ${PLM_LISTS[k]!.join(", ")}.`);
     const cur = String(n.meta[k] ?? ""); if (v === cur) continue;
     out = plmSetYaml(out, k, v === "" ? null : yamlScalar(v)); said.push(v === "" ? `remove ${k}` : `${k}: ${v}`);
+  }
+  if ((vals.objectType !== undefined && vals.objectType !== String(n.meta.objectType ?? "")) || (vals.partCategory !== undefined && vals.partCategory !== String(n.meta.partCategory ?? ""))) {
+    const ot = vals.objectType ?? String(n.meta.objectType ?? ""), pc = vals.partCategory ?? String(n.meta.partCategory ?? "");
+    const product = ["Charger", "BMID", "Kit"].includes(pc);
+    if (!ot || !pc || (pc !== "Review" && (ot === "Product") !== product)) return bad("Select a compatible object type and part category (or Review).");
   }
   if (out === text) return bad("Nothing changed.");
   return { summary: `${n.title}: ${said.join(", ")}.`, writes: [{ path, before: text, after: out }], problems: [] };
