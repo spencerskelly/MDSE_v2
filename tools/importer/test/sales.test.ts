@@ -162,8 +162,8 @@ test("the update scan adds the sales properties to a note already in the vault, 
   const o = { sourceName: "b.tsv", fingerprint: "a".repeat(64), runDate: "2026-11-09T10:00:00", authorCode: "x", classes: JSON.parse(readFileSync(ROOT + "tools/core/src/classes.json", "utf8")), existing: { hasVault: true, files: vault }, pending: [], sales: parseSales(parseDelimited(LEDGER)) } as any;
   const grid = parseDelimited(BOM_HEAD + "\n" + BOM), sc = scanRevisionUpdate(grid, o);
   const keys = sc.items.filter((i) => i.pn === "3027904" && i.category === "PART_ATTRIBUTES").map((i) => i.key).sort();
-  assert.deepEqual(keys, ["annualVolume", "avgSalePrice", "salesRole"]);
+  assert.deepEqual(keys, ["annualVolume", "avgSalePrice", "controlMethod", "objectType", "partCategory", "salesRole"]);
   const res = applyRevisionUpdate(sc, { approved: new Set(sc.items.map((i) => i.id)), sourceName: "b.tsv", runDate: "2026-11-09T10:00:00" });
   const w = res.writes.find((x) => x.path.endsWith("/3027904.md"))!;
-  assert.match(w.content as string, /^salesRole: product$/m); assert.match(w.content as string, /^avgSalePrice: 1000$/m);
+  assert.match(w.content as string, /^controlMethod: review$/m); assert.match(w.content as string, /^salesRole: product$/m); assert.match(w.content as string, /^avgSalePrice: 1000$/m);
 });
