@@ -321,7 +321,10 @@ export function scanRevisionUpdate(grid: Grid, o: BomOptions): UpdateScan {
     if (!stamp) { out.holds.push({ code: "NO_BASELINE", path: f.path, pn, message: `${pn}: the note has no import stamp, so the scan cannot tell a BOM change from an edit.` }); continue; }
     edited = stamp !== bomOwnedHash(old);
     const before = out.items.length, title = nameOf(gen), yo = yamlOwned(old), yg = yamlOwned(gen);
-    if (!rev && /^controlMethod:\s*["']?specification["']?\s*$/m.test(old)) {
+    if (!rev && /^controlMethod:\s*["']?specification["']?\s*$/m.test(/^---\n[\s\S]*?\n---/.exec(old.replace(/\r\n/g,"\n"))?.[0] ?? "")) {
+      const field = (t:string,k:string):string => new RegExp("^"+k+":\\s*(.*)$","m").exec(/^---\n[\s\S]*?\n---/.exec(t.replace(/\r\n/g,"\n"))?.[0] ?? "")?.[1]?.trim() ?? "";
+      // Missing classification is metadata, not a change to qualified specification facts.
+      for (const k of ["objectType","partCategory"]) { const vG=field(gen,k); if (vG && !field(old,k)) add("PART_ATTRIBUTES",f.path,pn,`${title}: ${k} ${vG} (initial classification)`,"",vG,k,"add"); }
       const seen = new Set(old.split("\n")), observations = gen.split("\n").filter(line=>line.startsWith("Specification revision ") && !seen.has(line));
       if (observations.length) add("EARLIER_REVISIONS",f.path,pn,`${title}: ${observations.length} specification revision observation(s) added`,"",observations.join("\n"),"specHistory","add");
       // Specification qualification cannot be inferred from a new manufacturer or structure.

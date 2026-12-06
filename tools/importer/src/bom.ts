@@ -704,7 +704,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
         const method = extra.find(x=>x[0]==="controlMethod")!; method[1]="specification";
         for (const r of inventory.get(pn) ?? []) for (const label of r.labels) {
           const dates = [...new Set((childObservations.get(pn) ?? []).filter(u=>u.childRev===label && (u.from || u.to)).map(u=>dateText(u.from,u.to).trim()))].sort();
-          body.push(`Specification revision ${JSON.stringify(label)}: CL1 ${JSON.stringify(r.cl1)}; source observation${dates.length ? "; " + dates.join("; ") : ""}.`);
+          body.push(`Specification revision ${JSON.stringify(label)}: CL1 ${JSON.stringify(r.cl1)}; source observation in ${JSON.stringify(o.sourceName)}${dates.length ? "; " + dates.join("; ") : ""}.`);
         }
       }
     }
