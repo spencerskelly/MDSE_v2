@@ -1,6 +1,12 @@
 {
-  "version": "0.20.0",
+  "version": "0.20.1",
   "history": [
+    {
+      "version": "0.20.1",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "Explicit BOM reconciliation decisions, bulk approval and denial, denied dependency protection, and unapplied proposal reporting (D-0179)"
+    },
     {
       "version": "0.20.0",
       "date": "2026-11-30",

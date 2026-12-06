@@ -161,11 +161,14 @@ export function scanBomUpdate(grid: Grid, o: BomOptions): UpdateScan {
 }
 
 /* ---- apply ---- */
-export interface ApplyOptions { approved: Set<string>; sourceName: string; runDate: string }
+export interface ApplyOptions { approved: Set<string>; denied?: Set<string>; sourceName: string; runDate: string }
 export interface ApplyResult { writes: OutFile[]; applied: UpdateItem[]; alsoAdded: UpdateItem[]; report: string }
 
 /** The approved items plus the new-part notes they point to, so an approved line never names a part that has no note. */
-export function closeApproval(scan: UpdateScan, approved: Set<string>): { all: Set<string>; extra: UpdateItem[] } {
+export function closeApproval(scan: UpdateScan, approved: Set<string>, denied: ReadonlySet<string> = new Set()): { all: Set<string>; extra: UpdateItem[] } {
+  const known = new Set(scan.items.map((it) => it.id));
+  for (const id of [...approved, ...denied]) if (!known.has(id)) throw new Error("Unknown BOM decision: " + id);
+  for (const id of approved) if (denied.has(id)) throw new Error("Conflicting BOM decision: " + id);
   const all = new Set(approved), idToItem = new Map<string, UpdateItem>();
   for (const it of scan.items) if (it.category === "NEW_PART" || it.category === "NEW_REVISION") { const id = /^id: (\S+)$/m.exec(it.after)?.[1]; if (id) idToItem.set(id.replace("-", "_"), it); }
   const extra: UpdateItem[] = []; let grew = true;
@@ -174,10 +177,17 @@ export function closeApproval(scan: UpdateScan, approved: Set<string>): { all: S
     for (const it of scan.items) {
       if (!all.has(it.id)) continue;
       const text = it.category === "NEW_PART" ? it.after : it.category === "NEW_REVISION" ? (scan.generated.get(it.path) ?? "") : it.after;
-      for (const m of text.matchAll(/\b((?:OBJ|DOC)_\d{5})::[PD]_/g)) { const dep = idToItem.get(m[1]!); if (dep && !all.has(dep.id)) { all.add(dep.id); extra.push(dep); grew = true; } }
+      for (const m of text.matchAll(/\b((?:OBJ|DOC)_\d{5})::[PD]_/g)) { const dep = idToItem.get(m[1]!); if (dep && denied.has(dep.id)) throw new Error("Cannot apply " + it.summary + ": required note was denied (" + dep.summary + "). Change the decision or leave the dependent change pending.");
+        if (dep && !all.has(dep.id)) { all.add(dep.id); extra.push(dep); grew = true; } }
     }
   }
   return { all, extra };
+}
+
+/** Explicit denials are recorded separately from proposals not yet reviewed. */
+function bomDecisionReport(scan: UpdateScan, all: ReadonlySet<string>, denied: ReadonlySet<string> = new Set()): string {
+  const lines = scan.items.filter((it) => !all.has(it.id)).map((it) => [denied.has(it.id) ? "Denied" : "Pending", it.category, it.path, it.summary].map((v) => v.replace(/\|/g, "&#124;").replace(/\r?\n/g, " ")).join(" | "));
+  return "\n## Unapplied proposals\n\n| Decision | Category | Note | Proposal |\n| --- | --- | --- | --- |\n" + (lines.length ? lines.map((line) => "| " + line + " |").join("\n") : "| None | | | |") + "\n";
 }
 
 const FOREIGN_NAME = /^ {8}(?:#\w+ )?(?:(?:in|out|inout|ref|abstract|readonly|derived|conjugated)\s+)*(?:port|part|attribute|item|action|state|constraint|requirement|calc|connection|interface|allocation|flow|perform|exhibit|occurrence|individual|snapshot|timeslice|enum|metadata|view|viewpoint|concern|verification|analysis|use case|satisfy|connect|bind|succession|transition|then|first|doc)\s+~?(\w+)/;
@@ -203,7 +213,7 @@ function callouts(note: string): string[] { return [...note.matchAll(/^> \[!(?:f
 
 export function applyBomUpdate(scan: UpdateScan, o: ApplyOptions): ApplyResult {
   if (scan.shape === "revision") return applyRevisionUpdate(scan, o);
-  const { all, extra } = closeApproval(scan, o.approved), on = o.runDate.slice(0, 10), writes: OutFile[] = [], applied: UpdateItem[] = [];
+  const { all, extra } = closeApproval(scan, o.approved, o.denied), on = o.runDate.slice(0, 10), writes: OutFile[] = [], applied: UpdateItem[] = [];
   const byPath = new Map<string, UpdateItem[]>();
   for (const it of scan.items) if (all.has(it.id)) { applied.push(it); (byPath.get(it.path) ?? byPath.set(it.path, []).get(it.path)!).push(it); }
   for (const [path, items] of byPath) {
@@ -265,7 +275,8 @@ export function applyBomUpdate(scan: UpdateScan, o: ApplyOptions): ApplyResult {
   const label = o.runDate.slice(0, 16).replace("T", " ").replace(":", ".");
   const rows = applied.map((i) => `| ${i.category} | [[${i.path.split("/").pop()!.replace(/\.md$/i, "")}]] | ${i.summary.replace(/\|/g, "\\|")} |`);
   const report = `# BOM Update ${label}\n\nSource \`${o.sourceName}\`. ${applied.length} change(s) applied to ${byPath.size} note(s)${extra.length ? `, of which ${extra.length} new part note(s) were added because an approved change refers to them` : ""}.\n\n| Category | Note | Change |\n|---|---|---|\n${rows.join("\n") || "| | | none |"}\n`;
-  return { writes: [...writes, { path: `99_System/11_Import/BOM Update ${label}.md`, content: report }], applied, alsoAdded: extra, report };
+  const decisionReport = report + bomDecisionReport(scan, all, o.denied);
+  return { writes: [...writes, { path: `99_System/11_Import/BOM Update ${label}.md`, content: decisionReport }], applied, alsoAdded: extra, report: decisionReport };
 }
 
 /* ======================================================================================================================================
@@ -363,7 +374,7 @@ function addToBody(note: string, block: string): string {
 }
 
 export function applyRevisionUpdate(scan: UpdateScan, o: ApplyOptions): ApplyResult {
-  const { all, extra } = closeApproval(scan, o.approved), on = o.runDate.slice(0, 10), writes: OutFile[] = [], applied: UpdateItem[] = [];
+  const { all, extra } = closeApproval(scan, o.approved, o.denied), on = o.runDate.slice(0, 10), writes: OutFile[] = [], applied: UpdateItem[] = [];
   const byPath = new Map<string, UpdateItem[]>();
   for (const it of scan.items) if (all.has(it.id)) { applied.push(it); (byPath.get(it.path) ?? byPath.set(it.path, []).get(it.path)!).push(it); }
   for (const [path, items] of byPath) {
@@ -424,5 +435,6 @@ export function applyRevisionUpdate(scan: UpdateScan, o: ApplyOptions): ApplyRes
   const label = o.runDate.slice(0, 16).replace("T", " ").replace(":", ".");
   const rows = applied.map((i) => `| ${i.category} | [[${i.path.split("/").pop()!.replace(/\.md$/i, "")}]] | ${i.summary.replace(/\|/g, "\\|")} |`);
   const report = `# BOM Update ${label}\n\nSource \`${o.sourceName}\`. ${applied.length} change(s) applied to ${byPath.size} note(s)${extra.length ? `, of which ${extra.length} new note(s) were added because an approved change refers to them` : ""}.\n\n| Type | Note | Change |\n| --- | --- | --- |\n${rows.join("\n")}\n`;
-  return { writes: [...writes, { path: `99_System/11_Import/BOM Update ${label}.md`, content: report }], applied, alsoAdded: extra, report };
+  const decisionReport = report + bomDecisionReport(scan, all, o.denied);
+  return { writes: [...writes, { path: `99_System/11_Import/BOM Update ${label}.md`, content: decisionReport }], applied, alsoAdded: extra, report: decisionReport };
 }

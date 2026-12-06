@@ -14,6 +14,8 @@
 
 **2026-11-24 (toolset 0.11.4):** the base vault adds Inkling 1.0.1 to the pinned plugins (D-0167), and the Workbench carries the vendored d3-dag 2.0.0 for canvas ordering (D-0168). Rebuild both distributions as below; Bootstrap checks Inkling's hashes like the other plugins.
 
+**2026-12-06 (candidate 0.20.1, D-0179):** BOM update decisions distinguish Approve, Deny and Pending. Unedited additions are pre-approved; edited notes, changes and removals remain pending. Bulk actions operate on the full category or kind, including rows not yet displayed. A denied required new note blocks Apply before writing. Test in a staging vault: approve an added usage, deny the new part it requires, confirm no write; change the denial to Pending and confirm dependency inclusion is disclosed; deny a removal and confirm the existing usage is retained and the report records the denial. Source candidate only until paired build and tests pass.
+
 ## Version and age checks
 
 The Importer now has an **independent semantic version** in `tools/importer/version.json`. The offline header identifies **Importer vX.Y.Z**, **toolset vX.Y.Z** and a content build hash; `package.json` governs the paired toolset release. Workbench and Bootstrap versions are separately pinned in their `manifest.json` files and checked against installed versions by the Importer toolset comparison. For each shipped code change the applicable component and toolset version must increase; the CI version gate enforces this against PR base. The complete policy and release steps are in [VERSIONING.md](VERSIONING.md). An offline Importer cannot know if a newer release exists unless compared to an approved release record; do not infer currency from a matching file hash alone.

@@ -2075,3 +2075,11 @@ Rules: none yet.
 Each identified CL2 is a line in the CL1 note body. Do not duplicate the undated BOM data for each CL2. Preserve dates when supplied and retain their actual usage context. Alternative manufacturers can be revision-specific: retain observed revision scope and do not infer wider qualification. Existing engineering text and history are not deleted. The owner confirmed the workbook loads and a scan identifies many changes without writing, and the sampled assembly seems correct. A complete source-row reconciliation and additive first-import behavior remain separate open implementation work; do not equate a successful scan with row-level coverage.
 
 Rules: ~BOM-049 ~BOM-066; clarifies BOM-028 and BOM-045.
+
+## D-0179 — Explicit BOM reconciliation decisions
+
+2026-12-05 · Owner · Accepted (Define Import Rules conversation; implementation 2026-12-06)
+
+No data removal is automatic. A new BOM may identify missing data; replacement and removal require Approve or Deny, and each change type supports bulk approval or denial. Implementation choice: keep Pending distinct from Deny, record both in the update report, preserve additive defaults for unedited additions only, and block the entire Apply if an approved change depends on an explicitly denied new note. A denied proposal can be reconsidered on a later scan. This does not authorize removing notes, changing part identity, or revising the storage architecture.
+
+Rules: ~BOM-032. First increment only; full first-import reconciliation and source-row accounting remain open.

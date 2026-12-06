@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.1 — BOM decisions (2026-12-06)
+
+- Importer: explicit Approve, Deny and Pending; bulk by kind/category; no denied dependency can be implicitly approved; denied and pending proposals reported.
+- Release status: source candidate, not deployed; paired build and acceptance required.
+
 ### Candidate toolset 0.20.0 — Controlled number registry (2026-11-30)
 
 - **Workbench 0.17.0:** candidate PN range is a draft configuration; controlled part numbering is disabled until approved. New unnumbered part definitions carry `numberingStatus: Review`. New and newly numbered part/ECO notes append to `_ops/Numbering/Number Register.md`, with provenance; Undo voids allocations and they cannot be reused. The Structure Workbench includes Numbers for policy review, candidate next numbers and reconciliation findings. The ISO date-style `ECO-YYMMDD[-NN]` scheme is retained.

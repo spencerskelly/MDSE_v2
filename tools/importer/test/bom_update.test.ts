@@ -210,3 +210,15 @@ test("a redline sheet has no dates or part names for some lines: it never clears
   const out = applyBomUpdate(s, { approved: new Set(s.items.map((i) => i.id)), sourceName: "rl.xlsx", runDate: "2026-11-01T09:00:00" }).writes.find((w) => w.path === ap)!.content;
   assert.match(out, /effectiveFrom = "2019-01-02"/, "the date is still on the line after the update is applied");
 });
+
+test("explicit denial blocks approval of a dependent new part without writing", () => {
+  const v = vaultFrom(bom(V1)), s = scan(v, [...V1, { p: "A-100", line: "4", c: "E-500" }]);
+  const line = s.items.find(i => i.category === "LINE_ADDED")!, part = s.items.find(i => i.category === "NEW_PART")!;
+  assert.throws(() => applyBomUpdate(s, { approved: new Set([line.id]), denied: new Set([part.id]), sourceName: "bom2.tsv", runDate: "2026-12-06T12:00:00" }), /required note was denied/);
+  assert.throws(() => closeApproval(s, new Set([part.id]), new Set([part.id])), /Conflicting BOM decision/);
+  assert.throws(() => closeApproval(s, new Set(["unknown"])), /Unknown BOM decision/);
+  const r = applyBomUpdate(s, { approved: new Set(), denied: new Set([part.id]), sourceName: "bom2.tsv", runDate: "2026-12-06T12:00:00" });
+  assert.equal(r.writes.length, 1, "only the decision report is written");
+  assert.match(r.report, /Denied \| NEW_PART/);
+  assert.match(r.report, /Pending \| LINE_ADDED/);
+});

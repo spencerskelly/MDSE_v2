@@ -801,15 +801,23 @@ $("updApply").addEventListener("click", async () => {
 /* ---- Update an existing vault from a BOM (D-0051) ------------------------------------------------------------------------ */
 let bomScanned = null;
 const CAP = 200;
-function bomSelCount() { return bomApprovedIds().size; }
-function bomSyncButtons() { const n = bomSelCount(); $("bomApply").disabled = !n; $("bomApply").textContent = n ? `Apply ${n} ticked change${n === 1 ? "" : "s"}` : "Apply ticked changes"; }
-function bomApprovedIds() {
-  const ids = new Set(); if (!bomScanned) return ids;
-  for (const c of document.querySelectorAll("#bomUpdOut input.cat")) if (c.checked) for (const it of bomScanned.items) if (it.category === c.dataset.cat) ids.add(it.id);
-  for (const c of document.querySelectorAll("#bomUpdOut input.it")) if (c.checked) ids.add(c.dataset.id);
-  const kinds = new Set([...document.querySelectorAll("#bomUpdOut input.kind:checked")].map((c) => c.dataset.kind));   // items past the cap have no box of their own: their kind decides
-  for (const id of bomScanned.hiddenIds) if (kinds.has(bomScanned.items.find((x) => x.id === id).kind)) ids.add(id);
-  return ids;
+function bomApprovedIds() { return new Set(bomScanned ? [...bomScanned.decisions].filter(([, d]) => d === "approve").map(([id]) => id) : []); }
+function bomDeniedIds() { return new Set(bomScanned ? [...bomScanned.decisions].filter(([, d]) => d === "deny").map(([id]) => id) : []); }
+function bomSyncButtons() {
+  const n = bomApprovedIds().size, d = bomDeniedIds().size;
+  $("bomApply").disabled = !(n || d);
+  $("bomApply").textContent = n || d ? "Apply " + n + " approved / record " + d + " denied" : "Apply decisions";
+  const status = $("bomDecisionCount");
+  if (status) status.textContent = n + " approved · " + d + " denied · " + (bomScanned.items.length - n - d) + " pending";
+}
+function bomDecisionOptions(value) {
+  return [["pending","Pending"],["approve","Approve"],["deny","Deny"]].map(([v,label]) => '<option value="' + v + '"' + (v === value ? ' selected' : '') + '>' + label + '</option>').join("");
+}
+function bomDecisionRows(list) {
+  return list.map(it => '<tr><td><select class="decision" aria-label="Decision for ' + esc(it.id) + '" data-id="' + esc(it.id) + '">' + bomDecisionOptions(bomScanned.decisions.get(it.id)) + '</select></td><td><code>' + esc(it.path.split("/").pop().replace(/\.md$/i,"")) + '</code></td><td>' + esc(it.summary) + (it.edited && !it.summary.includes("edited since") ? ' [edited since last import]' : '') + '</td></tr>').join("");
+}
+function bomBulkButtons(attr, key) {
+  return ["approve","deny","pending"].map(d => '<button type="button" class="alt bomBulk" data-' + attr + '="' + key + '" data-decision="' + d + '">' + (d === "approve" ? "Approve all" : d === "deny" ? "Deny all" : "Reset to pending") + '</button>').join(" ");
 }
 $("bomScan").addEventListener("click", async () => {
   try {
@@ -817,41 +825,55 @@ $("bomScan").addEventListener("click", async () => {
     const fp = await fileSha256(bom.file), runDate = localIso();
     const sc = scanBomUpdate(bom.grid, { sourceName: bom.file.name, fingerprint: fp, runDate, authorCode: person.code, classes: CLASSES, existing: { hasVault: true, files: new Map(vaultFiles), allPaths: new Set(allPaths) }, pending: [], revisionNotes: true, sales: sales ? sales.totals : null, salesSource: sales ? sales.file.name : undefined });
     if (sc.result.status !== "WRITE_READY") { $("bomUpdStatus").innerHTML = `<span class=bad>${esc(sc.result.problems.join(" ") || "The BOM cannot be read.")}</span>`; return; }
-    bomScanned = sc; sc.runDate = runDate; sc.hiddenIds = []; sc.scanFiles = new Map(vaultFiles);   // ADP-002: what Apply checks the vault against
-    const KIND_TEXT = { add: "Additions", change: "Changes", remove: "Removals" }, kindN = { add: 0, change: 0, remove: 0 }; for (const it of sc.items) kindN[it.kind]++;
-    let kindOn; try { kindOn = new Set(JSON.parse(localStorage.getItem("mdse.updKinds") || '["add"]')); } catch { kindOn = new Set(["add"]); }
-    const byCat = new Map(); for (const it of sc.items) (byCat.get(it.category) ?? byCat.set(it.category, []).get(it.category)).push(it);
-    let html = `<p>${sc.items.length} change(s) proposed · ${sc.unchanged} note(s) already match · ${sc.holds.length} left alone</p>`;
-    if (!sc.items.length) html += `<p class=ok>Nothing to change in the notes this file covers.</p>`;
-    else html += `<p class="kinds">Tick by type: ${Object.keys(KIND_TEXT).map((k) => `<label><input type="checkbox" class="kind" data-kind="${k}"${kindOn.has(k) ? " checked" : ""}> ${KIND_TEXT[k]} (${kindN[k]})</label>`).join(" &nbsp; ")}</p>`;
+    bomScanned = sc; sc.runDate = runDate; sc.scanFiles = new Map(vaultFiles);
+    sc.decisions = new Map(sc.items.map(it => [it.id, it.kind === "add" && !it.edited ? "approve" : "pending"]));
+    sc.byCat = new Map(); for (const it of sc.items) (sc.byCat.get(it.category) ?? sc.byCat.set(it.category, []).get(it.category)).push(it);
+    let html = "<p>" + sc.items.length + " change(s) proposed · " + sc.unchanged + " note(s) already match · " + sc.holds.length + " left alone</p>";
+    if (!sc.items.length) html += "<p class=ok>Nothing to change in the notes this file covers.</p>";
+    else {
+      html += '<p id="bomDecisionCount" role="status"></p>';
+      for (const kind of ["add","change","remove"]) html += '<p>' + ({add:"Additions",change:"Changes",remove:"Removals"})[kind] + ' (' + sc.items.filter(it => it.kind === kind).length + ') ' + bomBulkButtons("kind",kind) + '</p>';
+    }
     for (const cat of Object.keys(UPDATE_CATEGORY_TEXT)) {
-      const list = byCat.get(cat); if (!list) continue; const shown = list.slice(0, CAP), allAdd = list.every((it) => it.kind === "add"), sameKind = list.every((it) => it.kind === list[0].kind); for (const it of list.slice(CAP)) sc.hiddenIds.push(it.id);   // D-0057: additions are ticked by default; changes and removals are not
-      html += `<details${list.length <= 12 ? " open" : ""}><summary><label><input type="checkbox" class="cat" data-cat="${cat}" data-hidden="${Math.max(0, list.length - CAP)}" data-same="${sameKind ? list[0].kind : ""}"${allAdd && kindOn.has("add") ? " checked" : ""}> <b>${esc(UPDATE_CATEGORY_TEXT[cat])}</b></label> · ${list.length}</summary>` +
-        `<table><tr><th></th><th>Note</th><th>Change</th></tr>` + shown.map((it) => `<tr><td><input type="checkbox" class="it" data-id="${it.id}" data-cat="${cat}" data-kind="${it.kind}"${kindOn.has(it.kind) ? " checked" : ""}${allAdd && kindOn.has("add") ? " disabled" : ""}></td><td><code>${esc(it.path.split("/").pop().replace(/\.md$/i, ""))}</code></td><td>${esc(it.summary.replace(it.pn + ": ", ""))}</td></tr>`).join("") + `</table>` +
-        (list.length > CAP ? `<p class=mut>Showing the first ${CAP} of ${list.length}. Ticking the category applies all ${list.length}.</p>` : "") + `</details>`;
+      const list = sc.byCat.get(cat); if (!list) continue;
+      html += '<details' + (list.length <= 12 ? ' open' : '') + '><summary><b>' + esc(UPDATE_CATEGORY_TEXT[cat]) + '</b> · ' + list.length + '</summary><p>' + bomBulkButtons("cat",cat) + '</p><table><thead><tr><th>Decision</th><th>Note</th><th>Change</th></tr></thead><tbody data-cat="' + cat + '">' + bomDecisionRows(list.slice(0,CAP)) + '</tbody></table>' +
+        (list.length > CAP ? '<button type="button" class="alt bomMore" data-cat="' + cat + '" data-offset="' + CAP + '">Show next ' + Math.min(CAP,list.length-CAP) + ' (' + (list.length-CAP) + ' remaining)</button>' : '') + '</details>';
     }
     const byHold = new Map(); for (const h of sc.holds) (byHold.get(h.code) ?? byHold.set(h.code, []).get(h.code)).push(h);
     for (const [code, list] of byHold) html += `<details><summary><b>${esc(HOLD_TEXT[code])}</b> · ${list.length}</summary><ul>${list.slice(0, 40).map((h) => `<li>${esc(h.message)}</li>`).join("")}</ul>${list.length > 40 ? `<p class=mut>${list.length - 40} more not shown.</p>` : ""}</details>`;
-    $("bomUpdOut").innerHTML = html; $("bomUpdStatus").innerHTML = "Additions are ticked. Tick changes and removals by type above, by category or one by one to apply them too. Nothing has been written."; bomSyncButtons();
+    $("bomUpdOut").innerHTML = html; $("bomUpdStatus").innerHTML = "Unedited additions are approved by default. Changes, removals and edited notes start pending. Approve or deny individually, by type or by category. Nothing has been written."; bomSyncButtons();
     log(`bom update scan ${bom.file.name}: ${sc.items.length} changes, ${sc.holds.length} held, ${sc.unchanged} unchanged`);
   } catch (e) { reportFailure(e, "scan BOM changes"); }
 });
 $("bomUpdOut").addEventListener("change", (ev) => {
-  const t = ev.target;
-  if (t.classList.contains("kind")) {   // a type box ticks every item of that type; a category made only of that type follows
-    for (const c of document.querySelectorAll(`#bomUpdOut input.cat[data-same="${t.dataset.kind}"]`)) c.checked = t.checked;
-    for (const c of document.querySelectorAll(`#bomUpdOut input.it[data-kind="${t.dataset.kind}"]`)) { c.checked = t.checked; const cat = document.querySelector(`#bomUpdOut input.cat[data-cat="${c.dataset.cat}"]`); c.disabled = !!(cat && cat.checked); }
-    try { localStorage.setItem("mdse.updKinds", JSON.stringify([...document.querySelectorAll("#bomUpdOut input.kind:checked")].map((k) => k.dataset.kind))); } catch { /* the choice is a convenience only */ }
-  }
-  if (t.classList.contains("cat")) for (const c of document.querySelectorAll(`#bomUpdOut input.it[data-cat="${t.dataset.cat}"]`)) { c.checked = t.checked; c.disabled = t.checked; }
+  if (!bomScanned || !ev.target.classList.contains("decision")) return;
+  bomScanned.decisions.set(ev.target.dataset.id, ev.target.value);
   bomSyncButtons();
+});
+$("bomUpdOut").addEventListener("click", (ev) => {
+  if (!bomScanned) return;
+  const t = ev.target.closest("button");
+  if (!t) return;
+  if (t.classList.contains("bomBulk")) {
+    const items = t.dataset.cat ? bomScanned.byCat.get(t.dataset.cat) : bomScanned.items.filter(it => it.kind === t.dataset.kind);
+    for (const it of items) bomScanned.decisions.set(it.id, t.dataset.decision);
+    for (const el of $("bomUpdOut").querySelectorAll("select.decision")) el.value = bomScanned.decisions.get(el.dataset.id);
+    bomSyncButtons();
+  } else if (t.classList.contains("bomMore")) {
+    const list = bomScanned.byCat.get(t.dataset.cat), offset = Number(t.dataset.offset), next = Math.min(offset + CAP,list.length);
+    $("bomUpdOut").querySelector('tbody[data-cat="' + t.dataset.cat + '"]').insertAdjacentHTML("beforeend", bomDecisionRows(list.slice(offset,next)));
+    t.dataset.offset = String(next);
+    if (next === list.length) t.remove();
+    else t.textContent = "Show next " + Math.min(CAP,list.length-next) + " (" + (list.length-next) + " remaining)";
+  }
 });
 $("bomApply").addEventListener("click", async () => {
   if (!bomScanned) return;
   try {
-    const approved = bomApprovedIds(), r = applyBomUpdate(bomScanned, { approved, sourceName: bom.file.name, runDate: bomScanned.runDate });
+    const approved = bomApprovedIds(), denied = bomDeniedIds();
+    let r; try { r = applyBomUpdate(bomScanned, { approved, denied, sourceName: bom.file.name, runDate: bomScanned.runDate }); } catch (e) { $("bomUpdStatus").textContent = e.message || String(e); return; }
     const bad = badPaths(r.writes); if (bad.length) { $("bomUpdStatus").innerHTML = `<span class=bad>${bad.length} file name(s) cannot be written; nothing was written.</span>`; return; }
-    if (!confirm(`Apply ${r.applied.length} change(s)${r.alsoAdded.length ? ` (including ${r.alsoAdded.length} new part note(s) that an approved change refers to)` : ""}? ${r.writes.length} file(s) will be written into "${vaultHandle.name}" (${r.writes.length - 1} notes and a report). Nothing is deleted.`)) { $("bomUpdStatus").textContent = "Cancelled."; return; }
+    if (!confirm(`Apply ${r.applied.length} change(s)${r.alsoAdded.length ? ` (including ${r.alsoAdded.length} new part note(s) that an approved change refers to)` : ""}? ${denied.size} denied proposal(s) will be recorded. ${r.writes.length} file(s) will be written into "${vaultHandle.name}" (${r.writes.length - 1} notes and a report). No note files are deleted.`)) { $("bomUpdStatus").textContent = "Cancelled."; return; }
     $("bomApply").disabled = true;
     // ADP-002: the same guarded write as an import: collision checks, verified recovery copies, an unchanged-since-scan
     // check before each write, read-back after it, and rollback if anything fails
