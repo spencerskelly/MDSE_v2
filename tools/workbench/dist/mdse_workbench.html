@@ -595,6 +595,28 @@ function parseCategoryRules(text        )                                       
   return { rules: problems.length ? null : rules, problems };
 }
 
+/** D-0180: conservative first-pass classification. Keep the old fine-grained
+ * BOM category as source context; an unfamiliar label is Review, not General.
+ * Make/buy is not evidence of specification vs revision control. */
+function bomMasterClassification(level          , category        )                         {
+  const objectType = LEVEL_FOLDER[level];
+  const key = category.trim().toLowerCase();
+  const groups                           = {
+    Electronics: ["electronics", "pcba", "pcb", "igbt", "capacitor", "sensor", "display", "firmware"],
+    Electrical: ["electrical", "transformer", "inductor", "magnetics", "bus bar", "fuse", "fuse holder", "switch", "contactor", "power supply"],
+    Interconnects: ["interconnects", "terminal block", "cable asm", "cable mgmt", "wire", "connector", "lug", "crimp"],
+    Mechanical: ["mechanical", "me part", "bracket", "panel", "lid", "door", "gasket", "fitting", "bushing"],
+    Hardware: ["hardware", "nut", "washer", "bolt", "stud", "spacer", "rivet", "screw"],
+    Thermal: ["thermal", "fan", "heatsink"],
+    Materials: ["materials", "adhesive", "tubing", "packaging"],
+    Identification: ["identification", "label"],
+  };
+  const partCategory = level === "product"
+    ? new Map([["charger","Charger"],["bmid","BMID"],["kit","Kit"]]).get(key) ?? "Review"
+    : Object.keys(groups).find(g => groups[g] .includes(key)) ?? "Review";
+  return [["objectType",objectType],["partCategory",partCategory],["controlMethod","review"]];
+}
+
 /* sysml_lang.ts */
 /* Recognizes the SysML v2 textual notation by the language catalog (governance/language/catalog.json): which construct a
  * statement is, from its leading keywords. Not a parser: it classifies a statement head so nothing valid is reported as
@@ -3332,13 +3354,18 @@ function auditNumbers(files                           )                      {
 /** The governed lists of governance/schemas/properties.json (D-0124). A test compares them with the file, so they cannot drift. */
 const PLM_LISTS                           = {
   level: ["product", "assembly", "part"],
+  objectType: ["Product", "Assembly", "Part"],
+  partCategory: ["Charger", "BMID", "Kit", "Electronics", "Electrical", "Interconnects", "Mechanical", "Hardware", "Thermal", "Materials", "Identification", "Review"],
+  controlMethod: ["specification", "revision", "review"],
   makeBuy: ["make", "buy", "other"],
   sourcing: ["designed", "standard hardware", "OTS"],
   businessLine: ["IPC", "GSE", "MHE", "BMID", "PD", "RV", "PT"],
 };
-const PLM_FIELDS = ["level", "sourcing", "makeBuy", "businessLine"];
+const PLM_FIELDS = ["level", "sourcing", "makeBuy", "businessLine", "objectType", "partCategory"];
 /** Fields only a Part has (a note with a part number); businessLine may also sit on an element a Part implements (MOD-188). */
-const PART_ONLY = new Set(["level", "sourcing", "makeBuy"]);
+const PART_ONLY = new Set(["level", "sourcing", "makeBuy", "objectType", "partCategory"]);
+const MASTER_FIELDS = new Set(["objectType", "partCategory"]);
+const plmIsMaster = (n      )          => plmIsPart(n) && n.type === "Object" && !String(n.meta.revision ?? "").trim();
 const AFTER_KEYS = ["bomCategory", "bomRole", ...PLM_FIELDS];
 const plmIsPart = (n      )          => !!String(n.meta.partNumber ?? "").trim();
 /** Notes that can carry `describes` (relationships.yaml: from Info, Artifact, Document). */
@@ -3378,7 +3405,7 @@ function plmSources(ix            , n      , field        )         {
   return out;
 }
 
-                                                                                                   
+                                                                                                                                               
 /** Set the part fields of one note. A value of "" removes the field. Values outside the governed lists are refused. */
 function planSetPartFields(ix            , files                     , path        , vals            )           {
   const n = ix.notes.get(path), text = files.get(path), bad = (m        )           => ({ summary: "", writes: [], problems: [m] });
@@ -3387,9 +3414,15 @@ function planSetPartFields(ix            , files                     , path     
   for (const k of PLM_FIELDS) {
     const v = (vals                                      )[k]; if (v === undefined) continue;
     if (PART_ONLY.has(k) && !plmIsPart(n)) return bad(`${k} belongs to a part (a note with a part number).`);
+    if (MASTER_FIELDS.has(k) && !plmIsMaster(n)) return bad(`${k} belongs to a part master, not a revision or document.`);
     if (v !== "" && !PLM_LISTS[k] .includes(v)) return bad(`"${v}" is not a ${k} value. Allowed: ${PLM_LISTS[k] .join(", ")}.`);
     const cur = String(n.meta[k] ?? ""); if (v === cur) continue;
     out = plmSetYaml(out, k, v === "" ? null : yamlScalar(v)); said.push(v === "" ? `remove ${k}` : `${k}: ${v}`);
+  }
+  if ((vals.objectType !== undefined && vals.objectType !== String(n.meta.objectType ?? "")) || (vals.partCategory !== undefined && vals.partCategory !== String(n.meta.partCategory ?? ""))) {
+    const ot = vals.objectType ?? String(n.meta.objectType ?? ""), pc = vals.partCategory ?? String(n.meta.partCategory ?? "");
+    const product = ["Charger", "BMID", "Kit"].includes(pc);
+    if (!ot || !pc || (pc !== "Review" && (ot === "Product") !== product)) return bad("Select a compatible object type and part category (or Review).");
   }
   if (out === text) return bad("Nothing changed.");
   return { summary: `${n.title}: ${said.join(", ")}.`, writes: [{ path, before: text, after: out }], problems: [] };
@@ -5188,7 +5221,7 @@ async function readDirHandle(dir           , prefix = "", out = new Map         
 
 
 const BR = { sourcesOf, bomReport, BOM_REPORT_COLUMNS, bomReportCsv };
-const PL = { PLM_LISTS, PLM_FIELDS, plmIsPart, plmIsDocLike, plmSetYaml, plmLink, plmTargets, plmSources, planSetPartFields, planSetLinks, plmCandidates, plmRevRank, plmRevisionChain, plmRevDiff };
+const PL = { PLM_LISTS, PLM_FIELDS, plmIsMaster, plmIsPart, plmIsDocLike, plmSetYaml, plmLink, plmTargets, plmSources, planSetPartFields, planSetLinks, plmCandidates, plmRevRank, plmRevisionChain, plmRevDiff };
 
                 
                                                                                           
@@ -6539,6 +6572,10 @@ function editView(c         )              {
       sels.set(k, s); return field(label, s);
     };
     if (isPart) v.append(pick("level", "Level"), pick("makeBuy", "Make or buy"), pick("sourcing", "Sourcing"));
+    if (PL.plmIsMaster(n)) {
+      v.append(pick("objectType", "Object type"), pick("partCategory", "Part category"));
+      v.append(h("div", {class:"mut"}, "Control method: " + (cur("controlMethod") || "review") + " — changes require the next controlled revision-handling increment."));
+    }
     v.append(pick("businessLine", "Business line"));
     v.append(h("div", { class: "acts2" }, h("button", { class: "sm pri", onclick: () => { const vals                         = {}; for (const [k, s] of sels) vals[k] = s.value; showPlan(PL.planSetPartFields(ix, host.files(), n.path, vals)); } }, "Preview field changes")));
     const linkEditor = (f                            , title        )              => {
