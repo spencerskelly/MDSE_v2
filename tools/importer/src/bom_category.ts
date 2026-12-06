@@ -141,7 +141,7 @@ export function bomMasterClassification(level: BomLevel, category: string): Arra
     Identification: ["identification", "label"],
   };
   const partCategory = level === "product"
-    ? ({charger:"Charger", bmid:"BMID", kit:"Kit"} as Record<string,string>)[key] ?? "Review"
+    ? new Map([["charger","Charger"],["bmid","BMID"],["kit","Kit"]]).get(key) ?? "Review"
     : Object.keys(groups).find(g => groups[g]!.includes(key)) ?? "Review";
   return [["objectType",objectType],["partCategory",partCategory],["controlMethod","review"]];
 }

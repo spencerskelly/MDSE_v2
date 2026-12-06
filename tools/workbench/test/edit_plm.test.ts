@@ -96,3 +96,15 @@ test("revision chain: part number note first, revisions in BOM-018 order, placeh
   assert.equal(d.added.length, 1);
   assert.deepEqual(P.plmRevisionChain(ix, ix.notes.get("P/SCR-1.md")!).map((n) => n.name), ["SCR-1"]);
 });
+
+test("D-0180: master classification accepts compatible values and rejects revision edits", () => {
+  const f = files(), path = "BOM/Parts/Part/Fasteners/SCR-1.md", rev = "BOM/Parts/Part/Fasteners/SCR-1 A.md";
+  f.set(rev, part("OBJ-00012","SCR-1",{revision:"A01"}));
+  const ix=idx(f);
+  assert.deepEqual(P.PLM_LISTS.controlMethod, props.properties.find(p=>p.name==="controlMethod")!.values);
+  const ok=P.planSetPartFields(ix,f,path,{objectType:"Part",partCategory:"Hardware"});
+  assert.deepEqual(ok.problems,[]); assert.match(ok.writes[0]!.after,/^partCategory: Hardware$/m);
+  assert.match(P.planSetPartFields(ix,f,path,{objectType:"Product",partCategory:"Hardware"}).problems[0]!,/compatible/);
+  assert.match(P.planSetPartFields(ix,f,rev,{objectType:"Part",partCategory:"Hardware"}).problems[0]!,/part master/);
+  assert.match(P.planSetPartFields(ix,f,path,{objectType:"Part",partCategory:"General"}).problems[0]!,/not a partCategory value/);
+});
