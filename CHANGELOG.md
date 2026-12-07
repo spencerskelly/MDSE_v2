@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.23 — Import reconciliation and history
+
+- Retain structured worksheet-row witnesses and proposal decisions in BOM packages. Reconcile generated relationships and required note identities against the actual post-transaction vault, preserve linked intent/transaction/outcome evidence, and inspect historical versus current results in Workbench. Unresolved imports block new package application; no automatic replay or rollback. Workbench 0.17.17.
+
 ### Candidate 0.20.22 — Coordinated desktop BOM import pilot
 
 - Export dependency-closed reviewed BOM note changes as a fingerprinted JSON package; Workbench contextual review verifies vault snapshot, path scope, protected identities and recognized model relationships, then records an explicit group approval/denial using the existing coordinated transaction service. No automatic file deletions, toolset update, binary import, Git publication or release. Workbench 0.17.16.
