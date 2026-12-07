@@ -1,5 +1,5 @@
 name: Synchronize approved alignment candidate
-# Candidate 0.20.5 — drawing and redline associations.
+# Candidate 0.20.5 — drawing and redline associations; corrected rule ID.
 # Candidate 0.20.4 — CL1-only definition metadata; revised merge regression.
 # Retry after preserving missing master classification fields.
 on:
