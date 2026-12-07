@@ -23,3 +23,33 @@ test("reject symlinked transaction folder",t=>{
  const {store,root}=fixture(t);fs.mkdirSync(path.join(root,"_ops"));fs.symlinkSync(root,path.join(root,"_ops","Transactions"),"dir");
  assert.throws(()=>store.assertClear(),/Unsafe/);
 });
+
+test("interrupted intent inspection distinguishes current targets and never alters evidence",async t=>{
+ const {store,root}=fixture(t);
+ fs.mkdirSync(path.join(root,"Parts"));
+ fs.writeFileSync(path.join(root,"Parts/A.md"),"before");
+ fs.writeFileSync(path.join(root,"Parts/B.md"),"after");
+ fs.writeFileSync(path.join(root,"Parts/C.md"),"external");
+ const operations=["A","B","C","D"].map(n=>({path:"Parts/"+n+".md",before:"before",after:"after"}));
+ store.create(base+"/prepared.json",encode({meta:{id,actor:"fixture"},operations}));
+ const original=fs.readFileSync(path.join(root,base,"prepared.json"));
+ const review=await store.review(id);
+ assert.deepEqual(review.targets.map(r=>r.state),["before","after","other","other"]);
+ assert.equal(review.historical.state,"review");
+ assert.deepEqual(fs.readFileSync(path.join(root,base,"prepared.json")),original);
+ assert.equal(fs.existsSync(path.join(root,base,"receipt.json")),false);
+ assert.throws(()=>store.assertClear(),/Unresolved/);
+});
+test("recovery inspection holds symlinked target or traversal",async t=>{
+ const {store,root}=fixture(t);fs.mkdirSync(path.join(root,"Parts"));
+ fs.symlinkSync(path.join(root,base),path.join(root,"Parts/A.md"));
+ store.create(base+"/prepared.json",encode({meta:{id},operations:[{path:"Parts/A.md",before:null,after:"new"},{path:"../outside.md",before:null,after:"new"}]}));
+ assert.deepEqual((await store.review(id)).targets.map(r=>r.state),["held","held"]);
+});
+test("binary intent is inspected by actual byte hash, not file name",async t=>{
+ const {store,root}=fixture(t),bytes=new Uint8Array([1,2,3]),hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
+ fs.mkdirSync(path.join(root,"Parts"));fs.writeFileSync(path.join(root,"Parts/A.db"),bytes);
+ store.create(base+"/prepared.json",encode({meta:{id},path:"Parts/A.db",beforeHash:null,afterHash:hash}));
+ assert.equal((await store.review(id)).targets[0].state,"after");
+ fs.writeFileSync(path.join(root,"Parts/A.db"),new Uint8Array([4]));assert.equal((await store.review(id)).targets[0].state,"other");
+});
