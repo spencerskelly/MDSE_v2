@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.28 — Qualification and integrity corrections
+
+- Align browser API test doubles and transaction recovery expectations; require final transaction-wide postimage readback. Managed Workbench transaction journal uses exclusive creation and file/directory flush, with incomplete/conflicting evidence blocking additional managed transactions. Add synthetic disposable desktop fixture and local private-identifier audit; replace identified discussion-derived test literals. Workbench 0.17.22, Testbench unchanged.
+
 ### Candidate 0.20.27 — Index performance and scalability
 
 - Reuse unchanged note parses in Workbench and Testbench, regenerate global relationship maps, coalesce refreshes against stable snapshots, and reuse baseline parses during import validation. Batch snapshot SHA-256 without changing fingerprint format. Add index metrics and 10,000-note synthetic parity benchmark. Workbench 0.17.21, Testbench 0.2.4.
