@@ -4,6 +4,14 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.16 — Workbench collaboration review
+
+- Inline Collaboration view with local changes, cached/observed branch history, configured path eligibility, and local operation journal. Explicit shared-branch review can fetch objects without moving refs. No commit, publish, merge or recovery mutation controls. Workbench 0.17.11.
+
+### Candidate 0.20.15 — Controlled commits and publication safeguards
+
+- Explicit staged-tree commits with attributable actor, full introduced-history checks, append-only operation journal contract and uncertain-outcome gate. Core only; desktop mutations remain disabled.
+
 ### Candidate 0.20.14 — Guarded committed synchronization
 
 - Core-only preview and explicit application of ancestry-verified publication and incoming fast-forward, endpoint fingerprint, exact remote lease, stale plan rejection, divergence review and uncertain outcome reporting. Synthetic local Git repositories exercise operation and concurrent remote change. No production or desktop mutation integration.
