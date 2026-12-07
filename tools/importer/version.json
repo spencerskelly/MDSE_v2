@@ -1,6 +1,12 @@
 {
-  "version": "0.20.25",
+  "version": "0.20.26",
   "history": [
+    {
+      "version": "0.20.26",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "Bulk document fingerprint inventory and duplicates, EA attachment payloads with guarded creation, document recovery inspection and Testbench evidence readback"
+    },
     {
       "version": "0.20.25",
       "date": "2026-12-06",
