@@ -815,7 +815,7 @@ class PanelView extends obsidian.ItemView {
     this.contentEl.empty(); this.contentEl.style.padding = "0"; this.contentEl.style.height = "100%";
     this.contentEl.style.display="flex";this.contentEl.style.flexDirection="column";
     const bar=this.contentEl.createDiv();bar.style.padding="4px 8px";bar.style.display="flex";bar.style.gap="8px";bar.style.alignItems="center";
-    this.syncLabel=bar.createEl("span");this.syncLabel.style.flex="1";this.syncLabel.style.fontSize="var(--font-ui-smaller)";
+    const label:HTMLElement=bar.createEl("span");this.syncLabel=label;label.style.flex="1";label.style.fontSize="var(--font-ui-smaller)";
     const button=bar.createEl("button",{text:"Check Git"});button.onclick=()=>void this.plugin.checkSync();
     const update=()=>{const s=this.plugin.syncStatus; if(this.syncLabel){this.syncLabel.textContent="Git: "+s.phase;this.syncLabel.title=s.detail+(s.checkedAt?" · "+s.checkedAt:"");}};
     this.syncListener=update;this.plugin.syncListeners.add(update);update();
