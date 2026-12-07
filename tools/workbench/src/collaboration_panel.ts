@@ -1,10 +1,15 @@
 /* Collaboration review stays in the existing Workbench panel. No mutation controls. */
 import type {CollaborationReview} from "../../core/src/collaboration_review.ts";
 import type {PublicationScope} from "../../core/src/publication_scope.ts";
+import type {ConflictComparison} from "../../core/src/conflict_comparison.ts";
+import type {RecoveryPreview} from "../../core/src/operation_recovery.ts";
 
 export interface CollaborationPanelHost {
   review(remote:boolean):Promise<CollaborationReview>;
   openExisting(path:string):void;
+  compare?(path:string,kind:"index"|"history",heads?:{local:string;comparison:string}):Promise<ConflictComparison>;
+  previewRecovery?(id:string):Promise<{epoch:number;preview:RecoveryPreview}>;
+  recordRecovery?(plan:{epoch:number;preview:RecoveryPreview}):Promise<unknown>;
 }
 export function mountCollaborationPanel(root:HTMLElement,host:CollaborationPanelHost){
   const doc=root.ownerDocument;
@@ -21,6 +26,7 @@ export function mountCollaborationPanel(root:HTMLElement,host:CollaborationPanel
   remote.title="Explicit remote observation; may download Git objects without updating refs";
   const filter=make("input","",controls) as HTMLInputElement;filter.type="search";filter.placeholder="Filter paths, commits, journal";filter.setAttribute("aria-label","Filter collaboration review");
   const status=make("p","");status.setAttribute("role","status");
+  const detail=make("div");
   const body=make("div");
   let current:CollaborationReview|null=null,disposed=false,serial=0,busy=false,limit=200;
   const short=(s:string|null)=>s?s.slice(0,12):"—";
@@ -30,6 +36,42 @@ export function mountCollaborationPanel(root:HTMLElement,host:CollaborationPanel
     for(const [i,line] of lines.entries()){const e=make(i===0?"strong":"div",line,row);if(i>0)e.style.fontSize="var(--font-ui-smaller)";}
     return row;
   };
+  let detailSerial=0;
+  function resetDetail(){++detailSerial;detail.replaceChildren();}
+  async function compare(path:string,kind:"index"|"history",heads?:{local:string;comparison:string}){
+    if(!host.compare||busy||disposed)return;
+    resetDetail();const request=detailSerial;make("p","Inspecting immutable versions…",detail);
+    try{
+      const r=await host.compare(path,kind,heads);if(disposed||request!==detailSerial)return;
+      detail.replaceChildren();make("h4",r.path+" — "+r.classification,detail);
+      make("p","Comparison of pinned objects; no file or index changes. "+r.checkedAt,detail);
+      for(const v of r.versions){
+        const section=make("details","",detail);make("summary",v.label+" · "+short(v.oid),section);
+        if(v.text===null)make("p",v.reason??"Preview unavailable",section);
+        else{const pre=make("pre",v.text,section);pre.style.whiteSpace="pre-wrap";pre.style.overflowWrap="anywhere";pre.style.maxHeight="360px";pre.style.overflow="auto";}
+      }
+      const close=make("button","Close comparison",detail);close.onclick=resetDetail;
+    }catch(e){if(!disposed&&request===detailSerial)detail.textContent=e instanceof Error?e.message:"Comparison unavailable";}
+  }
+  async function recover(id:string){
+    if(!host.previewRecovery||!host.recordRecovery||busy||disposed)return;
+    resetDetail();const request=detailSerial;make("p","Inspecting operation evidence…",detail);
+    try{
+      const plan=await host.previewRecovery(id);if(disposed||request!==detailSerial)return;
+      detail.replaceChildren();make("h4","Recovery review: "+id,detail);make("p",plan.preview.reason,detail);
+      make("p","Intended "+short(plan.preview.intendedHead)+" · observed "+short(plan.preview.observedHead),detail);
+      if(plan.preview.eligible){
+        make("p","Confirm only after review. This appends a local recovery record; it does not retry, commit, merge or approve anything.",detail);
+        const b=make("button","Record verified recovery",detail) as HTMLButtonElement;
+        b.onclick=async()=>{if(b.disabled||disposed||request!==detailSerial)return;b.disabled=true;local.disabled=remote.disabled=true;busy=true;
+          try{await host.recordRecovery!(plan);if(!disposed&&request===detailSerial){resetDetail();status.textContent="Recovery recorded; refresh local snapshot.";current=null;draw();}}
+          catch(e){if(!disposed&&request===detailSerial)make("p",e instanceof Error?e.message:"Recovery record failed; inspect journal",detail);}
+          finally{if(!disposed){busy=false;local.disabled=remote.disabled=false;}}
+        };
+      }
+      const close=make("button","Close recovery review",detail);close.onclick=()=>{if(!busy)resetDetail();};
+    }catch(e){if(!disposed&&request===detailSerial)detail.textContent=e instanceof Error?e.message:"Recovery review unavailable";}
+  }
   function draw(){
     if(disposed)return;
     body.replaceChildren();if(!current)return;
@@ -44,6 +86,7 @@ export function mountCollaborationPanel(root:HTMLElement,host:CollaborationPanel
     const localRows=r.changes.filter(c=>matches(c.path,c.index+c.worktree,...c.problems));
     for(const c of localRows.slice(0,limit)){
       const row=item(body,[c.path,"Index "+c.index+" · working copy "+c.worktree,c.problems.length?c.problems.join("; "):"Path within configured scope"]);
+      if(c.conflict&&host.compare){const b=make("button","Compare index versions",row);b.onclick=()=>void compare(c.path,"index");}
       if(c.path.toLowerCase().endsWith(".md")&&c.index!=="D"&&c.worktree!=="D"&&!c.conflict){const b=make("button","Open existing note",row) as HTMLButtonElement;b.onclick=()=>host.openExisting(c.path);}
     }
     if(!localRows.length)make("p","No matching local changes.",body);
@@ -64,10 +107,15 @@ export function mountCollaborationPanel(root:HTMLElement,host:CollaborationPanel
       if(!entries.length)make("p","No matching commits.",body);
     }
     history("Local committed history",r.localHistory);history("Shared committed history",r.remoteHistory);
+    if(host.compare&&r.localHistory&&r.remoteHistory&&localState.head&&r.comparisonHead){
+      const left=new Set(r.localHistory.commits.flatMap(c=>c.changes.map(x=>x.path))),right=new Set(r.remoteHistory.commits.flatMap(c=>c.changes.map(x=>x.path)));
+      const overlap=[...left].filter(p=>right.has(p)).sort();
+      if(overlap.length){make("h4","Competing paths ("+overlap.length+")",body);for(const path of overlap.filter(p=>matches(p)).slice(0,limit)){const row=item(body,[path,"Changed in both committed histories; compare before resolution"]);const b=make("button","Compare committed versions",row);b.onclick=()=>void compare(path,"history",{local:localState.head!,comparison:r.comparisonHead!});}}
+    }
     make("h4","Operation journal ("+r.journal.length+")",body);
     if(r.pending.length)make("p",r.pending.length+" unresolved operation(s). Do not retry before review.",body);
     const records=r.journal.filter(j=>matches(j.id,j.actor,j.branch,j.operation,j.state,j.detail,j.at));
-    for(const j of records.slice(0,limit))item(body,[j.operation+" · "+j.state,j.id+" · "+j.actor+" · "+j.at,"Branch "+j.branch+" · local "+short(j.localHead)+" · remote "+short(j.remoteHead)+" · intended "+short(j.intendedHead),j.detail]);
+    for(const j of records.slice(0,limit)){const row=item(body,[j.operation+" · "+j.state,j.id+" · "+j.actor+" · "+j.at,"Branch "+j.branch+" · local "+short(j.localHead)+" · remote "+short(j.remoteHead)+" · intended "+short(j.intendedHead),j.detail]);if(r.pending.includes(j.id)&&host.previewRecovery&&host.recordRecovery){const b=make("button","Review recovery",row);b.onclick=()=>void recover(j.id);}}
     if(!records.length)make("p","No matching journal records.",body);
     if(records.length>limit)make("p","Showing "+limit+" of "+records.length+" matching records.",body);
     if(localRows.length>limit||records.length>limit||[r.localHistory,r.remoteHistory].some(h=>h&&(h.commits.length>limit||h.commits.reduce((n,c)=>n+c.changes.length,0)>limit))){
@@ -75,7 +123,7 @@ export function mountCollaborationPanel(root:HTMLElement,host:CollaborationPanel
     }
   }
   async function refresh(observe:boolean){
-    if(disposed||busy)return;busy=true;const request=++serial;
+    if(disposed||busy)return;resetDetail();busy=true;const request=++serial;
     local.disabled=remote.disabled=true;current=null;draw();status.textContent=observe?"Reviewing shared branch…":"Reviewing local repository…";
     try{
       const result=await host.review(observe);if(disposed||serial!==request)return;
@@ -85,5 +133,5 @@ export function mountCollaborationPanel(root:HTMLElement,host:CollaborationPanel
   }
   local.onclick=()=>void refresh(false);remote.onclick=()=>void refresh(true);filter.oninput=()=>{limit=200;draw();};
   void refresh(false);
-  return {destroy(){disposed=true;++serial;root.replaceChildren();}};
+  return {destroy(){disposed=true;++serial;++detailSerial;root.replaceChildren();}};
 }
