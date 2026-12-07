@@ -2,9 +2,7 @@
  * filesystem and Git configuration required. Never install a private index. */
 import {execFileSync} from "node:child_process";
 import {closeSync,existsSync,fsyncSync,lstatSync,mkdirSync,openSync,readFileSync,realpathSync,readdirSync,unlinkSync,writeFileSync} from "node:fs";
-import {join,dirname,resolve} from "node:path";
-import {gitScopeFingerprint} from "../tools/core/src/git_operation_journal.ts";
-import {prepareIsolatedStage} from "../tools/core/src/isolated_stage.ts";
+import {join,dirname} from "node:path";
 const validId=id=>/^[A-Za-z0-9_-]{12,100}$/.test(id);
 function syncDir(p){const fd=openSync(p,"r");try{fsyncSync(fd);}finally{closeSync(fd);}}
 function safeDir(p){
@@ -45,7 +43,8 @@ export function isolatedStageHost(root,{planPath,validate}){
   const mergePath=git(["rev-parse","--path-format=absolute","--git-path","MERGE_HEAD"]).trim();
   const mergeHeads=existsSync(mergePath)?readFileSync(mergePath,"utf8").trim().split(/\s+/):[];
   for(const name of ["rebase-merge","rebase-apply","CHERRY_PICK_HEAD","REVERT_HEAD","sequencer","BISECT_START"]){if(existsSync(git(["rev-parse","--path-format=absolute","--git-path",name]).trim()))throw Error("Unsupported concurrent Git operation");}
-  const workspaceFingerprint=await validate(path);
+  const archived=readJson(planPath);if(!archived||archived.path!==path)throw Error("Resolution archive target mismatch");
+  const workspaceFingerprint=await validate(archived);
   return {head,branch,mergeHeads,index,worktreeText,workspaceFingerprint};
  };
  const lease={
@@ -54,9 +53,10 @@ export function isolatedStageHost(root,{planPath,validate}){
   release:async r=>{if(JSON.stringify(readJson(lock))!==JSON.stringify(r))throw Error("Lease changed");unlinkSync(lock);syncDir(base);}
  };
  return {
-  lease,snapshot,validate:async plan=>validate(plan.path),readPlan:async()=>readJson(planPath),
+  lease,snapshot,validate:async plan=>validate(plan),readPlan:async()=>readJson(planPath),
   hashBlob:async text=>git(["hash-object","--no-filters","--stdin"],{input:text}).trim(),
-  prepare:async intent=>{mkdirSync(opDir(intent.id),{mode:0o700});syncDir(base);exclusive(record(intent.id,"intent"),JSON.stringify(intent));},
+  prepare:async intent=>{for(const id of readdirSync(base).filter(validId)){const prior=readJson(record(id,"outcome"));if(!prior||prior.state!=="prepared-index")throw Error("Unresolved private staging operation: "+id);}
+   mkdirSync(opDir(intent.id),{mode:0o700});syncDir(base);exclusive(record(intent.id,"intent"),JSON.stringify(intent));},
   readIntent:async id=>readJson(record(id,"intent")),
   buildPrivateIndex:async(id,before,path,oid,text)=>{
    const privateIndex=join(opDir(id),"index");
