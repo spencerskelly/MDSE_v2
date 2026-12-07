@@ -7,7 +7,9 @@ export type ImportRowStatus="present"|"missing"|"differs"|"held"|"by-rule";
 export interface ImportRowIdentity {path:string;id:string;uid:string}
 export interface ImportRowWitness {row:number;disposition:string;reason:string;target:string;proposals:string[];evidence:string;required:ImportRowIdentity[];member:{key:string;body:string}|null;held:boolean}
 export interface ImportProposalDecision {id:string;path:string;category:string;decision:"approved"|"dependency"|"denied"|"pending"}
-export interface ImportRowEvidence {rows:ImportRowWitness[];decisions:ImportProposalDecision[]}
+export interface ImportFactWitness {path:string;key:string;expected:string}
+export interface ImportFactResult extends ImportFactWitness {actual:string|null;status:"present"|"missing"|"differs"}
+export interface ImportRowEvidence {rows:ImportRowWitness[];decisions:ImportProposalDecision[];facts?:ImportFactWitness[]}
 export interface ImportRowResult {row:number;status:ImportRowStatus;reason:string;target:string;relatedDecisions:string[];changedTargets:string[]}
 const rowByRule=new Set(["blank","header","preamble","marker","duplicate","removed"]);
 const rowDispositions=new Set([...rowByRule,"alternate","root","rejected","revision-history","historical-structure","held","existing-review","generated-part","generated-document","review"]);
@@ -15,6 +17,7 @@ export const importMemberBody=(lines:string[])=>lines.map((l,i)=>i===0?l.replace
 function evidencePath(p:unknown):p is string{return typeof p==="string"&&p.length>0&&!p.startsWith("/")&&!p.includes("\\")&&!/[\x00-\x1f\x7f<>:"|?*]/.test(p)&&p.split("/").every(x=>!!x&&!x.startsWith(".")&&!x.endsWith(" ")&&!x.endsWith("."));}
 export function validateImportRowEvidence(e:ImportRowEvidence){
  if(!e||!Array.isArray(e.rows)||!e.rows.length||e.rows.length>500000||!Array.isArray(e.decisions)||e.decisions.length>500000)throw Error("Invalid source row evidence");
+ if(e.facts!==undefined){if(!Array.isArray(e.facts)||e.facts.length>500000)throw Error("Invalid BOM fact witnesses");const seen=new Set<string>();for(const f of e.facts){if(!f||!evidencePath(f.path)||typeof f.key!=="string"||!/^(description|partNumber|revision)$/.test(f.key)||typeof f.expected!=="string"||seen.has(f.path+"\0"+f.key))throw Error("Invalid BOM fact witness");seen.add(f.path+"\0"+f.key);}}
  const ids=new Set<string>();
  for(const d of e.decisions){if(!d||typeof d.id!=="string"||!d.id||ids.has(d.id)||!evidencePath(d.path)||typeof d.category!=="string"||!["approved","dependency","denied","pending"].includes(d.decision))throw Error("Invalid BOM proposal decision");ids.add(d.id);}
  for(const [i,r] of e.rows.entries()){
@@ -46,4 +49,16 @@ export function reconcileImportEvidence(e:ImportRowEvidence,files:ReadonlyMap<st
 }
 export function importRowCounts(rows:readonly ImportRowResult[]):Record<ImportRowStatus,number>{
  const counts:Record<ImportRowStatus,number>={present:0,missing:0,differs:0,held:0,"by-rule":0};for(const row of rows)counts[row.status]++;return counts;
+}
+
+/** Compare only explicitly witnessed scalar facts. Indexed manufacturer pairs,
+ * dates, CL2, alternate groups and historical fields are not certified here. */
+export function reconcileImportFacts(e:ImportRowEvidence,files:ReadonlyMap<string,string>):ImportFactResult[]{
+ validateImportRowEvidence(e);
+ const cache=new Map<string,Record<string,string>|null>();
+ return (e.facts??[]).map(f=>{
+  if(!cache.has(f.path)){try{const text=files.get(f.path);cache.set(f.path,text===undefined?null:MDSE.parse(text).meta);}catch{cache.set(f.path,null);}}
+  const actual=cache.get(f.path)?.[f.key]??null;
+  return {...f,actual,status:actual===null?"missing":actual===f.expected?"present":"differs"};
+ });
 }
