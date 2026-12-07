@@ -523,15 +523,15 @@ class MdseSettingTab extends obsidian.PluginSettingTab {
     new obsidian.Setting(this.containerEl).setName("Personal database owner code").setDesc("Use a unique personal lowercase code. Stored in local plugin settings; not authenticated. Never share a code with another engineer.")
       .addText((t:any)=>t.setPlaceholder("engineer-code").setValue(this.plugin.settings.dbOwner).onChange(async(v:string)=>{this.plugin.settings.dbOwner=v.trim();await this.plugin.saveSettings();}));
     new obsidian.Setting(this.containerEl).setName("Git collaboration monitor").setHeading();
-    let remote=this.plugin.settings.syncRemote, branch=this.plugin.settings.syncBranch, seconds=String(this.plugin.settings.syncSeconds), enabled=this.plugin.settings.syncEnabled, roots=this.plugin.settings.syncRoots, extensions=this.plugin.settings.syncExtensions;
+    let remote=this.plugin.settings.syncRemote, branch=this.plugin.settings.syncBranch, seconds=String(this.plugin.settings.syncSeconds), enabled=this.plugin.settings.syncEnabled, publicationRoots=this.plugin.settings.syncRoots, extensions=this.plugin.settings.syncExtensions;
     new obsidian.Setting(this.containerEl).setName("Git remote name").setDesc("Use a trusted configured remote, not a URL.").addText((t:any)=>t.setValue(remote).onChange((v:string)=>{remote=v.trim();}));
     new obsidian.Setting(this.containerEl).setName("Shared Git branch").setDesc("Exact branch name; never inferred.").addText((t:any)=>t.setValue(branch).onChange((v:string)=>{branch=v.trim();}));
     new obsidian.Setting(this.containerEl).setName("Check interval (seconds)").addText((t:any)=>t.setValue(seconds).onChange((v:string)=>{seconds=v;}));
     new obsidian.Setting(this.containerEl).setName("Periodic read-only checks").setDesc("Opt in to remote observation; no automatic commit, pull or push.").addToggle((t:any)=>t.setValue(enabled).onChange((v:boolean)=>{enabled=v;}));
-    new obsidian.Setting(this.containerEl).setName("Review publication roots").setDesc("Explicit vault-relative folders, separated by semicolons. No roots are assumed.").addText((t:any)=>t.setValue(roots).onChange((v:string)=>{roots=v;}));
+    new obsidian.Setting(this.containerEl).setName("Review publication roots").setDesc("Explicit vault-relative folders, separated by semicolons. No roots are assumed.").addText((t:any)=>t.setValue(publicationRoots).onChange((v:string)=>{publicationRoots=v;}));
     new obsidian.Setting(this.containerEl).setName("Review publication extensions").setDesc("Explicit extensions separated by commas, for example .md,.pdf. Scope checks do not scan file contents.").addText((t:any)=>t.setValue(extensions).onChange((v:string)=>{extensions=v;}));
     new obsidian.Setting(this.containerEl).setName("Apply collaboration settings").addButton((b:any)=>b.setButtonText("Apply").onClick(async()=>{
-      try{await this.plugin.setSyncSettings(remote,branch,Number(seconds),enabled,roots,extensions);new obsidian.Notice("MDSE: collaboration settings saved.");}catch(e:any){new obsidian.Notice("MDSE: "+String(e?.message??e),8000);}
+      try{await this.plugin.setSyncSettings(remote,branch,Number(seconds),enabled,publicationRoots,extensions);new obsidian.Notice("MDSE: collaboration settings saved.");}catch(e:any){new obsidian.Notice("MDSE: "+String(e?.message??e),8000);}
     }));
     // D-0173: the folders on this computer where drawings and datasheets are kept. Kept in this plugin's settings, which Git ignores.
     new obsidian.Setting(this.containerEl).setName("External file folders").setHeading();
