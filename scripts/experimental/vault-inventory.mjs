@@ -30,7 +30,9 @@ function fixture(root){
 function policyFor(policy){
  if(!policy||!Array.isArray(policy.roots)||!policy.roots.length||!Array.isArray(policy.extensions)||!policy.extensions.length)throw Error("Explicit inventory scope required");
  const p={roots:[...policy.roots].sort(cmp),extensions:[...policy.extensions].sort(cmp)},keys=p.roots.map(pathKey);
- if(keys.some((k,i)=>keys.some((v,j)=>i!==j&&(k===v||k.startsWith(v+"/")||v.startsWith(k+"/"))))throw Error("Overlapping or aliased roots");
+ for(const [i,k] of keys.entries())for(const [j,v] of keys.entries()){
+  if(i!==j&&(k===v||k.startsWith(v+"/")||v.startsWith(k+"/")))throw Error("Overlapping or aliased roots");
+ }
  if(p.extensions.some(x=>typeof x!=="string"||!/^\.[a-z0-9]+$/.test(x)))throw Error("Invalid inventory extension");
  return p;
 }
