@@ -40,3 +40,13 @@ test("legacy vault remains compatible; an existing lease still prevents write",a
  await assert.rejects(f.b.run("testbench-local","write",async()=>assert.fail()),/lease occupied/);
  await f.a.store.release(record);
 });
+
+test("lease diagnostics never acquire or remove a lease and identify malformed evidence",async t=>{
+ const f=fixture(t);assert.equal((await f.a.diagnose()).state,"available");
+ assert.equal(fs.existsSync(f.lock),false);
+ await f.a.run("workbench-local","note-write",async()=>{
+  const d=await f.b.diagnose();assert.equal(d.state,"occupied");assert.equal(d.record.actor,"workbench-local");
+  assert.equal(fs.existsSync(f.lock),true);
+ });
+ fs.writeFileSync(f.lock,"{partial");assert.equal((await f.a.diagnose()).state,"review");assert.equal(fs.readFileSync(f.lock,"utf8"),"{partial");
+});
