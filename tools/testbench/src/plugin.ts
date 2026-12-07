@@ -121,18 +121,26 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
     } catch (e) { console.error("MDSE Testbench database unavailable", e); this.db = null; }
   }
   saveDbLater(ms = 1200) { clearTimeout(this.dbTimer); this.dbTimer = setTimeout(() => { this.saveDb().catch((e: unknown) => console.error(e)); }, ms); }
+  async coordinateWorkspace<T>(operation:string,fn:()=>Promise<T>):Promise<T>{
+    const a=this.app.vault.adapter;
+    if(typeof a.getBasePath!=="function"){if(await a.exists(".mdse/workspace-coordination.json")||await a.exists(".mdse/workspace-lease.json"))throw Error("Managed workspace requires desktop coordination");return fn();}
+    return TB.workspaceCoordination(require("fs"),require("path"),a.getBasePath()).run("testbench-local",operation,fn);
+  }
   async saveDb() {
     const db = this.db; if (!db || !db.dirty) return;
     const a = this.app.vault.adapter, p = TB.TB_DB_PATH, dir = p.slice(0, p.lastIndexOf("/"));
     // ADP-004: the database counts as saved only after the write succeeds; saves run one at a time
-    await TB.saveDbFile(db, async (b: Uint8Array) => { if (!(await a.exists(dir))) await a.mkdir(dir); await a.writeBinary(p, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); });
+    await TB.saveDbFile(db, async (b: Uint8Array) => this.coordinateWorkspace("test-db-save",async()=>{ if (!(await a.exists(dir))) await a.mkdir(dir); await a.writeBinary(p, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }));
   }
 
   /* ---- writes ---- */
   async applyPlan(plan: { summary: string; writes: Array<{ path: string; before: string | null; after: string }>; problems: string[] }) {
+    return this.coordinateWorkspace("test-report-transaction",()=>this.applyPlanUnlocked(plan));
+  }
+  async applyPlanUnlocked(plan: { summary: string; writes: Array<{ path: string; before: string | null; after: string }>; problems: string[] }) {
     if (plan.problems.length || !plan.writes.length) throw new Error(plan.problems[0] ?? "Nothing to write.");
     const done: Array<{ path: string; before: string | null; after: string }> = [];
-    const back = async () => { for (const w of done.reverse()) { const f = this.app.vault.getAbstractFileByPath(w.path); if (!f) continue; if (w.before === null) { await this.app.vault.delete(f); this.files.delete(w.path); } else { await this.app.vault.process(f, (cur: string) => { if (cur !== w.after) throw new Error(`${w.path} changed by someone else; not restored.`); return w.before as string; }); this.files.set(w.path, w.before); } } };
+    const back = async () => { for (const w of done.reverse()) { const f = this.app.vault.getAbstractFileByPath(w.path); if (!f) continue; if (w.before === null) { if(await this.app.vault.read(f)!==w.after)throw Error(w.path+" changed; preserve file");await this.app.vault.delete(f); this.files.delete(w.path); } else { await this.app.vault.process(f, (cur: string) => { if (cur !== w.after) throw new Error(`${w.path} changed by someone else; not restored.`); return w.before as string; }); this.files.set(w.path, w.before); } } };
     try {
       for (const w of plan.writes) {
         const f = this.app.vault.getAbstractFileByPath(w.path);
@@ -142,10 +150,13 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
       }
     } catch (e) { await back(); throw e; }
     this.rebuild();
-    const undo = async () => { const cur = done.slice(); for (const w of cur) { const f = this.app.vault.getAbstractFileByPath(w.path); if (f && (await this.app.vault.read(f)) !== w.after) throw new Error(`${w.path} changed since; not undone.`); } await back(); this.rebuild(); return "Undone."; };
+    const undo = async () => this.coordinateWorkspace("test-report-undo",async()=>{ const cur = done.slice(); for (const w of cur) { const f = this.app.vault.getAbstractFileByPath(w.path); if (f && (await this.app.vault.read(f)) !== w.after) throw new Error(`${w.path} changed since; not undone.`); } await back(); this.rebuild(); return "Undone."; });
     return { message: plan.summary, undo };
   }
   async writeEvidence(path: string, bytes: Uint8Array): Promise<string> {
+    return this.coordinateWorkspace("test-evidence-write",()=>this.writeEvidenceUnlocked(path,bytes));
+  }
+  async writeEvidenceUnlocked(path: string, bytes: Uint8Array): Promise<string> {
     const a = this.app.vault.adapter, dot = path.lastIndexOf("."), stem = dot > path.lastIndexOf("/") ? path.slice(0, dot) : path, ext = dot > path.lastIndexOf("/") ? path.slice(dot) : "";
     let p = path, i = 2; while (await a.exists(p)) p = `${stem}-${i++}${ext}`;
     await ensureFolder(this.app, p.slice(0, p.lastIndexOf("/")));
@@ -199,7 +210,7 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
       selected: () => p.selected,
       openGuide: async (def: any, heading?: string) => {
         const path = TB.guidePath(def), wanted = TB.renderGuide(def), f = p.app.vault.getAbstractFileByPath(path), cur = f ? await p.app.vault.read(f) : undefined;
-        if (TB.guideNeedsWrite(cur, wanted)) { if (f) await p.app.vault.modify(f, wanted); else { await ensureFolder(p.app, path.slice(0, path.lastIndexOf("/"))); await p.app.vault.create(path, wanted); } }
+        if (TB.guideNeedsWrite(cur, wanted)) await p.coordinateWorkspace("test-guide-write",async()=>{const latest=p.app.vault.getAbstractFileByPath(path),now=latest?await p.app.vault.read(latest):undefined;if(!TB.guideNeedsWrite(now,wanted))return;if(latest)await p.app.vault.process(latest,(text:string)=>{if(text!==now)throw Error("Guide changed during review");return wanted;});else {await ensureFolder(p.app,path.slice(0,path.lastIndexOf("/")));await p.app.vault.create(path,wanted);} });
         await p.app.workspace.openLinkText(path + (heading ? "#" + heading : ""), "", "tab");
       },
     };
