@@ -57,3 +57,6 @@ evidence/
 
 # Local import decision evidence.
 /_ops/ImportReceipts/
+
+# Local managed-document operation evidence.
+/.mdse/document-operations/
