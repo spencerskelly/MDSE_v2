@@ -539,6 +539,7 @@ async function txExecute   (adapter             ,meta       ,operations         
  * another managed mutation. Trusted filesystem; no guarantee against external writers. */
                                          
                                              
+                                                                                                          
 const evidenceId=/^TX-\d+-[a-f0-9]{16}(?:[a-f0-9]{16})?$/;
 function transactionEvidenceStore(fs           ,path             ,vaultRoot       ){
  const root=fs.realpathSync(vaultRoot),base="_ops/Transactions",max=64*1024*1024;
@@ -568,8 +569,7 @@ function transactionEvidenceStore(fs           ,path             ,vaultRoot     
   const names=fs.readdirSync(p);if(names.length>5000)throw Error("Transaction journal inspection limit exceeded");
   return names;
  };
- function inspect(){
-  return list().map(id=>{
+ function inspectOne(id       ){
    try{
     if(!evidenceId.test(id))throw Error("Unrecognized transaction directory");
     const prepared=json(base+"/"+id+"/prepared.json"),receipt=json(base+"/"+id+"/receipt.json");
@@ -582,18 +582,73 @@ function transactionEvidenceStore(fs           ,path             ,vaultRoot     
     if(receipt.state==="completed"&&(JSON.stringify(receipt.verified)!==JSON.stringify(operations)||JSON.stringify(receipt.attempted)!==JSON.stringify(operations)))throw Error("Incomplete completion evidence");
     return {id,state:receipt.state                           ,detail:"Terminal evidence present"};
    }catch(e){return {id,state:"review"         ,detail:e instanceof Error?e.message:String(e)};}
-  });
+ }
+ function inspect(){return list().map(inspectOne);}
+ // Read-only inspection of a retained plan. Never synthesize a terminal receipt.
+ async function review(id       ){
+  if(!evidenceId.test(id))throw Error("Invalid transaction identity");
+  const preparedBytes=read(base+"/"+id+"/prepared.json"),receiptBytes=read(base+"/"+id+"/receipt.json");
+  const prepared=preparedBytes===null?null:JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(preparedBytes));
+  if(!prepared||prepared.meta?.id!==id)throw Error("Prepared transaction missing or invalid");
+  const historical=inspectOne(id);
+  const targets                          =[];
+  const current= (rel       )                =>{
+   if(!rel||rel.startsWith("/")||rel.includes("\\")||/[<>:"|?*\x00-\x1f\x7f]/.test(rel)||rel.split("/").some(p=>!p||p.startsWith(".")||p.endsWith(".")||p.endsWith(" "))||rel.toLowerCase().startsWith("_ops/transactions/"))throw Error("Unsafe target path");
+   if(!/\.(md|json|db)$/i.test(rel))throw Error("Unsupported target type");
+   let at=root;
+   for(const [i,part] of rel.split("/").entries()){
+    if(fs.readdirSync(at).some(n=>n!==part&&n.normalize("NFKC").toLowerCase()===part.normalize("NFKC").toLowerCase()))throw Error("Target path alias");
+    at=path.join(at,part);const s=stat(at);if(!s)return null;
+    if(s.isSymbolicLink()||(i<rel.split("/").length-1&&!s.isDirectory()))throw Error("Unsafe target path");
+   }
+   const s=stat(at);if(!s||!s.isFile()||s.size>max)throw Error("Unsafe or oversized target");
+   return new Uint8Array(fs.readFileSync(at));
+  };
+  const result=(p       ,b        ,a        )                        =>({path:p,state:b&&a?"both":b?"before":a?"after":"other",detail:b||a?"Current content matches retained witness":"Unexpected content preserved; inspect manually"});
+  if(Array.isArray(prepared.operations)){
+   if(prepared.operations.length>25000)throw Error("Transaction target inspection limit exceeded");
+   const seen=new Set        ();
+   for(const w of prepared.operations){
+    if(!w||typeof w.path!=="string"||seen.has(w.path.normalize("NFKC").toLowerCase())||!(w.before===null||typeof w.before==="string")||!(w.after===null||typeof w.after==="string"))throw Error("Invalid retained text operation");
+    seen.add(w.path.normalize("NFKC").toLowerCase());
+    try{const bytes=current(w.path),text=bytes===null?null:new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes);targets.push(result(w.path,text===w.before,text===w.after));}
+    catch(e){targets.push({path:w.path,state:"held",detail:e instanceof Error?e.message:String(e)});}
+   }
+  }else if(typeof prepared.path==="string"&&/^[a-f0-9]{64}$/.test(prepared.afterHash??"")&&(prepared.beforeHash===null||/^[a-f0-9]{64}$/.test(prepared.beforeHash??""))){
+   try{const bytes=current(prepared.path),hash=bytes===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(bytes))),b=>b.toString(16).padStart(2,"0")).join("");targets.push(result(prepared.path,hash===prepared.beforeHash,hash===prepared.afterHash));}
+   catch(e){targets.push({path:prepared.path,state:"held",detail:e instanceof Error?e.message:String(e)});}
+  }else throw Error("Unsupported prepared intent format");
+  const hash=async(b                )=>b===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(b))),v=>v.toString(16).padStart(2,"0")).join("");
+  const preparedHash=await hash(preparedBytes),receiptHash=await hash(receiptBytes);
+  if(preparedHash!==await hash(read(base+"/"+id+"/prepared.json"))||receiptHash!==await hash(read(base+"/"+id+"/receipt.json")))throw Error("Journal changed during inspection");
+  const disposition=json(base+"/"+id+"/review.json");
+  const reviewed=disposition!==null&&disposition.schema===1&&disposition.id===id&&disposition.preparedHash===preparedHash&&disposition.receiptHash===receiptHash&&["escalated","observed-before","observed-after"].includes(disposition.disposition)?disposition:null;
+  return {id,historical,preparedHash,receiptHash,disposition:reviewed,dispositionPresent:disposition!==null,actor:typeof prepared.meta.actor==="string"?prepared.meta.actor:"unknown",at:typeof prepared.meta.at==="string"?prepared.meta.at:"",targets,checkedAt:new Date().toISOString()};
+ }
+ /** An explicit, immutable observation, not permission to replay or clear a
+  * blocked transaction. Actor codes are local assertions, not authentication. */
+ async function recordReview(id       ,expected                                                                                     ,actor       ,reason       ){
+  if(!/^[A-Za-z0-9_-]{3,80}$/.test(actor)||typeof reason!=="string"||!reason.trim()||reason.length>1000||/[\x00-\x1f\x7f]/.test(reason))throw Error("Explicit actor and single-line review reason required");
+  const fresh=await review(id);
+  if(fresh.historical.state!=="review"||fresh.dispositionPresent)throw Error("Only an unresolved, not-yet-reviewed intent can be recorded");
+  if(!fresh.preparedHash||fresh.preparedHash!==expected.preparedHash||fresh.receiptHash!==expected.receiptHash||JSON.stringify(fresh.targets)!==JSON.stringify(expected.targets))throw Error("Transaction evidence changed; inspect again");
+  const allBefore=fresh.targets.length>0&&fresh.targets.every(t=>t.state==="before"||t.state==="both");
+  const allAfter=fresh.targets.length>0&&fresh.targets.every(t=>t.state==="after"||t.state==="both");
+  const disposition=allAfter&&!allBefore?"observed-after":allBefore&&!allAfter?"observed-before":"escalated";
+  const record={schema:1,id,actor,reason:reason.trim(),at:fresh.checkedAt,preparedHash:fresh.preparedHash,receiptHash:fresh.receiptHash,disposition,targets:fresh.targets,blocking:true};
+  create(base+"/"+id+"/review.json",new TextEncoder().encode(JSON.stringify(record)));
+  return record;
  }
  function assertClear(){const pending=inspect().filter(r=>r.state==="review");if(pending.length)throw Error("Unresolved transaction evidence: "+pending.map(r=>r.id).slice(0,5).join(", "));}
  function create(rel       ,bytes           ){
-  if(!/^_ops\/Transactions\/TX-\d+-[a-f0-9]{16}(?:[a-f0-9]{16})?\/(prepared\.json|receipt\.json|before\.db)$/.test(rel)||bytes.length>max)throw Error("Invalid evidence destination or size");
+  if(!/^_ops\/Transactions\/TX-\d+-[a-f0-9]{16}(?:[a-f0-9]{16})?\/(prepared\.json|receipt\.json|review\.json|before\.db)$/.test(rel)||bytes.length>max)throw Error("Invalid evidence destination or size");
   const dest=resolve(rel,true);if(!dest)throw Error("Evidence destination unavailable");
   syncDir(path.dirname(dest));const fd=fs.openSync(dest,"wx",0o600);
   try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
   syncDir(path.dirname(dest));const actual=read(rel);
   if(!actual||actual.length!==bytes.length||!actual.every((v,i)=>v===bytes[i]))throw Error("Evidence readback failed");
  }
- return {create,inspect,assertClear};
+ return {create,inspect,review,recordReview,assertClear};
 }
 
 /* ../../core/src/workspace_lease.ts */
@@ -651,7 +706,7 @@ function workspaceCoordination(fs            ,path              ,root       ){
  const read=async()                                   =>{
   checkFolder();const raw=coordinationRead(fs,lock);if(raw===null)return null;
   const r=JSON.parse(raw)                        ;
-  if(r.schema!==1||!/^[A-Za-z0-9_-]{12,100}$/.test(r.id)||!/^[A-Za-z0-9_-]{3,80}$/.test(r.actor)||!r.operation||!r.at)throw Error("Invalid workspace lease; inspect before proceeding");
+  if(!r||r.schema!==1||!/^[A-Za-z0-9_-]{12,100}$/.test(r.id)||!/^[A-Za-z0-9_-]{3,80}$/.test(r.actor)||typeof r.operation!=="string"||!/^[A-Za-z0-9_-]{1,100}$/.test(r.operation)||typeof r.at!=="string"||!Number.isFinite(Date.parse(r.at)))throw Error("Invalid workspace lease; inspect before proceeding");
   return r;
  };
  const store                    ={
@@ -675,7 +730,13 @@ function workspaceCoordination(fs            ,path              ,root       ){
   const record                     ={schema:1,id:crypto.randomUUID(),actor,operation,at:new Date().toISOString()};
   return withWorkspaceLease(store,record,async assertOwned=>{await assertOwned();const result=await work();await assertOwned();return result;});
  }
- return {managed,store,run};
+ async function diagnose(){
+  try{
+   const enrolled=managed(),record=await read();
+   return {state:record?"occupied":enrolled?"available":"legacy",managed:enrolled,record,detail:record?"Lease present; age does not prove abandonment. No automatic removal.":enrolled?"No lease observed; not a reservation or proof of exclusive access.":"Workspace not enrolled in cooperative coordination."};
+  }catch(e){return {state:"review",managed:null,record:null,detail:e instanceof Error?e.message:String(e)};}
+ }
+ return {managed,store,run,diagnose};
 }
 
 /* ../../core/src/sync_controller.ts */
@@ -864,6 +925,20 @@ function gitReadAdapter(host             , target           ) {
     return {kind:"observed",head:pair[0] };
   }
   return {inspect,observe};
+}
+
+/** Mutation preflight, distinct from read-only monitoring. Avoid history
+ * substitutions and index flags that can conceal local working-tree changes. */
+async function assertGitMutationRepository(host            )              {
+ const out=async(...args         )=>{const r=await host.run(["--no-optional-locks","--no-replace-objects","-c","core.fsmonitor=false",...args]);if(r.code!==0)throw Error("Cannot establish Git mutation preconditions: "+args[0]);return r.stdout;};
+ if((await out("rev-parse","--is-shallow-repository")).trim()!=="false")throw Error("Shallow or unknown repository history; mutation blocked");
+ if((await out("for-each-ref","--format=%(refname)","refs/replace")).trim())throw Error("Replacement refs present; mutation blocked");
+ for(const name of ["info/grafts","index.lock"]){
+  const p=(await out("rev-parse","--path-format=absolute","--git-path",name)).trim();
+  if(!p||await host.exists(p))throw Error("Git graft or index lock requires review: "+name);
+ }
+ const flags=await out("ls-files","-v","-z");
+ if(flags&&(flags.includes("\uFFFD")||!flags.endsWith("\0")||flags.slice(0,-1).split("\0").some(row=>!/^H .+$/s.test(row))))throw Error("Nonstandard or hidden index entries require review (assume-unchanged, skip-worktree, conflicts)");
 }
 
 /* ../../core/src/publication_scope.ts */
