@@ -3,6 +3,8 @@
 import {execFileSync} from "node:child_process";
 import {closeSync,existsSync,fsyncSync,lstatSync,mkdirSync,openSync,readFileSync,realpathSync,readdirSync,unlinkSync,writeFileSync} from "node:fs";
 import {join,dirname} from "node:path";
+import {verifyPreparedIndex} from "../tools/core/src/isolated_stage.ts";
+import {gitScopeFingerprint} from "../tools/core/src/git_operation_journal.ts";
 const validId=id=>/^[A-Za-z0-9_-]{12,100}$/.test(id);
 function syncDir(p){const fd=openSync(p,"r");try{fsyncSync(fd);}finally{closeSync(fd);}}
 function safeDir(p){
@@ -71,6 +73,20 @@ export function isolatedStageHost(root,{planPath,validate}){
   },
   finish:async outcome=>exclusive(record(outcome.id,"outcome"),JSON.stringify(outcome)),
   readOutcome:async id=>readJson(record(id,"outcome")),
-  inspect:()=>readdirSync(base).filter(validId).map(id=>({id,intent:readJson(record(id,"intent")),outcome:readJson(record(id,"outcome"))}))
+  inspect:()=>readdirSync(base).filter(validId).map(id=>({id,intent:readJson(record(id,"intent")),outcome:readJson(record(id,"outcome"))})),
+  inspectRecovery:async id=>{
+   try{
+    const intent=readJson(record(id,"intent")),outcome=readJson(record(id,"outcome")),plan=readJson(planPath);
+    if(!intent||!plan||intent.planFingerprint!==plan.fingerprint||intent.id!==id||intent.path!==plan.path)throw Error("Intent or archived plan missing or mismatched");
+    const privateIndex=join(opDir(id),"index"),st=lstatSync(privateIndex);
+    if(!st.isFile()||st.isSymbolicLink())throw Error("Private index missing or unsafe");
+    const entries=git(["ls-files","--stage","-z"],{index:privateIndex});
+    verifyPreparedIndex(intent.before.index,entries,plan.path,plan.expectedOids,intent.candidateOid);
+    const fp=await gitScopeFingerprint(entries);
+    if(outcome?.state==="prepared-index"&&outcome.indexFingerprint!==fp)throw Error("Prepared index fingerprint mismatch");
+    const unchanged=JSON.stringify(await snapshot(intent.path))===JSON.stringify(intent.before);
+    return {id,state:"verified-private-index",liveSnapshotMatches:unchanged,terminalOutcome:outcome?.state??null,detail:"Inspection only; no record or live index changed"};
+   }catch(e){return {id,state:"needs-review",liveSnapshotMatches:null,detail:e.message};}
+  }
  };
 }
