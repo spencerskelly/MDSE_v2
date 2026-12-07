@@ -1,8 +1,8 @@
 /* Import history is evidence, not a retry engine. Transaction receipt and
  * row reconciliation are separate; later edits cannot rewrite past evidence. */
 import {importPackageHash} from "./import_package.ts";
-import {reconcileImportEvidence,validateImportRowEvidence,importRowCounts} from "./import_reconciliation.ts";
-import type {ImportRowEvidence,ImportRowResult,ImportRowStatus} from "./import_reconciliation.ts";
+import {reconcileImportEvidence,validateImportRowEvidence,importRowCounts,reconcileImportFacts} from "./import_reconciliation.ts";
+import type {ImportRowEvidence,ImportRowResult,ImportRowStatus,ImportFactResult} from "./import_reconciliation.ts";
 import {reconcileEaEvidence,validateEaEvidence} from "./ea_import_evidence.ts";
 import type {EaImportEvidence,EaImportResult} from "./ea_import_evidence.ts";
 import type {TxReceipt} from "./transaction.ts";
@@ -16,7 +16,7 @@ export interface ImportIntent {
 export interface ImportReconciliationRecord {
  schema:2;packageFingerprint:string;txId:string;at:string;recovery?:{actor:string;reason:string;kind:"reconstructed-current-evidence"};
  noteStates:{path:string;state:"before"|"after"|"other"}[];
- rows:ImportRowResult[]|null;eaRows?:EaImportResult[];counts:Record<ImportRowStatus,number>|null;
+ rows:ImportRowResult[]|null;eaRows?:EaImportResult[];facts?:ImportFactResult[];counts:Record<ImportRowStatus,number>|null;
 }
 export interface ImportHistoryStore {
  list():Promise<string[]>;
@@ -43,7 +43,7 @@ export async function reconcileImportIntent(i:ImportIntent,files:ReadonlyMap<str
  const written=new Set(i.decision==="approved"?noteStates.filter(n=>n.state==="after").map(n=>n.path):[]);
  const rows=i.rowEvidence?reconcileImportEvidence(i.rowEvidence,files,written):null;
  const eaRows=i.eaEvidence?await reconcileEaEvidence(i.eaEvidence,files):undefined;
- return {schema:2,packageFingerprint:i.packageFingerprint,txId:i.txId,at,noteStates,rows,...(eaRows?{eaRows}:{}),counts:rows?importRowCounts(rows):eaRows?importRowCounts(eaRows.map((r,j)=>({row:j+1,status:r.status,reason:r.reason,target:r.target,relatedDecisions:[],changedTargets:[]}))):null};
+ return {schema:2,packageFingerprint:i.packageFingerprint,txId:i.txId,at,noteStates,rows,...(eaRows?{eaRows}:{}),...(i.rowEvidence?.facts?{facts:reconcileImportFacts(i.rowEvidence,files)}:{}),counts:rows?importRowCounts(rows):eaRows?importRowCounts(eaRows.map((r,j)=>({row:j+1,status:r.status,reason:r.reason,target:r.target,relatedDecisions:[],changedTargets:[]}))):null};
 }
 export async function inspectImportHistory(store:ImportHistoryStore):Promise<ImportHistoryEntry[]>{
  const names=await store.list(),keys=new Set<string>();
@@ -75,6 +75,7 @@ export async function inspectImportHistory(store:ImportHistoryStore):Promise<Imp
      if(i.rowEvidence){if(!Array.isArray(rr.rows)||rr.rows.length!==i.rowEvidence.rows.length||rr.rows.some((row,j)=>row.row!==j+1||!["present","missing","differs","held","by-rule"].includes(row.status))||JSON.stringify(importRowCounts(rr.rows))!==JSON.stringify(rr.counts))throw Error("Source-row reconciliation incomplete or inconsistent");}
      else if(i.eaEvidence){if(rr.rows!==null||!Array.isArray(rr.eaRows)||rr.eaRows.length!==i.eaEvidence.records.length||rr.eaRows.some((r,j)=>r.table!==i.eaEvidence!.records[j]?.table||r.pk!==i.eaEvidence!.records[j]?.pk||!["present","missing","differs","held","by-rule"].includes(r.status)))throw Error("EA ledger reconciliation incomplete or inconsistent");const counts=importRowCounts(rr.eaRows.map((r,j)=>({row:j+1,status:r.status,reason:r.reason,target:r.target,relatedDecisions:[],changedTargets:[]})));if(JSON.stringify(counts)!==JSON.stringify(rr.counts))throw Error("EA reconciliation counts differ");}
      else if(rr.rows!==null||rr.counts!==null||rr.eaRows!==undefined)throw Error("Unexpected row reconciliation");
+     if(i.rowEvidence?.facts){if(!Array.isArray(rr.facts)||rr.facts.length!==i.rowEvidence.facts.length||rr.facts.some((f,j)=>{const w=i.rowEvidence!.facts![j]!;return f.path!==w.path||f.key!==w.key||f.expected!==w.expected||(f.actual!==null&&typeof f.actual!=="string")||f.status!==(f.actual===null?"missing":f.actual===f.expected?"present":"differs");}))throw Error("Fact reconciliation incomplete or inconsistent");}else if(rr.facts!==undefined)throw Error("Unexpected fact reconciliation");
      if(rr.recovery!==undefined&&(rr.recovery.kind!=="reconstructed-current-evidence"||typeof rr.recovery.actor!=="string"||typeof rr.recovery.reason!=="string"||!rr.recovery.reason.trim()))throw Error("Invalid recovery disposition");
      entry.state=i.decision==="approved"?"applied":"denied";entry.counts=rr.counts;entry.detail=i.rowEvidence?"Transaction verified; historical row results are limited to generated relationship and identity evidence":i.eaEvidence?"Transaction verified; EA ledger target-note matches only, not semantic or attachment certification":"Transaction verified; no structured row evidence";
      if(rr.recovery)entry.detail+="; reconciliation reconstructed from current evidence by "+rr.recovery.actor+" at "+rr.at;
