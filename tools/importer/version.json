@@ -1,6 +1,12 @@
 {
-  "version": "0.20.20",
+  "version": "0.20.21",
   "history": [
+    {
+      "version": "0.20.21",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "Shared managed-workspace lease for Workbench, Testbench and private staging; browser importer write guard"
+    },
     {
       "version": "0.20.20",
       "date": "2026-12-06",
