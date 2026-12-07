@@ -12,7 +12,7 @@ function fixture() {
     inspect:async()=>{f.reads++;return {...f.local};},
     observe:async()=>{f.probes++;return f.remote;},
     now:()=>new Date("2026-12-06T00:00:00Z"),
-    schedule:(callback,ms)=>{const id=++f.next;f.timers.set(id,{callback,ms});return()=>f.timers.delete(id);},
+    schedule:(callback,ms)=>{const id=++f.next;f.timers.set(id,{callback:()=>{f.timers.delete(id);callback();},ms});return()=>f.timers.delete(id);},
     changed:s=>f.statuses.push(s)
   };
   f.controller=new SyncController(f.host,f.gate);
