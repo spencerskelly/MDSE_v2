@@ -3,6 +3,9 @@
 import {execFileSync} from "node:child_process";
 import {closeSync,existsSync,fsyncSync,lstatSync,mkdirSync,openSync,readFileSync,realpathSync,readdirSync,unlinkSync,writeFileSync} from "node:fs";
 import {join,dirname} from "node:path";
+import * as fs from "node:fs";
+import * as pathModule from "node:path";
+import {workspaceCoordination} from "../tools/core/src/workspace_coordination.ts";
 import {verifyPreparedIndex} from "../tools/core/src/isolated_stage.ts";
 import {gitScopeFingerprint} from "../tools/core/src/git_operation_journal.ts";
 const validId=id=>/^[A-Za-z0-9_-]{12,100}$/.test(id);
@@ -27,7 +30,7 @@ export function isolatedStageHost(root,{planPath,validate}){
  if(realpathSync(git(["rev-parse","--show-toplevel"]).trim())!==root)throw Error("Workspace must be Git root");
  // Store under the actual per-worktree Git directory, never a publishable vault path.
  const gitDir=realpathSync(git(["rev-parse","--absolute-git-dir"]).trim()),base=join(gitDir,"mdse-private-stage");
- safeDir(base);const lock=join(base,"workspace-lease.json");
+ safeDir(base);if(existsSync(join(base,"workspace-lease.json")))throw Error("Legacy staging lease exists; inspect before migration");
  const opDir=id=>{if(!validId(id))throw Error("Invalid operation ID");return join(base,id);};
  const record=(id,name)=>join(opDir(id),name+".json");
  const indexPath=git(["rev-parse","--path-format=absolute","--git-path","index"]).trim();
@@ -49,11 +52,7 @@ export function isolatedStageHost(root,{planPath,validate}){
   const workspaceFingerprint=await validate(archived);
   return {head,branch,mergeHeads,index,worktreeText,workspaceFingerprint};
  };
- const lease={
-  acquire:async r=>{try{exclusive(lock,JSON.stringify(r));return true;}catch(e){if(e.code==="EEXIST")return false;throw e;}},
-  read:async()=>readJson(lock),
-  release:async r=>{if(JSON.stringify(readJson(lock))!==JSON.stringify(r))throw Error("Lease changed");unlinkSync(lock);syncDir(base);}
- };
+ const lease=workspaceCoordination(fs,pathModule,root).store;
  return {
   lease,snapshot,validate:async plan=>validate(plan),readPlan:async()=>readJson(planPath),
   hashBlob:async text=>git(["hash-object","--no-filters","--stdin"],{input:text}).trim(),
