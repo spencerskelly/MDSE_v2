@@ -1,6 +1,12 @@
 {
-  "version": "0.20.13",
+  "version": "0.20.14",
   "history": [
+    {
+      "version": "0.20.14",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "Guarded synchronization operations on committed history; not yet exposed in desktop UI"
+    },
     {
       "version": "0.20.13",
       "date": "2026-12-06",
