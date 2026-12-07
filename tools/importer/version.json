@@ -1,6 +1,12 @@
 {
-  "version": "0.20.28",
+  "version": "0.20.29",
   "history": [
+    {
+      "version": "0.20.29",
+      "date": "2026-12-07",
+      "status": "candidate",
+      "summary": "Read-only transaction recovery, early unresolved-intent blocking, correct undo status, Git mutation preflight and acceptance fixture checks"
+    },
     {
       "version": "0.20.28",
       "date": "2026-12-07",
