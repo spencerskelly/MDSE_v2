@@ -8,6 +8,8 @@ import {gitSyncOperations} from "../src/git_sync_operations.ts";
 import {SyncGate} from "../src/sync_controller.ts";
 import {gitOperationJournal} from "../src/git_operation_journal.ts";
 import {mkdirSync} from "node:fs";
+import {compareConflict,conflictClassification} from "../src/conflict_comparison.ts";
+import {operationRecovery} from "../src/operation_recovery.ts";
 import {collaborationReview,parseReviewStatus,parseCollaborationPolicy} from "../src/collaboration_review.ts";
 
 // Real Git history and local bare remotes only. The test runner translates the
@@ -132,4 +134,37 @@ test("collaboration review surfaces uncertain journal and respects shared gate",
  const r=await collaborationReview(f.host,reviewTarget,f.gate,reviewPolicy,f.store);
  assert.equal(r.pending.length,1);assert.equal(r.journal[0].state,"uncertain");assert.ok(r.issues.some(i=>i.includes("Unresolved")));
  const release=f.gate.tryAcquire("transaction");await assert.rejects(collaborationReview(f.host,reviewTarget,f.gate,reviewPolicy,f.store),/Another transaction/);release();
+});
+
+test("competing history comparison preserves both working and committed versions",async t=>{
+ const f=fixture(t);mkdirSync(join(f.a,"Engineering"));writeFileSync(join(f.a,"Engineering","record.md"),"base\n");f.git(f.a,"add","Engineering/record.md");f.git(f.a,"commit","-m","base");f.git(f.a,"push","origin","shared");f.git(f.b,"pull","--ff-only");
+ writeFileSync(join(f.a,"Engineering","record.md"),"local\n");f.git(f.a,"commit","-am","local");
+ writeFileSync(join(f.b,"Engineering","record.md"),"remote\n");f.git(f.b,"commit","-am","remote");f.git(f.b,"push","origin","shared");
+ const r=await collaborationReview(f.host,reviewTarget,f.gate,reviewPolicy,f.store,true);
+ const before=f.git(f.a,"rev-parse","HEAD"), status=f.git(f.a,"status","--porcelain");
+ const x=await compareConflict(f.host,reviewTarget,f.gate,"Engineering/record.md","history",{local:before,comparison:r.comparisonHead});
+ assert.equal(x.classification,"Both sides changed");assert.deepEqual(x.versions.map(v=>v.text),["base\n","local\n","remote\n"]);
+ assert.equal(f.git(f.a,"rev-parse","HEAD"),before);assert.equal(f.git(f.a,"status","--porcelain"),status);
+ assert.equal(conflictClassification(null,"a","b"),"Competing additions");
+ assert.equal(conflictClassification("a",null,"b"),"Deletion versus modification");
+});
+test("index conflict comparison does not resolve or stage conflict",async t=>{
+ const f=fixture(t);mkdirSync(join(f.a,"Engineering"));writeFileSync(join(f.a,"Engineering","record.md"),"base\n");f.git(f.a,"add","Engineering/record.md");f.git(f.a,"commit","-m","base");f.git(f.a,"push","origin","shared");f.git(f.b,"pull","--ff-only");
+ writeFileSync(join(f.a,"Engineering","record.md"),"first\n");f.git(f.a,"commit","-am","first");
+ writeFileSync(join(f.b,"Engineering","record.md"),"second\n");f.git(f.b,"commit","-am","second");f.git(f.b,"push","origin","shared");f.git(f.a,"fetch","origin");
+ assert.throws(()=>f.git(f.a,"merge","origin/shared"));
+ const before=f.git(f.a,"ls-files","--unmerged");
+ const x=await compareConflict(f.host,reviewTarget,f.gate,"Engineering/record.md","index");
+ assert.deepEqual(x.versions.map(v=>v.text),["base\n","first\n","second\n"]);assert.equal(f.git(f.a,"ls-files","--unmerged"),before);
+});
+test("recovery requires exact intended state, explicit confirmation, and preserves the original journal",async t=>{
+ const f=fixture(t);f.git(f.a,"commit","--allow-empty","-m","local");const p=await f.ops.preview();f.failPush=true;assert.equal((await f.ops.apply(p)).state,"uncertain");
+ const [id]=await f.journal.pending();const service=operationRecovery(f.host,reviewTarget,f.gate,f.store);
+ const no=await service.preview(id);assert.equal(no.eligible,false);await assert.rejects(service.resolve(no,"fixture"),/not eligible/);
+ const original=[...f.records.entries()];f.git(f.a,"push","origin","shared");
+ const yes=await service.preview(id);assert.equal(yes.eligible,true,yes.reason);
+ await assert.rejects(service.resolve({...yes,intendedHead:"b".repeat(40)},"fixture"),/stale/);
+ await service.resolve(yes,"fixture");assert.deepEqual(await f.journal.pending(),[]);
+ for(const [k,v] of original)assert.equal(f.records.get(k),v);
+ const r=await collaborationReview(f.host,reviewTarget,f.gate,reviewPolicy,f.store);assert.equal(r.journal[0].state,"recovered");
 });
