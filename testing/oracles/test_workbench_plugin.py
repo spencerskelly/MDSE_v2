@@ -17,10 +17,10 @@ PCE_PATH = "00 Product Definition/MHE/QRT27/QRT27.md"
 
 FAKE = r"""
 window.__files = {}; window.__dirs = {}; window.__notices = []; window.__opened = []; window.__cmds = {}; window.__menu = 0; window.__data = null; window.__ev = {}; window.__where = []; window.__active = null; window.__evs = {}; let views = {};
-class ItemView { constructor(leaf) { this.leaf = leaf; this.app = window.__app; this.contentEl = document.createElement('div'); this.contentEl.empty = function () { this.replaceChildren(); }; document.body.append(this.contentEl); } }
+class ItemView { constructor(leaf) { this.leaf = leaf; this.app = window.__app; this.contentEl = deco(document.createElement('div')); document.body.append(this.contentEl); } }
 class Plugin { constructor(app) { this.app = app; } addCommand(c) { window.__cmds[c.id] = c; } registerView(t, f) { views[t] = f; } addRibbonIcon() {} registerEvent(e) { return e; } registerDomEvent(el, ev, fn) { el.addEventListener(ev, fn); } registerInterval(id) { return id; } addSettingTab(t) { window.__tab = t; } async loadData() { return window.__data; } async saveData(d) { window.__data = JSON.parse(JSON.stringify(d)); } }
 class PluginSettingTab { constructor(app, plugin) { this.app = app; this.containerEl = document.createElement('div'); this.containerEl.empty = function () { this.replaceChildren(); }; } }
-const deco = (e) => { e.empty = function () { this.replaceChildren(); }; e.setText = function (t) { this.textContent = t; }; e.createEl = function (tag, o = {}) { const c = deco(document.createElement(tag)); if (o.text) c.textContent = o.text; if (o.cls) c.className = o.cls; this.append(c); return c; }; e.createDiv = function (o = {}) { return this.createEl('div', o); }; return e; };
+const deco = (e) => { e.empty = function () { this.replaceChildren(); }; e.setText = function (t) { this.textContent = t; }; e.createEl = function (tag, o = {}) { const c = deco(document.createElement(tag)); if (o.text) c.textContent = o.text; if (o.cls) c.className = o.cls; if (o.type) c.type = o.type; if (o.value !== undefined) c.value = o.value; if (o.placeholder) c.placeholder = o.placeholder; this.append(c); return c; }; e.createDiv = function (o = {}) { return this.createEl('div', o); }; return e; };
 class Setting { constructor(el) { this.el = el; this.name = ''; } setName(n) { this.name = n; return this; } setDesc() { return this; }
   addText(f) { const inp = document.createElement('input'); inp.setAttribute('aria-label', this.name); this.el.append(inp); const api = { setPlaceholder() { return api; }, setValue(v) { inp.value = v; return api; }, onChange(cb) { inp.oncb = cb; inp.addEventListener('input', () => cb(inp.value)); return api; } }; f(api); return this; }
   addDropdown(f) { const sel = document.createElement('select'); sel.setAttribute('aria-label', this.name); this.el.append(sel); const api = { addOption(v, l) { const o = document.createElement('option'); o.value = v; o.textContent = l; sel.append(o); return api; }, setValue(v) { sel.value = v; return api; }, onChange(cb) { sel.addEventListener('change', () => cb(sel.value)); return api; } }; f(api); return this; } }
@@ -42,7 +42,7 @@ window.__app = {
     getAllLoadedFiles: () => [{ path: '/', children: [] }, ...Object.keys(window.__dirs).map((p) => ({ path: p, children: [] })), ...Object.keys(window.__files).map((p) => ({ path: p }))],
     createFolder: async (p) => { window.__dirs[p] = 1; },
     create: async (p, t) => { if (p in window.__files || p in window.__notes) throw new Error('exists ' + p); if (p.endsWith('.md')) window.__notes[p] = t; else window.__files[p] = t; return fileOf(p); },
-    adapter: { read: async (p) => { if (p in window.__files) return window.__files[p]; throw new Error('missing ' + p); },
+    adapter: { read: async (p) => { if (p in window.__notes) return window.__notes[p]; if (p in window.__files) return window.__files[p]; throw new Error('missing ' + p); },
       exists: async (p) => p in (window.__bin ||= {}) || exists(p), mkdir: async (p) => { window.__dirs[p] = 1; },
       readBinary: async (p) => { if (p in (window.__bin ||= {})) return window.__bin[p]; throw new Error('missing ' + p); },
       writeBinary: async (p, b) => { (window.__bin ||= {})[p] = b; } },
