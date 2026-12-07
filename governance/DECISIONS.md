@@ -2165,3 +2165,11 @@ Rules: +GOV-037 ~WKB-076.
 Workflow/functions remain in the panel/pop-out, artifacts in separate editor tabs. Search artifact open pins existing context; explicit related-workflow handoff pins destination. Canvas projection receives initiating selected path; no reliance on active editor selection. Flow keeps selected item pinned. Review combines scoped model findings, saved flow deferrals and on-demand shared observations with publication to selected UID; model review changes now use common transaction plan and Undo. Local unsaved draft reviews are not in the saved queue. No generic tab/session history, broad search engine rewrite, or new approval semantics. Desktop acceptance outstanding.
 
 Rules: +WKB-083 ~WKB-072 ~WKB-073.
+
+## D-0190 — Progressive model-guided verification reuse
+
+2026-12-06 · Implementation slice
+
+Candidate selection follows explicit verifies edges for direct affected requirements and ECO drives targets, no inferred transitive coverage or applicability. Retain case UID/path and named body sections Test setup, Initial state, Final state, Equipment and Applicable configurations; flag missing metadata. Candidate inclusion defaults to No; group by setup and initial state, no inferred execution order. New Testbench runs retain case source hash, UID, recorded revision and context. Block overwrite of submitted reports or unrelated files. Legacy document registration, exact configuration binding, linked procedure snapshots, campaign/leg planning, correction workflow and state-transition scheduling remain pending. Existing reports are not converted.
+
+Rules: +TBN-006.
