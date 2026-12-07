@@ -5,6 +5,7 @@ import type {ConflictComparison} from "../../core/src/conflict_comparison.ts";
 import type {RecoveryPreview} from "../../core/src/operation_recovery.ts";
 import {engineeringNoteReview} from "../../core/src/engineering_conflict.ts";
 import {engineeringModelReview} from "./engineering_model_review.ts";
+import type {ResolutionChoice,ResolutionPlan,ResolutionRequest} from "../../core/src/engineering_resolution.ts";
 
 export interface CollaborationPanelHost {
   review(remote:boolean):Promise<CollaborationReview>;
@@ -12,6 +13,8 @@ export interface CollaborationPanelHost {
   compare?(path:string,kind:"index"|"history",heads?:{local:string;comparison:string}):Promise<ConflictComparison>;
   previewRecovery?(id:string):Promise<{epoch:number;preview:RecoveryPreview}>;
   recordRecovery?(plan:{epoch:number;preview:RecoveryPreview}):Promise<unknown>;
+  previewResolution?(request:Omit<ResolutionRequest,"actor">):Promise<{epoch:number;plan:ResolutionPlan}>;
+  recordResolution?(review:{epoch:number;plan:ResolutionPlan}):Promise<unknown>;
 }
 export function mountCollaborationPanel(root:HTMLElement,host:CollaborationPanelHost){
   const doc=root.ownerDocument;
@@ -63,6 +66,41 @@ export function mountCollaborationPanel(root:HTMLElement,host:CollaborationPanel
           }
         }
         if(rows.length>200)make("p","Showing first 200 engineering changes. Full pinned source remains below.",summary);
+        if(kind==="index"&&host.previewResolution&&host.recordResolution&&notes.rows.length&&!notes.issues.length&&!model.rows.length&&!model.issues.length&&notes.rows.every(x=>x.category==="Property"&&!x.protected&&["description","businessLine"].includes(x.key))){
+          const form=make("details","",detail);make("summary","Prepare resolution decision",form);
+          make("p","Select a value for every changed property and record the engineering reason. This archives a proposal only; it does not change the note or index.",form);
+          const choices:Record<string,ResolutionChoice>=Object.create(null);
+          const result=make("div","",form);
+          const fields=make("div","",form);
+          const invalidate=()=>{result.replaceChildren();};
+          for(const row of notes.rows){
+            const group=make("div","",fields);make("strong",row.key,group);
+            const select=make("select","",group) as HTMLSelectElement;select.setAttribute("aria-label",row.key+" resolution");
+            for(const [value,label] of [["","Choose value"],["ancestor","Ancestor: "+(row.base??"(absent)")],["first","First: "+(row.first??"(absent)")],["second","Second: "+(row.second??"(absent)")]] as const){const option=make("option",label,select) as HTMLOptionElement;option.value=value;}
+            select.onchange=()=>{if(select.value)choices[row.key]=select.value as ResolutionChoice;else delete choices[row.key];invalidate();};
+          }
+          const reason=make("input","",form) as HTMLInputElement;reason.placeholder="Engineering reason";reason.setAttribute("aria-label","Engineering reason");reason.oninput=invalidate;
+          const prepare=make("button","Validate proposal",form) as HTMLButtonElement;
+          prepare.onclick=async()=>{
+            if(busy||disposed||request!==detailSerial)return;
+            busy=true;prepare.disabled=true;local.disabled=remote.disabled=true;invalidate();
+            const selected={...choices},why=reason.value;
+            try{
+              const plan=await host.previewResolution!({path:r.path,choices:selected,reason:why,expectedOids:r.versions.map(v=>v.oid??"")});
+              if(disposed||request!==detailSerial||JSON.stringify(selected)!==JSON.stringify(choices)||why!==reason.value)return;
+              const pre=make("pre",plan.plan.candidate,result);pre.style.whiteSpace="pre-wrap";pre.style.maxHeight="240px";pre.style.overflow="auto";
+              const confirm=make("button","Record resolution proposal",result) as HTMLButtonElement;
+              confirm.onclick=async()=>{
+                if(busy||disposed||request!==detailSerial||!result.contains(confirm))return;
+                busy=true;confirm.disabled=true;local.disabled=remote.disabled=true;
+                try{await host.recordResolution!(plan);if(!disposed&&request===detailSerial){result.replaceChildren();make("p","Proposal archived locally. Source and Git index unchanged.",result);}}
+                catch(e){if(!disposed&&request===detailSerial)make("p",e instanceof Error?e.message:"Proposal archive failed",result);}
+                finally{if(!disposed){busy=false;local.disabled=remote.disabled=false;}}
+              };
+            }catch(e){if(!disposed&&request===detailSerial)make("p",e instanceof Error?e.message:"Proposal validation failed",result);}
+            finally{if(!disposed){busy=false;prepare.disabled=false;local.disabled=remote.disabled=false;}}
+          };
+        }
         if(notes.candidate!==null&&!model.rows.length&&!model.issues.length){
           const draft=make("details","",summary);make("summary","Supported-property draft proposal (not applied)",draft);
           const pre=make("pre",notes.candidate,draft);pre.style.whiteSpace="pre-wrap";pre.style.maxHeight="360px";pre.style.overflow="auto";
