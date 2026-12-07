@@ -2,6 +2,7 @@ name: Candidate acceptance evidence
 # Candidate 0.20.30: recovery disposition and workspace diagnostics.
 # Candidate 0.20.29: transaction recovery visibility and Git mutation safety.
 # Candidate 0.20.28: rebuilt artifacts, browser regression corrections, durable journal, desktop fixture.
+# Qualification freeze: 0.20.30 pinned artifacts and stale-undo regression correction.
 # Evidence only. This workflow cannot publish a build or authorize a release.
 on:
   push:
@@ -44,8 +45,8 @@ jobs:
           if [ -n "$bad" ]; then echo "Prohibited file types in public repository"; exit 1; fi
       - name: Build candidate artifacts from checked-out source (read-only workflow)
         run: npm run build
-      - name: Create synthetic disposable desktop fixture
-        run: node scripts/create-desktop-acceptance-fixture.mjs
+      - name: Verify pinned artifacts and create synthetic disposable desktop fixture
+        run: node scripts/verify-qualification-build.mjs --create-fixture
       - name: Full repository suite including browser and Python fixtures
         run: npm test
       - name: Larger synthetic workload and exact index parity
