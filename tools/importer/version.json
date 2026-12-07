@@ -1,6 +1,12 @@
 {
-  "version": "0.20.15",
+  "version": "0.20.16",
   "history": [
+    {
+      "version": "0.20.16",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "Inline Workbench collaboration review, explicit remote inspection, publication scope, and local Git journal visibility"
+    },
     {
       "version": "0.20.15",
       "date": "2026-12-06",
