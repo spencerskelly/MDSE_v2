@@ -731,14 +731,14 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
       // BOM-048, BOM-049, D-0127, D-0135: the revision note holds the BOM facts that change with a revision: description, manufacturers, revision, structure and the CL2 values
       const ri = revInfo.get(pn + "\0" + r.cl1)!, rscope = new IdentScope(), latestLabel = r.labels[r.labels.length - 1]!;
       const linesAt = (label: string): Usage[] => linesOf(pn, label);
-      const rdecl: string[] = [`        attribute partNumber = ${JSON.stringify(pn)};`, `        ${bomAttr("revision", latestLabel)}`], rflags: string[] = [], rsrc: string[] = [];
+      const rdecl: string[] = [`        attribute partNumber = ${JSON.stringify(pn)};`, `        ${bomAttr("revision", r.cl1)}`], rflags: string[] = [], rsrc: string[] = [];
       const rhist: string[] = [];
       for (const u of linesAt(latestLabel)) revLine(u, rscope, rdecl, rsrc, rhist);
       for (const d of dupes.get(pn) ?? []) if (cl1Of(d.kept.parentCl1, d.kept.parentRev) === r.cl1) rflags.push(flagCallout("flagValue", `Line ${d.kept.line} has two sets of values`, link, [`Kept (row ${d.kept.row}): ${d.kept.child} revision ${JSON.stringify(d.kept.childRev)}, quantity ${d.kept.amount || "-"} ${d.kept.unit}.`, `Other (row ${d.other.row}): ${d.diff}.`]));
       const rsrcSeen = new Set<string>(), rsrcAll: Src[] = [];
       for (const u of childObservations.get(pn) ?? []) if (cl1Of(u.childCl1, u.childRev) === r.cl1) for (const sx of [...(u.ownSrc ? [u.ownSrc] : []), ...u.alternates]) { if (!sx.mfr && !sx.mpn) continue; const k = `${sx.mfr.toLowerCase()}\0${sx.mpn.toLowerCase()}`; if (!rsrcSeen.has(k)) { rsrcSeen.add(k); rsrcAll.push(sx); } }
       const rname = [...r.labels].reverse().map((lb) => asParent.get(pn)?.get(lb)?.name || asChild.get(pn)?.get(lb)?.name || "").find(Boolean) || l.name;
-      const rextra: Array<[string, string]> = [["revision", latestLabel]];
+      const rextra: Array<[string, string]> = [["revision", r.cl1]];
       rsrcAll.forEach((sx, i) => { if (sx.mfr) rextra.push([`manufacturer${i + 1}`, sx.mfr]); if (sx.mpn) rextra.push([`mfgPn${i + 1}`, sx.mpn]); });
       const rbody: string[] = [];
       if (rhist.length) rbody.push(...HIST_HEAD, ...rhist, "");
@@ -760,7 +760,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
       if (withDates) for (const part of r.parts) if (part.label !== latestLabel) {
         for (const u of linesAt(part.label)) if (u.from || u.to) observations.add(`- BOM effectivity: assembly revision ${JSON.stringify(part.label)}, line ${u.line || "?"}: ${u.child} ${JSON.stringify(u.childRev)}, quantity ${u.amount || "?"} ${u.unit}${dateText(u.from, u.to)}.`);
       }
-      rsrc.push(...observations);
+      if (observations.size) rbody.push("**Revision-specific source observations**", "", ...observations, "");
       const rhead = [`- BOM revision of: ${pn}`, `- CL1: ${r.cl1}`, `- BOM source: ${o.sourceName} (SHA-256 ${o.fingerprint})`, `- Revisions in the BOM under this CL1: ${r.labels.map((x) => JSON.stringify(x)).join(", ")}`];
       files.push({ path: ri.path, content: bomStamp(renderNote({ type: "Object", subtype: "part", id: ri.id, uid: ri.uid, eaType: "BOM", title: bomRevNoteName(pn, r.cl1), relFields: marksAt(pn, r.cl1).length ? [["noteReview", [MARKS_NOTE]]] : [], extraFields: rextra, extraLists: ecoAt(pn, r.cl1).length ? [["bomEco", ecoAt(pn, r.cl1)]] : [], partNumber: pn, bodyText: rbody.join("\n"), ...(rname ? { description: rname } : {}), flags: rflags, sourceLines: [...rhead, ...rsrc],
         sysml: `package ${ri.id.replace("-", "_")} {\n    part def ${bomRevDefOf(pn, r.cl1)} :> ${bomSymOf(inf.id, pn)} {\n${rdecl.join("\n")}\n    }\n}\n`, sourceRole: "authoritative-model", primarySymbol: bomRevSymOf(ri.id, pn, r.cl1) }), o.sourceName, o.runDate.slice(0, 10)) });

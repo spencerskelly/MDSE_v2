@@ -8,11 +8,12 @@ import type { BomOptions, BomResult, Grid } from "./bom.ts";
 import type { OutFile } from "./merge.ts";
 import { yamlScalar } from "./notes.ts";
 
-export type UpdateCategory = "NEW_CL2" | "SOURCE_LINES" | "NEW_PART" | "NEW_REVISION" | "DESCRIPTION" | "MANUFACTURER" | "PART_ATTRIBUTES" | "LINE_ADDED" | "LINE_REMOVED" | "LINE_CHANGED" | "DRAWING" | "SUPERSEDES" | "EARLIER_REVISIONS" | "PART_NUMBER" | "CATEGORY";
+export type UpdateCategory = "REVISION_METADATA" | "NEW_CL2" | "SOURCE_LINES" | "NEW_PART" | "NEW_REVISION" | "DESCRIPTION" | "MANUFACTURER" | "PART_ATTRIBUTES" | "LINE_ADDED" | "LINE_REMOVED" | "LINE_CHANGED" | "DRAWING" | "SUPERSEDES" | "EARLIER_REVISIONS" | "PART_NUMBER" | "CATEGORY";
 export type HoldCode = "CONFLICT" | "NO_BASELINE" | "OLDER_IN_FILE" | "NOT_OWNED" | "SPEC_REVIEW";
 export const UPDATE_CATEGORY_TEXT: Record<UpdateCategory, string> = {
+  REVISION_METADATA: "Normalize existing revision metadata to CL1 (explicit approval)",
   NEW_CL2: "New CL2 value for a revision the vault has (added to its note)", SOURCE_LINES: "BOM source observations added to a note",
-  NEW_PART: "New part (a note is created)", NEW_REVISION: "New revision of an assembly (becomes the active one)", DESCRIPTION: "Part description changed", MANUFACTURER: "Manufacturer data changed",
+  NEW_PART: "New part (a note is created)", NEW_REVISION: "New CL1 revision note (effectivity is not inferred)", DESCRIPTION: "Part description changed", MANUFACTURER: "Manufacturer data changed",
   PART_ATTRIBUTES: "Part source or drawing location changed", LINE_ADDED: "Assembly line added", LINE_REMOVED: "Assembly line no longer listed", LINE_CHANGED: "Assembly line changed (quantity, unit, revision, dates ...)",
   DRAWING: "Drawing reference added or removed", SUPERSEDES: "New part number replaces an old one", EARLIER_REVISIONS: "Lines of earlier assembly revisions added to the note body", PART_NUMBER: "partNumber property added (D-0065)", CATEGORY: "Category and role of the part (D-0072)",
 };
@@ -299,7 +300,7 @@ function cl2Block(gen: string, v: string): string {
   return gen.split("\n").find((l) => l.startsWith(`CL2 value ${v}:`)) ?? `CL2 value ${v}: seen in the BOM.`;
 }
 const labelsOf = (t: string): string[] => [...(/^- Revisions in the BOM under this CL1: (.*)$/m.exec(t)?.[1] ?? "").matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]!);
-const altLines = (t: string): string[] => sourceSection(t).split("\n").filter((l) => /^- (?:Alternates for line |BOM effectivity: |BOM manufacturer: )/.test(l));
+const altLines = (t: string): string[] => [...new Set(t.split("\n").filter((l) => /^- (?:Alternates for line |BOM effectivity: |BOM manufacturer: )/.test(l)))];
 const lineNo = (d: Decl): string => ATTR(d.lines, "line") || "?";
 
 const SALES_KEYS = ["salesRole", "avgSalePrice", "annualVolume"];
@@ -361,6 +362,17 @@ export function scanRevisionUpdate(grid: Grid, o: BomOptions): UpdateScan {
     if (rev) {
       const pO = splitSysml(sysmlOf(old) ?? ""), pG = splitSysml(sysmlOf(gen) ?? "");
       if (!pO || !pG) { out.holds.push({ code: "CONFLICT", path: f.path, pn, message: `${title}: the SysML block is not in the layout the importer writes.` }); continue; }
+      const cl1 = /^- CL1: (.*)$/m.exec(gen)?.[1]?.trim() ?? "";
+      const oldCl1 = /^- CL1: (.*)$/m.exec(old)?.[1]?.trim() ?? "";
+      const oldYaml = /^revision: (.*)$/m.exec(/^---\n[\s\S]*?\n---/.exec(old.replace(/\r\n/g,"\n"))?.[0] ?? "")?.[1]?.replace(/^["']|["']$/g,"") ?? "";
+      const oldDecl = pO.decl.find(d=>d.key==="attr:revision");
+      const oldSys = oldDecl ? ATTR(oldDecl.lines,"revision") : "";
+      const known = new Set([cl1,...labelsOf(old)]);
+      if (oldYaml !== cl1 || oldSys !== cl1) {
+        if (cl1 && oldCl1===cl1 && oldYaml && oldSys && known.has(oldYaml) && known.has(oldSys) && bomOwnsOf(old).has("facts")) {
+          add("REVISION_METADATA", f.path,pn,`${title}: normalize revision metadata to CL1 ${cl1}; retain source labels`,oldYaml+" / "+oldSys,cl1,"revisionMetadata","change");
+        } else out.holds.push({code:"CONFLICT",path:f.path,pn,message:`${title}: revision metadata is missing, inconsistent with recorded CL1, or not BOM-owned; normalization requires manual review.`});
+      }
       const vO = new Set(cl2Of(old)), newCl2 = cl2Of(gen).filter((v) => !vO.has(v)), lab = new Set(labelsOf(old)), newLab = labelsOf(gen).filter((l) => !lab.has(l));
       if (newCl2.length) add("NEW_CL2", f.path, pn, `${title}: CL2 value${newCl2.length > 1 ? "s" : ""} ${newCl2.join(", ")} added (the vault has ${[...vO].join(", ") || "none"})`, [...vO].join(", "), newCl2.map((v) => cl2Block(gen, v)).join("\n\n"), "", "add");
       else if (newLab.length) add("NEW_CL2", f.path, pn, `${title}: revision label${newLab.length > 1 ? "s" : ""} ${newLab.map((x) => JSON.stringify(x)).join(", ")} added to the list of revisions`, "", newLab.join(", "), "", "add");
@@ -433,20 +445,23 @@ export function applyRevisionUpdate(scan: UpdateScan, o: ApplyOptions): ApplyRes
         const v = /^CL2 value (\S+?):/.exec(l)?.[1]; return !!v && !have.has(v);
       });
       if (fresh.length) note = addToBody(note, fresh.join("\n\n"));
-      // the revision is the highest label (BOM-066), the list of labels is the union
-      const rOld = /^revision: (.*)$/m.exec(note)?.[1]?.replace(/^"|"$/g, ""), rGen = /^revision: (.*)$/m.exec(gen)?.[1]?.replace(/^"|"$/g, "");
-      if (rGen && (!rOld || bomRevCompare(rGen, rOld) > 0)) {
-        note = note.replace(/^revision: .*$/m, `revision: ${yamlScalar(rGen)}`);
-        const pn2 = splitSysml(sysmlOf(note)!); if (pn2) note = MDSE.replaceSysmlBlock(note, [...pn2.head, ...pn2.decl.map((d) => d.key === "attr:revision" ? d.lines.map((l) => l.replace(/(attribute revision = ")[^"]*(";)/, `$1${rGen}$2`)).join("\n") : d.lines.join("\n")), ...pn2.tail].join("\n") + "\n");
-      }
     }
-    if (cats("NEW_CL2").length || cats("LINE_ADDED").length) {
+    if (cats("REVISION_METADATA").length) {
+      const cl1=cats("REVISION_METADATA")[0]!.after;
+      const fm=/^---\n[\s\S]*?\n---/.exec(note);
+      if (!fm) throw new Error("Missing revision front matter");
+      note=note.replace(fm[0],fm[0].replace(/^revision: .*$/m,`revision: ${yamlScalar(cl1)}`));
+      const parts=splitSysml(sysmlOf(note)!);
+      if (!parts) throw new Error("Missing revision SysML");
+      note=MDSE.replaceSysmlBlock(note,[...parts.head,...parts.decl.flatMap(d=>d.key==="attr:revision"?d.lines.map(line=>line.replace(/(attribute revision = )"[^"]*";/,`$1${JSON.stringify(cl1)};`)):d.lines),...parts.tail].join("\n")+"\n");
+    }
+    if (cats("NEW_CL2").length) {
       const labels = [...new Set([...labelsOf(note), ...labelsOf(gen)])].sort(bomRevCompare);
       note = note.replace(/^- Revisions in the BOM under this CL1: .*$/m, `- Revisions in the BOM under this CL1: ${labels.map((x) => JSON.stringify(x)).join(", ")}`);
     }
     if (cats("SOURCE_LINES").length) {
       const add2 = cats("SOURCE_LINES").flatMap((i) => i.after.split("\n")).filter((l) => !note.includes(l));
-      if (add2.length) note = note.replace(/(\n## SysML v2)/, `\n${add2.join("\n")}\n$1`);
+      if (add2.length) note = addToBody(note, add2.join("\n"));
     }
     note = note.replace(/^importSource: .*$/m, `importSource: ${yamlScalar(o.sourceName)}`).replace(/^importedOn: .*$/m, `importedOn: ${on}`).replace(/^importHash: .*$/m, `importHash: ${bomOwnedHash(note)}`);
     writes.push({ path, content: note });

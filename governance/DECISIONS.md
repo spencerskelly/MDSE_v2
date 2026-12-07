@@ -2101,3 +2101,11 @@ Rules: +BOM-074; existing MOD-178 and BOM-041/048 remain compatibility behavior 
 Retain historical revision notes and apply the new control method going forward. For specification → revision, create a new revision note without replacing original history; this slice creates it from the next explicit BOM CL1, not an invented revision. Unknown historical revision links to master and remains flagged unresolved. Incompatible OTS replacements receive new PN. Implementation choice: explicit master-only Workbench preview with reason; specification reconciliation records source revision observations but holds changed facts for review rather than silently qualifying them. Existing historical pins stay exact. CL1-only YAML/SysML migration, structured manufacturer qualification, redline history, and ECO/new-PN enforcement remain separate work.
 
 Rules: +BOM-075.
+
+## D-0182 — CL1-only definition metadata and CL2 history
+
+2026-12-06 · Owner direction from 2026-12-01 and 2026-12-05 · Accepted implementation slice
+
+Store CL1 only in a revision note's YAML and definition revision attribute. Keep CL2 values, complete source labels, manufacturer observations and applicable effectivity context in the note body. A legacy joined value is an explicit migration proposal only when recorded CL1 and labels establish the identity; preserve UID, paths, history, and usage pins. Usage childRevision is an exact source pin, not the definition's revision; BOM-056 remains unchanged to avoid altering released configurations. CL2 additions do not update definition revision or silently normalize older notes. A BOM report may select a revision for an explicitly selected master but must not substitute another for a pinned revision or specification master. No inference of effectivity from revision order. Drawing selection, redline association and automated incompatible-source enforcement remain separate work.
+
+Rules: ~BOM-049 ~BOM-066 +BOM-076.

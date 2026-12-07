@@ -136,12 +136,12 @@ export function plmCandidates(ix: ModelIndex, from: Note, field: "implements" | 
 }
 
 // ---- Revision chain (D-0129, BOM-048): every note of one part number in revision order, and what changed from one to the next. Read only.
-const REV = /^([A-Z])(\d{2})$/;
+const REV = /^-?([A-Z])(\d{2})?$/;
 /** BOM-018: letter then number; a placeholder or anything not letter+two digits ranks below every real revision (-1). */
 export function plmRevRank(rev: string): number {
   const m = REV.exec(rev.trim()); if (!m) return -1;
   if (m[0] === "Z99") return -1;                                       // OD-36 item 3: Z99 is a placeholder until the owner says otherwise
-  return (m[1]!.charCodeAt(0) - 65) * 100 + Number(m[2]);
+  return (m[1]!.charCodeAt(0) - 65) * 100 + Number(m[2] ?? 0);
 }
 const isMfg = (k: string): boolean => /^(manufacturer|mfgPn)\d+$/.test(k);
 /** The part number's note first (no `revision`), then each revision note from lowest to highest rank, ties by name. */

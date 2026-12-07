@@ -221,3 +221,19 @@ test("D-0181: specification master keeps historic CL1 notes, new CL1 uses master
  const revScan=scanBomUpdate(parseDelimited(flat(r2)),opts({existing:{hasVault:true,files:v}}) as never);
  assert.ok(revScan.items.some(i=>i.category==="NEW_REVISION"&&i.pn==="SPEC-1"&&i.path.endsWith("SPEC-1 B.md")));
 });
+
+test("D-0182: CL1-only definitions, explicit legacy migration and CL2 body history",()=>{
+ const r1:R[]=[{p:"TOP-MIG",line:"1",c:"K-MIG",cc1:"A",cc2:"01",mfr:"ACME",mpn:"X"}];
+ const first=run(r1), v=new Map(first.files.map(x=>[x.path,x.content]));
+ const p=[...v.keys()].find(x=>x.endsWith("/K-MIG A.md"))!, parent=[...v.keys()].find(x=>x.endsWith("/TOP-MIG A.md"))!;
+ assert.match(v.get(p)!,/^revision: A$/m); assert.match(v.get(p)!,/attribute revision = "A";/); assert.match(v.get(parent)!,/attribute childRevision = "A01";/);
+ v.set(p,v.get(p)!.replace(/^revision: A$/m,"revision: A01").replace('attribute revision = "A";','attribute revision = "A01";'));
+ const r2:R[]=[...r1,{p:"TOP-MIG2",line:"1",c:"K-MIG",cc1:"A",cc2:"02",mfr:"ACME",mpn:"Y"}];
+ const sc=scanBomUpdate(parseDelimited(flat(r2)),opts({existing:{hasVault:true,files:v}}) as never);
+ const migration=sc.items.find(i=>i.path===p&&i.category==="REVISION_METADATA")!, cl2=sc.items.find(i=>i.path===p&&i.category==="NEW_CL2")!;
+ assert.ok(migration && cl2); assert.equal(migration.kind,"change");
+ const apply=(ids:string[])=>applyBomUpdate(sc,{approved:new Set(ids),sourceName:"bom.tsv",runDate:"2026-12-06T12:00:00"}).writes.find(w=>w.path===p)!.content;
+ const historical=apply([cl2.id]); assert.match(historical,/^revision: A01$/m); assert.match(historical,/^CL2 value 02:/m);
+ const normalized=apply([migration.id,cl2.id]); assert.match(normalized,/^revision: A$/m); assert.match(normalized,/attribute revision = "A";/); assert.match(normalized,/^CL2 value 01:/m); assert.match(normalized,/^CL2 value 02:/m);
+ assert.equal(/^uid: (.*)$/m.exec(normalized)![1],/^uid: (.*)$/m.exec(v.get(p)!)![1]);
+});

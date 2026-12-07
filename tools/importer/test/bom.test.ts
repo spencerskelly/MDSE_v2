@@ -549,7 +549,7 @@ test("revision notes (D-0127, D-0135): a part number note without structure, a n
   assert.doesNotMatch(pn, /attribute revision/);
   assert.doesNotMatch(pn, /^description:/m);
   assert.match(c, /part def P_84958__C :> \w+::P_84958 \{/);
-  assert.match(c, /^revision: "?-C99"?$/m);
+  assert.match(c, /^revision: "?-C"?$/m);
   assert.match(c, /^description: ASSY MICROCONTROLLER SIGNALGUARD$/m);
   assert.match(c, /part \w+ : \w+::P_81097 \{/, "D-0172 (BOM-073): the child pins -0, which is not a revision, so it is typed by the part number's note");
   assert.equal(by("81097 -0"), "", "no revision note for -0");
@@ -573,7 +573,7 @@ test("revision notes: several CL2 values under one CL1 are compact body lines", 
   assert.ok(head > 10);
   const note = r.files.find((f) => f.path.endsWith("ASM B.md"))?.content ?? "";
   assert.match(note, /^CL2 value 02: seen in/m); assert.match(note, /^CL2 value 03: seen in/m); assert.doesNotMatch(note, /^### CL2 /m);
-  assert.match(note, /^revision: "?B03"?$/m, "the latest CL2 value is the note's revision");
+  assert.match(note, /^revision: "?B"?$/m, "the definition revision is CL1 only");
   const sysml = note.slice(note.indexOf("part def"));
   assert.equal((sysml.match(/^\s+part \w+ : /gm) ?? []).length, 2, "the structure is the latest CL2 value's lines");
   const c1 = r.files.find((f) => f.path.endsWith("C1 A.md"))?.content ?? "";

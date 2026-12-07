@@ -1,6 +1,12 @@
 {
-  "version": "0.20.3",
+  "version": "0.20.4",
   "history": [
+    {
+      "version": "0.20.4",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "CL1-only revision metadata, explicit normalization, body history and historical report protection (D-0182)"
+    },
     {
       "version": "0.20.3",
       "date": "2026-12-06",
