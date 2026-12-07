@@ -50,3 +50,7 @@ evidence/
 # Local collaboration evidence (never publish these archives).
 /.mdse/sync-journal/
 /.mdse/resolution-plans/
+
+# Local workspace coordination marker and transient lease.
+/.mdse/workspace-coordination.json
+/.mdse/workspace-lease.json
