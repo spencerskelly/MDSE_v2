@@ -9,7 +9,7 @@ import {join,dirname,basename} from "node:path";
 import {inspectRecoveryLedger,recoveryIntentHash,recoveryHash} from "./recovery-ledger.mjs";
 const marker="MDSE native journal fixture v1";
 const schema=[
- "CREATE TABLE enrollment (vault TEXT PRIMARY KEY, schema INTEGER NOT NULL CHECK(schema=1)) STRICT",
+ "CREATE TABLE enrollment (vault TEXT PRIMARY KEY, schema INTEGER NOT NULL CHECK(schema=1), lineage TEXT NOT NULL UNIQUE) STRICT",
  "CREATE TABLE intents (seq INTEGER PRIMARY KEY CHECK(seq>0), id TEXT NOT NULL UNIQUE, payload TEXT NOT NULL, digest TEXT NOT NULL, owner TEXT NOT NULL, actor TEXT NOT NULL, context TEXT NOT NULL, at TEXT NOT NULL) STRICT",
  "CREATE TABLE images (seq INTEGER NOT NULL REFERENCES intents(seq), ordinal INTEGER NOT NULL, path TEXT NOT NULL, before BLOB, after BLOB, PRIMARY KEY(seq,ordinal)) STRICT",
  "CREATE TABLE receipts (seq INTEGER PRIMARY KEY REFERENCES intents(seq), payload TEXT NOT NULL, digest TEXT NOT NULL) STRICT",
@@ -40,7 +40,7 @@ export function provisionSyntheticJournal(vaultId){
   db.exec("PRAGMA journal_mode=DELETE;");configure(db);
   db.exec("BEGIN IMMEDIATE");
   for(const sql of schema)db.exec(sql);
-  db.prepare("INSERT INTO enrollment VALUES(?,1)").run(vaultId);
+  db.prepare("INSERT INTO enrollment VALUES(?,1,?)").run(vaultId,randomBytes(32).toString("hex"));
   db.exec("COMMIT");
  }finally{db.close();}
  return root;
@@ -49,8 +49,8 @@ function validateDb(db,vaultId){
  const actual=db.prepare("SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'").all().map(x=>x.sql).sort();
  const expected=schema.slice().sort();
  if(JSON.stringify(actual)!==JSON.stringify(expected))throw Error("Unexpected journal schema");
- const rows=db.prepare("SELECT vault,schema FROM enrollment").all();
- if(rows.length!==1||rows[0].vault!==vaultId||rows[0].schema!==1)throw Error("Journal enrollment mismatch");
+ const rows=db.prepare("SELECT vault,schema,lineage FROM enrollment").all();
+ if(rows.length!==1||rows[0].vault!==vaultId||rows[0].schema!==1||!/^[a-f0-9]{64}$/.test(rows[0].lineage))throw Error("Journal enrollment mismatch");
  if(db.prepare("PRAGMA integrity_check").all().some(r=>r.integrity_check!=="ok")||db.prepare("PRAGMA foreign_key_check").all().length)throw Error("Journal integrity check failed");
 }
 export function openSyntheticJournal(root,vaultId){
@@ -136,5 +136,18 @@ export function openSyntheticJournal(root,vaultId){
   });
   return receipt;
  }
- return {inspect,prepare,finish,close(){if(active)throw Error("Journal connection busy");if(!closed){db.close();closed=true;}}};
+ async function lineageSnapshot(){
+  return transaction("DEFERRED",async()=>{
+   snapshot(); // validate full images, schema, stored hashes and enrollment
+   const lineage=db.prepare("SELECT lineage FROM enrollment").get().lineage;
+   const events=[];
+   for(const r of db.prepare("SELECT * FROM intents ORDER BY seq").all()){
+    events.push(recoveryHash(JSON.stringify(["intent",r.seq,r.id,r.payload,r.digest,r.owner,r.actor,r.context,r.at])));
+    const receipt=db.prepare("SELECT payload,digest FROM receipts WHERE seq=?").get(r.seq);
+    if(receipt)events.push(recoveryHash(JSON.stringify(["receipt",r.seq,receipt.payload,receipt.digest])));
+   }
+   return {vaultId,lineage,events};
+  });
+ }
+ return {inspect,prepare,finish,lineageSnapshot,close(){if(active)throw Error("Journal connection busy");if(!closed){db.close();closed=true;}}};
 }
