@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.30 — Recovery disposition and lease diagnostics
+
+- Correct binary recovery inspection Web Crypto type incompatibility. Record explicit local recovery observations in separate exclusive evidence records without clearing transaction blocks. Inspect one retained transaction without rescanning every other journal. Display cooperative lease state without acquiring or removing the lease. Workbench 0.17.24, Testbench 0.2.5 (shared coordination update).
+
 ### Candidate 0.20.29 — Transaction recovery and integrated regression
 
 - Correct ordinary undo status without changing number retention. Add managed transaction current-target recovery inspection, check unresolved journals before import or managed-document side effects, and reject shallow/substituted Git history and hidden index entries for controlled mutation. Verify synthetic desktop clone and artifact baselines. Workbench 0.17.23; Testbench unchanged.
