@@ -1,7 +1,7 @@
 {
   "name": "mdse",
   "private": true,
-  "version": "0.20.26",
+  "version": "0.20.27",
   "description": "Markdown Systems Engineering: rules, schemas and tools for an Obsidian vault backed by SysML v2 text.",
   "engines": {
     "node": ">=22"
@@ -31,7 +31,8 @@
     "build:testbench": "node tools/testbench/build.mjs",
     "check:testbench": "node tools/testbench/build.mjs --check",
     "check:types": "tsc -p tsconfig.check.json && tsc -p tsconfig.check-workbench-shell.json && tsc -p tsconfig.check-testbench-shell.json",
-    "bump": "node scripts/bump.mjs"
+    "bump": "node scripts/bump.mjs",
+    "benchmark:index": "node --no-warnings scripts/benchmark-index.mjs"
   },
   "devDependencies": {
     "@types/node": "22.19.1",
