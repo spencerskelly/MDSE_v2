@@ -34,7 +34,7 @@ export function engineeringDelta(category:string,key:string,base:string|null,fir
  const state=first===second?"same-change":first===base?"second-only":second===base?"first-only":"competing";
  return {category,key,base,first,second,state,protected:protectedField,reason};
 }
-export function engineeringNoteReview(base:string,first:string,second:string):EngineeringNoteReview{
+export function engineeringNoteReview(base:string,first:string,second:string,choices:Readonly<Record<string,"first"|"second"|"ancestor">>={}):EngineeringNoteReview{
  const rows:EngineeringDelta[]=[],issues:string[]=[];
  let b:EngineeringNoteParts,l:EngineeringNoteParts,r:EngineeringNoteParts;
  try{b=engNoteParts(base);l=engNoteParts(first);r=engNoteParts(second);}catch(e){return {rows,issues:[e instanceof Error?e.message:"Unsupported note"],candidate:null};}
@@ -47,12 +47,14 @@ export function engineeringNoteReview(base:string,first:string,second:string):En
   const row=engineeringDelta("Property",key,...values,protectedField,protectedField?"Identity, revision, lifecycle or approval workflow required":candidateAllowed?"Explicitly supported scalar; eligible for draft proposal only":"Complex or governed property; review source");
   if(!row)continue;
   rows.push(row);
-  if(!candidateAllowed||row.state==="competing"){can=false;continue;}
-  const chosen=row.state==="second-only"?values[2]:values[1];
+  const choice=Object.hasOwn(choices,key)?choices[key]:undefined;
+  if(!candidateAllowed||(row.state==="competing"&&!choice)){can=false;continue;}
+  const chosen=choice==="ancestor"?values[0]:choice==="first"?values[1]:choice==="second"?values[2]:row.state==="second-only"?values[2]:values[1];
   const val=engScalar(chosen);
   if(val===null||(Object.hasOwn(PROPERTY_RULES,key)&&values.some(v=>propertyValidate(key,engScalar(v))))){can=false;issues.push("Property validation failed: "+key);continue;}
   selected.set(key,chosen!);
  }
+ for(const key of Object.keys(choices))if(!rows.some(r=>r.category==="Property"&&r.key===key&&engSafeFields.has(key))||!["first","second","ancestor"].includes(choices[key]!)){can=false;issues.push("Unsupported resolution choice: "+key);}
  const identity=b.fields.get("uid");
  if(!identity||!/^\d{17}[a-z-]{13}$/.test(engScalar(identity)??"")||l.fields.get("uid")!==identity||r.fields.get("uid")!==identity){can=false;issues.push("Stable MDSE UID not established across all versions");}
  if([l,r].some(n=>n.eol!==b.eol||JSON.stringify(n.order)!==JSON.stringify(b.order))){can=false;issues.push("Property order, structure or line endings changed");}
