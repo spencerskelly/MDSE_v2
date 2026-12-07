@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import {tmpdir} from "node:os";
+import {workspaceCoordination,WORKSPACE_COORDINATION_MARKER,WORKSPACE_LEASE_PATH} from "../src/workspace_coordination.ts";
+function fixture(t,managed=true){
+ const root=fs.mkdtempSync(path.join(tmpdir(),"mdse-coordinate-"));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ fs.mkdirSync(path.join(root,".mdse"));if(managed)fs.writeFileSync(path.join(root,WORKSPACE_COORDINATION_MARKER),JSON.stringify({schema:1,mode:"managed"}));
+ return {root,a:workspaceCoordination(fs,path,root),b:workspaceCoordination(fs,path,root),lock:path.join(root,WORKSPACE_LEASE_PATH)};
+}
+test("independent tool instances share exclusive filesystem lease across complete operation",async t=>{
+ const f=fixture(t);let writes=0;
+ await f.a.run("workbench-local","note-write",async()=>{
+  assert.equal((await f.b.store.read()).operation,"note-write");
+  await assert.rejects(f.b.run("testbench-local","report-write",async()=>{writes++;}),/lease occupied/);
+  writes++;
+ });
+ assert.equal(writes,1);assert.equal(await f.b.store.read(),null);
+ await f.b.run("testbench-local","report-write",async()=>{writes++;});assert.equal(writes,2);
+});
+test("failed operation releases owned lease; malformed or replaced lease remains blocked",async t=>{
+ const f=fixture(t);
+ await assert.rejects(f.a.run("workbench-local","write",async()=>{throw Error("synthetic failure");}),/synthetic failure/);
+ assert.equal(await f.a.store.read(),null);
+ fs.writeFileSync(f.lock,"{partial");
+ await assert.rejects(f.b.run("testbench-local","write",async()=>{assert.fail("unexpected write");}),/lease occupied/);
+ assert.equal(fs.readFileSync(f.lock,"utf8"),"{partial");
+ fs.unlinkSync(f.lock);
+ await assert.rejects(f.a.run("workbench-local","write",async()=>{
+  fs.writeFileSync(f.lock,JSON.stringify({schema:1,id:"replacement-0001",actor:"other-tool",operation:"review",at:"2026-12-06T00:00:00Z"}));
+ }),/ownership lost/);
+ assert.equal((await f.b.store.read()).actor,"other-tool");
+});
+test("legacy vault remains compatible; an existing lease still prevents write",async t=>{
+ const f=fixture(t,false);assert.equal(f.a.managed(),false);
+ assert.equal(await f.a.run("workbench-local","write",async()=>42),42);
+ const record={schema:1,id:"existing-000001",actor:"staging-local",operation:"prepare-stage",at:"2026-12-06T00:00:00Z"};
+ assert.equal(await f.a.store.acquire(record),true);
+ await assert.rejects(f.b.run("testbench-local","write",async()=>assert.fail()),/lease occupied/);
+ await f.a.store.release(record);
+});
