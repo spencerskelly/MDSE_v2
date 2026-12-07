@@ -8,8 +8,8 @@ import type {PublicationPolicy} from "./publication_scope.ts";
 import type {ConflictComparison} from "./conflict_comparison.ts";
 import type {SyncGate} from "./sync_controller.ts";
 export type ResolutionChoice="first"|"second"|"ancestor";
-export interface ResolutionRequest {path:string;choices:Record<string,ResolutionChoice>;actor:string;reason:string}
-export interface ResolutionPlan {schema:1;path:string;actor:string;reason:string;choices:Record<string,ResolutionChoice>;versions:{oid:string;mode:string;text:string}[];candidate:string;validationFingerprint:string;fingerprint:string}
+export interface ResolutionRequest {path:string;choices:Record<string,ResolutionChoice>;actor:string;reason:string;expectedOids:readonly string[]}
+export interface ResolutionPlan {schema:1;path:string;actor:string;reason:string;choices:Record<string,ResolutionChoice>;expectedOids:readonly string[];versions:{oid:string;mode:string;text:string}[];candidate:string;validationFingerprint:string;fingerprint:string}
 export interface ResolutionValidation {issues:string[];fingerprint:string}
 export interface ResolutionHost {
   /** Must return a fresh index-conflict comparison. No nested gate acquisition. */
@@ -34,6 +34,7 @@ export function engineeringResolution(host:ResolutionHost,gate:SyncGate,policy:P
   const cmp=await host.compare(request.path);
   if(cmp.kind!=="index"||cmp.path!==request.path||cmp.versions.length!==3||cmp.versions.some(v=>!v.oid||!publicationOid(v.oid)||v.mode!=="100644"||v.text===null))throw Error("Three complete regular Markdown index stages required");
   const versions=cmp.versions.map(v=>({oid:v.oid!,mode:v.mode!,text:v.text!}));
+  if(JSON.stringify(versions.map(v=>v.oid))!==JSON.stringify(request.expectedOids))throw Error("Reviewed conflict versions changed; refresh comparison");
   const [base,first,second]=versions;
   const preliminary=engineeringNoteReview(base!.text,first!.text,second!.text);
   const keys=preliminary.rows.map(r=>r.key);
@@ -43,7 +44,7 @@ export function engineeringResolution(host:ResolutionHost,gate:SyncGate,policy:P
   if(review.candidate===null||review.issues.length)throw Error("Engineering resolution unavailable: "+review.issues.join("; "));
   const validated=await host.validate(request.path,review.candidate);
   if(validated.issues.length||!validated.fingerprint)throw Error("Workspace validation failed: "+validated.issues.join("; "));
-  const data={schema:1 as const,path:request.path,actor:request.actor,reason:request.reason.trim(),choices,versions,candidate:review.candidate,validationFingerprint:validated.fingerprint};
+  const data={schema:1 as const,path:request.path,actor:request.actor,reason:request.reason.trim(),choices,expectedOids:[...request.expectedOids],versions,candidate:review.candidate,validationFingerprint:validated.fingerprint};
   return {...data,fingerprint:await gitScopeFingerprint(data)};
  }
  async function preview(request:ResolutionRequest){
