@@ -1,3 +1,5 @@
+import {importMemberBody,validateImportRowEvidence} from "../../core/src/import_reconciliation.ts";
+import type {ImportRowEvidence,ImportRowWitness,ImportRowIdentity} from "../../core/src/import_reconciliation.ts";
 /* BOM update scan and apply (D-0051). A later BOM import is read against the vault, the differences are listed by category, and only what the owner approves is written.
  * The scan never writes. A note that no longer matches its import stamp (BOM-031) was edited by a person: it is still compared, and its items are marked as edits (D-0054). A note with no stamp is reported and left alone. */
 import MDSE from "../../core/src/mdse_core.js";
@@ -507,4 +509,28 @@ export function bomRowReconciliationSection(rows:readonly BomRowCheck[]):string 
  const counts:Record<string,number>={};for(const r of rows)counts[r.status]=(counts[r.status]??0)+1;
  const cell=(s:unknown)=>String(s??"").replace(/\|/g,"&#124;").replace(/\r?\n/g," ");
  return "\n## Source row reconciliation (pre-write snapshot)\n\n"+Object.entries(counts).map(([k,v])=>k+": "+v).join("; ")+". Proposals are related-note references, not proof of approval or application.\n\n| Row | State | Target | Related proposals | Reason |\n|---|---|---|---|---|\n"+rows.map(r=>"| "+[r.row,r.status,r.target,r.proposals.join(", "),r.reason].map(cell).join(" | ")+" |").join("\n")+"\n";
+}
+
+/** Export the exact generated relationship and identities, not a claim that
+ * the proposal was executed. Missing witness data stays held. */
+export function bomPackageRowEvidence(scan:UpdateScan,approved:ReadonlySet<string>,denied:ReadonlySet<string>):ImportRowEvidence{
+ const {all,extra}=closeApproval(scan,new Set(approved),denied),dependencies=new Set(extra.map(i=>i.id));
+ const decisions=scan.items.map(i=>({id:i.id,path:i.path,category:i.category,decision:all.has(i.id)?dependencies.has(i.id)?"dependency" as const:"approved" as const:denied.has(i.id)?"denied" as const:"pending" as const}));
+ const byPath=new Map<string,string[]>(),held=new Set(scan.holds.map(h=>h.path)), identities=new Map<string,ImportRowIdentity|null>(),members=new Map<string,Parts|null>();
+ for(const d of decisions)(byPath.get(d.path)??byPath.set(d.path,[]).get(d.path)!).push(d.id);
+ const identity=(path:string)=>{
+  if(!identities.has(path)){
+   const text=scan.generated.get(path)??scan.current.get(path);
+   try{const n=text?MDSE.parse(text).meta:null;identities.set(path,n?.id&&/^\d{17}[a-z-]{13}$/.test(n.uid??"")?{path,id:n.id,uid:n.uid}:null);}catch{identities.set(path,null);}
+  }return identities.get(path)??null;
+ };
+ const rows:ImportRowWitness[]=(scan.result.rowAudit??[]).map(a=>{
+  const target=a.target??"",paths=[...new Set([target,a.parentMasterTarget??"",a.childMasterTarget??"",a.childTarget??""].filter(Boolean))];
+  const required=paths.map(identity),generated=["generated-part","generated-document"].includes(a.disposition);
+  if(!members.has(target))members.set(target,splitSysml(sysmlOf(scan.generated.get(target)??"")??""));
+  const member=generated&&a.memberName&&/^\w+$/.test(a.memberName)?members.get(target)?.decl.find(d=>new RegExp("^ {8}(?:part|ref item) "+a.memberName+" : ").test(d.lines[0]??"")):undefined;
+  const complete=!!(generated&&target&&a.memberName&&a.parentMasterTarget&&a.childMasterTarget&&a.childTarget&&required.every(Boolean)&&member);
+  return {row:a.row,disposition:a.disposition,reason:a.reason,target,proposals:[...new Set(paths.flatMap(p=>byPath.get(p)??[]))],evidence:a.evidence??"",required:complete?required as ImportRowIdentity[]:[],member:complete?{key:member!.key,body:importMemberBody(member!.lines)}:null,held:paths.some(p=>held.has(p))};
+ });
+ const result={rows,decisions};validateImportRowEvidence(result);return result;
 }
