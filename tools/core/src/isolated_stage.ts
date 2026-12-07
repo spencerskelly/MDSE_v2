@@ -5,6 +5,7 @@ import {gitScopeFingerprint} from "./git_operation_journal.ts";
 import {publicationOid,publicationPathProblems} from "./publication_scope.ts";
 import type {PublicationPolicy} from "./publication_scope.ts";
 import type {ResolutionPlan} from "./engineering_resolution.ts";
+import {engineeringNoteReview} from "./engineering_conflict.ts";
 import {withWorkspaceLease} from "./workspace_lease.ts";
 import type {WorkspaceLeaseRecord,WorkspaceLeaseStore} from "./workspace_lease.ts";
 export interface StageSnapshot {head:string;branch:string;mergeHeads:string[];index:string;worktreeText:string;workspaceFingerprint:string}
@@ -27,6 +28,7 @@ export interface IsolatedStageHost {
 export interface StageEntry {mode:string;oid:string;stage:number;path:string}
 export function parseStageEntries(raw:string):StageEntry[]{
  if(!raw)return [];
+ if(raw.includes("\uFFFD"))throw Error("Unsupported index path encoding");
  if(!raw.endsWith("\0"))throw Error("Incomplete index snapshot");
  const seen=new Set<string>();
  return raw.slice(0,-1).split("\0").map(line=>{
@@ -50,6 +52,13 @@ export async function prepareIsolatedStage(host:IsolatedStageHost,plan:Resolutio
   if(JSON.stringify(archived)!==JSON.stringify(plan))throw Error("Resolution archive missing or modified");
   const {fingerprint,...unsigned}=plan;
   if(await gitScopeFingerprint(unsigned)!==fingerprint)throw Error("Resolution fingerprint invalid");
+  if(plan.schema!==1||plan.versions.length!==3||plan.expectedOids.length!==3||plan.versions.some((v,i)=>v.mode!=="100644"||v.oid!==plan.expectedOids[i]||!publicationOid(v.oid)))throw Error("Invalid archived stage identities");
+  for(const v of plan.versions)if(await host.hashBlob(v.text)!==v.oid)throw Error("Archived source does not match reviewed Git object");
+  const [a,b,c]=plan.versions;
+  const preliminary=engineeringNoteReview(a!.text,b!.text,c!.text);
+  if(!preliminary.rows.length||preliminary.rows.some(x=>x.protected||x.category!=="Property"||!Object.hasOwn(plan.choices,x.key))||Object.keys(plan.choices).length!==preliminary.rows.length)throw Error("Resolution choices incomplete or protected");
+  const proposed=engineeringNoteReview(a!.text,b!.text,c!.text,plan.choices);
+  if(proposed.issues.length||proposed.candidate===null||proposed.candidate!==plan.candidate)throw Error("Archived candidate does not match supported engineering choices");
   const before=await host.snapshot(plan.path);
   if(!publicationOid(before.head)||!before.branch||/^(main|master|trunk|release|production)(\/|$)/i.test(before.branch)||before.mergeHeads.length!==1||!before.mergeHeads.every(publicationOid))throw Error("Only an existing merge conflict on a non-protected branch is supported");
   if(before.workspaceFingerprint!==plan.validationFingerprint||await host.validate(plan)!==plan.validationFingerprint)throw Error("Workspace validation changed; refresh proposal");
