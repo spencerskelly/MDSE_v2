@@ -5,6 +5,9 @@ on:
     paths:
       - tools/importer/**
       - tools/workbench/**
+      - tools/core/**
+      - tools/testbench/**
+      - scripts/isolated-stage-host.mjs
       - tools/base-vault/**
       - scripts/cross-platform-tests.mjs
       - .github/workflows/cross-platform-import.yml
