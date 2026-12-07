@@ -25,7 +25,9 @@ function importPath(p:string){
 }
 export async function importSnapshotFingerprint(files:ReadonlyMap<string,string>):Promise<string>{
  const rows:string[][]=[];
- for(const [p,t] of [...files].filter(([p])=>importSnapshotPath(p)).sort(([a],[b])=>a<b?-1:a>b?1:0))rows.push([p,await importPackageHash(t)]);
+ const sorted=[...files].filter(([p])=>importSnapshotPath(p)).sort(([a],[b])=>a<b?-1:a>b?1:0);
+ // Bound outstanding digest jobs; preserve exact original ordering and digest format.
+ for(let i=0;i<sorted.length;i+=64)rows.push(...await Promise.all(sorted.slice(i,i+64).map(async([p,t])=>[p,await importPackageHash(t)])));
  return importPackageHash(JSON.stringify(rows));
 }
 function importMeta(text:string,kind:ImportPackage["kind"]){
