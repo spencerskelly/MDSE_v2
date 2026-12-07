@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.21 — Unified writer coordination pilot
+
+- Common exclusive filesystem lease for managed Workbench/Testbench writes, Git observation and private staging, category changes routed through common transaction, browser importer managed-workspace direct-write guard. Workbench 0.17.15, Testbench 0.2.2. No automatic Git mutation or production enrollment.
+
 ### Candidate 0.20.20 — Private-index staging and workspace coordination
 
 - Core workspace lease and journaled staging preparation, Node-only private-index adapter, exact reviewed blob and index checks, restart inspection, real disposable Git regression fixtures. No live index or worktree installation; Workbench 0.17.14 unchanged.
