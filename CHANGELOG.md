@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.25 — Managed document copy pilot
+
+- Add an explicit desktop managed-document import with content fingerprint, duplicate detection inside the managed store, revision-aware existing mdse-file association, exclusive binary creation and durable intent/outcome. Preserve original external documents and existing references; retain verified binary if association fails. Workbench 0.17.19.
+
 ### Candidate 0.20.24 — Import coverage expansion
 
 - Fix row evidence export for worksheet rows without generated targets. Extend shared packages to EA model notes and governed BOM document notes; retain EA ledger witnesses and pending attachment fingerprints. Block incomplete binary additions. Compare selected scalar source-derived facts separately from row coverage. Explicitly reconstruct missing reconciliation only after verified terminal receipt and matching current target states, preserving original evidence. Workbench 0.17.18.
