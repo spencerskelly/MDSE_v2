@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.11 — Unified contextual Workbench
+
+- Explicit Canvas context, search artifact isolation, pinned flow selection and combined scoped review, guarded review mutations. D-0189.
+
 ### Candidate 0.20.10 — Common property validation
 
 - Approved PLM and ECO bindings share Core field registry and validation. D-0188.

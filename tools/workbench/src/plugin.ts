@@ -756,7 +756,9 @@ function hostFor(plugin: any): any {
     openWorkflow: (area: string, lens: string, selected: string) => plugin.showWorkflowInPanel(area, lens, selected),
     quickCreate: (templateId: string, selectedPath: string) => plugin.openQuickCreate(templateId, selectedPath),
     openNumbering: () => new NumberingModal(plugin).open(),
-    openCanvas: (lens: string, spec: unknown) => plugin.openCanvas(lens, spec),
+    openCanvas: (lens: string, spec: unknown, selectedPath: string) => plugin.openCanvas(lens, spec, selectedPath),
+    sharedReviewQuery: () => plugin.sharedDbQuery(),
+    publishReview: (path:string,uid:string,text:string) => plugin.publishReviewObservation(path,uid,text),
     openMemberCanvas: (owner: string, key: string) => plugin.openMemberCanvas(owner, key),
     addToCanvas: (anchor: string, paths: string[], expectedCanvasPath?: string) => plugin.addToCanvasPreview(anchor, paths, true, false, null, expectedCanvasPath),
     activeCanvasPath: () => plugin.canvasTarget()?.path ?? null,
@@ -1353,14 +1355,14 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const r = await WB.buildWithLimit(build, (n) => this.askCanvasLimit(n));
     return r ? writePreview(this, r as any) : "Canvas cancelled.";
   }
-  async openCanvas(lens: string, spec: unknown): Promise<string> {
+  async openCanvas(lens: string, spec: unknown, selectedPath = this.selected): Promise<string> {
     await this.ensureIndex();
-    if (!this.selected || !this.ix.notes.has(this.selected)) throw new Error("Open a model note first.");
-    if (lens === "internal") return this.limited(() => WB.internalCanvas(this.ix, this.selected!, (spec as any)?.inherit ?? []));   // D-0097: parts inside the note, ports on its edge; saved per object, next to it
-    if (lens === "compare") { const o = (spec as any)?.other; if (!o || !this.ix.notes.has(o)) throw new Error("Choose the note to compare with first."); return this.limited(() => WB.uniqueCanvas(this.ix, this.selected!, o)); }   // D-0104
+    if (!selectedPath || !this.ix.notes.has(selectedPath)) throw new Error("Open a model note first.");
+    if (lens === "internal") return this.limited(() => WB.internalCanvas(this.ix, selectedPath, (spec as any)?.inherit ?? []));   // D-0097: parts inside the note, ports on its edge; saved per object, next to it
+    if (lens === "compare") { const o = (spec as any)?.other; if (!o || !this.ix.notes.has(o)) throw new Error("Choose the note to compare with first."); return this.limited(() => WB.uniqueCanvas(this.ix, selectedPath, o)); }   // D-0104
     const prof = WB.PROFILES.find((p) => p.name === WB.LENS_PROFILE[lens]);
     if (!prof) throw new Error("No canvas for this view.");
-    return this.limited(() => WB.toCanvas(this.ix, this.selected!, prof, spec as any));
+    return this.limited(() => WB.toCanvas(this.ix, selectedPath, prof, spec as any));
   }
 
   /** D-0089: the canvas the person has open in the main window: the last canvas that was in front, else the preview. */
@@ -1652,19 +1654,11 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     if (!note || !file) throw new Error("That note is not in the index. Refresh and try again.");
     if (change.kind === "status" && note.type !== "Issue") throw new Error("Status can be changed here for Issue notes only.");
     if (change.kind !== "status" && change.kind !== "removeFlag") throw new Error("Unsupported change.");
-    let before = "", after = "";
-    await this.app.vault.process(file, (text: string) => {
-      before = text;
-      const r = change.kind === "status" ? MDSE.setFrontmatterField(text, "status", change.value) : MDSE.removeFlag(text, change.type, change.title, change.nth);
-      if (!(r.changed ?? r.removed)) throw new Error(r.reason === "FLAG_NOT_FOUND" ? "That flag is no longer in the note." : r.reason ? `Not changed (${r.reason}).` : "Nothing to change.");
-      after = r.text; return after;
-    });
-    this.files.set(path, after); this.laterRebuild(200);
-    const undo = async (): Promise<string> => {
-      await this.app.vault.process(file, (cur: string) => { if (cur !== after) throw new Error("The note changed since; not undone."); return before; });
-      this.files.set(path, before); this.laterRebuild(200); return "Undone.";
-    };
-    return { message: change.kind === "status" ? `Set status of "${note.title}" to ${change.value}.` : `Resolved flag "${change.title}" in "${note.title}".`, undo };
+    const before=this.files.get(path);if(before===undefined)throw Error("Missing review baseline. Refresh first.");
+    const r=change.kind==="status"?MDSE.setFrontmatterField(before,"status",change.value):MDSE.removeFlag(before,change.type,change.title,change.nth);
+    if(!(r.changed??r.removed))throw Error(r.reason==="FLAG_NOT_FOUND"?"That flag is no longer in the note.":r.reason?"Not changed ("+r.reason+").":"Nothing to change.");
+    const summary=change.kind==="status"?"Set status of "+note.title+" to "+change.value+".":"Resolve flag "+change.title+" in "+note.title+".";
+    return this.applyPlan({summary,writes:[{path,before,after:r.text}],problems:[]});
   }
 
   /* ---- Edit lens (D-0030): apply a previewed plan; every file is checked against what the preview was built from ---- */

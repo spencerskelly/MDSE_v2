@@ -16,6 +16,8 @@ import { keywordGroups, previewWord, UNCATEGORIZED } from "./keywords.ts";
 import { DEFAULT_CATEGORY_RULES, parseCategoryRules } from "../../importer/src/bom_category.ts";
 import { editView, setEditRef, editRefresh, markEditStale, setEditMode, setMergeWith, EDIT_STYLE } from "./edit_ui.ts";
 import * as FU from "./flows_ui.ts";
+import { listFlows, flowDef, flowReviewFields } from "./flows.ts";
+import type { UserDbQuery } from "../../core/src/user_databases.ts";
 import type { EditHost } from "./edit_ui.ts";
 
 export type NoteChange = { kind: "status"; value: string } | { kind: "removeFlag"; type: string; title: string; nth: number };
@@ -32,7 +34,9 @@ export interface PanelHost {
   /** Inspect governed number issuance and edit only the draft candidate range. */
   openNumbering?(): void;
   /** Open the canvas for a lens in the main window (a transient preview). */
-  openCanvas(lens: V.Lens, spec: Partial<V.ViewSpec>): Promise<string>;
+  openCanvas(lens: V.Lens, spec: Partial<V.ViewSpec>, selectedPath: string): Promise<string>;
+  sharedReviewQuery?(): Promise<UserDbQuery>;
+  publishReview?(path:string,uid:string,text:string): Promise<void>;
   /** Show one usage and its actual SysML connect/bind/flow endpoints in a new scratch Canvas tab. */
   openMemberCanvas?(owner: string, key: string): Promise<string>;
   /** Put the picked notes on a canvas preview (D-0078). */
@@ -510,13 +514,37 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
             onchange: (e: Event) => { text = (e.target as HTMLInputElement).value; draw(); } }))
       : h("div", { class: "mut" }, "Showing only functions or requirements related to the selected element. Use Search to add unrelated notes to a Canvas.");
   }
+  let reviewSnapshot:UserDbQuery|null=null, reviewLoading=false, reviewError="", reviewScope:"selected"|"all"="selected", reviewText="", reviewLimit=40;
+  let reviewDrafts=new Map<string,string>();
+  async function refreshSharedReview(){if(!host.sharedReviewQuery||reviewLoading)return;reviewLoading=true;reviewError="";draw();try{reviewSnapshot=await host.sharedReviewQuery();}catch(e){reviewError=String((e as Error)?.message??e);}finally{reviewLoading=false;draw();}}
   function reviewView(): HTMLElement {
     const items = V.reviewQueue(ix!), cats = new Map<string, number>(); for (const i of items) cats.set(i.category, (cats.get(i.category) ?? 0) + 1);
     const box = h("div", {});
+    const active=note(sel), uid=active?.uid??"", match=(path:string)=>reviewScope==="all"||path===sel;
+    box.append(h("div",{class:"chips"},h("label",{},h("input",{type:"radio",name:"review-scope",checked:reviewScope==="selected",onchange:()=>{reviewScope="selected";draw();}}),"Current item"),h("label",{},h("input",{type:"radio",name:"review-scope",checked:reviewScope==="all",onchange:()=>{reviewScope="all";draw();}}),"All records")));
+    const deferred=host.edit?listFlows(host.edit.files()).filter(x=>match(x.rec.pick)).flatMap(x=>{const d=flowDef(x.rec.flow);return d?flowReviewFields(d,x.rec).map(field=>({path:x.path,rec:x.rec,field})):[];}):[];
+    box.append(h("h3",{},"Outstanding workflow reviews ("+deferred.length+")"));
+    if(!deferred.length)box.append(h("div",{class:"mut"},"No saved deferred fields in this scope. Local unsaved drafts are not included."));
+    for(const x of deferred.slice(0,40))box.append(h("div",{},h("b",{},x.rec.flowId+" · "+x.field.label)," — unanswered ",h("button",{class:"sm",onclick:()=>{const cur=FU.currentFlow();if(cur&&cur.rec.guid!==x.rec.guid&&typeof confirm==="function"&&!confirm("Switch to this saved flow? Unsaved edits remain local if draft storage is available."))return;const err=FU.openFlowRecord(x.path,host.edit!);if(err){msg=err;draw();return;}flowEl=null;lens="flow";pinned=true;sel=x.rec.pick;draw();}},"Open flow")));
+    if(deferred.length>40)box.append(h("div",{class:"mut"},"Showing first 40; scope to an item to narrow."));
+    if(host.sharedReviewQuery){
+      box.append(h("h3",{},"Shared review observations"),h("button",{class:"sm",disabled:reviewLoading||undefined,onclick:()=>void refreshSharedReview()},reviewLoading?"Reading…":"Refresh available databases"));
+      if(reviewError)box.append(h("div",{class:"callout"},"Database query failed: "+reviewError));
+      if(host.publishReview&&uid){const input=h("textarea",{"aria-label":"Shared review observation",placeholder:"Record observation for "+active!.title}) as HTMLTextAreaElement;input.value=reviewDrafts.get(uid)??"";input.oninput=()=>reviewDrafts.set(uid,input.value);
+        const publish=h("button",{class:"sm",onclick:async()=>{const value=input.value.trim();if(!value||typeof confirm==="function"&&!confirm("Publish this observation to your shared database?"))return;publish.setAttribute("disabled","");try{await host.publishReview!(active!.path,uid,value);reviewDrafts.delete(uid);msg="Published review observation.";await refreshSharedReview();}catch(e){msg="Not published: "+String((e as Error)?.message??e);draw();}finally{publish.removeAttribute("disabled");}}},"Publish observation");box.append(input,publish);}
+      if(reviewSnapshot){const snapshot=reviewSnapshot, q=reviewText.trim().toLowerCase(), rows=snapshot.rows.filter(r=>(reviewScope==="all"||r.targetUid===uid)&&[r.text,r.author,r.targetUid,r.notePath].join(" ").toLowerCase().includes(q));
+        const search=h("input",{type:"search",value:reviewText,placeholder:"Filter shared observations","aria-label":"Filter shared observations"}) as HTMLInputElement;search.onchange=()=>{reviewText=search.value;reviewLimit=40;draw();};
+        box.append(h("div",{class:"mut"},snapshot.sources+" available databases; "+rows.length+" matching observations. Snapshot, not sync status."),search);
+        for(const issue of snapshot.issues)box.append(h("div",{class:"callout"},issue));
+        for(const r of rows.slice(0,reviewLimit))box.append(h("div",{},h("b",{},r.author+" · "+r.at),h("div",{},r.text),h("div",{class:"mut"},r.notePath+" · "+r.source+(r.duplicateId||r.duplicateObservation?" · Duplicate candidate":""))));
+        if(rows.length>reviewLimit)box.append(h("button",{class:"sm",onclick:()=>{reviewLimit+=40;draw();}},"Show more"));
+      }else box.append(h("div",{class:"mut"},"Refresh to query shared observations."));
+    }
+    box.append(h("h3",{},"Model findings"));
     if (ix!.parser !== "passed") box.append(h("div", { class: "callout" }, h("b", {}, "SysML blocks are not parser-checked"), ix!.parser === "failed" ? "The last parser check failed." : "No parser report was found."));
     box.append(h("div", { class: "chips" }, h("label", {}, h("input", { type: "radio", name: "rv-" + opt.mode, checked: !revFilter, onchange: () => { revFilter = ""; draw(); } }), ` all ${items.length}`), ...[...cats].map(([k, n]) => h("label", {}, h("input", { type: "radio", name: "rv-" + opt.mode, checked: revFilter === k, onchange: () => { revFilter = k; draw(); } }), ` ${k} ${n}`))));
-    const rows = items.filter((i) => !revFilter || i.category === revFilter), shown = rows.slice(0, compact ? 40 : 1500);
-    if (!rows.length) { box.append(empty("Nothing to review.")); return box; }
+    const rows = items.filter((i) => (reviewScope==="all"||i.path===sel)&&(!revFilter || i.category === revFilter)), shown = rows.slice(0, compact ? 40 : 1500);
+    if (!rows.length) { box.append(empty("No model findings in this scope.")); return box; }
     const choices = V.statusChoices(ix!);
     const act = (i: V.ReviewItem): Child => {
       if (i.flag && host.updateNote) return h("button", { class: "sm", title: "Remove this flag from the note (an engineer's decision)", onclick: () => run(i.path, { kind: "removeFlag", ...i.flag! }) }, "Resolve");
@@ -525,7 +553,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
     };
     box.append(h("table", {}, h("thead", {}, h("tr", {}, compact ? null : h("th", {}, "Severity"), h("th", {}, "Category"), h("th", {}, "Note"), h("th", {}, "Detail"), h("th", {}, ""))),
       h("tbody", {}, ...shown.map((i) => h("tr", {}, compact ? null : h("td", { class: i.severity === "high" ? "gap" : "" }, i.severity), h("td", {}, i.category), h("td", {}, i.path ? link(i.path) : ""), h("td", {}, i.category === "issue" ? "" : i.message), h("td", {}, act(i)))))));
-    if (rows.length > shown.length) box.append(h("div", { class: "more" }, `… ${rows.length - shown.length} more. Open the table in the main window.`));
+    if (rows.length > shown.length) box.append(h("div", { class: "more" }, `… ${rows.length - shown.length} more. Narrow the review scope or category.`));
     return box;
   }
   /* D-0146: the parts a BOM import left in Uncategorized, by the word their description starts with. Pick a category for a word, see what it would do, then apply. */
@@ -734,7 +762,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
   /* ---- shell ---- */
   const busy = (btn: HTMLElement, label: string, job: () => Promise<string>): void => { btn.setAttribute("disabled", ""); btn.textContent = label; job().then((m) => { msg = m; undo = null; }, (e) => { msg = "Failed: " + String((e as Error)?.message ?? e); }).finally(() => draw()); };
   const setContextPinned = (nextPinned: boolean): void => {
-    if (lens === "edit" && !nextPinned) { msg = "Editing keeps this engineering item pinned. Leave Edit to enable Follow."; draw(); return; }
+    if ((lens === "edit" || lens === "flow") && !nextPinned) { msg = "Active editing or flow keeps this engineering item pinned. Leave the editor or flow to enable Follow."; draw(); return; }
     pinned = nextPinned;
     if (!pinned) sel = followSelection(ix, sel, host.currentSelection?.(), false, false);
     draw();
@@ -743,7 +771,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
     const n = note(sel);
     const contextMode = h("div", { class: "contextmode", role: "group", "aria-label": "Engineering item selection mode" },
       h("span", { class: "mut", style: "font-size:12px" }, "Selection:"),
-      h("button", { type: "button", "aria-pressed": !pinned ? "true" : "false", disabled: lens === "edit" || undefined,
+      h("button", { type: "button", "aria-pressed": !pinned ? "true" : "false", disabled: lens === "edit" || lens === "flow" || undefined,
         title: "Follow engineering items selected in other notes and Canvases", onclick: () => setContextPinned(false) }, "Follow"),
       h("button", { type: "button", "aria-pressed": pinned ? "true" : "false",
         title: "Keep this engineering item fixed while working elsewhere", onclick: () => setContextPinned(true) }, "Pin"),
@@ -829,7 +857,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
           else if (v.startsWith("draft:")) err = FU.openDraft(v.slice(6), host.edit!);
           else err = FU.beginFlow(v.slice(6), ix, sel, host.edit!);
           if (err) { msg = err; draw(); return; }
-          flowEl = null; lens = "flow"; msg = ""; draw();
+          flowEl = null; lens = "flow"; pinned=true; sel=FU.currentFlow()?.rec.pick??sel; msg = ""; draw();
         } },
         h("option", { value: "", selected: true }, cur ? `Flow: ${cur.rec.flowId} ▾` : "Flow…"),
         cur ? h("option", { value: "@current" }, `Back to ${cur.rec.flowId} ${cur.def.name}`) : null,
@@ -900,8 +928,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
           }),
           h("button", { class: "search-open", type: "button",
             title: "Open note in a separate editor tab", onclick: () => {
-              sel = hit.path; searchText = ""; workArea = "document"; lens = "note"; editEl = null;
-              host.openNote(hit.path); draw();
+              pinned=true; host.openNote(hit.path); draw();
             }
           }, hit.title, h("small", {}, [hit.id, hit.type, String(hit.meta.partNumber ?? "")].filter(Boolean).join(" · "))),
           host.addToCanvas ? h("button", { class: "search-add", type: "button",
@@ -948,7 +975,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
           busy(b, "Creating…", () => host.openCanvas("tables", {
             ...spec, depth: Math.max(1, Number(spec.depth ?? allProfile.depth) || allProfile.depth),
             kinds: [] // Empty = all kinds in the Everything profile.
-          }));
+          }, sel));
         } }, "All connections canvas"));
       acts.append(allControls);
       if (host.discoverRelated && n) {
@@ -973,7 +1000,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
         }
       }
       // Tables render in the persistent Workbench, not in new editor tabs.
-      if (V.lensHasCanvas(lens)) { const b = h("button", { class: "sm pri", disabled: !n || (lens === "compare" && !cmpOther) || undefined }, lens === "compare" ? "Canvas of unique parts" : "Canvas in main window"); b.addEventListener("click", () => busy(b, "Creating…", () => host.openCanvas(lens, lens === "internal" ? ({ ...spec, inherit } as Partial<V.ViewSpec>) : lens === "compare" ? ({ ...spec, other: cmpOther } as Partial<V.ViewSpec>) : spec))); acts.append(b); }
+      if (V.lensHasCanvas(lens)) { const b = h("button", { class: "sm pri", disabled: !n || (lens === "compare" && !cmpOther) || undefined }, lens === "compare" ? "Canvas of unique parts" : "Canvas in main window"); b.addEventListener("click", () => busy(b, "Creating…", () => host.openCanvas(lens, lens === "internal" ? ({ ...spec, inherit } as Partial<V.ViewSpec>) : lens === "compare" ? ({ ...spec, other: cmpOther } as Partial<V.ViewSpec>) : spec, sel))); acts.append(b); }
       if (host.saveCanvas && host.hasPreview?.()) { const b = h("button", { class: "sm" }, "Save canvas…"); b.addEventListener("click", () => busy(b, "Saving…", () => host.saveCanvas!())); acts.append(b); }
     }
     const status = msg ? h("div", { class: "msg" }, msg, undo ? h("button", { class: "sm", style: "margin-left:8px", onclick: async () => { const u = undo!; undo = null; try { msg = await u(); markEditStale(); } catch (e) { msg = "Undo failed: " + String((e as Error)?.message ?? e); } draw(); } }, "Undo") : null) : null;
@@ -1014,9 +1041,9 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
   return {
     setIndex(i, l = "") { if (i !== ix) { termCatalog = null; termSource = null; termBuilding = null; termProgress = 0; termCommon = []; termTypes = []; } ix = i; loading = l || (i ? "" : "Reading notes…"); if (ix && sel && !ix.notes.has(sel)) sel = ""; if (!ix) editEl = null; if (lens === "edit" && editEl && ix) { editRefresh(editEl); return; } draw(); },
     editRelationship(ref) { openEditor(ref); },
-    select(p) { const next = followSelection(ix, sel, p, pinned, lens === "edit"); if (next === sel) return; sel = next; draw(); },
+    select(p) { const next = followSelection(ix, sel, p, pinned, lens === "edit" || lens === "flow"); if (next === sel) return; sel = next; draw(); },
     setCanvasSelection(paths) {
-      if (pinned || lens === "edit") return; // Pinned or editing views are independent of Canvas selection.
+      if (pinned || lens === "edit" || lens === "flow") return; // Pinned or editing views are independent of Canvas selection.
       const same = paths.length === canvasSel.length && paths.every((p, i) => p === canvasSel[i]); canvasSel = paths; if (same) return;
       if (paths.length === 1) { if (lens === "common") lens = "note"; sel = followSelection(ix, sel, paths[0]!, pinned, false); }
       else if (paths.length >= 2) lens = "common";
@@ -1024,7 +1051,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
     },
     setLens(l) { lens = l; if (l === "edit") pinned = true; editEl = null; draw(); },
     setWorkflow(area, nextLens, selected) {
-      workArea = area; lens = nextLens; if (selected) sel = selected;
+      workArea = area; lens = nextLens; if (selected) {sel = selected; pinned=true;}
       if (nextLens === "edit") pinned = true;
       editEl = null; draw();
     },

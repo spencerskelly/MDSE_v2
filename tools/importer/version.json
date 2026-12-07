@@ -1,6 +1,12 @@
 {
-  "version": "0.20.10",
+  "version": "0.20.11",
   "history": [
+    {
+      "version": "0.20.11",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "Unified Workbench context and review queue (D-0189)"
+    },
     {
       "version": "0.20.10",
       "date": "2026-12-06",

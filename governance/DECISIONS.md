@@ -2157,3 +2157,11 @@ Rules: +GOV-036 ~TST-010.
 Centralize approved PLM list validation and ECO field validation in Core; contract tests compare governed lists. Preserve raw legacy values and absent state; reject invalid new values and unknown fields. Existing PLM context, control method reason, numbering, Jira and source authority constraints remain. Planned edits still preview and use guarded transactions. Progressive flow Review deferrals are a separate marker, not a typed field value; the implementation retains section submission evidence without inferring completion. Outstanding review fields appear in the flow and evidence; resolving one changes the section hash and requires resubmission. No global dictionary migration or approval authority.
 
 Rules: +GOV-037 ~WKB-076.
+
+## D-0189 — Unified contextual Workbench interaction
+
+2026-12-06 · Implementation of owner navigation clarification
+
+Workflow/functions remain in the panel/pop-out, artifacts in separate editor tabs. Search artifact open pins existing context; explicit related-workflow handoff pins destination. Canvas projection receives initiating selected path; no reliance on active editor selection. Flow keeps selected item pinned. Review combines scoped model findings, saved flow deferrals and on-demand shared observations with publication to selected UID; model review changes now use common transaction plan and Undo. Local unsaved draft reviews are not in the saved queue. No generic tab/session history, broad search engine rewrite, or new approval semantics. Desktop acceptance outstanding.
+
+Rules: +WKB-083 ~WKB-072 ~WKB-073.

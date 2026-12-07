@@ -175,3 +175,16 @@ test("all workflow lenses are context-scoped; unlinked elements use Search", () 
   assert.doesNotMatch(views, /id: "part-registry"/);
   assert.doesNotMatch(views, /title: "All relationships"/);
 });
+
+test("canvas projection uses explicit pinned Workbench context even if global selection changes",async()=>{
+ const plugin=Object.create(Plugin.prototype);plugin.selected="other.md";plugin.ix={notes:new Map([["pinned.md",{}],["other.md",{}]])};
+ plugin.ensureIndex=async()=>{plugin.selected="other.md";};plugin.limited=async(build:any)=>build();sandbox.WB.internalCanvas=(_ix:any,p:string)=>p;
+ assert.equal(await hostFor(plugin).openCanvas("internal",{},"pinned.md"),"pinned.md");
+ await assert.rejects(hostFor(plugin).openCanvas("internal",{},"missing.md"),/Open a model note/);
+});
+test("review mutations route through the guarded transaction plan and retain preview baseline",async()=>{
+ const plugin=Object.create(Plugin.prototype);plugin.ix={notes:new Map([["issue.md",{type:"Issue",title:"Synthetic issue"}]])};plugin.files=new Map([["issue.md","original"]]);plugin.app={vault:{getAbstractFileByPath:()=>({})}};
+ (sandbox.MDSE as any).setFrontmatterField=(before:string)=>({changed:true,text:before+" changed"});
+ plugin.applyPlan=async(plan:any)=>{assert.deepEqual(JSON.parse(JSON.stringify(plan.writes)),[{path:"issue.md",before:"original",after:"original changed"}]);return {message:"applied",undo:async()=>"undone"};};
+ assert.equal((await plugin.updateNote("issue.md",{kind:"status",value:"Active"})).message,"applied");
+});
