@@ -1,4 +1,5 @@
 name: Synchronize approved alignment candidate
+# Candidate collaboration preflight — synthetic Git repository acceptance.
 # 0.20.12 model-guided verification reuse — fixture correction.
 # Candidate 0.20.5 — drawing and redline associations; corrected rule ID, filename regex and runtime exports; strict optional-role type guard.
 # Candidate 0.20.4 — CL1-only definition metadata; revised merge regression.
@@ -26,6 +27,7 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: npm ci
+      - run: node --test scripts/git-collaboration-preflight.test.mjs
       - run: npm run check:rules
       - run: npm run check:types
       - run: npm run build
