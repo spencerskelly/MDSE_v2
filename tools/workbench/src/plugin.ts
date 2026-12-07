@@ -1801,7 +1801,6 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const w = word.trim().toUpperCase(), cat = category.trim();
     if (!/^[A-Z][A-Z0-9]+$/.test(w)) throw new Error(`"${word}" is not a single word.`);
     if (!cat || /[\\/:*?"<>|]/.test(cat)) throw new Error("The category name cannot be used as a folder name.");
-    const done: Array<{ path: string; before: string | null; after: string }> = [];
     const table = this.files.get(WB.CATEGORY_RULES_PATH) ?? null;
     let next: string;
     if (table === null) { const r = WB.DEFAULT_CATEGORY_RULES.map((x: { category: string; words: string[] }) => ({ ...x, words: [...x.words] })); const t = r.find((x: { category: string }) => x.category === cat); if (t) { if (!t.words.includes(w)) t.words.push(w); } else r.push({ category: cat, words: [w] }); next = WB.renderCategoryRules(r); }
@@ -1813,26 +1812,18 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     }
     const tf = this.app.vault.getAbstractFileByPath(WB.CATEGORY_RULES_PATH);
     const checked = WB.parseCategoryRules(next); if (checked.problems?.length) throw new Error("The category list would have problems: " + checked.problems.join("; "));
-    if (tf) { let before = ""; await this.app.vault.process(tf, (t: string) => { before = t; return next; }); done.push({ path: WB.CATEGORY_RULES_PATH, before, after: next }); }
-    else { await ensureFolder(this.app, WB.CATEGORY_RULES_PATH.split("/").slice(0, -1).join("/")); await this.app.vault.create(WB.CATEGORY_RULES_PATH, next); done.push({ path: WB.CATEGORY_RULES_PATH, before: null, after: next }); }
-    this.files.set(WB.CATEGORY_RULES_PATH, next);
-    let set = 0;
-    for (const p of paths) {
-      const f = this.app.vault.getAbstractFileByPath(p); if (!f) continue;
-      let before = "", after = "";
-      await this.app.vault.process(f, (t: string) => { before = t; const r = MDSE.setFrontmatterField(t, "bomCategory", cat); after = r.changed ? r.text : t; return after; });
-      if (after !== before) { done.push({ path: p, before, after }); this.files.set(p, after); set++; }
+    const actual=tf?await this.app.vault.read(tf):null;
+    if(actual!==table)throw Error("Category rules changed; refresh before applying");
+    const writes:Array<{path:string;before:string|null;after:string}>=[];
+    if(table!==next)writes.push({path:WB.CATEGORY_RULES_PATH,before:table,after:next});
+    let set=0;
+    for(const p of [...new Set(paths)]){
+      if(p===WB.CATEGORY_RULES_PATH)throw Error("Invalid category target");
+      const f=this.app.vault.getAbstractFileByPath(p);if(!f)continue;
+      const before=await this.app.vault.read(f),r=MDSE.setFrontmatterField(before,"bomCategory",cat);
+      if(r.changed){writes.push({path:p,before,after:r.text});set++;}
     }
-    this.laterRebuild(200);
-    const undo = async (): Promise<string> => {
-      for (const d of done.slice().reverse()) {
-        const f = this.app.vault.getAbstractFileByPath(d.path); if (!f) continue;
-        if (d.before === null) { await this.app.vault.delete(f); this.files.delete(d.path); continue; }
-        await this.app.vault.process(f, (cur: string) => (cur === d.after ? d.before! : cur)); this.files.set(d.path, d.before);
-      }
-      this.laterRebuild(200); return "Undone.";
-    };
-    return { message: `Added ${w} to ${cat} and set the category on ${set} part${set === 1 ? "" : "s"}.`, undo };
+    return this.applyPlan({summary:`Added ${w} to ${cat} and set the category on ${set} part${set===1?"":"s"}.`,writes,problems:[]});
   }
   async updateNote(path: string, change: any): Promise<{ message: string; undo: () => Promise<string> }> {
     const note = this.ix?.notes.get(path), file = this.app.vault.getAbstractFileByPath(path);
