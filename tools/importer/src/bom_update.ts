@@ -527,7 +527,11 @@ export function bomPackageRowEvidence(scan:UpdateScan,approved:ReadonlySet<strin
  const rows:ImportRowWitness[]=(scan.result.rowAudit??[]).map(a=>{
   const target=a.target??"",paths=[...new Set([target,a.parentMasterTarget??"",a.childMasterTarget??"",a.childTarget??""].filter(Boolean))];
   const required=paths.map(identity),generated=["generated-part","generated-document"].includes(a.disposition);
-  if(!members.has(target))members.set(target,splitSysml(sysmlOf(scan.generated.get(target)??"")??""));
+  if(generated&&target&&!members.has(target)){
+   const text=scan.generated.get(target);let parsed:Parts|null=null;
+   try{if(text)parsed=splitSysml(sysmlOf(text)??"");}catch{/* Missing or malformed witness remains held. */}
+   members.set(target,parsed);
+  }
   const member=generated&&a.memberName&&/^\w+$/.test(a.memberName)?members.get(target)?.decl.find(d=>new RegExp("^ {8}(?:part|ref item) "+a.memberName+" : ").test(d.lines[0]??"")):undefined;
   const complete=!!(generated&&target&&a.memberName&&a.parentMasterTarget&&a.childMasterTarget&&a.childTarget&&required.every(Boolean)&&member);
   return {row:a.row,disposition:a.disposition,reason:a.reason,target,proposals:[...new Set(paths.flatMap(p=>byPath.get(p)??[]))],evidence:a.evidence??"",required:complete?required as ImportRowIdentity[]:[],member:complete?{key:member!.key,body:importMemberBody(member!.lines)}:null,held:paths.some(p=>held.has(p))};
