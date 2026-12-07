@@ -51,7 +51,10 @@ export class SyncController {
   private enabled = false;
   private generation = 0;
   private flight: Promise<SyncStatus> | null = null;
-  constructor(private readonly host: SyncHost, private readonly gate: SyncGate, interval = DEFAULT_SYNC_INTERVAL) {
+  private readonly host: SyncHost;
+  private readonly gate: SyncGate;
+  constructor(host: SyncHost, gate: SyncGate, interval = DEFAULT_SYNC_INTERVAL) {
+    this.host = host; this.gate = gate;
     this.state = {phase:"idle",detail:"Not checked",checkedAt:null,localHead:null,remoteHead:null,intervalMs:syncInterval(interval)};
   }
   get status(): SyncStatus { return {...this.state}; }
