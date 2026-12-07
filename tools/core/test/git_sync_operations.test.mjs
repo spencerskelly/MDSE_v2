@@ -6,6 +6,8 @@ import {join} from "node:path";
 import {execFileSync} from "node:child_process";
 import {gitSyncOperations} from "../src/git_sync_operations.ts";
 import {SyncGate} from "../src/sync_controller.ts";
+import {gitOperationJournal} from "../src/git_operation_journal.ts";
+import {mkdirSync} from "node:fs";
 
 // Real Git history and local bare remotes only. The test runner translates the
 // synthetic HTTPS endpoint into a temporary local path; production never allows file transport.
@@ -29,7 +31,10 @@ function fixture(t){
   try{return {code:0,stdout:execFileSync("git",["-C",a,...translated],{encoding:"utf8",stdio:["ignore","pipe","pipe"]})};}
   catch(e){return {code:typeof e.status==="number"?e.status:128,stdout:String(e.stdout??"")};}
  }};
- f.ops=gitSyncOperations(host,{remote:"origin",branch:"shared"},f.gate);
+ const records=new Map();let serial=0;
+ f.records=records;
+ f.journal=gitOperationJournal({read:async p=>records.get(p)??null,list:async p=>[...records.keys()].filter(k=>k.startsWith(p+"/")).map(k=>k.slice(p.length+1)),create:async(p,v)=>{if(f.failJournal)throw Error("journal unavailable");if(records.has(p))throw Error("exists");records.set(p,v);}});
+ f.ops=gitSyncOperations(host,{remote:"origin",branch:"shared"},f.gate,{policy:{roots:["Engineering"],extensions:[".md"]},journal:f.journal,actor:"fixture",operationId:()=>"operation-"+String(++serial).padStart(6,"0"),now:()=>new Date()});
  return f;
 }
 test("matching commits require no action; committed fast-forward publication is explicit",async t=>{
@@ -68,4 +73,23 @@ test("remote advances immediately before push; lease preserves remote history",a
 test("failed push reports uncertain and never silently retries",async t=>{
  const f=fixture(t);f.git(f.a,"commit","--allow-empty","-m","local work");const p=await f.ops.preview();f.failPush=true;
  const r=await f.ops.apply(p);assert.equal(r.state,"uncertain");assert.equal(f.commands.filter(c=>c==="push").length,1);
+});
+
+test("scope review catches deleted historical sensitive path and prevents publication",async t=>{
+ const f=fixture(t);mkdirSync(join(f.a,"Engineering"));
+ writeFileSync(join(f.a,"Engineering","passwords.md"),"synthetic");
+ f.git(f.a,"add","Engineering/passwords.md");f.git(f.a,"commit","-m","introduce");
+ f.git(f.a,"rm","Engineering/passwords.md");f.git(f.a,"commit","-m","remove");
+ const p=await f.ops.preview();assert.equal(p.action,"review",p.reason);assert.equal(p.scope.commits.length,2);assert.ok(p.scope.problems.some(x=>x.includes("passwords.md")));
+ assert.equal((await f.ops.apply(p)).state,"review");assert.ok(!f.commands.includes("push"));
+});
+test("scope fingerprints and durable intent gate publication; uncertain receipt blocks retry",async t=>{
+ const f=fixture(t);mkdirSync(join(f.a,"Engineering"));
+ writeFileSync(join(f.a,"Engineering","record.md"),"synthetic");f.git(f.a,"add","Engineering/record.md");f.git(f.a,"commit","-m","engineering");
+ const p=await f.ops.preview();assert.equal(p.action,"publish",p.reason);assert.equal(p.scope.commits[0].changes[0].path,"Engineering/record.md");
+ const modified=structuredClone(p);modified.scope.commits[0].changes[0].path="Engineering/other.md";
+ assert.equal((await f.ops.apply(modified)).state,"review");assert.ok(!f.commands.includes("push"));
+ f.failJournal=true;assert.equal((await f.ops.apply(p)).state,"review");assert.ok(!f.commands.includes("push"));
+ f.failJournal=false;f.failPush=true;assert.equal((await f.ops.apply(p)).state,"uncertain");
+ assert.equal((await f.journal.pending()).length,1);assert.equal((await f.ops.preview()).action,"review");
 });
