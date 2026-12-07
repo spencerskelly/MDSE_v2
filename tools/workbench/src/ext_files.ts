@@ -152,7 +152,7 @@ export function planAddExtRef(files: Map<string, string>, notePath: string, ref:
   const before = files.get(notePath), problems: string[] = [];
   if (before === undefined) problems.push(`${notePath} is not in the vault.`);
   const same = before === undefined ? null : extRefsOf(before).find((x) => x.ref.kind === ref.kind && x.ref.root === ref.root && x.ref.file === ref.file)?.ref;
-  if (same && ref.kind==="drawing" && same.sha256 && same.sha256!==ref.sha256) problems.push("Drawing content changed at the same path; preserve the old reference and use a distinct versioned file.");
+  if (same && same.sha256 && same.sha256!==ref.sha256) problems.push("Document content changed at the same path; preserve the old reference and use a distinct versioned file.");
   if (before!==undefined && ref.kind==="drawing" && ref.drawingRole!=="redline" && isRedlineName(ref.file)) problems.push("A redline must be associated with an explicit baseline revision.");
   if (before!==undefined && ref.drawingRole==="redline" && (!ref.baseline || extTargetOf(notePath,before).rev!==ref.baseline || !ref.rev || !drawingRevisionMatches(ref.baseline,ref.rev))) problems.push("Redline baseline must match the selected historical revision and filename revision.");
   if (before!==undefined && ref.kind==="drawing" && ref.drawingRole!=="redline") { const t=extTargetOf(notePath,before); if (t.rev && !drawingRevisionMatches(t.rev,ref.rev)) problems.push("Drawing revision does not match the selected part revision."); }
@@ -175,7 +175,7 @@ export function extTargetOf(path: string, text: string): { pn: string; rev: stri
   const name = path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/i, "");
   const pn = get("partNumber") || name.split(/\s+/)[0]!;
   const suffix = name.includes(" ") ? name.slice(name.indexOf(" ") + 1).trim() : "";
-  const rev = get("revision") || get("cl1") || (/^[A-Za-z]{1,2}\d{0,3}$/.test(suffix) ? suffix : "");
+  const rev = get("revision") || get("cl1") || (!get("partNumber") && /^[A-Za-z]{1,2}\d{0,3}$/.test(suffix) ? suffix : "");
   const manufacturerPn = ["manufacturerPartNumber", "manufacturerPn", "mfrPartNumber", "mfgPartNumber", "mpn", "manufacturerPartNo", ...[...fm.matchAll(/^mfgPn(\d+):/gm)].map(m=>"mfgPn"+m[1])].map(get).filter(Boolean);
   return { pn, rev, manufacturerPn: [...new Set(manufacturerPn)] };
 }
