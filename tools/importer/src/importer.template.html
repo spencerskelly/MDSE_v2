@@ -83,7 +83,7 @@ ol.how{padding-left:20px;margin:8px 0}ol.how li{margin:6px 0}
 
 <section class="card" id="cBomUpd" aria-labelledby="h-bu"><h2 id="h-bu">Update an existing vault from a BOM</h2>
 <p class="lead">For a later BOM export. Choose the BOM in step 2 and the vault folder in step 3 (read &amp; write), then scan. Nothing is written by the scan. You get the changes grouped by category. Additions (data the note lacks) are ticked for you; changes and removals are not. Tick or untick a whole category or single items. Only what the BOM wrote is compared and changed: in a note merged with its EA element, the ports, satisfy, connect and everything else from the model stay as they are. Notes whose BOM-written parts were edited after the last import are compared too: the BOM's value is offered back and every item for them is marked <i>[edited since last import]</i>, because applying it replaces the edit. Notes with no import stamp are listed and left alone.</p>
-<div class="row"><button id="bomScan" class="alt" disabled>Scan for BOM changes</button><button id="bomApply" disabled>Apply ticked changes</button></div>
+<div class="row"><button id="bomScan" class="alt" disabled>Scan for BOM changes</button><button id="bomApply" disabled>Apply ticked changes</button><button id="bomPackage" class="alt" disabled>Export reviewed BOM change package</button></div>
 <p id="bomUpdStatus" style="margin:8px 0 0"></p><div id="bomUpdOut"></div></section>
 
 <section class="card off" id="cTrust" aria-labelledby="h-trust"><h2 id="h-trust"><span class="badge">5</span>Open in Obsidian and trust the vault</h2>
@@ -805,6 +805,7 @@ function bomDeniedIds() { return new Set(bomScanned ? [...bomScanned.decisions].
 function bomSyncButtons() {
   const n = bomApprovedIds().size, d = bomDeniedIds().size;
   $("bomApply").disabled = !(n || d);
+  $("bomPackage").disabled = !n;
   $("bomApply").textContent = n || d ? "Apply " + n + " approved / record " + d + " denied" : "Apply decisions";
   const status = $("bomDecisionCount");
   if (status) status.textContent = n + " approved · " + d + " denied · " + (bomScanned.items.length - n - d) + " pending";
@@ -820,11 +821,11 @@ function bomBulkButtons(attr, key) {
 }
 $("bomScan").addEventListener("click", async () => {
   try {
-    $("bomApply").disabled = true; bomScanned = null; $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").textContent = "Scanning the BOM against the vault. A large file takes a minute or two…"; await tick(); await rescanVault();
+    $("bomApply").disabled = true; $("bomPackage").disabled = true; bomScanned = null; $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").textContent = "Scanning the BOM against the vault. A large file takes a minute or two…"; await tick(); await rescanVault();
     const fp = await fileSha256(bom.file), runDate = localIso();
     const sc = scanBomUpdate(bom.grid, { sourceName: bom.file.name, fingerprint: fp, runDate, authorCode: person.code, classes: CLASSES, existing: { hasVault: true, files: new Map(vaultFiles), allPaths: new Set(allPaths) }, pending: [], revisionNotes: true, sales: sales ? sales.totals : null, salesSource: sales ? sales.file.name : undefined });
     if (sc.result.status !== "WRITE_READY") { $("bomUpdStatus").innerHTML = `<span class=bad>${esc(sc.result.problems.join(" ") || "The BOM cannot be read.")}</span>`; return; }
-    bomScanned = sc; sc.runDate = runDate; sc.scanFiles = new Map(vaultFiles);
+    bomScanned = sc; sc.runDate = runDate; sc.scanFiles = new Map(vaultFiles); sc.packageRoot=vaultHandle; sc.packageBom=bom; sc.packageSales=sales; sc.packageSources=[{kind:"BOM",name:bom.file.name,sha256:fp}]; if(sales)sc.packageSources.push({kind:"sales",name:sales.file.name,sha256:await fileSha256(sales.file)}); sc.packageVaultMarker=await readVaultFile(".vault.yaml");
     sc.decisions = new Map(sc.items.map(it => [it.id, it.kind === "add" && !it.edited ? "approve" : "pending"]));
     sc.byCat = new Map(); for (const it of sc.items) (sc.byCat.get(it.category) ?? sc.byCat.set(it.category, []).get(it.category)).push(it);
     let html = "<p>" + sc.items.length + " change(s) proposed · " + sc.unchanged + " note(s) already match · " + sc.holds.length + " left alone</p>";
@@ -866,6 +867,23 @@ $("bomUpdOut").addEventListener("click", (ev) => {
     if (next === list.length) t.remove();
     else t.textContent = "Show next " + Math.min(CAP,list.length-next) + " (" + (list.length-next) + " remaining)";
   }
+});
+$("bomPackage").addEventListener("click", async () => {
+  const sc=bomScanned;
+  if(!sc)return;
+  $("bomPackage").disabled=true;
+  try{
+    if(sc.packageRoot!==vaultHandle||sc.packageBom!==bom||sc.packageSales!==sales||!sc.packageVaultMarker)throw Error("Rescan the same BOM and target vault with a .vault.yaml marker");
+    const approved=bomApprovedIds(),denied=bomDeniedIds();
+    const r=applyBomUpdate(sc,{approved,denied,sourceName:bom.file.name,runDate:sc.runDate});
+    const writes=r.writes.filter(f=>importSnapshotPath(f.path)).map(f=>{if(f.bytes)throw Error("Binary import handoff unavailable");return {path:f.path,before:sc.scanFiles.get(f.path)??null,after:f.content};}).filter(w=>w.before!==w.after);
+    if(r.writes.some(f=>!importSnapshotPath(f.path)&&!/^99_System\/11_Import\/BOM Update [^/]+\.md$/.test(f.path)))throw Error("Unsupported output in managed import package");
+    const pack=await createImportPackage({actor:person.code,createdAt:new Date().toISOString(),sources:sc.packageSources,vaultFingerprint:await importPackageHash(sc.packageVaultMarker),snapshotFingerprint:await importSnapshotFingerprint(sc.scanFiles),writes,proposalReport:r.report});
+    if(sc!==bomScanned||sc.packageRoot!==vaultHandle||sc.packageBom!==bom||sc.packageSales!==sales)throw Error("Selection changed during package creation");
+    const url=URL.createObjectURL(new Blob([JSON.stringify(pack)],{type:"application/json"})),a=document.createElement("a");a.href=url;a.download="MDSE-BOM-"+pack.fingerprint.slice(0,16)+".json";a.click();
+    $("bomUpdStatus").textContent="Exported "+writes.length+" proposed note changes as one dependency-closed group. Open Import review in Workbench. No vault files written.";
+  }catch(e){$("bomUpdStatus").textContent=e.message||String(e);}
+  finally{if(bomScanned)bomSyncButtons();}
 });
 $("bomApply").addEventListener("click", async () => {
   if (!bomScanned) return;
