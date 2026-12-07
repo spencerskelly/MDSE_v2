@@ -38,3 +38,8 @@ The last two commands are intentionally nonzero until their gates pass. Register
 - Resolve D-0176 approval authority and actor authentication, shared branch rollover and merge scope, and D-0190 legacy reports and exact configuration-specific verification before production.
 
 No new production functionality or tool version increment is introduced by this acceptance-only increment.
+
+
+### Qualification correction follow-up (0.20.28)
+
+Create the disposable fixture from the built candidate: `node scripts/create-desktop-acceptance-fixture.mjs`. It creates a new OS temporary directory, two synthetic vault clones, local bare remote, baseline/update TSVs and installed plugin artifacts with hashes in fixture.json. Check configured owner codes and publication scope manually. The local file remote is deliberately unsuitable for production synchronization; network tests require a separately approved disposable remote. No user vault is modified. The local private-identifier audit requires an explicit private denylist outside the repository and only prints aggregate findings; it is not a history or binary scan. The 0.20.27 baseline remains historical, not an acceptance pass for 0.20.28. Browser/desktop and 50k benchmark outcomes must be recorded against the new source; keep all gates open until actual evidence is reviewed.
