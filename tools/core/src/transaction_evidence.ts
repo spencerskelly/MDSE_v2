@@ -51,7 +51,8 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
  // Read-only inspection of a retained plan. Never synthesize a terminal receipt.
  async function review(id:string){
   if(!evidenceId.test(id))throw Error("Invalid transaction identity");
-  const prepared=json(base+"/"+id+"/prepared.json");
+  const preparedBytes=read(base+"/"+id+"/prepared.json"),receiptBytes=read(base+"/"+id+"/receipt.json");
+  const prepared=preparedBytes===null?null:JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(preparedBytes));
   if(!prepared||prepared.meta?.id!==id)throw Error("Prepared transaction missing or invalid");
   const historical=inspectOne(id);
   const targets:TransactionTargetReview[]=[];
@@ -82,7 +83,8 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
    catch(e){targets.push({path:prepared.path,state:"held",detail:e instanceof Error?e.message:String(e)});}
   }else throw Error("Unsupported prepared intent format");
   const hash=async(b:Uint8Array|null)=>b===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(b))),v=>v.toString(16).padStart(2,"0")).join("");
-  const preparedHash=await hash(read(base+"/"+id+"/prepared.json")),receiptHash=await hash(read(base+"/"+id+"/receipt.json"));
+  const preparedHash=await hash(preparedBytes),receiptHash=await hash(receiptBytes);
+  if(preparedHash!==await hash(read(base+"/"+id+"/prepared.json"))||receiptHash!==await hash(read(base+"/"+id+"/receipt.json")))throw Error("Journal changed during inspection");
   const disposition=json(base+"/"+id+"/review.json");
   const reviewed=disposition!==null&&disposition.schema===1&&disposition.id===id&&disposition.preparedHash===preparedHash&&disposition.receiptHash===receiptHash&&["escalated","observed-before","observed-after"].includes(disposition.disposition)?disposition:null;
   return {id,historical,preparedHash,receiptHash,disposition:reviewed,dispositionPresent:disposition!==null,actor:typeof prepared.meta.actor==="string"?prepared.meta.actor:"unknown",at:typeof prepared.meta.at==="string"?prepared.meta.at:"",targets,checkedAt:new Date().toISOString()};
