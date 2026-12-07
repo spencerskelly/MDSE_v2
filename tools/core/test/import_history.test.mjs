@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {reconcileImportEvidence,validateImportRowEvidence,importRowCounts} from "../src/import_reconciliation.ts";
-import {inspectImportHistory,reconcileImportIntent,reviewImportHistory,IMPORT_HISTORY_ROOT} from "../src/import_history.ts";
+import {inspectImportHistory,reconcileImportIntent,reviewImportHistory,prepareImportRecovery,IMPORT_HISTORY_ROOT} from "../src/import_history.ts";
 import {importPackageHash} from "../src/import_package.ts";
 const path="BOM/Parent.md",child="BOM/Child.md",uid="20261206120000000abcdefghijklm",uid2="20261206120000001abcdefghijklm";
 const note=(id,u,body)=>"---\ntype: Object\nid: "+id+"\nuid: "+u+"\nstatus: Draft\ntags: []\n---\n## SysML v2\n\x60\x60\x60sysml\npackage P {\n    part def Parent {\n"+body+"\n    }\n}\n\x60\x60\x60\n";
@@ -51,4 +51,18 @@ test("rollback receipt distinguished from conflict and contradictory decision ev
  assert.equal((await inspectImportHistory(f.store))[0].state,"recovered");
  f.records.set(f.receiptPath,JSON.stringify({id:f.txId,state:"conflict",verified:[],conflicts:["target"]}));
  assert.equal((await inspectImportHistory(f.store))[0].state,"unresolved");
+});
+
+test("explicit recovery requires completed receipt and exact current target; original evidence retained",async()=>{
+ const f=await fixture(),at="2026-12-06T00:03:00Z";
+ await assert.rejects(prepareImportRecovery(f.store,f.key,f.files,"engineer-a","Review interrupted import",at),/completed transaction/);
+ f.complete();f.files.set(path,base);
+ await assert.rejects(prepareImportRecovery(f.store,f.key,f.files,"engineer-a","Review interrupted import",at),/Current note states/);
+ f.files.set(path,after);
+ const prior=new Map(f.records),rec=await prepareImportRecovery(f.store,f.key,f.files,"engineer-a","Review interrupted import",at);
+ assert.equal(rec.recovery.kind,"reconstructed-current-evidence");
+ assert.deepEqual(f.records,prior);
+ f.records.set(f.prefix+".reconciliation.json",JSON.stringify(rec));
+ const h=(await inspectImportHistory(f.store))[0];assert.equal(h.state,"applied");assert.match(h.detail,/reconstructed from current evidence/);
+ await assert.rejects(prepareImportRecovery(f.store,f.key,f.files,"engineer-a","Review interrupted import",at),/already exists/);
 });
