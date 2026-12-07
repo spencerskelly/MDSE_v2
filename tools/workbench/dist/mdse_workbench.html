@@ -1418,15 +1418,126 @@ function engineeringResolution(host               ,gate         ,policy         
  return {preview,confirm};
 }
 
+/* ../../core/src/import_reconciliation.ts */
+/* Source-row witness and reconciliation shared by Importer and Workbench.
+ * Coverage is limited to generated relationship and required note identities;
+ * it is not a certification of every source cell or engineering approval. */
+
+
+                                                                    
+                                                              
+                                                                                                                                                                                                        
+                                                                                                                            
+                                                                    
+                                                                                                              
+                                                                                                                   
+                                                                                                                                           
+const rowByRule=new Set(["blank","header","preamble","marker","duplicate","removed"]);
+const rowDispositions=new Set([...rowByRule,"alternate","root","rejected","revision-history","historical-structure","held","existing-review","generated-part","generated-document","review"]);
+const importMemberBody=(lines         )=>lines.map((l,i)=>i===0?l.replace(/^( {8}(?:part|ref item) )\w+/,"$1_"):l).join("\n");
+function evidencePath(p        )            {return typeof p==="string"&&p.length>0&&!p.startsWith("/")&&!p.includes("\\")&&!/[\x00-\x1f\x7f<>:"|?*]/.test(p)&&p.split("/").every(x=>!!x&&!x.startsWith(".")&&!x.endsWith(" ")&&!x.endsWith("."));}
+function validateImportRowEvidence(e                  ){
+ if(!e||!Array.isArray(e.rows)||!e.rows.length||e.rows.length>500000||!Array.isArray(e.decisions)||e.decisions.length>500000)throw Error("Invalid source row evidence");
+ if(e.facts!==undefined){if(!Array.isArray(e.facts)||e.facts.length>500000)throw Error("Invalid BOM fact witnesses");const seen=new Set        ();for(const f of e.facts){if(!f||!evidencePath(f.path)||typeof f.key!=="string"||!/^(description|partNumber|revision)$/.test(f.key)||typeof f.expected!=="string"||seen.has(f.path+"\0"+f.key))throw Error("Invalid BOM fact witness");seen.add(f.path+"\0"+f.key);}}
+ const ids=new Set        ();
+ for(const d of e.decisions){if(!d||typeof d.id!=="string"||!d.id||ids.has(d.id)||!evidencePath(d.path)||typeof d.category!=="string"||!["approved","dependency","denied","pending"].includes(d.decision))throw Error("Invalid BOM proposal decision");ids.add(d.id);}
+ for(const [i,r] of e.rows.entries()){
+  if(!r||r.row!==i+1||!rowDispositions.has(r.disposition)||typeof r.reason!=="string"||typeof r.evidence!=="string"||typeof r.held!=="boolean"||(r.target!==""&&!evidencePath(r.target))||!Array.isArray(r.proposals)||new Set(r.proposals).size!==r.proposals.length||r.proposals.some(p=>!ids.has(p))||!Array.isArray(r.required)||r.required.length>4)throw Error("Invalid or incomplete source row "+(i+1));
+  const paths=new Set        ();
+  for(const n of r.required){if(!n||!evidencePath(n.path)||paths.has(n.path)||typeof n.id!=="string"||!n.id||typeof n.uid!=="string"||!/^\d{17}[a-z-]{13}$/.test(n.uid))throw Error("Invalid row identity witness");paths.add(n.path);}
+  if(r.member!==null&&(!r.member||typeof r.member.key!=="string"||!r.member.key||typeof r.member.body!=="string"||!r.member.body||!paths.has(r.target)))throw Error("Invalid relationship witness");
+ }
+}
+function reconcileImportEvidence(e                  ,files                           ,written                    =new Set())                  {
+ validateImportRowEvidence(e);
+ const decisions=new Map(e.decisions.map(d=>[d.id,d.decision])),meta=new Map                                      (),members=new Map                                         ();
+ const identity=(path       )=>{if(!meta.has(path)){try{const t=files.get(path);meta.set(path,t===undefined?null:MDSE.parse(t).meta);}catch{meta.set(path,null);}}return meta.get(path);};
+ const parts=(path       )=>{if(!members.has(path)){try{members.set(path,bomSplitSysml(MDSE.extractSysml(files.get(path)??"")??""));}catch{members.set(path,null);}}return members.get(path);};
+ return e.rows.map(r=>{
+  const relatedDecisions=r.proposals.map(p=>decisions.get(p) ),changedTargets=r.required.map(n=>n.path).filter(p=>written.has(p));
+  const row=(status                ,reason       )                =>({row:r.row,status,reason,target:r.target,relatedDecisions,changedTargets});
+  if(rowByRule.has(r.disposition))return row("by-rule",r.reason);
+  if(!["generated-part","generated-document"].includes(r.disposition))return row("held",r.reason);
+  if(!r.member||!r.required.length)return row("held","Missing generated identity or relationship witness");
+  const absent=r.required.filter(n=>!files.has(n.path));if(absent.length)return row("missing","Missing required note(s): "+absent.map(n=>n.path).join("; "));
+  if(r.required.some(n=>{const m=identity(n.path);return !m||m.id!==n.id||m.uid!==n.uid;}))return row("differs","Required note identity differs");
+  const matches=parts(r.target)?.members.filter(m=>m.key===r.member .key)??[];
+  if(!matches.length)return row("missing","Source relationship absent: "+r.member.key);
+  if(matches.length!==1||importMemberBody(matches[0] .lines)!==r.member.body)return row("differs","Source relationship differs: "+r.member.key);
+  if(r.held)return row("held","Relationship matches; related scan hold remains for review");
+  return row("present","Required identities and generated relationship match; other source fields not certified");
+ });
+}
+function importRowCounts(rows                           )                               {
+ const counts                               ={present:0,missing:0,differs:0,held:0,"by-rule":0};for(const row of rows)counts[row.status]++;return counts;
+}
+
+/** Compare only explicitly witnessed scalar facts. Indexed manufacturer pairs,
+ * dates, CL2, alternate groups and historical fields are not certified here. */
+function reconcileImportFacts(e                  ,files                           )                   {
+ validateImportRowEvidence(e);
+ const cache=new Map                                   ();
+ return (e.facts??[]).map(f=>{
+  if(!cache.has(f.path)){try{const text=files.get(f.path);cache.set(f.path,text===undefined?null:MDSE.parse(text).meta);}catch{cache.set(f.path,null);}}
+  const actual=cache.get(f.path)?.[f.key]??null;
+  return {...f,actual,status:actual===null?"missing":actual===f.expected?"present":"differs"};
+ });
+}
+
+/* ../../core/src/ea_import_evidence.ts */
+/* EA ledger evidence: target-note existence, exact content and own source GUID.
+ * Connector target matches are NOT verification of SysML relationship semantics. */
+
+
+                                                                                                                                                                                        
+                                                                         
+                                                                                            
+                                                                                                                                   
+function eaSourceGuid(text       )            {
+ try{const n=MDSE.parse(text);const headings=n.h2                     ;const i=headings.findIndex(h=>h[1]==="## Source: EA");if(i<0||headings.filter(h=>h[1]==="## Source: EA").length!==1)return null;const source=n.text.slice(headings[i] [0],headings[i+1]?.[0]??n.text.length).split("\n")            ;const matches=source.map(l=>/^- EA GUID: (.+)$/.exec(l)?.[1]?.trim()).filter(Boolean);return matches.length===1?matches[0] :null;}catch{return null;}
+}
+function validateEaEvidence(e                 ){
+ if(!e||!Array.isArray(e.records)||e.records.length>500000||!Array.isArray(e.attachments)||e.attachments.length>10000)throw Error("Invalid EA import evidence");
+ const keys=new Set        (),paths=new Set        ();
+ const safe=(p       )=>!!p&&!p.startsWith("/")&&!p.includes("\\")&&!/[\x00-\x1f\x7f<>:"|?*]/.test(p)&&p.split("/").every(s=>!!s&&!s.startsWith(".")&&!s.endsWith(" ")&&!s.endsWith("."));
+ for(const r of e.records){
+  if(!r||!["t_object","t_connector","t_package"].includes(r.table)||typeof r.pk!=="string"||!r.pk||typeof r.guid!=="string"||typeof r.disposition!=="string"||typeof r.reason!=="string"||typeof r.target!=="string"||(r.target&&!safe(r.target))||(r.ownGuid!==null&&typeof r.ownGuid!=="string")||(r.expectedHash!==null&&(typeof r.expectedHash!=="string"||!/^[a-f0-9]{64}$/.test(r.expectedHash)))||keys.has(r.table+":"+r.pk))throw Error("Invalid EA ledger record");
+  keys.add(r.table+":"+r.pk);
+ }
+ for(const f of e.attachments){if(!f||typeof f.path!=="string"||!safe(f.path)||!Number.isSafeInteger(f.size)||f.size<0||f.size>25*1024*1024||typeof f.sha256!=="string"||!/^[a-f0-9]{64}$/.test(f.sha256)||paths.has(f.path.normalize("NFKC").toLowerCase()))throw Error("Invalid attachment witness");paths.add(f.path.normalize("NFKC").toLowerCase());}
+}
+async function reconcileEaEvidence(e                 ,files                           )                          {
+ validateEaEvidence(e);
+ const hashes=new Map               (),result                 =[];
+ for(const r of e.records){
+  const row=(status                         ,reason       )=>({table:r.table,pk:r.pk,target:r.target,status,reason});
+  if(r.disposition==="error"){result.push(row("held","Translation error: "+r.reason));continue;}
+  if(!r.target){result.push(row("by-rule","No target: "+r.reason));continue;}
+  if(r.table==="t_package"){result.push(row("held","Package folder coverage not certified: "+r.reason));continue;}
+  if(!importSnapshotPath(r.target)||r.expectedHash===null){result.push(row("held","No complete target-note witness: "+r.reason));continue;}
+  const text=files.get(r.target);if(text===undefined){result.push(row("missing","Target note absent"));continue;}
+  if(!hashes.has(r.target))hashes.set(r.target,await importPackageHash(text));
+  if(hashes.get(r.target)!==r.expectedHash||(r.ownGuid!==null&&eaSourceGuid(text)!==r.ownGuid)){result.push(row("differs","Target content or source GUID differs"));continue;}
+  if(r.table==="t_connector"||/defer|flag|review|unmapped|unsupported/i.test(r.disposition)){result.push(row("held","Target matches; connector or deferred semantic mapping requires review: "+r.reason));continue;}
+  result.push(row("present","Target note content and own GUID (when applicable) match; semantic completeness not certified"));
+ }
+ return result;
+}
+
 /* ../../core/src/import_package.ts */
 /* Versioned BOM import handoff. Hashes identify content, not authorization.
  * Approved BOM planner output is one dependency-closed group; never split it
  * into arbitrary file selections after planning. No executable or binary payload. */
 
+
+
+
+
+
 const IMPORT_PACKAGE_LIMIT=64*1024*1024;
-                                                                     
+                                                                          
                                                                    
-                                                                                                                                                                                                                          
+                                                                                                                                                                                                                                                                                                 
 const importHashPattern=/^[0-9a-f]{64}$/;
 const importIsHash=(v        )            =>typeof v==="string"&&importHashPattern.test(v);
 async function importPackageHash(text       )                {
@@ -1443,22 +1554,24 @@ async function importSnapshotFingerprint(files                           )      
  for(const [p,t] of [...files].filter(([p])=>importSnapshotPath(p)).sort(([a],[b])=>a<b?-1:a>b?1:0))rows.push([p,await importPackageHash(t)]);
  return importPackageHash(JSON.stringify(rows));
 }
-function importMeta(text       ){
+function importMeta(text       ,kind                      ){
  const n=MDSE.parse(text),m=n.meta;
- if(new Set(n.keys).size!==n.keys.length||!/^\d{17}[a-z-]{13}$/.test(m.uid??"")||!m.id||m.type!=="Object"||!m.partNumber)throw Error("Governed part identity required");
+ if(new Set(n.keys).size!==n.keys.length||!/^\d{17}[a-z-]{13}$/.test(m.uid??"")||!m.id||!m.type||(kind==="bom-update"&&(!["Object","Document"].includes(m.type)||!m.partNumber)))throw Error("Governed part identity required");
  return m;
 }
-function importValidateWrites(writes              ){
+function importValidateWrites(writes              ,kind                      ="bom-update"){
  if(!Array.isArray(writes)||!writes.length||writes.length>25000)throw Error("Expected 1–25000 note writes");
  const seen=new Set        ();
  for(const w of writes){
   if(!w||typeof w.path!=="string"||typeof w.after!=="string"||(w.before!==null&&typeof w.before!=="string")||w.before===w.after||w.after.includes("\0"))throw Error("Invalid import write");
   importPath(w.path);const key=w.path.normalize("NFKC").toLowerCase();if(seen.has(key))throw Error("Duplicate or case-colliding import path");seen.add(key);
-  const after=importMeta(w.after);
-  if(w.before!==null){const before=importMeta(w.before);for(const k of [...new Set(["uid","id","type","subtype","partNumber","revision","status","controlMethod","numberingStatus","partLifecycle","primarySymbol","sourceRole","ecoNumber","jiraKey","jiraUrl","branch","issuedDate","openedOn",...Object.keys(before).filter(k=>/approver|approvedOn/i.test(k)),...Object.keys(after).filter(k=>/approver|approvedOn/i.test(k))])])if(before[k]!==after[k])throw Error("Protected identity or lifecycle change: "+w.path+" / "+k);}
+  const after=importMeta(w.after,kind);
+  if(kind==="ea-model"&&!eaSourceGuid(w.after))throw Error("EA note must retain a source GUID: "+w.path);
+  if(w.before!==null){const before=importMeta(w.before,kind);
+   if(kind==="ea-model"&&(eaSourceGuid(w.before)!==eaSourceGuid(w.after)||(before.partNumber&&bomOwnedHash(w.before)!==bomOwnedHash(w.after))))throw Error("EA replacement would change source identity or BOM-owned data: "+w.path);for(const k of [...new Set(["uid","id","type","subtype","partNumber","revision","status","controlMethod","numberingStatus","partLifecycle","primarySymbol","sourceRole","ecoNumber","jiraKey","jiraUrl","branch","issuedDate","openedOn",...Object.keys(before).filter(k=>/approver|approvedOn/i.test(k)),...Object.keys(after).filter(k=>/approver|approvedOn/i.test(k))])])if(before[k]!==after[k])throw Error("Protected identity or lifecycle change: "+w.path+" / "+k);}
  }
 }
-async function createImportPackage(input                                                  )                       {
+async function createImportPackage(input                                                                                )                       {
  const data={schema:1         ,kind:"bom-update"         ,...input};
  const pack={...data,fingerprint:await importPackageHash(JSON.stringify(data))};
  return parseImportPackage(JSON.stringify(pack));
@@ -1466,11 +1579,11 @@ async function createImportPackage(input                                        
 async function parseImportPackage(raw       )                       {
  if(new TextEncoder().encode(raw).length>IMPORT_PACKAGE_LIMIT)throw Error("Import package exceeds 64 MiB");
  const p=JSON.parse(raw)                 ;
- if(!p||p.schema!==1||p.kind!=="bom-update"||typeof p.actor!=="string"||!/^[A-Za-z0-9_-]{3,80}$/.test(p.actor)||typeof p.createdAt!=="string"||!Number.isFinite(Date.parse(p.createdAt))||!importIsHash(p.vaultFingerprint)||!importIsHash(p.snapshotFingerprint)||!importIsHash(p.fingerprint)||typeof p.proposalReport!=="string"||!Array.isArray(p.sources)||p.sources.length<1||p.sources.length>2||p.sources[0]?.kind!=="BOM"||p.sources.some(s=>!s||!["BOM","sales"].includes(s.kind)||typeof s.name!=="string"||!s.name||s.name.length>512||!importIsHash(s.sha256)))throw Error("Invalid BOM change package");
- if(p.sources.length===2&&p.sources[1]?.kind!=="sales")throw Error("Invalid source sequence");
+ if(!p||p.schema!==1||!["bom-update","ea-model"].includes(p.kind)||typeof p.actor!=="string"||!/^[A-Za-z0-9_-]{3,80}$/.test(p.actor)||typeof p.createdAt!=="string"||!Number.isFinite(Date.parse(p.createdAt))||!importIsHash(p.vaultFingerprint)||!importIsHash(p.snapshotFingerprint)||!importIsHash(p.fingerprint)||typeof p.proposalReport!=="string"||!Array.isArray(p.sources)||p.sources.length<1||p.sources.length>2||p.sources[0]?.kind!==(p.kind==="ea-model"?"EA":"BOM")||p.sources.some(s=>!s||!["BOM","sales","EA"].includes(s.kind)||typeof s.name!=="string"||!s.name||s.name.length>512||!importIsHash(s.sha256)))throw Error("Invalid BOM change package");
+ if((p.kind==="ea-model"&&(p.sources.length!==1||!p.eaEvidence||p.rowEvidence!==undefined))||(p.kind==="bom-update"&&(p.eaEvidence!==undefined||(p.sources.length===2&&p.sources[1]?.kind!=="sales"))))throw Error("Invalid source sequence");
  const {fingerprint,...data}=p;
  if(await importPackageHash(JSON.stringify(data))!==fingerprint)throw Error("Import package fingerprint mismatch");
- importValidateWrites(p.writes);return p;
+ importValidateWrites(p.writes,p.kind);if(p.rowEvidence!==undefined)validateImportRowEvidence(p.rowEvidence);if(p.eaEvidence!==undefined)validateEaEvidence(p.eaEvidence);return p;
 }
 async function verifyImportTarget(pack              ,vaultMarker       ,files                           )              {
  if(await importPackageHash(vaultMarker)!==pack.vaultFingerprint)throw Error("Target vault marker differs from package");
@@ -1481,6 +1594,126 @@ async function verifyImportTarget(pack              ,vaultMarker       ,files   
   if(collision&&collision!==w.path)throw Error("Case/Unicode collision: "+w.path);
   if((files.get(w.path)??null)!==w.before)throw Error("Target baseline changed: "+w.path);
  }
+}
+
+/* ../../core/src/import_history.ts */
+/* Import history is evidence, not a retry engine. Transaction receipt and
+ * row reconciliation are separate; later edits cannot rewrite past evidence. */
+
+
+
+
+
+
+const IMPORT_HISTORY_ROOT="_ops/ImportReceipts";
+                        
+                                                                                                                    
+                                                                           
+                                                                 
+                                                                 
+ 
+                                      
+                                                                                                                                       
+                                                           
+                                                                                                                           
+ 
+                              
+                          
+                                        
+ 
+                              
+                                                                                          
+                                                            
+                                                                             
+ 
+const historyHash=(s        )            =>typeof s==="string"&&/^[0-9a-f]{64}$/.test(s);
+const historyTx=(s        )            =>typeof s==="string"&&/^TX-\d+-[a-f0-9]{16}$/.test(s);
+function historyIntent(raw       ,key       )             {
+ const i=JSON.parse(raw)                ;
+ if(i.schema!==2||i.packageFingerprint!==key||!historyTx(i.txId)||!["approved","denied"].includes(i.decision)||typeof i.actor!=="string"||typeof i.preparer!=="string"||typeof i.at!=="string"||!historyHash(i.vaultFingerprint)||!Array.isArray(i.sources)||!i.sources.length||!Array.isArray(i.targets)||i.targets.length>25000)throw Error("Invalid import intent");
+ const seen=new Set        ();
+ for(const t of i.targets){if(!t||typeof t.path!=="string"||!t.path||t.path.startsWith("/")||t.path.includes("\\")||t.path.split("/").some(p=>!p||p.startsWith(".")||/[<>:"|?*\x00-\x1f]/.test(p))||!/\.md$/i.test(t.path)||/^(99_System|_ops)\//i.test(t.path)||seen.has(t.path)||!historyHash(t.afterHash)||(t.beforeHash!==null&&!historyHash(t.beforeHash)))throw Error("Invalid intent target");seen.add(t.path);}
+ if(i.rowEvidence!==null)validateImportRowEvidence(i.rowEvidence);if(i.eaEvidence!==undefined){if(i.rowEvidence!==null)throw Error("Mixed import evidence");validateEaEvidence(i.eaEvidence);}
+ return i;
+}
+async function reconcileImportIntent(i             ,files                           ,at       )                                    {
+ const noteStates                                         =[];
+ for(const t of i.targets){const text=files.get(t.path);const hash=text===undefined?null:await importPackageHash(text);noteStates.push({path:t.path,state:hash===t.afterHash?"after":hash===t.beforeHash?"before":"other"});}
+ const written=new Set(i.decision==="approved"?noteStates.filter(n=>n.state==="after").map(n=>n.path):[]);
+ const rows=i.rowEvidence?reconcileImportEvidence(i.rowEvidence,files,written):null;
+ const eaRows=i.eaEvidence?await reconcileEaEvidence(i.eaEvidence,files):undefined;
+ return {schema:2,packageFingerprint:i.packageFingerprint,txId:i.txId,at,noteStates,rows,...(eaRows?{eaRows}:{}),...(i.rowEvidence?.facts?{facts:reconcileImportFacts(i.rowEvidence,files)}:{}),counts:rows?importRowCounts(rows):eaRows?importRowCounts(eaRows.map((r,j)=>({row:j+1,status:r.status,reason:r.reason,target:r.target,relatedDecisions:[],changedTargets:[]}))):null};
+}
+async function inspectImportHistory(store                   )                              {
+ const names=await store.list(),keys=new Set        ();
+ for(const name of names){const m=/^([a-f0-9]{64})(?:\.(?:intent|reconciliation))?\.json$/.exec(name);if(!m)throw Error("Unexpected import evidence file; inspect local history");keys.add(m[1] );}
+ if(keys.size>250)throw Error("Import history exceeds 250 packages; administrative archive review required");
+ const result                     =[];
+ for(const key of keys){
+  const base=IMPORT_HISTORY_ROOT+"/"+key,entry                   ={fingerprint:key,txId:null,decision:"unknown",actor:"",at:"",source:"",state:"unresolved",detail:"",counts:null,targetCount:0};
+  try{
+   const raw=await store.read(base+".intent.json"),d=await store.read(base+".json"),rec=await store.read(base+".reconciliation.json");
+   if(raw===null){
+    if(d!==null&&rec===null){const legacy=JSON.parse(d);if(legacy.schema!==1||legacy.packageFingerprint!==key)throw Error("Invalid legacy decision");Object.assign(entry,{decision:legacy.decision,actor:legacy.actor,at:legacy.at,source:legacy.sources?.[0]?.name??"",state:"legacy",detail:"Legacy decision only; transaction completion and row coverage not established",targetCount:legacy.paths?.length??0});}
+    else throw Error("Missing import intent");
+   }else{
+    const i=historyIntent(raw,key);Object.assign(entry,{txId:i.txId,decision:i.decision,actor:i.actor,at:i.at,source:i.sources[0]?.name??"",targetCount:i.targets.length});
+    const r=await store.read("_ops/Transactions/"+i.txId+"/receipt.json");
+    if(r===null)throw Error("Transaction terminal receipt unavailable; inspect before retrying");
+    const tx=JSON.parse(r)             ;
+    if(tx.id!==i.txId||!["completed","recovered","conflict"].includes(tx.state)||!Array.isArray(tx.verified)||!Array.isArray(tx.conflicts))throw Error("Invalid linked transaction receipt");
+    if(tx.state==="conflict")throw Error("Transaction has unresolved conflicts");
+    if(tx.state==="recovered"){if(d!==null||rec!==null)throw Error("Recovered transaction has contradictory decision evidence");entry.state="recovered";entry.detail="Transaction reported rollback; inspect current targets before re-exporting";}
+    else{
+     if(d===null)throw Error("Completed transaction has no decision record");
+     const decision=JSON.parse(d);
+     if(decision.schema!==2||decision.txId!==i.txId||decision.packageFingerprint!==key||decision.decision!==i.decision||!tx.verified.includes(base+".json")||(i.decision==="approved"&&i.targets.some(t=>!tx.verified.includes(t.path))))throw Error("Transaction does not verify the intended decision and note writes");
+     if(rec===null)throw Error("Transaction completed but post-import reconciliation missing; inspect current state, do not replay");
+     const rr=JSON.parse(rec)                              ;
+     if(rr.schema!==2||rr.txId!==i.txId||rr.packageFingerprint!==key||!Array.isArray(rr.noteStates)||rr.noteStates.length!==i.targets.length||rr.noteStates.some((n,j)=>n.path!==i.targets[j]?.path||n.state!==(i.decision==="approved"?"after":"before")))throw Error("Post-import target verification incomplete or mismatched");
+     if(i.rowEvidence){if(!Array.isArray(rr.rows)||rr.rows.length!==i.rowEvidence.rows.length||rr.rows.some((row,j)=>row.row!==j+1||!["present","missing","differs","held","by-rule"].includes(row.status))||JSON.stringify(importRowCounts(rr.rows))!==JSON.stringify(rr.counts))throw Error("Source-row reconciliation incomplete or inconsistent");}
+     else if(i.eaEvidence){if(rr.rows!==null||!Array.isArray(rr.eaRows)||rr.eaRows.length!==i.eaEvidence.records.length||rr.eaRows.some((r,j)=>r.table!==i.eaEvidence .records[j]?.table||r.pk!==i.eaEvidence .records[j]?.pk||!["present","missing","differs","held","by-rule"].includes(r.status)))throw Error("EA ledger reconciliation incomplete or inconsistent");const counts=importRowCounts(rr.eaRows.map((r,j)=>({row:j+1,status:r.status,reason:r.reason,target:r.target,relatedDecisions:[],changedTargets:[]})));if(JSON.stringify(counts)!==JSON.stringify(rr.counts))throw Error("EA reconciliation counts differ");}
+     else if(rr.rows!==null||rr.counts!==null||rr.eaRows!==undefined)throw Error("Unexpected row reconciliation");
+     if(i.rowEvidence?.facts){if(!Array.isArray(rr.facts)||rr.facts.length!==i.rowEvidence.facts.length||rr.facts.some((f,j)=>{const w=i.rowEvidence .facts [j] ;return f.path!==w.path||f.key!==w.key||f.expected!==w.expected||(f.actual!==null&&typeof f.actual!=="string")||f.status!==(f.actual===null?"missing":f.actual===f.expected?"present":"differs");}))throw Error("Fact reconciliation incomplete or inconsistent");}else if(rr.facts!==undefined)throw Error("Unexpected fact reconciliation");
+     if(rr.recovery!==undefined&&(rr.recovery.kind!=="reconstructed-current-evidence"||typeof rr.recovery.actor!=="string"||typeof rr.recovery.reason!=="string"||!rr.recovery.reason.trim()))throw Error("Invalid recovery disposition");
+     entry.state=i.decision==="approved"?"applied":"denied";entry.counts=rr.counts;entry.detail=i.rowEvidence?"Transaction verified; historical row results are limited to generated relationship and identity evidence":i.eaEvidence?"Transaction verified; EA ledger target-note matches only, not semantic or attachment certification":"Transaction verified; no structured row evidence";
+     if(rr.recovery)entry.detail+="; reconciliation reconstructed from current evidence by "+rr.recovery.actor+" at "+rr.at;
+    }
+   }
+  }catch(e){entry.state="unresolved";entry.detail=e instanceof Error?e.message:"Import evidence unreadable";}
+  result.push(entry);
+ }
+ return result.sort((a,b)=>b.at.localeCompare(a.at)||a.fingerprint.localeCompare(b.fingerprint));
+}
+async function reviewImportHistory(store                   ,fingerprint       ,files                           ,at       ){
+ if(!historyHash(fingerprint))throw Error("Invalid package identity");
+ const raw=await store.read(IMPORT_HISTORY_ROOT+"/"+fingerprint+".intent.json");
+ if(raw===null)throw Error("Structured intent unavailable");
+ const intent=historyIntent(raw,fingerprint);
+ const current=await reconcileImportIntent(intent,files,at);
+ // No claim that current state was written by this transaction.
+ current.rows?.forEach(r=>{r.changedTargets=[];});
+ const historicalRaw=await store.read(IMPORT_HISTORY_ROOT+"/"+fingerprint+".reconciliation.json");
+ const historical=historicalRaw===null?null:JSON.parse(historicalRaw)                              ;
+ return {intent,current,historical};
+}
+
+/** Only close missing reconciliation after a verified terminal transaction.
+ * Reconstruct CURRENT evidence explicitly; no inference of historic row coverage. */
+async function prepareImportRecovery(store                   ,fingerprint       ,files                           ,actor       ,reason       ,at       )                                    {
+ if(!historyHash(fingerprint)||!/^[A-Za-z0-9_-]{3,80}$/.test(actor)||!reason.trim()||reason.length>1000||/[\x00-\x1f\x7f]/.test(reason))throw Error("Explicit recovery actor and reason required");
+ const base=IMPORT_HISTORY_ROOT+"/"+fingerprint,path=base+".reconciliation.json";
+ if(await store.read(path)!==null)throw Error("Reconciliation already exists; preserve original evidence");
+ const raw=await store.read(base+".intent.json");if(raw===null)throw Error("Import intent unavailable");
+ const intent=historyIntent(raw,fingerprint);
+ const record=await reconcileImportIntent(intent,files,at);
+ if(record.noteStates.some(n=>n.state!==(intent.decision==="approved"?"after":"before")))throw Error("Current note states do not match the decision");
+ record.recovery={actor,reason:reason.trim(),kind:"reconstructed-current-evidence"};
+ // Run the same history verifier with the proposed append-only record.
+ const candidateStore={list:async()=>[...await store.list(),fingerprint+".reconciliation.json"],read:async(p       )=>p===path?JSON.stringify(record):store.read(p)};
+ const history=await inspectImportHistory(candidateStore),entry=history.find(h=>h.fingerprint===fingerprint);
+ if(!entry||entry.state!==(intent.decision==="approved"?"applied":"denied"))throw Error("Recovery cannot establish completed transaction: "+(entry?.detail??"missing"));
+ return record;
 }
 
 /* ../../importer/src/bom_category.ts */
@@ -2357,6 +2590,7 @@ async function validateResolutionWorkspace(files                   ,path       ,
 async function validateImportReview(pack              ,marker       ,files                   ,policy                  ,options             ={})                  {
  await verifyImportTarget(pack,marker,files);
  const issues         =[],next=new Map(files),changed=new Set(pack.writes.map(w=>w.path));
+ if(pack.eaEvidence?.attachments.length)issues.push(pack.eaEvidence.attachments.length+" binary additions require a separate coordinated attachment workflow; do not apply incomplete references");
  for(const w of pack.writes){if(publicationPathProblems(w.path,policy).length)issues.push("Outside configured scope: "+w.path);next.set(w.path,w.after);}
  const before=buildIndex(files,options),after=buildIndex(next,options);
  const identifiers=new Map               ();
@@ -2371,22 +2605,85 @@ async function validateImportReview(pack              ,marker       ,files      
  for(const e of after.edges)if(!e.to&&!existing.has(edgeKey(e)))issues.push("New unresolved relationship: "+e.from+" / "+e.kind+" / "+e.toSymbol);
  return [...new Set(issues)].sort();
 }
-                                                                                                                                                            
+
+                                                                                                                                                                                                                                                                                                                                                                                                       
 function mountImportReview(root            ,host                 ){
  const doc=root.ownerDocument;
  const add=(tag       ,text="",parent=root)=>{const e=doc.createElement(tag);e.textContent=text;parent.appendChild(e);return e;};
- root.replaceChildren();add("h3","BOM change package review");add("p","Review a dependency-closed group exported by the Importer. To change individual BOM decisions, return to the Importer and export a revised package. No file deletions or release approval.");
+ root.replaceChildren();add("h3","Engineering import package review");add("p","Review a dependency-closed group exported by the Importer. BOM decisions remain in the Importer; EA changes use the existing merge planner. No file deletions or release approval.");
  const input=add("input")                    ;input.type="file";input.accept=".json,application/json";
- const status=add("p");status.setAttribute("role","status");const body=add("div");let disposed=false,epoch=0,busy=false;
+ const status=add("p");status.setAttribute("role","status");const history=add("button","Import history");const historyBody=add("div");const body=add("div");let disposed=false,epoch=0,busy=false;
+ history.onclick=async()=>{
+  if(disposed||busy)return;
+  const request=++epoch;body.replaceChildren();historyBody.replaceChildren();status.textContent="Reading import evidence…";
+  try{
+   const records=await host.history();if(disposed||request!==epoch)return;
+   status.textContent=records.length+" import package(s), "+records.filter(r=>r.state==="unresolved").length+" unresolved operations. Historical reconciliation is not a guarantee of current state.";
+   for(const r of records){
+    const section=add("details","",historyBody);add("summary",r.state+" · "+(r.source||r.fingerprint.slice(0,16))+" · "+r.at,section);
+    add("p",r.decision+" · "+r.actor+" · "+r.targetCount+" proposed targets · "+r.detail,section);
+    if(r.counts)add("p",Object.entries(r.counts).map(([k,n])=>k+": "+n).join(" · "),section);
+    if(!r.txId)continue;
+    const inspect=add("button","Inspect current state / retained evidence",section);
+    const details=add("div","",section);
+    inspect.onclick=async()=>{
+     if(disposed||busy||request!==epoch)return;details.replaceChildren();add("p","Inspecting…",details);
+     try{
+      const snapshot=await host.inspect(r.fingerprint);if(disposed||request!==epoch)return;details.replaceChildren();
+      add("p","Transaction "+snapshot.intent.txId+" · Current inspection only; no retry or rollback.",details);
+      if(r.state==="unresolved"&&snapshot.historical===null){
+        add("p","If the terminal transaction receipt verifies completion, record a new reconciliation of current state. This cannot prove the original row coverage.",details);
+        const reason=add("input","",details)                    ;reason.placeholder="Recovery reason";reason.setAttribute("aria-label","Recovery reason");
+        const confirm=add("button","Record current recovery evidence",details)                     ;
+        confirm.onclick=async()=>{
+          if(disposed||busy||request!==epoch)return;busy=true;confirm.disabled=true;input.disabled=true;
+          try{const msg=await host.recover(r.fingerprint,reason.value);if(!disposed&&request===epoch){details.replaceChildren();add("p",msg,details);}}
+          catch(e){if(!disposed&&request===epoch)add("p",e instanceof Error?e.message:"Recovery blocked",details);}
+          finally{busy=false;if(!disposed){input.disabled=false;confirm.disabled=false;}}
+        };
+      }
+      if(snapshot.current.facts){
+        const fs=add("details","",details);add("summary","Source-derived scalar facts ("+snapshot.current.facts.length+")",fs);
+        const problems=snapshot.current.facts.filter(f=>f.status!=="present");
+        add("p",problems.length+" missing or different facts; distinct from worksheet row coverage.",fs);
+        for(const f of problems.slice(0,100))add("p",f.path+" · "+f.key+" · expected "+f.expected+" · current "+(f.actual??"(absent)"),fs);
+        if(problems.length>100)add("p","First 100 findings shown; full evidence retained in reconciliation record.",fs);
+      }
+      const states=snapshot.current.noteStates;add("p",["before","after","other"].map(s=>s+": "+states.filter(x=>x.state===s).length).join(" · "),details);
+      for(const n of states.filter(x=>x.state==="other").slice(0,100))add("p","Unexpected target content: "+n.path,details);
+      const filter=add("input","",details)                    ;filter.type="search";filter.placeholder="Filter rows / paths / reasons";
+      const select=add("select","",details)                     ;
+      for(const s of ["all","missing","differs","held","by-rule","present"]){const option=add("option",s,select)                     ;option.value=s;}
+      const results=add("div","",details),more=add("button","Show more",details);let limit=100;
+      const draw=()=>{
+       results.replaceChildren();const toRows=(rec                                )=>rec?.rows??rec?.eaRows?.map((x,i)=>({row:i+1,status:x.status,target:x.target,reason:x.table+" / "+x.pk+" · "+x.reason,relatedDecisions:[],changedTargets:[]}))??[];
+       const old=toRows(snapshot.historical),current=toRows(snapshot.current);
+       const rows=current.filter(x=>(select.value==="all"||x.status===select.value)&&[x.row,x.target,x.reason,...x.relatedDecisions].join(" ").toLowerCase().includes(filter.value.trim().toLowerCase()));
+       add("p",rows.length+" matching current rows. Prior values refer to recorded reconciliation only.",results);
+       for(const x of rows.slice(0,limit)){
+        const row=add("details","",results);add("summary","Row "+x.row+" · "+x.status+" · "+x.target,row);
+        const w=snapshot.intent.rowEvidence?.rows[x.row-1];add("p",x.reason+" · related proposal decisions: "+(x.relatedDecisions.join(", ")||"none"),row);
+        if(old[x.row-1])add("p","Recorded result: "+old[x.row-1] .status+" · "+old[x.row-1] .reason,row);
+        if(w)add("pre",w.disposition+" · "+w.reason+"\n"+w.evidence,row).style.whiteSpace="pre-wrap";
+       }
+       more.hidden=rows.length<=limit;
+      };
+      filter.oninput=select.onchange=()=>{limit=100;draw();};more.onclick=()=>{limit+=100;draw();};draw();
+     }catch(e){if(!disposed&&request===epoch)details.textContent=e instanceof Error?e.message:"Inspection unavailable";}
+    };
+   }
+  }catch(e){if(!disposed&&request===epoch)status.textContent=e instanceof Error?e.message:"History unavailable";}
+ };
  input.onchange=async()=>{
   if(disposed||busy)return;
-  const id=++epoch;body.replaceChildren();const file=input.files?.[0];if(!file)return;
+  const id=++epoch;historyBody.replaceChildren();body.replaceChildren();const file=input.files?.[0];if(!file)return;
   try{
    if(file.size>IMPORT_PACKAGE_LIMIT)throw Error("Package too large");
    status.textContent="Validating package…";const pack=await parseImportPackage(await file.text());const issues=await host.preview(pack);
    if(disposed||id!==epoch)return;
    add("p",pack.sources.map(s=>s.kind+": "+s.name+" · "+s.sha256).join("\n"),body);
    add("p",pack.writes.length+" proposed notes · preparer "+pack.actor+" · "+pack.fingerprint,body);
+   if(pack.rowEvidence)add("p",pack.rowEvidence.rows.length+" audited worksheet rows · "+pack.rowEvidence.decisions.length+" proposal decisions. Coverage will be verified after the decision.",body);else if(pack.eaEvidence){add("p",pack.eaEvidence.records.length+" EA ledger records · "+pack.eaEvidence.attachments.length+" pending binary additions",body);for(const f of pack.eaEvidence.attachments.slice(0,100))add("p",f.path+" · "+f.size+" bytes · "+f.sha256,body);}else add("p","Legacy package: no structured source-row evidence.",body);
    const proposal=add("details","",body);add("summary","Importer proposal report (not executed)",proposal);add("pre",pack.proposalReport,proposal).style.whiteSpace="pre-wrap";
    const changes=add("div","",body);let shown=0;
    const more=add("button","Show more",body);
@@ -15608,7 +15905,7 @@ function mountPanel(root             , host           , opt                     
   };
 }
 
-return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, txExecute, SyncGate, SyncController, workspaceCoordination, gitReadAdapter, collaborationReview, parseCollaborationPolicy, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importSnapshotPath, validateImportReview, mountImportReview, mountCollaborationPanel, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbQuery, extCheck, skippedName };
+return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, txExecute, SyncGate, SyncController, workspaceCoordination, gitReadAdapter, collaborationReview, parseCollaborationPolicy, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, importSnapshotPath, validateImportReview, mountImportReview, mountCollaborationPanel, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbQuery, extCheck, skippedName };
 })();
 </script>
 <script>
