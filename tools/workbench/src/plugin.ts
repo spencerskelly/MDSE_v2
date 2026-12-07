@@ -755,6 +755,30 @@ class DocumentLinkScanModal extends obsidian.Modal {
   }
 }
 
+/** Explicit managed copy, distinct from linking a PDM-owned external file. */
+class ManagedDocumentModal extends obsidian.Modal {
+  plugin:any;notePath:string;closed=false;
+  constructor(app:any,plugin:any,notePath:string){super(app);this.plugin=plugin;this.notePath=notePath;}
+  onClose(){this.closed=true;this.contentEl.empty();}
+  onOpen(){
+    const el=this.contentEl;el.empty();el.createEl("h3",{text:"Import managed document"});
+    el.createEl("p",{text:"Creates an immutable content-addressed copy (or reuses an identical file) and adds the existing document reference to "+this.notePath+". PDM-owned originals stay external."});
+    const input=el.createEl("input",{type:"file"});input.accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.docx,.xlsx,.txt,.csv";
+    const kind=el.createEl("select");for(const k of ["document","drawing","datasheet"])kind.createEl("option",{value:k,text:k});
+    const prepare=el.createEl("button",{text:"Review copy and association"}),apply=el.createEl("button",{text:"Confirm import"});apply.disabled=true;
+    const status=el.createEl("p"),detail=el.createEl("pre");detail.style.whiteSpace="pre-wrap";let proposal:any=null,source:any=null,serial=0,busy=false;
+    const clear=()=>{++serial;proposal=source=null;apply.disabled=true;detail.textContent="";};input.onchange=kind.onchange=clear;
+    prepare.onclick=async()=>{
+      if(busy)return;clear();const req=serial,file=input.files?.[0];if(!file){status.textContent="Choose a file.";return;}
+      busy=true;prepare.disabled=true;
+      try{if(file.size>WB.MANAGED_DOCUMENT_LIMIT)throw Error("File exceeds 25 MiB");const selected={name:file.name,bytes:new Uint8Array(await file.arrayBuffer()),kind:kind.value};const plan=await this.plugin.previewManagedDocument(this.notePath,selected);
+        if(this.closed||req!==serial)return;proposal=plan;source=selected;detail.textContent=plan.action+" · "+plan.ref.file+"\nSHA-256: "+plan.sha256+"\nRevision: "+(plan.ref.rev||"not specified")+"\n"+(plan.before===plan.after?"Association already exists":"Add document association");status.textContent="Review the document identity and target. No files written.";apply.disabled=false;
+      }catch(e:any){if(!this.closed)status.textContent=e?.message??String(e);}finally{busy=false;if(!this.closed)prepare.disabled=false;}
+    };
+    apply.onclick=async()=>{if(busy||!proposal||!source)return;busy=true;input.disabled=kind.disabled=prepare.disabled=apply.disabled=true;try{const r=await this.plugin.confirmManagedDocument(proposal,source);if(!this.closed){status.textContent="Verified "+r.action+": "+r.file;detail.textContent="Operation "+r.id;}}catch(e:any){if(!this.closed)status.textContent=e?.message??String(e);}finally{busy=false;if(!this.closed){input.disabled=kind.disabled=prepare.disabled=false;proposal=source=null;}}};
+  }
+}
+
 /** Host callbacks shared by the panel (right) and the table view (main). */
 function hostFor(plugin: any): any {
   return {
@@ -1377,6 +1401,68 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   async noteText(path: string): Promise<string | undefined> {
     if (!this.files.has(path)) { const f = this.app.vault.getAbstractFileByPath(path); if (f) this.files.set(path, await this.app.vault.read(f)); }
     return this.files.get(path);
+  }
+  managedDocumentService(){
+    const a=this.app.vault.adapter;
+    if(typeof a.getBasePath!=="function")throw Error("Managed desktop vault required");
+    const fs=require("fs"),p=require("path"),root=fs.realpathSync(a.getBasePath());
+    if(!WB.workspaceCoordination(fs,p,root).managed())throw Error("Managed workspace required");
+    const policy=WB.parseCollaborationPolicy(this.settings.syncRoots,this.settings.syncExtensions);
+    if(!policy)throw Error("Configure explicit publication scope for the note and document folder");
+    const journal=".mdse/document-operations";
+    const syncDir=async(dir:string)=>{const fd=await fs.promises.open(dir,"r");try{await fd.sync();}finally{await fd.close();}};
+    const resolve=async(rel:string,createParents=false)=>{
+      const parts=rel.split("/");let at=root;
+      if(parts.some(x=>!x||x==="."||x===".."||x.includes("\\")||/[\x00-\x1f]/.test(x)))throw Error("Unsafe document path");
+      for(const [i,part] of parts.entries()){
+        const names:string[]=await fs.promises.readdir(at);
+        if(names.some(n=>n!==part&&n.normalize("NFKC").toLowerCase()===part.normalize("NFKC").toLowerCase()))throw Error("Case or Unicode alias: "+rel);
+        const parent=at;at=p.join(at,part);
+        try{const st=await fs.promises.lstat(at);if(st.isSymbolicLink()||(i<parts.length-1&&!st.isDirectory()))throw Error("Unsafe document path");}
+        catch(e:any){if(e?.code!=="ENOENT")throw e;if(i===parts.length-1)return at;if(!createParents)return null;await fs.promises.mkdir(at,{mode:0o700});await syncDir(parent);}
+      }
+      return at;
+    };
+    const read=async(rel:string):Promise<Uint8Array|null>=>{
+      const path=await resolve(rel);if(path===null)return null;
+      try{const st=await fs.promises.lstat(path);if(!st.isFile()||st.isSymbolicLink()||st.size>WB.MANAGED_DOCUMENT_LIMIT)throw Error("Unsafe or oversized document");return new Uint8Array(await fs.promises.readFile(path));}catch(e:any){if(e?.code==="ENOENT")return null;throw e;}
+    };
+    const exclusive=async(rel:string,bytes:Uint8Array)=>{
+      const path=await resolve(rel,true);if(!path)throw Error("Cannot resolve destination");
+      await syncDir(p.dirname(path));const fd=await fs.promises.open(path,"wx",0o600);
+      try{await fd.writeFile(bytes);await fd.sync();}finally{await fd.close();}
+      await syncDir(p.dirname(path));
+    };
+    const writeJournal=async(id:string,suffix:string,value:any)=>{
+      const {runner}=this.makeGitRunner(),rel=journal+"/"+id+"."+suffix+".json";
+      const ignored=await runner.run(["--no-optional-locks","check-ignore","--no-index","--",rel]),tracked=await runner.run(["--no-optional-locks","ls-files","--",journal]);
+      if(ignored.code!==0||tracked.code!==0||tracked.stdout.length)throw Error("Document journal must be ignored and untracked");
+      const bytes=new TextEncoder().encode(JSON.stringify(value));if(bytes.length>WB.MANAGED_DOCUMENT_LIMIT)throw Error("Document evidence too large");
+      await exclusive(rel,bytes);const actual=await read(rel);if(!actual||actual.length!==bytes.length||!actual.every((v,i)=>v===bytes[i]))throw Error("Document evidence readback failed");
+    };
+    const host={
+      note:async(rel:string)=>{const path=await resolve(rel);if(!path)return null;const file=this.app.vault.getAbstractFileByPath(rel);return file?.extension==="md"?await this.app.vault.read(file):null;},
+      bucket:async(hash:string)=>{const rel=WB.MANAGED_DOCUMENT_ROOT+"/"+hash,path=await resolve(rel);if(!path)return [];try{const st=await fs.promises.lstat(path);if(!st.isDirectory()||st.isSymbolicLink())throw Error("Unsafe document bucket");const names:string[]=await fs.promises.readdir(path);return names.map(n=>rel+"/"+n);}catch(e:any){if(e?.code==="ENOENT")return [];throw e;}},
+      read,create:exclusive,
+      intent:async(id:string,plan:any)=>{
+        const dir=await resolve(journal);if(dir){try{const names:string[]=await fs.promises.readdir(dir);for(const name of names.filter(n=>n.endsWith(".intent.json"))){const prior=name.slice(0,-12),out=await read(journal+"/"+prior+".outcome.json");if(!out||JSON.parse(new TextDecoder().decode(out)).state!=="verified")throw Error("Unresolved document operation: "+prior);}}catch(e:any){if(e?.code!=="ENOENT")throw e;}}
+        await writeJournal(id,"intent",plan);
+      },
+      outcome:(id:string,value:any)=>writeJournal(id,"outcome",value),
+      link:(plan:any)=>this.runNoteTransaction("Managed document "+plan.sha256+" linked by "+plan.actor,[{path:plan.notePath,before:plan.before,after:plan.after}])
+    };
+    return {host,policy};
+  }
+  async previewManagedDocument(notePath:string,source:any){
+    return this.withSyncTransaction(async()=>{const {host,policy}=this.managedDocumentService();return WB.prepareManagedDocument(host,notePath,source,policy,this.settings.dbOwner,new Date().toISOString());});
+  }
+  async confirmManagedDocument(plan:any,source:any){
+    const guarded=()=>this.withSyncTransaction(async()=>{
+      if(plan.actor!==this.settings.dbOwner)throw Error("Responsible user changed; review again");
+      const {host,policy}=this.managedDocumentService();
+      return WB.applyManagedDocument(host,plan,source,policy,crypto.randomUUID());
+    });
+    const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});return run;
   }
   async attachExternal(notePath: string, kind: string, o: any = {}): Promise<any> {
     if ((await this.noteText(notePath)) === undefined) throw new Error(`${notePath} is not in the vault.`);
@@ -2025,6 +2111,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     this.addCommand({ id: "scan-documents-vault", name: "Scan drawings and documents — entire vault", callback: () => new DocumentLinkScanModal(this.app, this, "vault").open() });
     this.addCommand({ id: "scan-documents-part", name: "Scan drawings and documents — current part", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => new DocumentLinkScanModal(this.app, this, "part", f.path).open()) });
     this.addCommand({ id: "scan-documents-eco", name: "Scan drawings and documents — parts in current ECO", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => new DocumentLinkScanModal(this.app, this, "eco", f.path).open()) });
+    this.addCommand({id:"import-managed-document",name:"Import a managed document and link to current note",checkCallback:(chk:boolean)=>noteOpen(chk,(f:any)=>new ManagedDocumentModal(this.app,this,f.path).open())});
     this.addCommand({ id: "add-drawing", name: "Find and add a drawing to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "drawing"); }) });
     this.addCommand({ id: "add-datasheet", name: "Find and add a datasheet to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "datasheet"); }) });
     this.addCommand({ id: "open", name: "Open MDSE Workbench", callback: () => this.openPanel() });
