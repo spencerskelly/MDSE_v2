@@ -8713,7 +8713,7 @@ function planAddExtRef(files                     , notePath        , ref        
   const before = files.get(notePath), problems           = [];
   if (before === undefined) problems.push(`${notePath} is not in the vault.`);
   const same = before === undefined ? null : extRefsOf(before).find((x) => x.ref.kind === ref.kind && x.ref.root === ref.root && x.ref.file === ref.file)?.ref;
-  if (same && ref.kind==="drawing" && same.sha256 && same.sha256!==ref.sha256) problems.push("Drawing content changed at the same path; preserve the old reference and use a distinct versioned file.");
+  if (same && same.sha256 && same.sha256!==ref.sha256) problems.push("Document content changed at the same path; preserve the old reference and use a distinct versioned file.");
   if (before!==undefined && ref.kind==="drawing" && ref.drawingRole!=="redline" && isRedlineName(ref.file)) problems.push("A redline must be associated with an explicit baseline revision.");
   if (before!==undefined && ref.drawingRole==="redline" && (!ref.baseline || extTargetOf(notePath,before).rev!==ref.baseline || !ref.rev || !drawingRevisionMatches(ref.baseline,ref.rev))) problems.push("Redline baseline must match the selected historical revision and filename revision.");
   if (before!==undefined && ref.kind==="drawing" && ref.drawingRole!=="redline") { const t=extTargetOf(notePath,before); if (t.rev && !drawingRevisionMatches(t.rev,ref.rev)) problems.push("Drawing revision does not match the selected part revision."); }
@@ -8736,7 +8736,7 @@ function extTargetOf(path        , text        )                                
   const name = path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/i, "");
   const pn = get("partNumber") || name.split(/\s+/)[0] ;
   const suffix = name.includes(" ") ? name.slice(name.indexOf(" ") + 1).trim() : "";
-  const rev = get("revision") || get("cl1") || (/^[A-Za-z]{1,2}\d{0,3}$/.test(suffix) ? suffix : "");
+  const rev = get("revision") || get("cl1") || (!get("partNumber") && /^[A-Za-z]{1,2}\d{0,3}$/.test(suffix) ? suffix : "");
   const manufacturerPn = ["manufacturerPartNumber", "manufacturerPn", "mfrPartNumber", "mfgPartNumber", "mpn", "manufacturerPartNo", ...[...fm.matchAll(/^mfgPn(\d+):/gm)].map(m=>"mfgPn"+m[1])].map(get).filter(Boolean);
   return { pn, rev, manufacturerPn: [...new Set(manufacturerPn)] };
 }
@@ -8801,6 +8801,89 @@ function planCurrentDrawing(files                   ,path       ,ref            
    after=after.slice(0,x.start)+(before.includes("\r\n")?block.replace(/\n/g,"\r\n"):block)+after.slice(x.end);
  }
  return {summary:"Designate current drawing; previous references retained.",writes:after===before?[]:[{path,before,after}],problems:[]};
+}
+
+/* managed_documents.ts */
+/* Managed copies complement external references; PDM originals remain external.
+ * Hash buckets preserve content identity. Existing files are never replaced
+ * or automatically removed. One filename per bucket; aliases require review. */
+
+
+
+
+
+
+const MANAGED_DOCUMENT_ROOT="Documents/Managed";
+const MANAGED_DOCUMENT_LIMIT=25*1024*1024;
+                                                                           
+                                                                                                                                                                                         
+                               
+                                        
+                                       
+                                            
+                                                    
+                                                          
+                                                                                  
+                                              
+ 
+async function managedDocumentHash(bytes           )                {
+ return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(bytes))),v=>v.toString(16).padStart(2,"0")).join("");
+}
+function managedDocFilename(name       ){
+ if(!name||name.length>160||name.startsWith(".")||name.endsWith(".")||name.endsWith(" ")||/[\\/<>:"|?*\x00-\x1f\x7f]/.test(name)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)||!(/\.(pdf|png|jpe?g|tiff?|docx|xlsx|txt|csv)$/i.test(name)))throw Error("Unsupported or unsafe document filename");
+}
+function managedDocType(source                      ){
+ const b=source.bytes,n=source.name.toLowerCase(),starts=(v         )=>v.every((x,i)=>b[i]===x);
+ if(!b.length||b.length>MANAGED_DOCUMENT_LIMIT)throw Error("Document must be 1 byte–25 MiB");
+ if(n.endsWith(".pdf")&&!starts([37,80,68,70,45]))throw Error("PDF signature mismatch");
+ if(n.endsWith(".png")&&!starts([137,80,78,71,13,10,26,10]))throw Error("PNG signature mismatch");
+ if(/\.jpe?g$/.test(n)&&!starts([255,216,255]))throw Error("JPEG signature mismatch");
+ if(/\.tiff?$/.test(n)&&!starts([73,73,42,0])&&!starts([77,77,0,42]))throw Error("TIFF signature mismatch");
+ if(/\.(docx|xlsx)$/.test(n)&&!starts([80,75,3,4]))throw Error("Office container signature mismatch");
+ if(/\.(txt|csv)$/.test(n)){try{if(new TextDecoder("utf-8",{fatal:true}).decode(b).includes("\0"))throw Error("NUL");}catch{throw Error("Unsupported text encoding");}}
+ if(source.kind==="drawing"&&!/\.(pdf|png|jpe?g|tiff?)$/.test(n))throw Error("Drawing format not supported");
+ if(source.kind==="datasheet"&&!/\.(pdf|png|jpe?g)$/.test(n))throw Error("Datasheet format not supported");
+}
+async function prepareManagedDocument(host                    ,notePath       ,source                      ,policy                  ,actor       ,at       )                             {
+ managedDocFilename(source.name);managedDocType(source);
+ if(!["drawing","datasheet","document"].includes(source.kind)||!/^[A-Za-z0-9_-]{3,80}$/.test(actor)||!Number.isFinite(Date.parse(at)))throw Error("Explicit actor and document kind required");
+ if(!notePath.endsWith(".md")||publicationPathProblems(notePath,policy).length)throw Error("Note outside configured scope");
+ const before=await host.note(notePath);if(before===null)throw Error("Target note missing");
+ const n=MDSE.parse(before);if(!/^\d{17}[a-z-]{13}$/.test(n.meta.uid??"")||!n.meta.id)throw Error("Governed target identity required");
+ const sha256=await managedDocumentHash(source.bytes),file=MANAGED_DOCUMENT_ROOT+"/"+sha256+"/"+source.name;
+ if(publicationPathProblems(file,policy).length)throw Error("Managed document outside configured scope");
+ const bucket=await host.bucket(sha256);
+ if(bucket.some(p=>p!==file)||bucket.length>1)throw Error("Duplicate content under a different filename or unexpected bucket entry; review existing file");
+ const old=await host.read(file);
+ if(old!==null&&(old.length!==source.bytes.length||await managedDocumentHash(old)!==sha256))throw Error("Existing content-addressed file differs; preserve it");
+ if((old!==null)!==bucket.includes(file))throw Error("Document bucket changed during review");
+ const target=extTargetOf(notePath,before),matched=matchDocumentToPart(source.name,target);
+ if(source.kind==="drawing"&&(!n.meta.partNumber||!matched.matched||isRedlineName(source.name)))throw Error("Drawing must match explicit part/revision; redlines use existing baseline workflow");
+ if(source.kind==="document"&&n.meta.partNumber&&target.rev&&!matched.matched)throw Error("Revision-specific document requires matching filename; use explicit external review for other associations");
+ const ref       ={kind:source.kind,root:"vault",file,rev:matched.matched?matched.revision:"",sha256,size:source.bytes.length,mtime:0,added:at,by:actor};
+ const same=extRefsOf(before).find(x=>x.ref.kind===ref.kind&&x.ref.root==="vault"&&x.ref.file===file);
+ const plan=planAddExtRef(new Map([[notePath,before]]),notePath,ref);
+ if(plan.problems.length)throw Error(plan.problems.join("; "));
+ const after=same&&same.ref.sha256===sha256?before:plan.writes[0]?.after??before;
+ const data={schema:1         ,notePath,before,after,uid:n.meta.uid ,actor,at,ref,sha256,action:old===null?"create"         :"reuse"         };
+ return {...data,fingerprint:await gitScopeFingerprint(data)};
+}
+/** Caller owns common workspace lease. Preserve verified binary on link failure. */
+async function applyManagedDocument(host                    ,approved                    ,source                      ,policy                  ,id       ){
+ if(!/^[A-Za-z0-9_-]{12,100}$/.test(id))throw Error("Invalid document operation identity");
+ const fresh=await prepareManagedDocument(host,approved.notePath,source,policy,approved.actor,approved.at);
+ if(JSON.stringify(fresh)!==JSON.stringify(approved))throw Error("Document proposal stale; review again");
+ await host.intent(id,fresh);
+ try{
+  if(fresh.action==="create")await host.create(fresh.ref.file,source.bytes);
+  const bytes=await host.read(fresh.ref.file);
+  if(bytes===null||bytes.length!==fresh.ref.size||await managedDocumentHash(bytes)!==fresh.sha256)throw Error("Managed document readback failed");
+  if(await host.note(fresh.notePath)!==fresh.before)throw Error("Note changed; preserve verified document");
+  if(fresh.after!==fresh.before)await host.link(fresh);
+  if(await host.note(fresh.notePath)!==fresh.after)throw Error("Note link readback failed");
+  await host.outcome(id,{state:"verified",detail:"Document and association verified"});
+  return {id,action:fresh.action,file:fresh.ref.file};
+ }catch(e){try{await host.outcome(id,{state:"review",detail:"Preserve existing file and inspect association: "+(e instanceof Error?e.message:String(e))});}catch{/* original intent retained */}throw Error("Document operation "+id+" requires review; no automatic document deletion");}
 }
 
 /* flow_defs.ts */
@@ -15905,7 +15988,7 @@ function mountPanel(root             , host           , opt                     
   };
 }
 
-return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, txExecute, SyncGate, SyncController, workspaceCoordination, gitReadAdapter, collaborationReview, parseCollaborationPolicy, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, importSnapshotPath, validateImportReview, mountImportReview, mountCollaborationPanel, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbQuery, extCheck, skippedName };
+return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, prepareManagedDocument, applyManagedDocument, MANAGED_DOCUMENT_ROOT, MANAGED_DOCUMENT_LIMIT, txExecute, SyncGate, SyncController, workspaceCoordination, gitReadAdapter, collaborationReview, parseCollaborationPolicy, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, importSnapshotPath, validateImportReview, mountImportReview, mountCollaborationPanel, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbQuery, extCheck, skippedName };
 })();
 </script>
 <script>
