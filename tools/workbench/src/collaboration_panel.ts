@@ -44,19 +44,21 @@ export function mountCollaborationPanel(root:HTMLElement,host:CollaborationPanel
     const localRows=r.changes.filter(c=>matches(c.path,c.index+c.worktree,...c.problems));
     for(const c of localRows.slice(0,limit)){
       const row=item(body,[c.path,"Index "+c.index+" · working copy "+c.worktree,c.problems.length?c.problems.join("; "):"Path within configured scope"]);
-      if(c.index!=="D"&&c.worktree!=="D"&&!c.conflict){const b=make("button","Open existing note",row) as HTMLButtonElement;b.onclick=()=>host.openExisting(c.path);}
+      if(c.path.toLowerCase().endsWith(".md")&&c.index!=="D"&&c.worktree!=="D"&&!c.conflict){const b=make("button","Open existing note",row) as HTMLButtonElement;b.onclick=()=>host.openExisting(c.path);}
     }
     if(!localRows.length)make("p","No matching local changes.",body);
     if(localRows.length>limit)make("p","Showing "+limit+" of "+localRows.length+" matching files.",body);
     function history(title:string,h:PublicationScope|null){
       make("h4",title+(h?" ("+h.commits.length+")":""),body);
       if(!h){make("p","No history available in this snapshot. Check repository and comparison status above.",body);return;}
-      const entries=h.commits.filter(c=>matches(c.oid,...c.changes.flatMap(x=>[x.path,...x.problems])));
+      const entries=h.commits.filter(c=>matches(c.oid)||c.changes.some(x=>matches(x.path,...x.problems)));
+      let remaining=limit;
       for(const commit of entries.slice(0,limit)){
         const section=item(body,[commit.oid,commit.changes.length+" changed paths · parent "+short(commit.parent)]);
-        for(const c of commit.changes.filter(c=>matches(commit.oid,c.path,...c.problems)).slice(0,limit))
-          make("div",c.status+" "+c.path+(c.problems.length?" — "+c.problems.join("; "):" — scope check passed"),section);
-        if(commit.changes.length>limit)make("div","File display limited to "+limit+" per commit; filter to inspect other paths.",section);
+        const matched=commit.changes.filter(c=>matches(commit.oid,c.path,...c.problems)), shown=matched.slice(0,remaining);
+        for(const c of shown)make("div",c.status+" "+c.path+(c.problems.length?" — "+c.problems.join("; "):" — scope check passed"),section);
+        remaining-=shown.length;
+        if(matched.length>shown.length)make("div","Some matching files are hidden by the display limit; filter or show more.",section);
       }
       if(entries.length>limit)make("p","Showing "+limit+" of "+entries.length+" matching commits.",body);
       if(!entries.length)make("p","No matching commits.",body);
@@ -68,7 +70,7 @@ export function mountCollaborationPanel(root:HTMLElement,host:CollaborationPanel
     for(const j of records.slice(0,limit))item(body,[j.operation+" · "+j.state,j.id+" · "+j.actor+" · "+j.at,"Branch "+j.branch+" · local "+short(j.localHead)+" · remote "+short(j.remoteHead)+" · intended "+short(j.intendedHead),j.detail]);
     if(!records.length)make("p","No matching journal records.",body);
     if(records.length>limit)make("p","Showing "+limit+" of "+records.length+" matching records.",body);
-    if(localRows.length>limit||records.length>limit||[r.localHistory,r.remoteHistory].some(h=>h&&(h.commits.length>limit||h.commits.some(c=>c.changes.length>limit)))){
+    if(localRows.length>limit||records.length>limit||[r.localHistory,r.remoteHistory].some(h=>h&&(h.commits.length>limit||h.commits.reduce((n,c)=>n+c.changes.length,0)>limit))){
       const more=make("button","Show more results",body) as HTMLButtonElement;more.onclick=()=>{limit+=200;draw();};
     }
   }
