@@ -828,7 +828,7 @@ class PanelView extends obsidian.ItemView {
     reviewButton.onclick=()=>{
       if(this.collaboration_){this.collaboration_.destroy();this.collaboration_=null;review.style.display="none";body.style.display="";reviewButton.textContent="Collaboration";reviewButton.setAttribute("aria-expanded","false");return;}
       body.style.display="none";review.style.display="";reviewButton.textContent="Back";reviewButton.setAttribute("aria-expanded","true");
-      this.collaboration_=WB.mountCollaborationPanel(review,{review:(remote:boolean)=>this.plugin.reviewCollaboration(remote),openExisting:(path:string)=>{
+      this.collaboration_=WB.mountCollaborationPanel(review,{review:(remote:boolean)=>this.plugin.reviewCollaboration(remote),compare:(path:string,kind:"index"|"history",heads?:{local:string;comparison:string})=>this.plugin.compareCollaboration(path,kind,heads),previewRecovery:(id:string)=>this.plugin.previewRecovery(id),recordRecovery:(plan:any)=>this.plugin.recordRecovery(plan),openExisting:(path:string)=>{
         const file=this.plugin.app.vault.getAbstractFileByPath(path);
         if(file?.extension==="md")void openArtifact(this.plugin.app,file);
         else new obsidian.Notice("MDSE: no existing Markdown note at that path");
@@ -906,12 +906,11 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     else if(enabled)throw Error("Configure the shared branch before enabling monitoring");
     Object.assign(this.settings,{syncRemote:remote,syncBranch:branch,syncSeconds:seconds,syncEnabled:enabled,syncRoots:roots,syncExtensions:extensions});await this.saveSettings();this.resetSync();
   }
-  async reviewCollaboration(observe:boolean){
-    const {runner,root,fs}=this.makeGitRunner(), path=require("path"), epoch=this.syncEpoch;
-    const policy=WB.parseCollaborationPolicy(this.settings.syncRoots,this.settings.syncExtensions);
+  gitJournalStore(runner:any,root:string,fs:any){
+    const path=require("path");
     const folder=".mdse/sync-journal";
     const journalPath=async(p:string)=>{
-      if(p!==folder&&!/^\.mdse\/sync-journal\/[A-Za-z0-9_-]{12,100}\.(intent|outcome)\.json$/.test(p))throw Error("Invalid journal path");
+      if(p!==folder&&!/^\.mdse\/sync-journal\/[A-Za-z0-9_-]{12,100}\.(intent|outcome|resolution)\.json$/.test(p))throw Error("Invalid journal path");
       let at=root;
       for(const part of p.split("/")){
         at=path.join(at,part);
@@ -924,11 +923,54 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       }
       return at;
     };
-    const store={create:async()=>{throw Error("Read-only journal review");},read:async(p:string)=>{const f=await journalPath(p);return f===null?null:fs.promises.readFile(f,"utf8");},
+    const create=async(p:string,content:string)=>{
+      if(!/^\.mdse\/sync-journal\/[A-Za-z0-9_-]{12,100}\.resolution\.json$/.test(p))throw Error("Desktop journal currently permits recovery records only");
+      const ignored=await runner.run(["--no-optional-locks","check-ignore","--no-index","--",p]),tracked=await runner.run(["--no-optional-locks","ls-files","--",".mdse/sync-journal"]);
+      if(ignored.code!==0||tracked.code!==0||tracked.stdout.length)throw Error("Journal must be ignored and untracked");
+      let at=root;
+      for(const part of folder.split("/")){
+        const parent=at;at=path.join(at,part);
+        try{await fs.promises.mkdir(at,{mode:0o700});}catch(e:any){if(e?.code!=="EEXIST")throw e;}
+        const st=await fs.promises.lstat(at);if(st.isSymbolicLink()||!st.isDirectory())throw Error("Unsafe journal directory");
+        const parentHandle=await fs.promises.open(parent,"r");try{await parentHandle.sync();}finally{await parentHandle.close();}
+      }
+      if(await journalPath(p)!==null)throw Error("Journal record exists");
+      const dirHandle=await fs.promises.open(at,"r");
+      try{
+        await dirHandle.sync(); // fail before file creation where directory durability is unsupported
+        const handle=await fs.promises.open(path.join(root,p),"wx",0o600);
+        try{await handle.writeFile(content,"utf8");await handle.sync();}finally{await handle.close();}
+        await dirHandle.sync();
+      }finally{await dirHandle.close();}
+    };
+    return {create,read:async(p:string)=>{const f=await journalPath(p);return f===null?null:fs.promises.readFile(f,"utf8");},
       list:async(p:string)=>{const f=await journalPath(p);if(f===null)return [];const names:string[]=await fs.promises.readdir(f);if(names.length>2000)throw Error("Journal review limit exceeded");return names;}};
+  }
+  async reviewCollaboration(observe:boolean){
+    const {runner,root,fs}=this.makeGitRunner(), epoch=this.syncEpoch;
+    const policy=WB.parseCollaborationPolicy(this.settings.syncRoots,this.settings.syncExtensions),store=this.gitJournalStore(runner,root,fs);
     const result=await WB.collaborationReview(runner,{remote:this.settings.syncRemote,branch:this.settings.syncBranch},this.syncGate,policy,store,observe);
     if(epoch!==this.syncEpoch)throw Error("Collaboration settings changed; refresh review");
     return result;
+  }
+  async compareCollaboration(path:string,kind:"index"|"history",heads?:{local:string;comparison:string}){
+    const {runner}=this.makeGitRunner(),epoch=this.syncEpoch;
+    const result=await WB.compareConflict(runner,{remote:this.settings.syncRemote,branch:this.settings.syncBranch},this.syncGate,path,kind,heads);
+    if(epoch!==this.syncEpoch)throw Error("Collaboration settings changed; refresh");
+    return result;
+  }
+  recoveryService(){
+    const {runner,root,fs}=this.makeGitRunner();
+    return WB.operationRecovery(runner,{remote:this.settings.syncRemote,branch:this.settings.syncBranch},this.syncGate,this.gitJournalStore(runner,root,fs));
+  }
+  async previewRecovery(id:string){
+    const epoch=this.syncEpoch,preview=await this.recoveryService().preview(id);
+    if(epoch!==this.syncEpoch)throw Error("Collaboration settings changed; refresh");
+    return {epoch,preview};
+  }
+  async recordRecovery(plan:any){
+    if(plan.epoch!==this.syncEpoch)throw Error("Collaboration settings changed; refresh");
+    return this.recoveryService().resolve(plan.preview,this.settings.dbOwner);
   }
   async checkSync(){if(!this.syncController){new obsidian.Notice("MDSE: "+this.syncStatus.detail,8000);return;}const s=await this.syncController.checkNow();new obsidian.Notice("MDSE Git: "+s.detail,8000);}
   async withSyncTransaction<T>(fn:()=>Promise<T>):Promise<T>{
