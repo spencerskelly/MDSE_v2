@@ -168,3 +168,9 @@ test("recovery requires exact intended state, explicit confirmation, and preserv
  for(const [k,v] of original)assert.equal(f.records.get(k),v);
  const r=await collaborationReview(f.host,reviewTarget,f.gate,reviewPolicy,f.store);assert.equal(r.journal[0].state,"recovered");
 });
+
+test("replacement history introduced after preview blocks publish",async t=>{
+ const f=fixture(t);f.git(f.a,"commit","--allow-empty","-m","local work");const p=await f.ops.preview();assert.equal(p.action,"publish");
+ const old=f.git(f.a,"rev-parse","HEAD");f.git(f.a,"update-ref","refs/replace/"+old,old);
+ const result=await f.ops.apply(p);assert.equal(result.state,"review");assert.ok(!f.commands.includes("push"));
+});
