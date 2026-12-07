@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.27 — Index performance and scalability
+
+- Reuse unchanged note parses in Workbench and Testbench, regenerate global relationship maps, coalesce refreshes against stable snapshots, and reuse baseline parses during import validation. Batch snapshot SHA-256 without changing fingerprint format. Add index metrics and 10,000-note synthetic parity benchmark. Workbench 0.17.21, Testbench 0.2.4.
+
 ### Candidate 0.20.26 — Bulk document integration
 
 - Shared byte identity across document inventory, managed copies, EA attachment handoff and Testbench evidence. Bounded duplicate report and export, read-only managed-document recovery review, approved EA attachment creation/reuse before note transaction, and attachment readback in import history. Preserve partial files, no automatic deletion or replacement. Workbench 0.17.20, Testbench 0.2.3.
