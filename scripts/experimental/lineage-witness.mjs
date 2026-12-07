@@ -33,15 +33,15 @@ function configure(db){
  if(db.prepare("PRAGMA journal_mode").get().journal_mode!=="delete"||db.prepare("PRAGMA synchronous").get().synchronous!==3)throw Error("Unsupported witness configuration");
 }
 function chain(s,rootIdentity){
- const heads=[recoveryHash(JSON.stringify(["genesis",s.vaultId,s.lineage,rootIdentity,s.contentStoreId]))];
+ const heads=[recoveryHash(JSON.stringify(["genesis",s.vaultId,s.lineage,rootIdentity,s.contentStoreId,s.serviceRequired]))];
  for(const event of s.events)heads.push(recoveryHash(JSON.stringify([heads.at(-1),event])));
  return heads;
 }
-export async function provisionLineageFixture(vaultId,{withContent=false}={}){
+export async function provisionLineageFixture(vaultId,{withContent=false,serviceRequired=false}={}){
  const content=withContent?provisionContentFixture():null;
  let contentId=null;
  if(content){const store=openContentFixture(content);try{contentId=store.identity();}finally{store.close();}}
- const root=provisionSyntheticJournal(vaultId,contentId),j=openSyntheticJournal(root,vaultId);
+ const root=provisionSyntheticJournal(vaultId,contentId,serviceRequired),j=openSyntheticJournal(root,vaultId);
  let s;try{s=await j.lineageSnapshot();}finally{j.close();}
  const witness=mkdtempSync(join(tmpdir(),"mdse-lineage-witness-")),id=tempRoot(root,"mdse-native-ledger-").identity;
  writeFileSync(join(witness,"witness.marker"),marker,{flag:"wx"});
@@ -114,9 +114,10 @@ export function openLineageFixture({root,witness,vaultId,content=null}){
    return r;
   });}catch(e){return {state:"blocked",issues:[String(e.message??e)],pending:null,targets:[]};}
  }
- async function advance(fn,interrupt,events=1,images=[]){
+ async function advance(fn,interrupt,events=1,images=[],expectedHead=null){
   const result=await transaction("IMMEDIATE",async()=>{
    const before=await compare();
+   if(expectedHead!==null&&before.heads.at(-1)!==expectedHead)throw Error("Reviewed lineage changed");
    // Commit immutable images first. An interruption can leave unreferenced
    // content, never a journal reference to an uncommitted image.
    retain(before.s,images);
@@ -134,12 +135,16 @@ export function openLineageFixture({root,witness,vaultId,content=null}){
   return result;
  }
  async function head(){return transaction("DEFERRED",async()=>(await compare()).heads.at(-1));}
- return {inspect,head,enrollBaseline:(request,read,scan,interrupt)=>{
+ async function workspaceState(){return transaction("DEFERRED",async()=>{
+  const {s,heads}=await compare();
+  return {vaultId:s.vaultId,head:heads.at(-1),serviceRequired:s.serviceRequired,contentBound:s.contentStoreId!==null,baseline:s.baseline,pending:s.pending,latest:s.latest};
+ });}
+ return {inspect,head,workspaceState,enrollBaseline:(request,read,scan,interrupt)=>{
   const r=structuredClone(request);return advance(h=>j.enrollBaseline(r,read,scan,h),interrupt,1,r.images.map(t=>t.content));
  },reconcile:(request,read,interrupt)=>{
   const r=structuredClone(request);return advance(h=>j.reconcile(r,read,h),interrupt,2,r.images.flatMap(t=>[t.before,t.after]));
- },prepare:(plan,read,interrupt)=>{
-  const p=structuredClone(plan);return advance(()=>j.prepare(p,read),interrupt,1,p.targets.flatMap(t=>[t.before,t.after]));
+ },prepare:(plan,read,interrupt,expectedHead=null)=>{
+  const p=structuredClone(plan);return advance(()=>j.prepare(p,read),interrupt,1,p.targets.flatMap(t=>[t.before,t.after]),expectedHead);
  },finish:(grant,read,interrupt)=>advance(()=>j.finish(grant,read),interrupt),close(){
   if(active)throw Error("Witness busy");
   if(!closed){closed=true;try{j.close();}finally{db.close();}}

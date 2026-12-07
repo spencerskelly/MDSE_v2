@@ -11,7 +11,7 @@ import {publicationPathProblems} from "../../tools/core/src/publication_scope.ts
 import {classifyChanges,proposeReconciliation} from "./external-change-review.mjs";
 const marker="MDSE native journal fixture v1";
 const schema=[
- "CREATE TABLE enrollment (vault TEXT PRIMARY KEY, schema INTEGER NOT NULL CHECK(schema=1), lineage TEXT NOT NULL UNIQUE, contentStoreId TEXT) STRICT",
+ "CREATE TABLE enrollment (vault TEXT PRIMARY KEY, schema INTEGER NOT NULL CHECK(schema=1), lineage TEXT NOT NULL UNIQUE, contentStoreId TEXT, serviceRequired INTEGER NOT NULL CHECK(serviceRequired IN (0,1))) STRICT",
  "CREATE TABLE intents (seq INTEGER PRIMARY KEY CHECK(seq>0), id TEXT NOT NULL UNIQUE, payload TEXT NOT NULL, digest TEXT NOT NULL, owner TEXT NOT NULL, actor TEXT NOT NULL, context TEXT NOT NULL, at TEXT NOT NULL) STRICT",
  "CREATE TABLE images (seq INTEGER NOT NULL REFERENCES intents(seq), ordinal INTEGER NOT NULL, path TEXT NOT NULL, before BLOB, after BLOB, PRIMARY KEY(seq,ordinal)) STRICT",
  "CREATE TABLE receipts (seq INTEGER PRIMARY KEY REFERENCES intents(seq), payload TEXT NOT NULL, digest TEXT NOT NULL) STRICT",
@@ -35,7 +35,8 @@ function configure(db){
  db.exec("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=0; PRAGMA synchronous=EXTRA;");
  if(db.prepare("PRAGMA journal_mode").get().journal_mode!=="delete"||db.prepare("PRAGMA synchronous").get().synchronous!==3||db.prepare("PRAGMA foreign_keys").get().foreign_keys!==1)throw Error("Unsupported journal configuration");
 }
-export function provisionSyntheticJournal(vaultId,contentStoreId=null){
+export function provisionSyntheticJournal(vaultId,contentStoreId=null,serviceRequired=false){
+ if(serviceRequired&&contentStoreId===null)throw Error("Service enrollment requires content storage");
  if(contentStoreId!==null&&!/^[a-f0-9]{64}$/.test(contentStoreId))throw Error("Invalid content store binding");
  if(!validId(vaultId))throw Error("Invalid vault identity");
  const root=mkdtempSync(join(tmpdir(),"mdse-native-ledger-"));
@@ -46,7 +47,7 @@ export function provisionSyntheticJournal(vaultId,contentStoreId=null){
   db.exec("PRAGMA journal_mode=DELETE;");configure(db);
   db.exec("BEGIN IMMEDIATE");
   for(const sql of schema)db.exec(sql);
-  db.prepare("INSERT INTO enrollment VALUES(?,1,?,?)").run(vaultId,randomBytes(32).toString("hex"),contentStoreId);
+  db.prepare("INSERT INTO enrollment VALUES(?,1,?,?,?)").run(vaultId,randomBytes(32).toString("hex"),contentStoreId,serviceRequired?1:0);
   db.exec("COMMIT");
  }finally{db.close();}
  return root;
@@ -55,7 +56,7 @@ function validateDb(db,vaultId){
  const actual=db.prepare("SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'").all().map(x=>x.sql).sort();
  const expected=schema.slice().sort();
  if(JSON.stringify(actual)!==JSON.stringify(expected))throw Error("Unexpected journal schema");
- const rows=db.prepare("SELECT vault,schema,lineage,contentStoreId FROM enrollment").all();
+ const rows=db.prepare("SELECT vault,schema,lineage,contentStoreId,serviceRequired FROM enrollment").all();
  if(rows.length!==1||rows[0].vault!==vaultId||rows[0].schema!==1||!/^[a-f0-9]{64}$/.test(rows[0].lineage)||(rows[0].contentStoreId!==null&&!/^[a-f0-9]{64}$/.test(rows[0].contentStoreId)))throw Error("Journal enrollment mismatch");
  if(db.prepare("PRAGMA integrity_check").all().some(r=>r.integrity_check!=="ok")||db.prepare("PRAGMA foreign_key_check").all().length)throw Error("Journal integrity check failed");
 }
@@ -117,6 +118,9 @@ export function openSyntheticJournal(root,vaultId){
   const owner=randomBytes(32).toString("hex");
   const prepared=await transaction("IMMEDIATE",async()=>{
    const entries=snapshot();
+   const binding=db.prepare("SELECT serviceRequired FROM enrollment").get(),base=enrolled();
+   if(binding.serviceRequired&&!base)throw Error("Mandatory initial enrollment required");
+   if(binding.serviceRequired&&images.some(t=>publicationPathProblems(t.path,base.e.scope).length))throw Error("Target outside enrolled scope");
    const prior=await inspectRecoveryLedger({vaultId,initial:initial(),entries,readHash:observe(readBytes)});
    if(prior.state!=="consistent")throw Error("Prior recovery blocks preparation: "+prior.issues[0]);
    const intent={schema:1,vaultId,seq:entries.length+1,id,targets:images.map(t=>({path:t.path,before:hash(t.before),after:hash(t.after)}))};
@@ -174,6 +178,8 @@ export function openSyntheticJournal(root,vaultId){
    const entries=snapshot();
    if(entries.some(x=>x.receipt===null))throw Error("Unresolved intent blocks reconciliation");
    const enrolledBaseline=enrolled();
+   if(db.prepare("SELECT serviceRequired FROM enrollment").get().serviceRequired&&!enrolledBaseline)throw Error("Mandatory initial enrollment required");
+   if(enrolledBaseline&&retained.some(t=>publicationPathProblems(t.path,enrolledBaseline.e.scope).length))throw Error("Target outside enrolled scope");
    if(enrolledBaseline&&input.baselineId!==enrolledBaseline.digest)throw Error("Initial baseline identity mismatch");
    const latest=new Map(initial().map(t=>[t.path,t.hash]));
    for(const row of entries)for(const v of row.receipt.verified)latest.set(v.path,v.hash);
@@ -243,8 +249,8 @@ export function openSyntheticJournal(root,vaultId){
  }
  async function lineageSnapshot(){
   return transaction("DEFERRED",async()=>{
-   snapshot(); // validate full images, schema, stored hashes and enrollment
-   const {lineage,contentStoreId}=db.prepare("SELECT lineage,contentStoreId FROM enrollment").get();
+   const entries=snapshot(); // validate full images, schema, stored hashes and enrollment
+   const {lineage,contentStoreId,serviceRequired}=db.prepare("SELECT lineage,contentStoreId,serviceRequired FROM enrollment").get();
    const events=[];
    const base=enrolled();if(base)events.push(recoveryHash(JSON.stringify(["initial-baseline",base.digest])));
    for(const r of db.prepare("SELECT * FROM intents ORDER BY seq").all()){
@@ -260,7 +266,9 @@ export function openSyntheticJournal(root,vaultId){
     for(const row of db.prepare("SELECT content FROM baseline_images").iterate())add(row.content);
     for(const row of db.prepare("SELECT before,after FROM images").iterate()){add(row.before);add(row.after);}
    }
-   return {vaultId,lineage,contentStoreId,events,refs:[...refs.values()].sort((a,b)=>a.hash.localeCompare(b.hash))};
+   const latest=new Map((base?.targets??[]).map(t=>[t.path,t.hash]));
+   for(const row of entries)if(row.receipt)for(const t of row.receipt.verified)latest.set(t.path,t.hash);
+   return {vaultId,lineage,contentStoreId,serviceRequired,baseline:base?{id:base.digest,scope:base.e.scope,sourceFingerprint:base.e.sourceFingerprint}:null,pending:entries.some(r=>r.receipt===null),latest:[...latest].map(([path,hash])=>({path,hash})),events,refs:[...refs.values()].sort((a,b)=>a.hash.localeCompare(b.hash))};
   });
  }
  return {inspect,prepare,finish,reconcile,enrollBaseline,lineageSnapshot,close(){if(active)throw Error("Journal connection busy");if(!closed){db.close();closed=true;}}};
