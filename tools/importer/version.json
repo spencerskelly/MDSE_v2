@@ -1,6 +1,12 @@
 {
-  "version": "0.20.11",
+  "version": "0.20.12",
   "history": [
+    {
+      "version": "0.20.12",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "Model-guided verification reuse and submitted report preservation"
+    },
     {
       "version": "0.20.11",
       "date": "2026-12-06",

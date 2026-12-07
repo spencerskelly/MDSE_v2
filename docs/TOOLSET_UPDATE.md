@@ -36,6 +36,8 @@
 
 **2026-12-06 (candidate 0.20.11, D-0189):** pin item A, open B from search, generate Canvas from A, check Review scoped to A/all with saved deferred fields and shared observations; verify review writes use guarded plan. Desktop acceptance and broader integration outstanding.
 
+**2026-12-06 (candidate 0.20.12):** trace synthetic case to requirement, inspect candidate selection and setup/state grouping, snapshot case source, refuse replacement of submitted report. Legacy registration and full configuration/scheduling pending.
+
 ## Version and age checks
 
 The Importer now has an **independent semantic version** in `tools/importer/version.json`. The offline header identifies **Importer vX.Y.Z**, **toolset vX.Y.Z** and a content build hash; `package.json` governs the paired toolset release. Workbench and Bootstrap versions are separately pinned in their `manifest.json` files and checked against installed versions by the Importer toolset comparison. For each shipped code change the applicable component and toolset version must increase; the CI version gate enforces this against PR base. The complete policy and release steps are in [VERSIONING.md](VERSIONING.md). An offline Importer cannot know if a newer release exists unless compared to an approved release record; do not infer currency from a matching file hash alone.

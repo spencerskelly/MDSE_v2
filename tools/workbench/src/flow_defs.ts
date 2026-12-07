@@ -4303,7 +4303,7 @@ export const FLOW_DEFS: FlowDef[] = [
     "title": "Choose the test cases",
     "codes": "Test plan",
     "who": "Validation Engineer.",
-    "intro": "Suggested cases come from the changed parts and requirements. Include the ones this change needs, say why, and give each a setup. A case left without a setup cannot be placed on the canvas."
+    "intro": "Candidates follow explicit traces and default to not included. Confirm applicability, setup and state before selecting cases."
    },
    {
     "t": "table",
@@ -4343,6 +4343,14 @@ export const FLOW_DEFS: FlowDef[] = [
        "Field site"
       ]
      },
+     {
+      "k":"caseUid","label":"Case UID"
+     },
+     {"k":"initial","label":"Initial state","edit":true},
+     {"k":"final","label":"Final state","edit":true},
+     {"k":"equipment","label":"Equipment","edit":true},
+     {"k":"applicability","label":"Configuration applicability","edit":true},
+     {"k":"review","label":"Review needed"},
      {
       "k": "vt",
       "label": "Method",

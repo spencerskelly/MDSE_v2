@@ -140,6 +140,25 @@ export function linkedRequirements(ix: ModelIndex, path: string): Note[] {
   for (const e of outgoing(ix, path)) if ((e.kind === "satisfies" || e.kind === "derivedFrom" || e.kind === "refines") && e.to) out.add(e.to);
   return [...out].map((p) => ix.notes.get(p)).filter((x): x is Note => !!x && V.isRequirement(x));
 }
+/** Direct traced requirements, including explicit ECO drives targets. */
+export function verificationRequirements(ix:ModelIndex,path:string):Note[]{
+ const n=ix.notes.get(path);if(!n)return [];
+ const scope=new Set([path]), found=new Map<string,Note>();
+ if(n.type==="Info"&&n.subtype==="change")for(const l of n.links)if(l.field==="drives"){const p=ix.byName.get(l.target.toLowerCase());if(p)scope.add(p);}
+ for(const p of scope){const q=ix.notes.get(p);if(q&&V.isRequirement(q))found.set(p,q);for(const q of linkedRequirements(ix,p))found.set(q.path,q);for(const e of outgoing(ix,p))if(e.kind==="verifies"&&e.to){const q=ix.notes.get(e.to);if(q&&V.isRequirement(q))found.set(q.path,q);}}
+ return [...found.values()];
+}
+export function verificationContext(note:Note):Record<string,string>{
+ const result:Record<string,string>={setup:"",initial:"",final:"",equipment:"",applicability:""};
+ const keys:Record<string,string>={"test setup":"setup","initial state":"initial","final state":"final","equipment":"equipment","applicable configurations":"applicability"};
+ let key="", fence=false;
+ for(const line of note.body.split(/\r?\n/)){if(/^\s*(?:~~~|\x60{3})/.test(line)){fence=!fence;continue;}if(fence)continue;const h=/^#{1,6}\s+(.+?)\s*$/.exec(line);if(h){key=keys[h[1]!.toLowerCase()]??"";continue;}if(key)result[key]=(result[key]??"")+"\n"+line;}
+ for(const k of Object.keys(result))result[k]=result[k]!.trim();return result;
+}
+export function verificationRows(ix:ModelIndex,path:string):FlowRow[]{
+ const byCase=new Map<string,Note[]>();for(const q of verificationRequirements(ix,path))for(const e of incoming(ix,q.path))if(e.kind==="verifies"&&ix.notes.get(e.from)?.type==="Verification"){const list=byCase.get(e.from)??[];if(!list.some(n=>n.path===q.path))list.push(q);byCase.set(e.from,list);}
+ return [...byCase].map(([p,qs])=>{const n=ix.notes.get(p)!,ctx=verificationContext(n);return {inc:"No",test:n.title,caseUid:n.uid,casePath:p,why:"Candidate for "+qs.map(q=>q.id).join(", "),vt:n.subtype,...ctx,review:[...(n.status==="Retired"?["Retired"]:[]),...(!n.uid?["Missing UID"]:[]),...Object.keys(ctx).filter(k=>!ctx[k]||/^review$/i.test(ctx[k]!)).map(k=>"Review "+k),"Confirm applicability"].join("; ")};});
+}
 function openEcosFor(ix: ModelIndex, path: string): string[] {
   return [...ix.notes.values()].filter((e) => e.type === "Info" && e.subtype === "change" && !e.meta.approvedOn)
     .filter((e) => e.links.some((l) => l.field === "drives" && ix.byName.get(l.target.toLowerCase()) === path)).map((e) => e.title);
@@ -153,9 +172,9 @@ export function flowTableRows(src: string, ix: ModelIndex | null, n: Note | null
   switch (src) {
     case "whereUsed": return V.whereUsed(ix, n.path, 1).tree.children.filter((c) => c.path).map((c) => { const p = ix.notes.get(c.path!); return row([pn(p), p?.title ?? c.path!, String(p?.meta.revision ?? ""), String(p?.meta.businessLine ?? ""), "Yes", "Yes"]); });
     case "children": return flChildren(ix, n.path).map((c, i) => { const p = ix.notes.get(c.path); return row([String((i + 1) * 10), pn(p), p?.title ?? c.title, String(p?.meta.revision ?? ""), String(c.qty), c.unit || "EA", "", noteValue(ix, p ?? n, "@makeBuy"), p ? noteValue(ix, p, "@life") : ""]); });
-    case "requirements": return linkedRequirements(ix, n.path).map((q) => { const ver = incoming(ix, q.path).some((e) => e.kind === "verifies") ? "Verified by a linked case" : "No linked test"; return row([q.id, V.requirementText(q) || q.title, ver, q.subtype, ver]); });
+    case "requirements": return (def.id==="TPL"?verificationRequirements(ix,n.path):linkedRequirements(ix,n.path)).map((q) => { const ver = incoming(ix, q.path).some((e) => e.kind === "verifies") ? "Verified by a linked case" : "No linked test"; return row([q.id, V.requirementText(q) || q.title, ver, q.subtype, ver]); });
     case "issues": return [...ix.notes.values()].filter((x) => x.type === "Issue" && x.status !== "Retired" && x.links.some((l) => ix.byName.get(l.target.toLowerCase()) === n.path)).map((x) => row([x.id, x.title, String(x.meta.severity ?? ""), String(x.meta.status ?? x.status)]));
-    case "verifications": return incoming(ix, n.path).filter((e) => e.kind === "verifies").map((e) => ix.notes.get(e.from)).filter((x): x is Note => !!x).map((x) => row(["Yes", x.title, "Verifies " + n.title, "", x.subtype]));
+    case "verifications": if(def.id==="TPL")return verificationRows(ix,n.path); return incoming(ix, n.path).filter((e) => e.kind === "verifies").map((e) => ix.notes.get(e.from)).filter((x): x is Note => !!x).map((x) => row(["Yes", x.title, "Verifies " + n.title, "", x.subtype]));
     case "ecoFlows": return records.filter((r) => r.vals["rs.econo"] && (r.vals["rs.econo"] === n.title || r.vals["rs.econo"] === n.id)).map((r) => row([flowDef(r.flow)?.name ?? r.flow, r.flowId, r.status, `${Object.keys(r.sub).length}`]));
     default: return [];
   }
@@ -299,7 +318,7 @@ export function firmwareYaml(def: FlowDef, rec: FlowRecord): Array<{ line: strin
 export function planGroups(rec: FlowRecord, b: FlowBlock): Array<{ group: string; items: string[] }> {
   const rows = (rec.rows[b.from ?? ""] ?? []).filter((r) => (r[b.include ?? "inc"] ?? "Yes") !== "No");
   const m = new Map<string, string[]>();
-  for (const r of rows) { const g = (r[b.group ?? "setup"] ?? "").trim() || "No setup"; if (!m.has(g)) m.set(g, []); m.get(g)!.push((r[b.item ?? "test"] ?? "").trim() || "(unnamed test)"); }
+  for (const r of rows) { const setup = (r[b.group ?? "setup"] ?? "").trim() || "No setup"; const g=r.initial?setup+" · Initial: "+r.initial:setup; if (!m.has(g)) m.set(g, []); m.get(g)!.push((r[b.item ?? "test"] ?? "").trim() || "(unnamed test)"); }
   return [...m].map(([group, items]) => ({ group, items }));
 }
 

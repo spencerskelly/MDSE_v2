@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.12 — Model-guided verification reuse
+
+- Explicit requirement candidates, setup/state grouping, case source snapshot and submitted report preservation.
+
 ### Candidate 0.20.11 — Unified contextual Workbench
 
 - Explicit Canvas context, search artifact isolation, pinned flow selection and combined scoped review, guarded review mutations. D-0189.

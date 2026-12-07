@@ -140,7 +140,7 @@ export function mountTestbench(root: HTMLElement, host: TbHost): { refresh(): vo
     const runs = R.listRuns(host.files()).map((x) => x.run), db = host.db();
     const inDb = db ? D.draftRuns(db).map((d) => ({ runId: d.run_id })) : [];
     const testedBy = host.settings().testedBy || authorName(host.files(), author);
-    const run = R.startRun(host.ix(), c.path, author, new Date(), [...runs, ...inDb as R.RunRecord[]], host.settings().reportFolder, testedBy);
+    const run = R.startRun(host.ix(), c.path, author, new Date(), [...runs, ...inDb as R.RunRecord[]], host.settings().reportFolder, testedBy,host.files());
     setRun(run); touched();
   }
   function setRun(run: R.RunRecord): void { S.run = run; S.mode = "run"; S.step = 1; S.inboxSince = Date.now() - 10 * 60_000; S.ignored.clear(); void closePair(); draw(); pollInbox(); }
@@ -149,6 +149,7 @@ export function mountTestbench(root: HTMLElement, host: TbHost): { refresh(): vo
   function runView(): HTMLElement {
     const run = S.run, out = h("div", {});
     if (!run) { out.append(h("div", { class: "card" }, "No run open. Start one from a test case in Plan, or resume a run in progress.")); return out; }
+    const stored=host.files().get(R.runReportPath(run));if(stored&&R.parseReport(stored)?.status==="submitted")return h("div",{class:"card"},h("h3",{},run.runId+" — submitted report"),"This report is preserved. Open it as evidence or start a new run.",h("button",{onclick:()=>host.open(R.runReportPath(run))},"Open original report"),h("button",{onclick:()=>{S.run=null;S.mode="plan";draw();}},"Back to Plan"));
     const c = R.stepCounts(run), probs = R.runProblems(run, today()), saved = host.files().has(R.runReportPath(run));
     out.append(h("div", { class: "bar" },
       h("div", { style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" }, h("b", { style: "font-size:17px" }, run.runId), h("a", { href: "#", onclick: (e: Event) => { e.preventDefault(); host.open(run.casePath); } }, run.caseTitle || "(no case)"),
@@ -344,7 +345,7 @@ export function mountTestbench(root: HTMLElement, host: TbHost): { refresh(): vo
     try {
       const res = await host.applyPlan(plan);
       S.run = m.run; const db = host.db(); if (db) { D.saveRunDraft(db, m.run); if (how === "submitted") D.removeRunDraft(db, m.run.guid); host.saveDbLater(); }
-      say(`${res.message} ${how === "submitted" ? "Report submitted." : "Saved; the run stays in progress."}`, res.undo);
+      say(`${res.message} ${how === "submitted" ? "Report submitted." : "Saved; the run stays in progress."}`, how==="submitted"?null:res.undo);
     } catch (e) { say("Could not save: " + String((e as Error)?.message ?? e)); }
     finally { S.busy = false; }
   }
