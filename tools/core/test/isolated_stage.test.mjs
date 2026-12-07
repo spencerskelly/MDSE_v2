@@ -36,6 +36,7 @@ test("real Git private index replaces exactly three conflict stages and preserve
  const actual=execFileSync("git",["-C",f.root,"ls-files","--stage","-z"],{encoding:"utf8",env:{...process.env,GIT_INDEX_FILE:join(f.root,".git","mdse-private-stage",id.id,"index")}});
  assert.ok(actual.includes(" 0\t"+path+"\0"));assert.equal(f.host.inspect()[0].outcome.state,"prepared-index");
  assert.equal(await f.host.lease.read(),null);
+ const recovery=await f.host.inspectRecovery(id.id);assert.equal(recovery.state,"verified-private-index");assert.equal(recovery.liveSnapshotMatches,true);
 });
 test("cooperative lease blocks a second owner; stale workspace prevents intent",async t=>{
  const f=await fixture(t), first=f.lease();
@@ -50,7 +51,7 @@ test("failed private preparation retains durable intent and blocks subsequent pr
  const f=await fixture(t),id=f.lease(),idx=readFileSync(join(f.root,".git","index"));
  const bad={...f.host,buildPrivateIndex:async()=>{throw Error("synthetic failure");}};
  await assert.rejects(prepareIsolatedStage(bad,f.plan,policy,id),/requires review/);
- assert.equal(f.host.inspect()[0].outcome.state,"uncertain");assert.deepEqual(readFileSync(join(f.root,".git","index")),idx);
+ assert.equal(f.host.inspect()[0].outcome.state,"uncertain");assert.equal((await f.host.inspectRecovery(id.id)).state,"needs-review");assert.deepEqual(readFileSync(join(f.root,".git","index")),idx);
  await assert.rejects(prepareIsolatedStage(f.host,f.plan,policy,f.lease()),/Unresolved private staging/);
 });
 test("index verification rejects changes outside reviewed path",()=>{
