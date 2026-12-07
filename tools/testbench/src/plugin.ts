@@ -71,7 +71,7 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
         ["rename", (f: any, old: string) => { this.track(old, null); this.track(f.path, f); }]] as Array<[string, (...a: any[]) => void]>) this.registerEvent(this.app.vault.on(ev, fn));
     });
   }
-  onunload() { clearTimeout(this.rebuildTimer); clearTimeout(this.dbTimer); this.saveDb().catch(() => {}); this.pairSession?.close?.(); }
+  onunload() { this.indexRebuilder.close(); clearTimeout(this.rebuildTimer); clearTimeout(this.dbTimer); this.saveDb().catch(() => {}); this.pairSession?.close?.(); }
 
   async open() {
     let leaf = this.app.workspace.getLeavesOfType(VIEW)[0];
@@ -86,20 +86,33 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
     try { this.author = TB.edAuthor(await this.app.vault.adapter.read(".vault.yaml")); } catch { this.author = ""; }
     await this.rebuild();
   }
-  async rebuild() {
-    this.rebuilding = true;
-    try { this.ix = await TB.buildIndexAsync(this.files, { classes: CLASSES, yieldEvery: 300, yieldFn: tick }); }
-    finally { this.rebuilding = false; }
-    this.reindexRuns();
-    this.views.forEach((v) => v.ui?.refresh());
+  indexMetrics:any=null;
+  indexRebuilder:any=TB.createIndexRebuilder(()=>this.files,()=>({classes:CLASSES,yieldEvery:300,yieldFn:tick}),(ix:any,metrics:any)=>{
+    this.ix=ix;this.indexMetrics=metrics;
+    this.reindexRuns();this.views.forEach(v=>v.ui?.refresh());
+  });
+  async rebuild(){
+    this.rebuilding=true;
+    try{await this.indexRebuilder.rebuild();}
+    finally{this.rebuilding=this.indexRebuilder.busy();}
   }
   /** Rebuild the run index (a no-op when no report changed) and save the file only if it changed. */
   reindexRuns() { if (!this.db) return; try { TB.indexRuns(this.db, this.files); if (this.db.dirty) this.saveDbLater(); } catch (e) { console.error(e); } }
+  trackTickets=new Map<string,object>();
   async track(path: string, file: any) {
     if (!/\.md$/i.test(path)) return;
-    const before = this.files.get(path);
-    if (file) this.files.set(path, await this.app.vault.cachedRead(file)); else this.files.delete(path);
-    const after = this.files.get(path);
+    const ticket={},source=this.files;this.trackTickets.set(path,ticket);
+    let text:string|undefined;
+    try{if(file)text=await this.app.vault.cachedRead(file);}
+    catch(e){if(this.trackTickets.get(path)===ticket){this.trackTickets.delete(path);console.error("MDSE note read failed",path,e);}return;}
+    if(this.trackTickets.get(path)!==ticket)return;
+    this.trackTickets.delete(path);
+    if(this.files!==source){this.track(path,this.app.vault.getAbstractFileByPath(path));return;}
+    if(file&&file.path!==path)return;
+    const before=this.files.get(path);
+    if(text===undefined)this.files.delete(path);else this.files.set(path,text);
+    const after=this.files.get(path);
+    if(before===after)return;
     // Reports and other plain notes cannot change the model: re-read the runs, keep the index. Model notes rebuild.
     if (this.ix && TB.isIndexedPath(path) && !TB.isGovernedText(before) && !TB.isGovernedText(after) && !this.rebuildTimer && !this.rebuilding) {
       this.ix.skipped += (after !== undefined ? 1 : 0) - (before !== undefined ? 1 : 0);
