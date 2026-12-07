@@ -17,7 +17,7 @@ export function publicationPathProblems(path:string, policy:PublicationPolicy):s
   try{parts=publicationPathParts(path);}catch{return ["Unsafe publication path"];}
   const low=parts.map(x=>x.normalize("NFKC").toLowerCase()), file=low[low.length-1]!, key=low.join("/");
   if(low.some(x=>x.startsWith(".")||["node_modules","tmp","temp","scratch","private","credentials","secrets","__pycache__"].includes(x))||
-     key.startsWith("_ops/transactions/")||key.startsWith("_ops/sync/")||key.startsWith("99_system/22_views/")||
+     key.startsWith("_ops/importreceipts/")||key.startsWith("_ops/transactions/")||key.startsWith("_ops/sync/")||key.startsWith("99_system/22_views/")||
      /(^|[._ -])(credential[s]?|secret[s]?|password[s]?|token[s]?|private[_ -]?key)([._ -]|$)/i.test(file)||
      /\.(pem|key|pfx|p12|kdbx|log|bak|tmp|swp)$/i.test(file))return ["Local-only or sensitive-looking path"];
   const roots=policy.roots.map(r=>publicationPathParts(r).join("/"));
