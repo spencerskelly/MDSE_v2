@@ -8,6 +8,7 @@ import {gitSyncOperations} from "../src/git_sync_operations.ts";
 import {SyncGate} from "../src/sync_controller.ts";
 import {gitOperationJournal} from "../src/git_operation_journal.ts";
 import {mkdirSync} from "node:fs";
+import {collaborationReview,parseReviewStatus,parseCollaborationPolicy} from "../src/collaboration_review.ts";
 
 // Real Git history and local bare remotes only. The test runner translates the
 // synthetic HTTPS endpoint into a temporary local path; production never allows file transport.
@@ -33,7 +34,9 @@ function fixture(t){
  }};
  const records=new Map();let serial=0;
  f.records=records;
- f.journal=gitOperationJournal({read:async p=>records.get(p)??null,list:async p=>[...records.keys()].filter(k=>k.startsWith(p+"/")).map(k=>k.slice(p.length+1)),create:async(p,v)=>{if(f.failJournal)throw Error("journal unavailable");if(records.has(p))throw Error("exists");records.set(p,v);}});
+ f.host=host;
+ f.store={read:async p=>records.get(p)??null,list:async p=>[...records.keys()].filter(k=>k.startsWith(p+"/")).map(k=>k.slice(p.length+1)),create:async(p,v)=>{if(f.failJournal)throw Error("journal unavailable");if(records.has(p))throw Error("exists");records.set(p,v);}};
+ f.journal=gitOperationJournal(f.store);
  f.ops=gitSyncOperations(host,{remote:"origin",branch:"shared"},f.gate,{policy:{roots:["Engineering"],extensions:[".md"]},journal:f.journal,actor:"fixture",operationId:()=>"operation-"+String(++serial).padStart(6,"0"),now:()=>new Date()});
  return f;
 }
@@ -92,4 +95,41 @@ test("scope fingerprints and durable intent gate publication; uncertain receipt 
  f.failJournal=true;assert.equal((await f.ops.apply(p)).state,"review");assert.ok(!f.commands.includes("push"));
  f.failJournal=false;f.failPush=true;assert.equal((await f.ops.apply(p)).state,"uncertain");
  assert.equal((await f.journal.pending()).length,1);assert.equal((await f.ops.preview()).action,"review");
+});
+
+const reviewPolicy={roots:["Engineering"],extensions:[".md"]};
+const reviewTarget={remote:"origin",branch:"shared"};
+test("collaboration status parses staged, unstaged, untracked and conflicted paths without rename ambiguity",()=>{
+ const r=parseReviewStatus("M  Engineering/staged.md\0 M Engineering/working.md\0?? Engineering/New file.md\0UU Engineering/conflict.md\0?? .mdse/local.md\0",reviewPolicy);
+ assert.equal(r.length,5);assert.equal(r[0].index,"M");assert.equal(r[1].worktree,"M");assert.equal(r[2].path,"Engineering/New file.md");assert.ok(r[3].conflict);assert.ok(r[4].problems.length);
+ assert.throws(()=>parseReviewStatus("?? incomplete.md",reviewPolicy),/Incomplete/);
+ assert.throws(()=>parseReviewStatus("R  a.md\0b.md\0",reviewPolicy),/Unsupported/);
+ assert.equal(parseCollaborationPolicy("",""),null);
+ assert.deepEqual(parseCollaborationPolicy("Engineering; Design"," .MD, .pdf "),{roots:["Engineering","Design"],extensions:[".md",".pdf"]});
+ assert.throws(()=>parseCollaborationPolicy("../outside",".md"),/Invalid/);
+});
+test("local review reports cached comparison and local changes without accessing remote",async t=>{
+ const f=fixture(t);mkdirSync(join(f.a,"Engineering"));
+ writeFileSync(join(f.a,"Engineering","staged.md"),"synthetic");f.git(f.a,"add","Engineering/staged.md");
+ writeFileSync(join(f.a,"Engineering","draft.md"),"synthetic");
+ const r=await collaborationReview(f.host,reviewTarget,f.gate,reviewPolicy,f.store);
+ assert.equal(r.source,"cached");assert.equal(r.changes.length,2);assert.equal(r.localHistory.commits.length,0);assert.equal(r.remoteHistory.commits.length,0);
+ assert.ok(!f.commands.includes("ls-remote"));assert.ok(!f.commands.includes("fetch"));assert.equal(f.gate.active,null);
+});
+test("explicit remote review shows both sides of divergent history without moving refs or altering local files",async t=>{
+ const f=fixture(t);mkdirSync(join(f.a,"Engineering"));mkdirSync(join(f.b,"Engineering"));
+ writeFileSync(join(f.a,"Engineering","local.md"),"local");f.git(f.a,"add","Engineering/local.md");f.git(f.a,"commit","-m","local");
+ writeFileSync(join(f.b,"Engineering","shared.md"),"shared");f.git(f.b,"add","Engineering/shared.md");f.git(f.b,"commit","-m","shared");f.git(f.b,"push","origin","shared");
+ const head=f.git(f.a,"rev-parse","HEAD"),tracking=f.git(f.a,"rev-parse","origin/shared"),status=f.git(f.a,"status","--porcelain");
+ const r=await collaborationReview(f.host,reviewTarget,f.gate,reviewPolicy,f.store,true);
+ assert.equal(r.source,"observed");assert.equal(r.localHistory.commits[0].changes[0].path,"Engineering/local.md");assert.equal(r.remoteHistory.commits[0].changes[0].path,"Engineering/shared.md");assert.ok(r.issues.some(i=>i.includes("Divergent")));
+ assert.equal(f.git(f.a,"rev-parse","HEAD"),head);assert.equal(f.git(f.a,"rev-parse","origin/shared"),tracking);assert.equal(f.git(f.a,"status","--porcelain"),status);
+ assert.ok(!existsSync(join(f.a,"Engineering","shared.md")));assert.ok(!f.commands.includes("push"));assert.ok(!f.commands.includes("merge"));
+});
+test("collaboration review surfaces uncertain journal and respects shared gate",async t=>{
+ const f=fixture(t);f.git(f.a,"commit","--allow-empty","-m","local");
+ const p=await f.ops.preview();f.failPush=true;assert.equal((await f.ops.apply(p)).state,"uncertain");
+ const r=await collaborationReview(f.host,reviewTarget,f.gate,reviewPolicy,f.store);
+ assert.equal(r.pending.length,1);assert.equal(r.journal[0].state,"uncertain");assert.ok(r.issues.some(i=>i.includes("Unresolved")));
+ const release=f.gate.tryAcquire("transaction");await assert.rejects(collaborationReview(f.host,reviewTarget,f.gate,reviewPolicy,f.store),/Another transaction/);release();
 });
