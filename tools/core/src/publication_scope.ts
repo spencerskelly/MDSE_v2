@@ -25,6 +25,7 @@ export function publicationPathProblems(path:string, policy:PublicationPolicy):s
   if(!policy.extensions.some(ext=>/^\.[a-z0-9]+$/.test(ext)&&file.endsWith(ext)))return ["File type outside approved publication scope"];
   return [];
 }
+export const publicationPathAllowed=(path:string,policy:PublicationPolicy)=>publicationPathProblems(path,policy).length===0;
 export function parsePublicationRaw(raw:string,policy:PublicationPolicy):PublicationChange[]{
   if(raw==="")return [];
   if(!raw.endsWith("\0"))throw Error("Incomplete raw Git diff");
