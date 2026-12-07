@@ -51,6 +51,7 @@ export interface FlowRecord {
   pick: string; pickTitle: string;
   vals: Record<string, string>; base: Record<string, string>; rows: Record<string, FlowRow[]>;
   sub: Record<string, FlowSubmit>; events: FlowEvent[]; status: "open" | "complete";
+  review?: Record<string, true>; // deferred required fields, not actual field values
 }
 
 export const FLOWS_DIR = "_ops/Flows";
@@ -226,7 +227,7 @@ export function sectionContent(def: FlowDef, rec: FlowRecord, s: FlowSection): R
   const o: Record<string, unknown> = {};
   for (const b of s.blocks) {
     if (!flowShown(def, rec, b)) continue;
-    for (const f of b.fields ?? []) if (f.kind !== "read") o[f.id] = rec.vals[f.id] ?? "";
+    for (const f of b.fields ?? []) if (f.kind !== "read") {o[f.id] = rec.vals[f.id] ?? ""; if(flowNeedsReview(rec,f))o["review:"+f.id]=true;}
     if (b.t === "table" && b.id && b.id !== "files") o["table:" + b.id] = rec.rows[b.id] ?? [];
   }
   return o;
@@ -246,10 +247,23 @@ export function sectionState(def: FlowDef, rec: FlowRecord, s: FlowSection): "su
   const sub = rec.sub[s.key]; if (!sub) return "open";
   return sub.hash === flowHash(sectionContent(def, rec, s)) ? "submitted" : "stale";
 }
-/** Labels of required visible fields that are empty. */
+/** A review marker is valid only for a required, unanswered, editable field. */
+export function flowNeedsReview(rec:FlowRecord,f:FlowField):boolean {
+ return !!f.req&&f.kind!=="read"&&!(rec.vals[f.id]??"").trim()&&rec.review?.[f.id]===true;
+}
+export function flowReviewFields(def:FlowDef,rec:FlowRecord,s?:FlowSection):FlowField[]{
+ return (s?[s]:flowSections(def)).flatMap(sec=>sec.blocks.filter(b=>flowShown(def,rec,b)).flatMap(b=>(b.fields??[]).filter(f=>flowNeedsReview(rec,f))));
+}
+export function setFlowReview(rec:FlowRecord,f:FlowField,enabled:boolean):boolean{
+ if(enabled&&(!f.req||f.kind==="read"||(rec.vals[f.id]??"").trim()))return false;
+ if(enabled){(rec.review??={})[f.id]=true;rec.status="open";}
+ else if(rec.review)delete rec.review[f.id];
+ return true;
+}
+/** Labels of required visible fields that are empty and not explicitly deferred. */
 export function missingRequired(def: FlowDef, rec: FlowRecord, s: FlowSection): string[] {
   const out: string[] = [];
-  for (const b of s.blocks) { if (!flowShown(def, rec, b)) continue; for (const f of b.fields ?? []) if (f.req && f.kind !== "read" && !(rec.vals[f.id] ?? "").trim()) out.push(f.label); }
+  for (const b of s.blocks) { if (!flowShown(def, rec, b)) continue; for (const f of b.fields ?? []) if (f.req && f.kind !== "read" && !(rec.vals[f.id] ?? "").trim() && !flowNeedsReview(rec,f)) out.push(f.label); }
   return out;
 }
 /** Submit one section. Returns the new record, or the reason it cannot be submitted. */
@@ -261,7 +275,7 @@ export function submitSection(def: FlowDef, rec: FlowRecord, key: string, by: st
   const at = now.toISOString(), wasSubmitted = !!rec.sub[key];
   const next: FlowRecord = { ...rec, sub: { ...rec.sub, [key]: { at, by, hash: flowHash(sectionContent(def, rec, s)) } }, events: [...rec.events, { at, by, ev: wasSubmitted ? "reopened" : "section_submitted", section: key }] };
   if (wasSubmitted) next.events.push({ at, by, ev: "section_submitted", section: key });
-  const done = secs.filter(submittable).every((x) => sectionState(def, next, x) === "submitted");
+  const done = secs.filter(submittable).every((x) => sectionState(def, next, x) === "submitted") && !flowReviewFields(def,next).length;
   if (done && next.status !== "complete") { next.status = "complete"; next.events.push({ at, by, ev: "completed" }); }
   else if (!done) next.status = "open";
   return { rec: next };
@@ -299,6 +313,8 @@ export function renderFlowNote(def: FlowDef, rec: FlowRecord): string {
     `sectionsSubmitted: [${sub.map((s) => flYq(s.title)).join(", ")}]`, "---"];
   const body: string[] = [`# ${rec.flowId} ${def.name}${rec.pickTitle ? " — " + rec.pickTitle : ""}`, "",
     "Evidence of work written by the MDSE Workbench. Only submitted sections are listed. Edit the flow in the Workbench (Flow menu), not here: the block at the end is read back.", ""];
+  const review=flowReviewFields(def,rec);
+  if(review.length)body.push("## Outstanding review items","",...review.map(f=>"- "+f.label+" ("+f.id+"): unanswered"),"");
   for (const s of sub) {
     const at = rec.sub[s.key]!;
     body.push(`## ${s.title}`, "", `Submitted ${at.at} by ${at.by}.`, "");
@@ -307,7 +323,7 @@ export function renderFlowNote(def: FlowDef, rec: FlowRecord): string {
       const fields = (b.fields ?? []).map((f) => {
         const v = f.kind === "read" ? (f.dyn ? dynValue(f.dyn, null, rec, def) : f.v ?? "") : rec.vals[f.id] ?? "";
         const was = rec.base[f.id] !== undefined && rec.base[f.id] !== v ? ` (was: ${rec.base[f.id]})` : "";
-        return f.kind === "read" && f.dyn && v === "—" ? null : `- **${f.label}:** ${v || "—"}${was}`;
+        return f.kind === "read" && f.dyn && v === "—" ? null : `- **${f.label}:** ${flowNeedsReview(rec,f) ? "Review — unanswered, deferred" : v || "—"}${was}`;
       }).filter((x): x is string => !!x);
       if (fields.length) body.push(...fields, "");
       if (b.t === "table" && b.id && b.id !== "files") {

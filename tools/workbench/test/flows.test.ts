@@ -193,3 +193,16 @@ test("what counts as a model note matches the index (the plugin skips a rebuild 
   assert.equal(isIndexedPath("_ops/Flows/CHG-2611-0001.md"), true);
   assert.equal(isIndexedPath("99_System/11_Import/Parser Check.md"), false, "99_System still rebuilds as before");
 });
+
+test("D-0188: explicit deferred review permits intermediate submission but blocks completion and preserves actual empty values",()=>{
+ const d=def("CHG"),r=F.startFlow(d,idx(files()),"P/SCR-1.md",AUTHOR,NOW,[]);
+ const field=F.allFields(d).find(f=>f.id==="rs.stmt")!;
+ r.vals["rs.type"]="Requirement change";r.vals[field.id]="";
+ assert.equal(F.setFlowReview(r,field,true),true);assert.equal(r.vals[field.id],"");
+ const s=F.submitSection(d,r,"driving-reason",AUTHOR,NOW);assert.ok("rec" in s);
+ let current=s.rec;assert.equal(F.flowReviewFields(d,current).length,1);
+ assert.match(F.renderFlowNote(d,current),/Outstanding review items/);
+ for(const sec of F.flowSections(d).filter(F.submittable).filter(sec=>sec.key!=="driving-reason")){fill(d,current,sec.key);const x=F.submitSection(d,current,sec.key,AUTHOR,NOW);assert.ok("rec" in x,sec.key);current=x.rec;}
+ assert.equal(current.status,"open");current.vals[field.id]="Resolved";F.setFlowReview(current,field,false);
+ const final=F.submitSection(d,current,"driving-reason",AUTHOR,NOW);assert.ok("rec" in final);assert.equal(final.rec.status,"complete");
+});

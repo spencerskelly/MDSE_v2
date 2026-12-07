@@ -115,7 +115,7 @@ export function flowView(ctx: FlowCtx): HTMLElement {
     const { def, rec } = CUR, ix = ctx.getIx(), secs = F.flowSections(def);
     const subs = secs.filter(F.submittable), done = subs.filter((s) => F.sectionState(def, rec, s) === "submitted").length;
     const changed = Object.keys(rec.base).filter((k) => (rec.vals[k] ?? "") !== rec.base[k]).length;
-    const missing = subs.reduce((a, s) => a + F.missingRequired(def, rec, s).length, 0);
+    const missing = subs.reduce((a, s) => a + F.missingRequired(def, rec, s).length, 0), review=F.flowReviewFields(def,rec);
     const saved = ctx.host.files().has(F.flowPath(rec.flowId));
     const help = ctx.host.openGuide ? h("button", { class: "fhelp", "aria-label": "How to complete this flow", title: "How to complete this flow: the guide for each section",
       onclick: () => { const first = subs.find((s) => F.sectionState(def, rec, s) !== "submitted"), i = first ? secs.indexOf(first) : -1;
@@ -124,7 +124,7 @@ export function flowView(ctx: FlowCtx): HTMLElement {
       h("div", {}, h("b", {}, `${def.name} flow`), " ", h("span", { class: "chip" + (rec.status === "complete" ? " ok" : "") }, rec.status === "complete" ? "All sections submitted" : "Open")),
       h("div", { class: "ids" }, `Flow ID ${rec.flowId} · GUID ${rec.guid}`),
       h("div", { class: "cnt" }, "Works on: ", rec.pick ? h("a", { href: "#", onclick: (e: Event) => { e.preventDefault(); ctx.open(rec.pick); } }, rec.pickTitle || rec.pick) : h("i", {}, "nothing selected"), h("span", { class: "mut" }, ` (${def.pick})`)),
-      h("div", { class: "cnt" }, `${done} of ${subs.length} sections submitted · ${changed} field${changed === 1 ? "" : "s"} changed · ${missing} required field${missing === 1 ? "" : "s"} empty`),
+      h("div", { class: "cnt" }, `${done} of ${subs.length} sections submitted · ${changed} field${changed === 1 ? "" : "s"} changed · ${missing} required field${missing === 1 ? "" : "s"} empty · ${review.length} deferred for review`),
       h("div", { class: "cnt mut" }, (saved ? `Saved as ${F.flowPath(rec.flowId)}. Each submit saves it again.` : "Not saved yet. The first submitted section saves the flow.") + (ctx.host.store ? " Edits in between are kept on this computer." : "")),
       h("div", { class: "acts2" },
         saved ? h("button", { class: "sm", onclick: () => ctx.open(F.flowPath(rec.flowId)) }, "Open the record note") : null,
@@ -132,6 +132,7 @@ export function flowView(ctx: FlowCtx): HTMLElement {
         h("button", { class: "sm", onclick: () => { open.clear(); redraw(); } }, "Collapse all"),
         h("button", { class: "sm", onclick: () => { closeFlow(); ctx.done("Flow closed. Saved sections stay in the record; reopen it from the Flow menu.", null); } }, "Close flow")),
       RESTORED ? h("div", { class: "cnt" }, `Restored unsaved edits from this computer (${RESTORED.slice(0, 16).replace("T", " ")}).`) : null,
+      review.length ? h("div",{class:"err"},"Outstanding review: "+review.map(f=>f.label).join("; ")+". The flow cannot complete until resolved.") : null,
       ...others(rec),
       note ? h("div", { class: "err" }, note) : null,
       !rec.pick && def.id !== "NEW" ? h("div", { class: "err" }, `No note was selected when this flow started. It expects: ${def.pick}.`) : null);
@@ -153,8 +154,8 @@ export function flowView(ctx: FlowCtx): HTMLElement {
     const rec = CUR.rec; draftTimer = setTimeout(() => { draftTimer = null; try { st.saveDraft(rec); } catch (e) { console.error(e); } }, 800);
   }
   function section(def: F.FlowDef, rec: F.FlowRecord, s: F.FlowSection, i: number, ix: ModelIndex | null): HTMLElement {
-    const st = F.sectionState(def, rec, s), can = F.submittable(s);
-    const chip = !can ? null : st === "submitted" ? h("span", { class: "chip ok" }, "Submitted") : st === "stale" ? h("span", { class: "chip st" }, "Edited since submitted") : h("span", { class: "chip" }, "Not submitted");
+    const st = F.sectionState(def, rec, s), can = F.submittable(s), review=F.flowReviewFields(def,rec,s);
+    const chip = !can ? null : st === "submitted" ? h("span", { class: review.length?"chip st":"chip ok" }, review.length?"Submitted — Review":"Submitted") : st === "stale" ? h("span", { class: "chip st" }, "Edited since submitted") : h("span", { class: "chip" }, "Not submitted");
     const d = h("details", { class: "fs" }, h("summary", {}, `${i + 1}. ${s.title}`, chip)) as HTMLDetailsElement;
     d.open = open.has(s.key);
     d.addEventListener("toggle", () => { if (d.open) open.add(s.key); else open.delete(s.key); });
@@ -164,10 +165,10 @@ export function flowView(ctx: FlowCtx): HTMLElement {
     if (can) {
       const miss = F.missingRequired(def, rec, s);
       const box = h("input", { type: "checkbox", checked: st === "submitted" || undefined, disabled: (st === "submitted" || busy) || undefined,
-        title: miss.length ? "Fill in: " + miss.join(", ") : "Confirms this section was checked and its values are correct, and saves the flow" }) as HTMLInputElement;
+        title: miss.length ? "Fill in: " + miss.join(", ") : "Records this section, including any outstanding review items, and saves the flow" }) as HTMLInputElement;
       box.addEventListener("change", () => { if (box.checked) void submit(s.key); });
       d.append(h("label", { class: "subrow" }, box,
-        h("span", {}, h("b", {}, "Submitted"), " — I checked this section and the values are correct.",
+        h("span", {}, h("b", {}, "Submitted"), review.length?" — record progress with outstanding review items; not final acceptance.":" — I checked this section and the values are correct.",
           st === "stale" ? h("span", { class: "err" }, " Edited since it was submitted; submit it again.") : "",
           miss.length && st !== "submitted" ? h("span", { class: "hint" }, ` Required: ${miss.join(", ")}.`) : "",
           st === "submitted" ? h("span", { class: "hint" }, ` ${rec.sub[s.key]!.at.slice(0, 16).replace("T", " ")} by ${rec.sub[s.key]!.by}. Change a value to reopen it.`) : "")));
@@ -198,8 +199,9 @@ export function flowView(ctx: FlowCtx): HTMLElement {
     if (f.kind !== "select") (inp as HTMLInputElement).value = cur;
     const was = h("div", { class: "was" }, `${def.wasLabel} ${base || "—"}`), box = h("div", { class: chg ? "chg" : "" }, lab, inp, chg ? was : "", f.hint ? h("div", { class: "hint" }, f.hint) : "");
     const mark = (): void => { const c = base !== undefined && (rec.vals[f.id] ?? "") !== base; box.className = c ? "chg" : ""; if (c && !was.isConnected) inp.after(was); else if (!c) was.remove(); };
-    inp.addEventListener("input", () => { rec.vals[f.id] = (inp as HTMLInputElement).value; touched(); if (f.kind !== "select") mark(); });
-    inp.addEventListener("change", () => { rec.vals[f.id] = (inp as HTMLInputElement).value; note = ""; touched(); if (f.kind === "select") redraw(); else mark(); });
+    inp.addEventListener("input", () => { rec.vals[f.id] = (inp as HTMLInputElement).value; if(rec.vals[f.id]!.trim())F.setFlowReview(rec,f,false); touched(); if (f.kind !== "select") mark(); });
+    inp.addEventListener("change", () => { rec.vals[f.id] = (inp as HTMLInputElement).value; if(rec.vals[f.id]!.trim())F.setFlowReview(rec,f,false); note = ""; touched(); if (f.kind === "select") redraw(); else mark(); });
+    if(f.req&&!cur.trim())box.append(h("button",{class:"sm",onclick:()=>{F.setFlowReview(rec,f,!F.flowNeedsReview(rec,f));touched();redraw();}},F.flowNeedsReview(rec,f)?"Review — clear deferral":"Defer for review"));
     return box;
   }
 

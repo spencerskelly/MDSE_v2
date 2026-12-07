@@ -2154,6 +2154,6 @@ Rules: +GOV-036 ~TST-010.
 
 2026-12-06 · SVC-03 implementation slice
 
-Centralize approved PLM list validation and ECO field validation in Core; contract tests compare governed lists. Preserve raw legacy values and absent state; reject invalid new values and unknown fields. Existing PLM context, control method reason, numbering, Jira and source authority constraints remain. Planned edits still preview and use guarded transactions. Progressive flow Review deferrals are a separate marker, not a typed field value; follow-up implementation retains section submission evidence without inferring completion. No global dictionary migration or approval authority.
+Centralize approved PLM list validation and ECO field validation in Core; contract tests compare governed lists. Preserve raw legacy values and absent state; reject invalid new values and unknown fields. Existing PLM context, control method reason, numbering, Jira and source authority constraints remain. Planned edits still preview and use guarded transactions. Progressive flow Review deferrals are a separate marker, not a typed field value; the implementation retains section submission evidence without inferring completion. Outstanding review fields appear in the flow and evidence; resolving one changes the section hash and requires resubmission. No global dictionary migration or approval authority.
 
-Rules: +GOV-037.
+Rules: +GOV-037 ~WKB-076.
