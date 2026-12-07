@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.5 — Drawing and redline associations (2026-12-06)
+
+- Revision-aware drawing match, numbered manufacturer PNs, explicit current designation and redline baseline; changed drawing hashes held. D-0183.
+
 ### Candidate toolset 0.20.4 — CL1/CL2 normalization (2026-12-06)
 
 - CL1-only definition metadata, explicit legacy normalization, CL2 body observations, historical BOM report guard. D-0182.

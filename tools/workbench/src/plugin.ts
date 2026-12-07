@@ -617,14 +617,16 @@ class ExtFileModal extends obsidian.Modal {
       const root = roots.find((r: any) => r.name === hit.root), abs = extAbs(root.path, hit.file); let st: any = null; try { st = abs ? fs.statSync(abs) : null; } catch { /* gone */ }
       const tr = tbl.createEl("tr");
       tr.createEl("td", { text: `${hit.root}: ${hit.file}` });
-      tr.createEl("td", { text: hit.rev ? (rev && hit.rev !== rev.toUpperCase() ? `${hit.rev} (differs)` : hit.rev) : "—" });
+      tr.createEl("td", { text: hit.rev ? (rev && !WB.drawingRevisionMatches(rev,hit.rev) ? `${hit.rev} (differs)` : hit.rev) : "—" });
       tr.createEl("td", { text: st ? `${Math.round(st.size / 1024).toLocaleString()} KB · ${new Date(st.mtimeMs).toISOString().slice(0, 10)}` : "not readable" });
-      const b = tr.createEl("td").createEl("button", { text: "Add" }); b.disabled = !st;
+      const redline=this.kind==="drawing" && WB.isRedlineName(hit.file);
+      const b = tr.createEl("td").createEl("button", { text: redline ? "Link redline to baseline" : "Add" }); b.disabled = !st || (this.kind==="drawing" && !!target.rev && !WB.drawingRevisionMatches(target.rev,hit.rev)) || (redline && !target.rev);
       b.onclick = async () => {
         b.disabled = true; b.setText("Checking…");
         try {
           const ref: any = { kind: this.kind, root: hit.root, file: hit.file, rev: hit.rev, sha256: await sha256File(abs!), size: st.size, mtime: Math.round(st.mtimeMs), added: new Date().toISOString().slice(0, 19), by: this.plugin.author || "unknown" };
           if (this.o.flowId) ref.flow = this.o.flowId;
+          if (redline) { ref.drawingRole="redline"; ref.baseline=target.rev; }
           const plan = WB.planAddExtRef(this.plugin.files, this.notePath, ref);
           if (plan.problems.length) throw new Error(plan.problems[0]);
           if (!plan.writes.length) { new obsidian.Notice("MDSE: that file is already on the note."); this.result = ref; this.close(); return; }
@@ -990,7 +992,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       if (!byPrefix.has(key)) byPrefix.set(key, []);
       byPrefix.get(key)!.push(e);
     }
-    const additions: any[] = [];
+    const additions: any[] = []; let skipped=0;
     for (const [path, target] of selected) {
       const matches: any[] = [], seen = new Set<string>();
       const existing = WB.extRefsOf(this.files.get(path) ?? "");
@@ -1002,6 +1004,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
           if (!kind || !WB.EXT_FILE_TYPES[kind]?.test(fileName)) continue;
           const match = WB.matchDocumentToPart(fileName, target);
           if (!match.matched) continue;
+          if (kind==="drawing" && WB.isRedlineName(fileName)) { skipped++; continue; }
           const id = kind + ":" + e.root + ":" + e.file;
           if (seen.has(id) || existing.some((x: any) => x.ref.kind === kind && x.ref.root === e.root && x.ref.file === e.file)) continue;
           seen.add(id); matches.push({ ...e, kind, rev: match.revision });
@@ -1009,7 +1012,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       }
       if (matches.length) additions.push({ path, entries: matches });
     }
-    return { additions, files: inventory.entries.length, warnings: inventory.warnings, skipped: 0 };
+    return { additions, files: inventory.entries.length, warnings: inventory.warnings, skipped };
   }
 
   async noteText(path: string): Promise<string | undefined> {
@@ -1035,6 +1038,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     if (!ref) { el.createDiv({ cls: "mdse-ext-warn", text: "MDSE: this external file block needs kind, root and file." }); return; }
     const head = el.createDiv({ cls: "mdse-ext-head" });
     head.createEl("b", { text: `${ref.kind === "drawing" ? "Drawing" : ref.kind === "datasheet" ? "Datasheet" : "Document"}: ` }); head.createSpan({ text: `${ref.root}: ${ref.file}${ref.rev ? ` · revision ${ref.rev}` : ""}` });
+    if (ref.drawingRole) head.createSpan({text:" · "+ref.drawingRole+(ref.baseline?" · baseline "+ref.baseline:"")});
     const say = el.createDiv({ cls: "mdse-ext-state" }), acts = el.createDiv({ cls: "mdse-ext-acts" }), view = el.createDiv({ cls: "mdse-ext-view" });
     acts.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"; say.style.fontSize = "12.5px";
     const btn = (t: string, fn: () => void) => { const b = acts.createEl("button", { text: t }); b.onclick = fn; return b; };
@@ -1053,6 +1057,9 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     if (state === "unchecked") { say.setText("The file's size or date changed; checking its hash…"); state = WB.extCheck(ref, st, await sha256File(abs)); }
     say.setText(state === "ok" ? `Reached on this computer and unchanged since it was added (${ref.added.slice(0, 10)}, by ${ref.by}).` : "The file has changed in its folder since it was added to this note. Check the revision, then add it again if it is right.");
     if (state === "changed") warn(say);
+    if (ref.kind==="drawing" && ref.drawingRole!=="current" && ref.drawingRole!=="redline" && !WB.isRedlineName(ref.file)) btn("Designate current",async()=>{
+      try { if(await sha256File(abs)!==ref.sha256) throw Error("File hash changed; current designation blocked."); await this.noteText(ctx.sourcePath); const plan=WB.planCurrentDrawing(this.files,ctx.sourcePath,ref); if(plan.problems.length) throw Error(plan.problems[0]); if(plan.writes.length){const r=await this.applyPlan(plan);undoNotice(r.message,r.undo);} } catch(e:any){new obsidian.Notice("MDSE: "+String(e?.message??e),8000);}
+    });
     btn("Open in default app", () => { this.openExternal(ref).catch((e: any) => new obsidian.Notice("MDSE: " + String(e?.message ?? e), 8000)); });
     const bytes = new Uint8Array(await require("fs").promises.readFile(abs));
     if (/\.pdf$/i.test(ref.file)) {

@@ -2109,3 +2109,11 @@ Rules: +BOM-075.
 Store CL1 only in a revision note's YAML and definition revision attribute. Keep CL2 values, complete source labels, manufacturer observations and applicable effectivity context in the note body. A legacy joined value is an explicit migration proposal only when recorded CL1 and labels establish the identity; preserve UID, paths, history, and usage pins. Usage childRevision is an exact source pin, not the definition's revision; BOM-056 remains unchanged to avoid altering released configurations. CL2 additions do not update definition revision or silently normalize older notes. A BOM report may select a revision for an explicitly selected master but must not substitute another for a pinned revision or specification master. No inference of effectivity from revision order. Drawing selection, redline association and automated incompatible-source enforcement remain separate work.
 
 Rules: ~BOM-049 ~BOM-066 +BOM-076.
+
+## D-0183 — Revision-aware drawing links and reviewed redline baseline
+
+2026-12-06 · Implementation of owner direction · Accepted scope
+
+Retain external drawing references and hashes. Match normalized CL1 to its own CL2 labels, legacy joined labels exactly; include manufacturer PNs. Current drawing designation is explicit, per note, not release approval. A previous current reference becomes historical. Redline candidates are excluded from bulk linking; the engineer opens the preceding revision note and explicitly links a redline whose filename revision matches that baseline. Preserve flow reference when available. Do not replace a changed drawing hash at the same location. No file moves or archive storage decision; MOD-181 open archive question remains open. Filename matching is candidate evidence, not PDM authority.
+
+Rules: ~WKB-080 +WKB-081 ~WKB-068 (align with BOM-076).

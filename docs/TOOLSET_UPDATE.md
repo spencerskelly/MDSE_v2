@@ -22,6 +22,8 @@
 
 **2026-12-06 (candidate 0.20.4, D-0182):** verify new CL1 revision notes have CL1-only YAML and definition attribute; source usage pins retain exact joined labels. Existing joined metadata is separately approved. CL2-only imports add history without changing definition revision. BOM report never substitutes a later revision for an explicitly pinned empty revision. Drawing and redline history are pending.
 
+**2026-12-06 (candidate 0.20.5, D-0183):** verify CL1 B matches B02/B03 drawings, not C; master scan retains all revisions; current designation preserves previous reference; redline bulk skipped and explicit baseline required; changed hash blocks replacement. No archive migration. Desktop acceptance remains required.
+
 ## Version and age checks
 
 The Importer now has an **independent semantic version** in `tools/importer/version.json`. The offline header identifies **Importer vX.Y.Z**, **toolset vX.Y.Z** and a content build hash; `package.json` governs the paired toolset release. Workbench and Bootstrap versions are separately pinned in their `manifest.json` files and checked against installed versions by the Importer toolset comparison. For each shipped code change the applicable component and toolset version must increase; the CI version gate enforces this against PR base. The complete policy and release steps are in [VERSIONING.md](VERSIONING.md). An offline Importer cannot know if a newer release exists unless compared to an approved release record; do not infer currency from a matching file hash alone.
