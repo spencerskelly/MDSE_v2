@@ -34,6 +34,7 @@ export interface UpdateScan {
   replaced: Map<string, string[]>;
   /** D-0137: "revision" when the scan read and writes the revision-note shape (bom_merge.ts) */
   shape?: "revision";
+  rowChecks?: BomRowCheck[];
 }
 
 /* ---- reading the SysML declaration of a part note (members come from bom.ts; only the importer's own are compared or changed) ---- */
@@ -391,6 +392,7 @@ export function scanRevisionUpdate(grid: Grid, o: BomOptions): UpdateScan {
     }
     if (out.items.length === before) out.unchanged++;
   }
+  out.rowChecks = reconcileBomRows(out,vault);
   return out;
 }
 
@@ -469,6 +471,40 @@ export function applyRevisionUpdate(scan: UpdateScan, o: ApplyOptions): ApplyRes
   const label = o.runDate.slice(0, 16).replace("T", " ").replace(":", ".");
   const rows = applied.map((i) => `| ${i.category} | [[${i.path.split("/").pop()!.replace(/\.md$/i, "")}]] | ${i.summary.replace(/\|/g, "\\|")} |`);
   const report = `# BOM Update ${label}\n\nSource \`${o.sourceName}\`. ${applied.length} change(s) applied to ${byPath.size} note(s)${extra.length ? `, of which ${extra.length} new note(s) were added because an approved change refers to them` : ""}.\n\n| Type | Note | Change |\n| --- | --- | --- |\n${rows.join("\n")}\n`;
-  const decisionReport = report + bomDecisionReport(scan, all, o.denied);
+  const decisionReport = report + bomDecisionReport(scan, all, o.denied) + (scan.result.rowAudit ? bomRowAuditSection(scan.result.rowAudit) : "") + (scan.rowChecks ? bomRowReconciliationSection(scan.rowChecks) : "");
   return { writes: [...writes, { path: `99_System/11_Import/BOM Update ${label}.md`, content: decisionReport }], applied, alsoAdded: extra, report: decisionReport };
+}
+
+/** Row-level read-only verification of generated structure and definition identities.
+ * A successful structural match does not certify every source cell or lifecycle state. */
+export interface BomRowCheck { row:number; status:"present"|"missing"|"differs"|"held"|"by-rule"; target:string; reason:string; proposals:string[] }
+export function reconcileBomRows(scan:UpdateScan,vault:Map<string,string>):BomRowCheck[] {
+ const byPath=new Map<string,UpdateItem[]>(), holds=new Map<string,string[]>(), parsed=new Map<string,Parts|null>();
+ for(const i of scan.items)(byPath.get(i.path)??byPath.set(i.path,[]).get(i.path)!).push(i);
+ for(const h of scan.holds)(holds.get(h.path)??holds.set(h.path,[]).get(h.path)!).push(h.message);
+ const parts=(path:string):Parts|null=>{if(!parsed.has(path))parsed.set(path,splitSysml(sysmlOf(vault.get(path)??"")??""));return parsed.get(path)??null;};
+ const expected=new Map<string,Parts|null>();
+ const identity=(path:string):boolean=>{const t=vault.get(path), g=scan.generated.get(path); if(!t)return false; if(!g)return true; const id=(s:string)=>/^id: (.*)$/m.exec(s)?.[1];const uid=(s:string)=>/^uid: (.*)$/m.exec(s)?.[1];return !!id(g)&&!!uid(g)&&id(t)===id(g)&&uid(t)===uid(g);};
+ return (scan.result.rowAudit??[]).map(a=>{
+  const target=a.target??"", relevant=[...new Set([target,a.parentMasterTarget??"",a.childMasterTarget??"",a.childTarget??""].filter(Boolean))], proposals=[...new Set(relevant.flatMap(p=>(byPath.get(p)??[]).map(i=>i.id)))];
+  const row=(status:BomRowCheck["status"],reason:string):BomRowCheck=>({row:a.row,status,target,reason,proposals});
+  if(["blank","header","preamble","marker","duplicate","removed"].includes(a.disposition))return row("by-rule",a.reason);
+  if(a.disposition!=="generated-part"&&a.disposition!=="generated-document")return row("held",a.reason);
+  if(!target||!a.memberName||!a.childTarget||!a.parentMasterTarget||!a.childMasterTarget)return row("held","Missing generated identity or relationship evidence");
+  const absent=relevant.filter(p=>!vault.has(p));if(absent.length)return row("missing","Missing required note(s): "+absent.join("; "));
+  if(relevant.some(p=>!identity(p)))return row("differs","Definition identity differs from generated identity");
+  if(!expected.has(target))expected.set(target,splitSysml(sysmlOf(scan.generated.get(target)??"")??""));
+  const d=expected.get(target)?.decl.find(x=>new RegExp("^ {8}(?:part|ref item) "+a.memberName+" : ").test(x.lines[0]??""));
+  if(!d)return row("held","Generated relationship cannot be identified");
+  const candidates=parts(target)?.decl.filter(x=>x.key===d.key)??[];
+  if(!candidates.length)return row("missing","Source relationship absent: "+d.key);
+  if(candidates.length!==1||bodyOf(candidates[0]!)!==bodyOf(d))return row("differs","Source relationship differs: "+d.key);
+  if(relevant.some(p=>holds.has(p)))return row("held","Relationship matches; related note has unresolved scan holds");
+  return row("present","Generated relationship and required note identities match; other fields are checked separately");
+ });
+}
+export function bomRowReconciliationSection(rows:readonly BomRowCheck[]):string {
+ const counts:Record<string,number>={};for(const r of rows)counts[r.status]=(counts[r.status]??0)+1;
+ const cell=(s:unknown)=>String(s??"").replace(/\|/g,"&#124;").replace(/\r?\n/g," ");
+ return "\n## Source row reconciliation (pre-write snapshot)\n\n"+Object.entries(counts).map(([k,v])=>k+": "+v).join("; ")+". Proposals are related-note references, not proof of approval or application.\n\n| Row | State | Target | Related proposals | Reason |\n|---|---|---|---|---|\n"+rows.map(r=>"| "+[r.row,r.status,r.target,r.proposals.join(", "),r.reason].map(cell).join(" | ")+" |").join("\n")+"\n";
 }

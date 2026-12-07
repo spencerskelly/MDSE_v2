@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.7 — Progressive BOM reconciliation
+
+- Compare generated relationship and required note identities against current vault and expose missing/different/held rows. D-0185.
+
 ### Candidate 0.20.6 — BOM row accounting
 
 - Every selected-grid row gets a primary generation disposition with evidence for non-generated rows; findings and update report ledger. D-0184.

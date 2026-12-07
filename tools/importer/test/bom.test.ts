@@ -425,7 +425,7 @@ test("rows that are skipped keep their content in the findings note, not capped 
   const rows = Array.from({ length: 50 }, (_, i) => `\tA\t01\tORPHAN-NAME-${i}\tbuy\tP\t1\tP-${i}\tA\t01\tPART ${i}\tbuy\tP\t\t\t\t\t\t2\tea\tx`);
   const r = buildBom(parseDelimited([FLAT_HEAD, ...FLAT_ROWS, ...rows].join("\n")), baseOpts);
   const note = r.files.find((f) => f.path.startsWith("99_System/11_Import/BOM Findings"))!.content;
-  assert.match(note, /## Skipped rows/); assert.equal((note.match(/\| ROW_NO_PARENT \| [^|\n]*Parent Part Name: ORPHAN-NAME-\d+/g) ?? []).length, 50, "every skipped row is listed with its content");
+  assert.match(note, /## Skipped rows/); assert.equal((note.split("## Source row accounting")[0]!.match(/\| ROW_NO_PARENT \| [^|\n]*Parent Part Name: ORPHAN-NAME-\d+/g) ?? []).length, 50, "every skipped row is listed with its content");
   assert.match(note, /Child Part Number: P-49/);
   const clean = buildBom(parseDelimited([FLAT_HEAD, ...FLAT_ROWS].join("\n")), baseOpts);
   assert.doesNotMatch(clean.files.find((f) => f.path.startsWith("99_System/11_Import/BOM Findings"))!.content, /Skipped rows/);

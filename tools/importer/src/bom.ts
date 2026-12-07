@@ -63,7 +63,7 @@ export interface ParentObs { pn: string; rev: string; name: string; source: stri
 /** D-0059: a row the reader could not turn into a line is kept as its cell text (never just a count), so its content stays available to the person. */
 export interface SkippedRow { row: number; code: string; cells: string }
 export type BomRowDisposition = "header" | "preamble" | "blank" | "marker" | "alternate" | "root" | "rejected" | "removed" | "duplicate" | "revision-history" | "historical-structure" | "held" | "existing-review" | "generated-part" | "generated-document" | "review";
-export interface BomRowAudit { row:number; disposition:BomRowDisposition; reason:string; parent?:string; parentRevision?:string; line?:string; child?:string; childRevision?:string; relatedRow?:number; target?:string; evidence?:string }
+export interface BomRowAudit { row:number; disposition:BomRowDisposition; reason:string; parent?:string; parentRevision?:string; line?:string; child?:string; childRevision?:string; relatedRow?:number; target?:string; evidence?:string; memberName?:string; childTarget?:string; childMasterTarget?:string; parentMasterTarget?:string }
 export interface Parsed { rowAudit: BomRowAudit[]; layout: "flat" | "redline"; usages: Usage[]; parents: ParentObs[]; findings: Finding[]; skipped: SkippedRow[]; /** D-0172 (BOM-070): how many values were written another way and read as standard */ std?: { numbers: number; names: number } }
 
 function bomColMap(header: Array<Cell | null | undefined>): Map<string, number> {
@@ -630,9 +630,10 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
   const dateText = (f: string, tt: string): string => (f || tt ? ` (${[f ? "from " + f : "", tt ? "to " + tt : ""].filter(Boolean).join(" ")})` : "");
   const revLine = (u: Usage, scope: IdentScope, decl: string[], src: string[], hist: string[]): void => {
     disposition(u,bomIsDrawing(u)?"generated-document":"generated-part","Structure generated; not yet applied");
-    if (bomIsDrawing(u)) { drawingCount++; const dn = info.get(u.child); if (dn) decl.push(`        ref item ${scope.take(bomIdent(u.childName, u.child))} : ${bomDocSymOf(dn.id, u.child)};`); return; }
+    if (bomIsDrawing(u)) { drawingCount++; const dn = info.get(u.child); if (dn) { const name=scope.take(bomIdent(u.childName,u.child)); rowAudit[u.row-1]!.memberName=name; decl.push(`        ref item ${name} : ${bomDocSymOf(dn.id, u.child)};`); } else disposition(u,"held","Document definition is unresolved"); return; }
     usageCount++;
     const name = scope.take(bomIdent(u.childName, u.child)), discrete = BOM_DISCRETE.has(u.unit.toLowerCase()) && /^\d+$/.test(u.amount) && +u.amount > 0, props: string[] = [];
+    rowAudit[u.row-1]!.memberName=name;
     if (u.line) props.push(bomAttr("line", u.line)); props.push(bomAttr("childRevision", u.childRev));
     const pinCl1 = cl1Of(u.childCl1, u.childRev);
     if (specification(u.child) && pinCl1 && pinCl1 !== BOM_DASH0_CL1 && !hasRevNote(u.child, pinCl1)) {
@@ -672,11 +673,12 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
       }
       for (const u of (revMode ? [] : kids)) {
         disposition(u,bomIsDrawing(u)?"generated-document":"generated-part","Structure generated; not yet applied");
-        if (bomIsDrawing(u)) { drawingCount++; const dn = info.get(u.child); if (dn) decl.push(`        ref item ${scope.take(bomIdent(u.childName, u.child))} : ${bomDocSymOf(dn.id, u.child)};`); continue; }
+        if (bomIsDrawing(u)) { drawingCount++; const dn = info.get(u.child); if (dn) { const name=scope.take(bomIdent(u.childName,u.child)); rowAudit[u.row-1]!.memberName=name; decl.push(`        ref item ${name} : ${bomDocSymOf(dn.id, u.child)};`); } else disposition(u,"held","Document definition is unresolved"); continue; }
         usageCount++;
         const cinf = info.get(u.child), name = scope.take(bomIdent(u.childName, u.child)), discrete = BOM_DISCRETE.has(u.unit.toLowerCase()) && /^\d+$/.test(u.amount) && +u.amount > 0;
         const props: string[] = [];
         const lcv = latest.get(u.child), shownRev = lcv && lcv.rev && revisionAuthority.has(u.child) && !bomIsDrawing(u) ? lcv.rev : u.childRev;   // D-0098: the property always says the latest revision; the older ones are listed in the body
+        rowAudit[u.row-1]!.memberName=name;
         if (u.line) props.push(bomAttr("line", u.line)); props.push(bomAttr("childRevision", shownRev));
         if (!discrete && u.amount) { props.push(bomAttr("quantity", u.amount)); if (u.unit) props.push(bomAttr("unit", u.unit)); else if (!/^\d+$/.test(u.amount)) findings.push({ level: "warn", code: "QTY_NO_UNIT", message: `Row ${u.row}: quantity ${u.amount} for ${u.child} has no unit; none was assumed.` }); }
         if (!discrete && u.amount === "0") findings.push({ level: "warn", code: "QTY_ZERO", message: `Row ${u.row}: ${u.child} under ${u.parent} has quantity 0 and is not a drawing line.` });
@@ -852,7 +854,9 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
     const a=rowAudit[u.row-1]!;
     if (a.disposition==="review") disposition(u,specification(u.parent)?"held":"historical-structure",specification(u.parent)?"Specification-controlled assembly requires review":"Not selected for generated CL1 structure; source row retained here");
     const master=info.get(u.parent), cl=cl1Of(u.parentCl1,u.parentRev), revision=revInfo.get(u.parent+"\0"+cl);
-    if(master) a.target=(revMode&&revision?revision:master).path;
+    if(master) { a.target=(revMode&&revision?revision:master).path; a.parentMasterTarget=master.path; }
+    const child=info.get(u.child), childRev=revInfo.get(u.child+"\0"+cl1Of(u.childCl1,u.childRev));
+    if(child){a.childMasterTarget=child.path; a.childTarget=(revMode&&!bomIsDrawing(u)&&childRev?childRev:child).path;}
   }
   for(const a of rowAudit) if(a.disposition==="alternate"&&a.relatedRow){const primary=rowAudit[a.relatedRow-1]; if(primary?.target)a.target=primary.target; a.reason+="; primary disposition: "+(primary?.disposition??"review");}
   evidence();

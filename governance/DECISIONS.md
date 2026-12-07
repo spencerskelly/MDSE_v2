@@ -2125,3 +2125,11 @@ Rules: ~WKB-080 +WKB-082 ~WKB-068 (align with BOM-076).
 One primary disposition for every physical row in the selected grid, independent of counts of generated notes. Generation is not a write receipt. Keep non-generated row evidence and identify duplicate/alternate primary and target where known. Unknown existing data is existing-review, not assumed unchanged. Reports include ledger; full source-to-applied proposal mapping and multi-sheet reconciliation follow. No removal or inferred lifecycle.
 
 Rules: +BOM-077.
+
+## D-0185 — Progressive BOM reconciliation and row-level verification
+
+2026-12-06 · Implementation slice
+
+Use the existing revision update scan against empty or populated vaults. For generated rows retain the actual generated member name and required parent/child identities; compare actual SysML relationship to generated declaration and check required notes, marking missing, differs or held. Related-note proposal identifiers are explanatory, not exact field-to-row mappings. Keep prior generation ledger and include pre-write snapshot in update report. Post-write check rescan reports unresolved rows as incomplete. Historical/alternate/root records remain conservatively held pending field-level verification. First-import UI routing and exact per-proposal receipts remain follow-up work.
+
+Rules: +BOM-078.

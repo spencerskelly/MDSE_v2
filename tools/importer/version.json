@@ -1,6 +1,12 @@
 {
-  "version": "0.20.6",
+  "version": "0.20.7",
   "history": [
+    {
+      "version": "0.20.7",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "Progressive BOM source relationship reconciliation (D-0185)"
+    },
     {
       "version": "0.20.6",
       "date": "2026-12-06",

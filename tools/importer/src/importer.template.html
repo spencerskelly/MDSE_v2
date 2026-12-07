@@ -829,7 +829,8 @@ $("bomScan").addEventListener("click", async () => {
     sc.decisions = new Map(sc.items.map(it => [it.id, it.kind === "add" && !it.edited ? "approve" : "pending"]));
     sc.byCat = new Map(); for (const it of sc.items) (sc.byCat.get(it.category) ?? sc.byCat.set(it.category, []).get(it.category)).push(it);
     let html = "<p>" + sc.items.length + " change(s) proposed · " + sc.unchanged + " note(s) already match · " + sc.holds.length + " left alone</p>";
-    if (!sc.items.length) html += "<p class=ok>Nothing to change in the notes this file covers.</p>";
+    if (sc.rowChecks) { const counts = {}; for (const r of sc.rowChecks) counts[r.status]=(counts[r.status]||0)+1; html += "<p>Source row verification: "+esc(Object.entries(counts).map(([k,v])=>k+": "+v).join("; "))+". Generated relationships and note identities only; unresolved rows remain reviewable.</p>"; }
+    if (!sc.items.length) html += sc.holds.length || sc.rowChecks?.some(r=>["missing","differs","held"].includes(r.status)) ? "<p class=warn>No change proposals; unresolved source information remains.</p>" : "<p class=ok>Nothing to change in the notes this file covers.</p>";
     else {
       html += '<p id="bomDecisionCount" role="status"></p>';
       for (const kind of ["add","change","remove"]) html += '<p>' + ({add:"Additions",change:"Changes",remove:"Removals"})[kind] + ' (' + sc.items.filter(it => it.kind === kind).length + ') ' + bomBulkButtons("kind",kind) + '</p>';

@@ -88,10 +88,13 @@ export function checkBomImport(source: string, scan: UpdateScan, skipped: Skippe
     lines.push({ status, record: it.pn || it.path, target: it.path, why: `${UPDATE_CATEGORY_TEXT[it.category] ?? it.category}: ${it.summary.replace((it.pn || "") + ": ", "")}` });
   }
   for (const hd of scan.holds) lines.push({ status: "held", record: hd.pn || hd.path, target: hd.path, why: `${HOLD_TEXT[hd.code] ?? hd.code}. ${hd.message}` });
+  if (scan.rowChecks) {
+    for (const r of scan.rowChecks) if (r.status!=="present" && r.status!=="by-rule") lines.push({status:r.status,record:`row ${r.row}`,target:r.target,why:r.reason});
+  }
   for (const s of skipped) if (!CHK_EMPTY_ROWS.has(s.code)) lines.push({ status: "by-rule", record: `row ${s.row}`, target: "", why: `${s.code}: ${s.cells}` });
   const touched = new Set(scan.items.map((i) => i.path)), wrote = [...written].filter((p) => p.startsWith("BOM/") && !touched.has(p)).length;
   const present = Math.max(0, scan.unchanged - wrote);
-  return chkFinish(source, "BOM", lines, { written: Math.min(wrote, scan.unchanged), present }, "Counts of written and already present are notes; the other lines are single findings.");
+  return chkFinish(source, "BOM", lines, { written: Math.min(wrote, scan.unchanged), present }, "Counts of written and already present are notes; the other lines are findings, including unresolved source rows. Relationship matches do not certify all source fields.");
 }
 
 /* ---- report ---- */
