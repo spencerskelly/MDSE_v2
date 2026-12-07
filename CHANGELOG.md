@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.9 — Per-user shared operational databases
+
+- Explicit shared review observations, per-owner/type SQLite shards and duplicate diagnostics. D-0187.
+
 ### Candidate 0.20.8 — Shared guarded transactions
 
 - Shared Workbench and importer transaction orchestration, durable intent, verified writes, guarded undo and conflict-preserving rollback. D-0186.

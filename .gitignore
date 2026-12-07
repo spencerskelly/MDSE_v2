@@ -42,3 +42,7 @@ private/
 evidence/
 # tools/importer/dist/mdse_importer.html and tools/workbench/dist/ ARE committed: they are the released builds, checked by CI (check:importer, check:workbench).
 # tools/importer/dist/mdse_importer.html IS committed: it is the released single-file importer, checked by CI.
+
+# Private operational evidence must never enter the public toolset repo.
+/_ops/Databases/
+/_ops/Transactions/

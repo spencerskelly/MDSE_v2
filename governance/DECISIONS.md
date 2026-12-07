@@ -2141,3 +2141,11 @@ Rules: +BOM-078.
 Share transaction orchestration between Workbench planned note edits and importer guarded writes. Before source mutation, verify baseline and durable prepared intent; Workbench retains exact text images, importer retains existing verified byte backups and SHA-256 pre/postimage references. Per-operation checks and readback, rollback only known exact state, terminal receipt. Undo is a new transaction, including number register voiding. Unknown bytes are preserved; missing completion receipt after verified source is a recovery issue. No multi-file atomicity or authenticated approval proof; browser and deletion operations have non-atomic compare gaps. Journal review/restart UI, retention, testbench/other mutation adapters and strong identity integration remain pending. No public engineering data.
 
 Rules: +GOV-035.
+
+## D-0187 — Per-owner and per-data-type shared operational databases
+
+2026-12-06 · Implementation slice
+
+Separate explicit operational publication from local drafts. First type review-observation, keyed by record ID and target UID. Use `_ops/Databases/<data-type>/<owner>.db` in private vaults; personal owner code not authenticated. Discover compatible shards; preserve duplicate records, report incompatible and unreadable shards, no automatic reset/migration. Append-only, guarded binary persistence to be wired in Workbench. No automatic publication of drafts, push, synchronization or authentication. Markdown/SysML retains definition authority. Public repo exclusion is a backstop, not permission to store engineering data.
+
+Rules: +GOV-036 ~TST-010.
