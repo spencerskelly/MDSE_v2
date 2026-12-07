@@ -1,0 +1,93 @@
+/* Import history is evidence, not a retry engine. Transaction receipt and
+ * row reconciliation are separate; later edits cannot rewrite past evidence. */
+import {importPackageHash} from "./import_package.ts";
+import {reconcileImportEvidence,validateImportRowEvidence,importRowCounts} from "./import_reconciliation.ts";
+import type {ImportRowEvidence,ImportRowResult,ImportRowStatus} from "./import_reconciliation.ts";
+import type {TxReceipt} from "./transaction.ts";
+export const IMPORT_HISTORY_ROOT="_ops/ImportReceipts";
+export interface ImportIntent {
+ schema:2;packageFingerprint:string;txId:string;decision:"approved"|"denied";actor:string;preparer:string;at:string;
+ sources:{kind:string;name:string;sha256:string}[];vaultFingerprint:string;
+ targets:{path:string;beforeHash:string|null;afterHash:string}[];
+ rowEvidence:ImportRowEvidence|null;
+}
+export interface ImportReconciliationRecord {
+ schema:2;packageFingerprint:string;txId:string;at:string;
+ noteStates:{path:string;state:"before"|"after"|"other"}[];
+ rows:ImportRowResult[]|null;counts:Record<ImportRowStatus,number>|null;
+}
+export interface ImportHistoryStore {
+ list():Promise<string[]>;
+ read(path:string):Promise<string|null>;
+}
+export interface ImportHistoryEntry {
+ fingerprint:string;txId:string|null;decision:string;actor:string;at:string;source:string;
+ state:"applied"|"denied"|"recovered"|"unresolved"|"legacy";
+ detail:string;counts:Record<ImportRowStatus,number>|null;targetCount:number;
+}
+const historyHash=(s:unknown):s is string=>typeof s==="string"&&/^[0-9a-f]{64}$/.test(s);
+const historyTx=(s:unknown):s is string=>typeof s==="string"&&/^TX-\d+-[a-f0-9]{16}$/.test(s);
+function historyIntent(raw:string,key:string):ImportIntent{
+ const i=JSON.parse(raw) as ImportIntent;
+ if(i.schema!==2||i.packageFingerprint!==key||!historyTx(i.txId)||!["approved","denied"].includes(i.decision)||typeof i.actor!=="string"||typeof i.preparer!=="string"||typeof i.at!=="string"||!historyHash(i.vaultFingerprint)||!Array.isArray(i.sources)||!i.sources.length||!Array.isArray(i.targets)||i.targets.length>25000)throw Error("Invalid import intent");
+ const seen=new Set<string>();
+ for(const t of i.targets){if(!t||typeof t.path!=="string"||!t.path||t.path.startsWith("/")||t.path.includes("\\")||t.path.split("/").some(p=>!p||p.startsWith(".")||/[<>:"|?*\x00-\x1f]/.test(p))||!/\.md$/i.test(t.path)||/^(99_System|_ops)\//i.test(t.path)||seen.has(t.path)||!historyHash(t.afterHash)||(t.beforeHash!==null&&!historyHash(t.beforeHash)))throw Error("Invalid intent target");seen.add(t.path);}
+ if(i.rowEvidence!==null)validateImportRowEvidence(i.rowEvidence);
+ return i;
+}
+export async function reconcileImportIntent(i:ImportIntent,files:ReadonlyMap<string,string>,at:string):Promise<ImportReconciliationRecord>{
+ const noteStates:ImportReconciliationRecord["noteStates"]=[];
+ for(const t of i.targets){const text=files.get(t.path);const hash=text===undefined?null:await importPackageHash(text);noteStates.push({path:t.path,state:hash===t.afterHash?"after":hash===t.beforeHash?"before":"other"});}
+ const written=new Set(i.decision==="approved"?noteStates.filter(n=>n.state==="after").map(n=>n.path):[]);
+ const rows=i.rowEvidence?reconcileImportEvidence(i.rowEvidence,files,written):null;
+ return {schema:2,packageFingerprint:i.packageFingerprint,txId:i.txId,at,noteStates,rows,counts:rows?importRowCounts(rows):null};
+}
+export async function inspectImportHistory(store:ImportHistoryStore):Promise<ImportHistoryEntry[]>{
+ const names=await store.list(),keys=new Set<string>();
+ for(const name of names){const m=/^([a-f0-9]{64})(?:\.(?:intent|reconciliation))?\.json$/.exec(name);if(!m)throw Error("Unexpected import evidence file; inspect local history");keys.add(m[1]!);}
+ if(keys.size>250)throw Error("Import history exceeds 250 packages; administrative archive review required");
+ const result:ImportHistoryEntry[]=[];
+ for(const key of keys){
+  const base=IMPORT_HISTORY_ROOT+"/"+key,entry:ImportHistoryEntry={fingerprint:key,txId:null,decision:"unknown",actor:"",at:"",source:"",state:"unresolved",detail:"",counts:null,targetCount:0};
+  try{
+   const raw=await store.read(base+".intent.json"),d=await store.read(base+".json"),rec=await store.read(base+".reconciliation.json");
+   if(raw===null){
+    if(d!==null&&rec===null){const legacy=JSON.parse(d);if(legacy.schema!==1||legacy.packageFingerprint!==key)throw Error("Invalid legacy decision");Object.assign(entry,{decision:legacy.decision,actor:legacy.actor,at:legacy.at,source:legacy.sources?.[0]?.name??"",state:"legacy",detail:"Legacy decision only; transaction completion and row coverage not established",targetCount:legacy.paths?.length??0});}
+    else throw Error("Missing import intent");
+   }else{
+    const i=historyIntent(raw,key);Object.assign(entry,{txId:i.txId,decision:i.decision,actor:i.actor,at:i.at,source:i.sources[0]?.name??"",targetCount:i.targets.length});
+    const r=await store.read("_ops/Transactions/"+i.txId+"/receipt.json");
+    if(r===null)throw Error("Transaction terminal receipt unavailable; inspect before retrying");
+    const tx=JSON.parse(r) as TxReceipt;
+    if(tx.id!==i.txId||!["completed","recovered","conflict"].includes(tx.state)||!Array.isArray(tx.verified)||!Array.isArray(tx.conflicts))throw Error("Invalid linked transaction receipt");
+    if(tx.state==="conflict")throw Error("Transaction has unresolved conflicts");
+    if(tx.state==="recovered"){if(d!==null||rec!==null)throw Error("Recovered transaction has contradictory decision evidence");entry.state="recovered";entry.detail="Transaction reported rollback; inspect current targets before re-exporting";}
+    else{
+     if(d===null)throw Error("Completed transaction has no decision record");
+     const decision=JSON.parse(d);
+     if(decision.schema!==2||decision.txId!==i.txId||decision.packageFingerprint!==key||decision.decision!==i.decision||!tx.verified.includes(base+".json")||(i.decision==="approved"&&i.targets.some(t=>!tx.verified.includes(t.path))))throw Error("Transaction does not verify the intended decision and note writes");
+     if(rec===null)throw Error("Transaction completed but post-import reconciliation missing; inspect current state, do not replay");
+     const rr=JSON.parse(rec) as ImportReconciliationRecord;
+     if(rr.schema!==2||rr.txId!==i.txId||rr.packageFingerprint!==key||!Array.isArray(rr.noteStates)||rr.noteStates.length!==i.targets.length||rr.noteStates.some((n,j)=>n.path!==i.targets[j]?.path||n.state!==(i.decision==="approved"?"after":"before")))throw Error("Post-import target verification incomplete or mismatched");
+     if(i.rowEvidence){if(!Array.isArray(rr.rows)||rr.rows.length!==i.rowEvidence.rows.length||rr.rows.some((row,j)=>row.row!==j+1||!["present","missing","differs","held","by-rule"].includes(row.status))||JSON.stringify(importRowCounts(rr.rows))!==JSON.stringify(rr.counts))throw Error("Source-row reconciliation incomplete or inconsistent");}
+     else if(rr.rows!==null||rr.counts!==null)throw Error("Unexpected row reconciliation");
+     entry.state=i.decision==="approved"?"applied":"denied";entry.counts=rr.counts;entry.detail=i.rowEvidence?"Transaction verified; historical row results are limited to generated relationship and identity evidence":"Transaction verified; no structured row evidence";
+    }
+   }
+  }catch(e){entry.state="unresolved";entry.detail=e instanceof Error?e.message:"Import evidence unreadable";}
+  result.push(entry);
+ }
+ return result.sort((a,b)=>b.at.localeCompare(a.at)||a.fingerprint.localeCompare(b.fingerprint));
+}
+export async function reviewImportHistory(store:ImportHistoryStore,fingerprint:string,files:ReadonlyMap<string,string>,at:string){
+ if(!historyHash(fingerprint))throw Error("Invalid package identity");
+ const raw=await store.read(IMPORT_HISTORY_ROOT+"/"+fingerprint+".intent.json");
+ if(raw===null)throw Error("Structured intent unavailable");
+ const intent=historyIntent(raw,fingerprint);
+ const current=await reconcileImportIntent(intent,files,at);
+ // No claim that current state was written by this transaction.
+ current.rows?.forEach(r=>{r.changedTargets=[];});
+ const historicalRaw=await store.read(IMPORT_HISTORY_ROOT+"/"+fingerprint+".reconciliation.json");
+ const historical=historicalRaw===null?null:JSON.parse(historicalRaw) as ImportReconciliationRecord;
+ return {intent,current,historical};
+}
