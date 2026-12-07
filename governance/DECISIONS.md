@@ -2117,3 +2117,11 @@ Rules: ~BOM-049 ~BOM-066 +BOM-076.
 Retain external drawing references and hashes. Match normalized CL1 to its own CL2 labels, legacy joined labels exactly; include manufacturer PNs. Current drawing designation is explicit, per note, not release approval. A previous current reference becomes historical. Redline candidates are excluded from bulk linking; the engineer opens the preceding revision note and explicitly links a redline whose filename revision matches that baseline. Preserve flow reference when available. Do not replace a changed drawing hash at the same location. No file moves or archive storage decision; MOD-181 open archive question remains open. Filename matching is candidate evidence, not PDM authority.
 
 Rules: ~WKB-080 +WKB-082 ~WKB-068 (align with BOM-076).
+
+## D-0184 — Source row accountability
+
+2026-12-06 · Implementation of approved import integrity direction
+
+One primary disposition for every physical row in the selected grid, independent of counts of generated notes. Generation is not a write receipt. Keep non-generated row evidence and identify duplicate/alternate primary and target where known. Unknown existing data is existing-review, not assumed unchanged. Reports include ledger; full source-to-applied proposal mapping and multi-sheet reconciliation follow. No removal or inferred lifecycle.
+
+Rules: +BOM-077.

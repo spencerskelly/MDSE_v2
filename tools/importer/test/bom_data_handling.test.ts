@@ -237,3 +237,14 @@ test("D-0182: CL1-only definitions, explicit legacy migration and CL2 body histo
  const normalized=apply([migration.id,cl2.id]); assert.match(normalized,/^revision: A$/m); assert.match(normalized,/attribute revision = "A";/); assert.match(normalized,/^CL2 value 01:/m); assert.match(normalized,/^CL2 value 02:/m);
  assert.equal(/^uid: (.*)$/m.exec(normalized)![1],/^uid: (.*)$/m.exec(v.get(p)!)![1]);
 });
+
+test("D-0184: physical rows are accounted for once, including blanks, duplicates, documents and rejected rows",()=>{
+ const rows:R[]=[{p:"TOP-AUDIT",line:"1",c:"K1"},{p:"TOP-AUDIT",line:"1",c:"K1"},{p:"TOP-AUDIT",line:"1",c:"K2"},{p:"TOP-AUDIT",line:"2",c:"DWG-91",cn:"DWG TEST",q:"0"},{p:"",line:"3",c:"BAD"}];
+ const g=parseDelimited(flat(rows));g.push([]);const r=buildBom(g,opts() as never);
+ const audit=r.rowAudit!;assert.equal(audit.length,g.length);assert.deepEqual(audit.map(x=>x.row),g.map((_,i)=>i+1));
+ assert.deepEqual(audit.map(x=>x.disposition),["header","generated-part","duplicate","held","generated-document","rejected","blank"]);
+ assert.equal(audit[2]!.relatedRow,2);assert.match(audit[3]!.evidence!,/K2/);assert.match(audit[5]!.evidence!,/BAD/);
+ assert.ok(r.files.some(x=>x.path.includes("BOM Findings")&&x.content.includes("## Source row accounting")));
+ const sc=scanBomUpdate(g,opts({existing:{hasVault:true,files:new Map(r.files.map(x=>[x.path,x.content]))}}) as never);
+ assert.equal(sc.result.rowAudit!.length,g.length);
+});

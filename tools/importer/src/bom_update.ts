@@ -1,7 +1,7 @@
 /* BOM update scan and apply (D-0051). A later BOM import is read against the vault, the differences are listed by category, and only what the owner approves is written.
  * The scan never writes. A note that no longer matches its import stamp (BOM-031) was edited by a person: it is still compared, and its items are marked as edits (D-0054). A note with no stamp is reported and left alone. */
 import MDSE from "../../core/src/mdse_core.js";
-import { buildBom, bomRevCompare, parseBom } from "./bom.ts";
+import { buildBom, bomRevCompare, parseBom, bomRowAuditSection } from "./bom.ts";
 import { bomOwnedHash, bomSplitSysml, bomAttrOf, bomOwnsOf } from "../../core/src/bom_own.ts";
 import type { BomArea } from "../../core/src/bom_own.ts";
 import type { BomOptions, BomResult, Grid } from "./bom.ts";
@@ -277,7 +277,7 @@ export function applyBomUpdate(scan: UpdateScan, o: ApplyOptions): ApplyResult {
   const label = o.runDate.slice(0, 16).replace("T", " ").replace(":", ".");
   const rows = applied.map((i) => `| ${i.category} | [[${i.path.split("/").pop()!.replace(/\.md$/i, "")}]] | ${i.summary.replace(/\|/g, "\\|")} |`);
   const report = `# BOM Update ${label}\n\nSource \`${o.sourceName}\`. ${applied.length} change(s) applied to ${byPath.size} note(s)${extra.length ? `, of which ${extra.length} new part note(s) were added because an approved change refers to them` : ""}.\n\n| Category | Note | Change |\n|---|---|---|\n${rows.join("\n") || "| | | none |"}\n`;
-  const decisionReport = report + bomDecisionReport(scan, all, o.denied);
+  const decisionReport = report + bomDecisionReport(scan, all, o.denied) + (scan.result.rowAudit ? bomRowAuditSection(scan.result.rowAudit) : "");
   return { writes: [...writes, { path: `99_System/11_Import/BOM Update ${label}.md`, content: decisionReport }], applied, alsoAdded: extra, report: decisionReport };
 }
 

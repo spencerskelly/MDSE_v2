@@ -62,7 +62,9 @@ export interface Usage {
 export interface ParentObs { pn: string; rev: string; name: string; source: string; category: string; state: string; drawingLocation: string; cl1?: string | undefined; cl2?: string | undefined; mark?: string; eco?: string[]; dlText?: string; row?: number }
 /** D-0059: a row the reader could not turn into a line is kept as its cell text (never just a count), so its content stays available to the person. */
 export interface SkippedRow { row: number; code: string; cells: string }
-export interface Parsed { layout: "flat" | "redline"; usages: Usage[]; parents: ParentObs[]; findings: Finding[]; skipped: SkippedRow[]; /** D-0172 (BOM-070): how many values were written another way and read as standard */ std?: { numbers: number; names: number } }
+export type BomRowDisposition = "header" | "preamble" | "blank" | "marker" | "alternate" | "root" | "rejected" | "removed" | "duplicate" | "revision-history" | "historical-structure" | "held" | "existing-review" | "generated-part" | "generated-document" | "review";
+export interface BomRowAudit { row:number; disposition:BomRowDisposition; reason:string; parent?:string; parentRevision?:string; line?:string; child?:string; childRevision?:string; relatedRow?:number; target?:string; evidence?:string }
+export interface Parsed { rowAudit: BomRowAudit[]; layout: "flat" | "redline"; usages: Usage[]; parents: ParentObs[]; findings: Finding[]; skipped: SkippedRow[]; /** D-0172 (BOM-070): how many values were written another way and read as standard */ std?: { numbers: number; names: number } }
 
 function bomColMap(header: Array<Cell | null | undefined>): Map<string, number> {
   const m = new Map<string, number>(); header.forEach((c, i) => { const k = bomNorm(bomTxt(c)); if (k && !m.has(k)) m.set(k, i); }); return m;
@@ -103,9 +105,11 @@ const bomGet = (row: Array<Cell | null | undefined>, m: Map<string, number>, ...
 const bomRowEcos = (row: Array<Cell | null | undefined>): string[] => [...new Set(row.flatMap((c) => bomEcoNumbers(bomCurPrev(c).cur)))];
 export function parseBom(grid: Grid): Parsed {
   const d = detectLayout(grid), findings: Finding[] = [];
-  if (!d.layout) return { layout: "flat", usages: [], parents: [], skipped: [], findings: [{ level: "error", code: "BOM_LAYOUT", message: "No header row found. A flat BOM needs Parent Part Number and Child Part Number columns; a redline needs Number, CL1, CL2 and level columns 0..7 or Structure." }] };
+  const rowAudit:BomRowAudit[]=Array.from({length:grid.length},(_,i)=>({row:i+1,disposition:i===d.headerRow?"header":d.headerRow>=0&&i<d.headerRow?"preamble":"blank",reason:i===d.headerRow?"Recognized header":d.headerRow>=0&&i<d.headerRow?"Before recognized header":"No data"}));
+  const audit=(r:number,disposition:BomRowDisposition,reason:string,extra:Partial<BomRowAudit>={})=>{Object.assign(rowAudit[r]!,{disposition,reason},extra);};
+  if (!d.layout) { for(let r=0;r<grid.length;r++) if ((grid[r]??[]).some(c=>{const v=bomCurPrev(c);return !!(v.cur||v.prev);})) audit(r,"rejected","No recognized header"); return { rowAudit, layout: "flat", usages: [], parents: [], skipped: [], findings: [{ level: "error", code: "BOM_LAYOUT", message: "No header row found. A flat BOM needs Parent Part Number and Child Part Number columns; a redline needs Number, CL1, CL2 and level columns 0..7 or Structure." }] }; }
   const skipped: SkippedRow[] = [], hdr = grid[d.headerRow] ?? [];
-  const skip = (r: number, code: string): void => { const row = grid[r] ?? [], cells: string[] = []; row.forEach((c, i) => { const x = bomCurPrev(c); if (!x.cur && !x.prev) return; cells.push(`${bomTxt(hdr[i]) || "column " + (i + 1)}: ${x.cur}${x.prev ? (x.cur ? ` (was ${x.prev})` : `(struck: ${x.prev})`) : ""}`); }); skipped.push({ row: r + 1, code, cells: cells.join("; ") }); };
+  const skip = (r: number, code: string): void => { const row = grid[r] ?? [], cells: string[] = []; row.forEach((c, i) => { const x = bomCurPrev(c); if (!x.cur && !x.prev) return; cells.push(`${bomTxt(hdr[i]) || "column " + (i + 1)}: ${x.cur}${x.prev ? (x.cur ? ` (was ${x.prev})` : `(struck: ${x.prev})`) : ""}`); }); skipped.push({ row: r + 1, code, cells: cells.join("; ") }); audit(r,code==="LINE_REMOVED"||code==="ALT_REMOVED"?"removed":"rejected",code,{evidence:cells.join("; ")}); };
   if (d.missing.length) findings.push({ level: "error", code: "BOM_COLUMNS", message: `Missing column(s): ${d.missing.join(", ")}.` });
   const m = bomColMap(grid[d.headerRow]!), usages: Usage[] = [], parents: ParentObs[] = [];
   const std = { numbers: 0, names: 0 };
@@ -116,10 +120,10 @@ export function parseBom(grid: Grid): Parsed {
     let last: Usage | null = null;
     for (let r = d.headerRow + 1; r < grid.length; r++) {
       const row = grid[r] ?? []; if (!row.some((c) => bomTxt(c))) continue;
-      { const cells = row.map(bomTxt).filter(Boolean); if (cells.length > 4 && cells.every((t) => t === "x")) { findings.push({ level: "info", code: "END_MARKER", message: `Row ${r + 1}: every cell is "x", an end-of-data marker in the export; skipped.` }); continue; } }
+      { const cells = row.map(bomTxt).filter(Boolean); if (cells.length > 4 && cells.every((t) => t === "x")) { audit(r,"marker","End-of-data marker"); findings.push({ level: "info", code: "END_MARKER", message: `Row ${r + 1}: every cell is "x", an end-of-data marker in the export; skipped.` }); continue; } }
       const parent = bomGet(row, m, "parentpartnumber"), child = bomGet(row, m, "childpartnumber"), mfr = bomGet(row, m, "manufacturer", "childmanufacturer"), mpn = bomGet(row, m, "manufacturerpartnumber", "childmanufacturerpartnumber");
       if (!child) {   // BOM-003 / BOM-013: blank PN + manufacturer part number = alternate of the line above
-        if (mpn && last && last.parent === parent && last.parentRev === bomGet(row, m, "parentcl1") + bomGet(row, m, "parentcl2")) { last.alternates.push({ mfr, mpn }); continue; }
+        if (mpn && last && last.parent === parent && last.parentRev === bomGet(row, m, "parentcl1") + bomGet(row, m, "parentcl2")) { last.alternates.push({ mfr, mpn }); audit(r,"alternate","Manufacturer observation attached to preceding primary",{relatedRow:last.row,parent:last.parent,child:last.child}); continue; }
         findings.push({ level: "warn", code: mpn ? "ALT_NO_PRIMARY" : "ROW_NO_CHILD", message: `Row ${r + 1}: no child part number${mpn ? " and no unambiguous primary line above; review only" : ""}.` }); skip(r, mpn ? "ALT_NO_PRIMARY" : "ROW_NO_CHILD"); continue;
       }
       const u = blank({ parent, parentRev: bomGet(row, m, "parentcl1") + bomGet(row, m, "parentcl2"), parentCl1: bomGet(row, m, "parentcl1"), parentCl2: bomGet(row, m, "parentcl2"), childCl1: bomGet(row, m, "childcl1"), childCl2: bomGet(row, m, "childcl2"), line: stdNum(bomGet(row, m, "linenumber")), child, childRev: bomGet(row, m, "childcl1") + bomGet(row, m, "childcl2"), childName: nm(bomGet(row, m, "childname")),
@@ -128,9 +132,9 @@ export function parseBom(grid: Grid): Parsed {
       { const e = bomRowEcos(row); if (e.length) u.eco = e; }
       if (!parent) { findings.push({ level: "warn", code: "ROW_NO_PARENT", message: `Row ${r + 1}: no parent part number; skipped.` }); skip(r, "ROW_NO_PARENT"); continue; }
       parents.push({ pn: parent, rev: u.parentRev, cl1: u.parentCl1, cl2: u.parentCl2, name: nm(bomGet(row, m, "parentpartname")), source: bomGet(row, m, "parentsource"), category: bomGet(row, m, "parentcategory"), state: bomGet(row, m, "parentstate"), drawingLocation: "" });
-      usages.push(u); last = u;
+      usages.push(u); last = u; audit(r,"review","Parsed usage awaiting disposition",{parent:u.parent,parentRevision:u.parentRev,line:u.line,child:u.child,childRevision:u.childRev});
     }
-    return { layout: "flat", usages, parents, findings, skipped, std };
+    return { rowAudit, layout: "flat", usages, parents, findings, skipped, std };
   }
   // redline: the parent of a row is the nearest row above it one level up (the 0..7 columns match Structure)
   const levelCols = [...m.entries()].filter(([k]) => /^[0-7]$/.test(k)).map(([k, i]) => [+k, i] as const).sort((a, b) => a[0] - b[0]), lvl = bomLevelSource(grid, d.headerRow, m);
@@ -144,7 +148,7 @@ export function parseBom(grid: Grid): Parsed {
     if (level < 0 && lvl.col >= 0) { const s = bomTxt(row[lvl.col]); if (/^\d+$/.test(s)) level = +s; }
     const num = bomCurPrev(row[m.get(bomNumKey(m)) ?? -1]), mfr = cur(row, "manufacturer"), mpn = cur(row, "manufacturerpartnumber", "manufacturerpartnubmer");
     if (!num.cur && !num.prev) {   // blank number: an alternate source of the line above (BOM-013)
-      if ((mfr || mpn) && last) { last.alternates.push({ mfr, mpn }); continue; }
+      if ((mfr || mpn) && last) { last.alternates.push({ mfr, mpn }); audit(r,"alternate","Manufacturer observation attached to preceding primary",{relatedRow:last.row,parent:last.parent,child:last.child}); continue; }
       if (prevOf(row, "manufacturer", "manufacturerpartnumber", "manufacturerpartnubmer")) { findings.push({ level: "info", code: "ALT_REMOVED", message: `Row ${r + 1}: an alternate source struck out with no replacement; it is removed in this release and was not imported.` }); skip(r, "ALT_REMOVED"); continue; }
       const filled = row.map((c, i) => [i, bomTxt(c)] as const).filter(([, v]) => v);
       if (filled.every(([i, v]) => /^\d$/.test(v) && (i === lvl.col || levelCols.some(([, li]) => li === i) || [...m.entries()].some(([k, ci]) => ci === i && /^(structure|structurelevel|level)$/.test(k))))) { findings.push({ level: "info", code: "EMPTY_ROW", message: `Row ${r + 1}: only a level number, no other data.` }); skip(r, "EMPTY_ROW"); continue; }
@@ -158,19 +162,19 @@ export function parseBom(grid: Grid): Parsed {
     const dlRaw = cur(row, "drawinglocation"), eco = bomRowEcos(row), dlIsEco = bomEcoNumbers(dlRaw).length > 0, dl = dlIsEco ? "" : dlRaw, mark = cur(row, "newrev", "updatedrawing");
     const extra = { ...(mark ? { mark } : {}), ...(eco.length ? { eco } : {}), ...(dlIsEco ? { dlText: dlRaw } : {}) };
     const category = cur(row, "category");
-    if (level === 0) { parents.push({ pn: num.cur, rev, cl1, cl2, name, source: "", category, state: "", drawingLocation: dl, row: r + 1, ...extra }); last = null; continue; }
+    if (level === 0) { audit(r,"root","Redline root observation",{parent:num.cur,parentRevision:rev}); parents.push({ pn: num.cur, rev, cl1, cl2, name, source: "", category, state: "", drawingLocation: dl, row: r + 1, ...extra }); last = null; continue; }
     const p = stack[level - 1];
     if (!p) { findings.push({ level: "warn", code: "ROW_NO_PARENT", message: `Row ${r + 1}: level ${level} with no row above at level ${level - 1}; skipped.` }); skip(r, "ROW_NO_PARENT"); continue; }
     const unitCol = m.get("unitofmeasure") ?? m.get("uom") ?? m.get("unit"), qtyCol = m.get("quantity") ?? m.get("amount") ?? (m.has("unitofmeasure") || m.has("uom") ? m.get("unit") : undefined);   // the KTR 420 sheet calls the quantity "Unit" and the unit "Unit Of Measure"
     const q = bomCurPrev(row[qtyCol ?? -1]), un = bomCurPrev(row[unitCol ?? -1]);
     const u = blank({ parent: p.pn, parentRev: p.rev, parentCl1: p.cl1, parentCl2: p.cl2, childCl1: cl1, childCl2: cl2, line: stdNum(bomCurPrev(row[m.get("linenumber") ?? -1]).cur), child: num.cur, childRev: rev, childName: name, childCategory: category, amount: stdNum(q.cur), unit: un.cur, row: r + 1, ownSrc: mpn || mfr ? { mfr, mpn } : null, drawingLocation: dl, prevChild: num.prev, ...extra });
-    usages.push(u); last = u;
+    usages.push(u); last = u; audit(r,"review","Parsed usage awaiting disposition",{parent:u.parent,parentRevision:u.parentRev,line:u.line,child:u.child,childRevision:u.childRev});
     // a child that has lines below it is a parent of those; its own attributes are the ones just read
     parents.push({ pn: num.cur, rev, cl1, cl2, name, source: "", category, state: "", drawingLocation: dl });
   }
   // keep a parent observation only for part numbers that really have lines below them
   const hasKids = new Set(usages.map((u) => u.parent + "\0" + u.parentRev));
-  return { layout: "redline", usages, parents: parents.filter((p) => hasKids.has(p.pn + "\0" + p.rev)), findings, skipped, std };
+  return { rowAudit, layout: "redline", usages, parents: parents.filter((p) => hasKids.has(p.pn + "\0" + p.rev)), findings, skipped, std };
 }
 
 // ---- resolve and render ---------------------------------------------------------------------------------------------------
@@ -296,6 +300,7 @@ export interface BomOptions {
 }
 export interface BomResult {
   status: "WRITE_READY" | "FAILED"; files: OutFile[]; findings: Finding[]; problems: string[];
+  rowAudit?: BomRowAudit[];
   summary: { layout: string; rows: number; parts: number; usages: number; drawings: number; alternates: number; skippedParts: number; existing: number; conflicts: number; eaMatched: number; bomOnly: number };
 }
 
@@ -325,6 +330,9 @@ const STOP = new Set(["the","and","for","with","assy","asm","cec","ktr","pwr","f
 export function buildBom(grid: Grid, o: BomOptions): BomResult {
   const parsed = parseBom(grid), findings = [...parsed.findings], problems: string[] = [];
   const revMode = o.revisionNotes === true, inventory = bomRevisionInventory(parsed);
+  const rowAudit=parsed.rowAudit;
+  const disposition=(u:Usage,d:BomRowDisposition,reason:string,extra:Partial<BomRowAudit>={})=>Object.assign(rowAudit[u.row-1]!,{disposition:d,reason},extra);
+  const evidence=()=>{ for(const a of rowAudit) if (!["blank","header","marker","generated-part","generated-document"].includes(a.disposition) && !a.evidence) a.evidence=(grid[a.row-1]??[]).map((c,i)=>{const v=bomCurPrev(c);return v.cur||v.prev?`${i+1}: ${v.cur}${v.prev?" [previous: "+v.prev+"]":""}`:"";}).filter(Boolean).join("; "); };
   const cl1Of = (cl1: string | undefined, rev: string): string => (cl1 !== undefined ? cl1.trim() : bomSplitRev(rev).cl1);
   // D-0076: the vault's own category list when it has one (a pending file of the same run counts), else the built-in table.
   const rulesText = [...(o.existing?.files ?? []), ...o.pending].find(([p]) => p === CATEGORY_RULES_PATH)?.[1];
@@ -390,7 +398,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
   if (revPending) findings.push({ level: "info", code: "REV_PENDING", message: `${revPending} line(s) list a child revision above the pin that has no dates, so it is not yet in effect; it keeps its revision note and is not the pin (BOM-045).` });
   const blocking = findings.some((f) => f.level === "error");
   const empty = { layout: parsed.layout, rows: parsed.usages.length, parts: 0, usages: 0, drawings: 0, alternates: 0, skippedParts: 0, existing: 0, conflicts: 0, eaMatched: 0, bomOnly: 0 };
-  if (blocking || !parsed.usages.length) { if (!blocking) findings.push({ level: "error", code: "BOM_EMPTY", message: "The sheet has a header but no usable lines." }); return { status: "FAILED", files: [], findings, problems: findings.filter((f) => f.level === "error").map((f) => f.message), summary: empty }; }
+  if (blocking || !parsed.usages.length) { if (!blocking) findings.push({ level: "error", code: "BOM_EMPTY", message: "The sheet has a header but no usable lines." }); for(const a of rowAudit) if(a.disposition==="review"||a.disposition==="alternate"||a.disposition==="root"){a.disposition="held";a.reason="Import blocked: "+a.reason;} evidence(); return { rowAudit, status: "FAILED", files: [], findings, problems: findings.filter((f) => f.level === "error").map((f) => f.message), summary: empty }; }
 
   // observations per part number
   type Obs = { rev: string; name: string; source: string; category: string; state: string; drawingLocation: string };
@@ -472,13 +480,13 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
   // usages that can be written: parent and child both determined, no duplicate (parent, line)
   const okUsage: Usage[] = [], seenLine = new Set<string>(), firstOf = new Map<string, Usage>(), existingUsages = new Map<string, Usage[]>(), otherRev = new Set<string>(), dupes = new Map<string, Array<{ kept: Usage; other: Usage; diff: string }>>(); let alternates = 0;
   for (const u of parsed.usages) {
-    if (undetermined.has(u.parent) || (undetermined.has(u.child) && !bomIsDrawing(u))) continue;
+    if (undetermined.has(u.parent) || (undetermined.has(u.child) && !bomIsDrawing(u))) { disposition(u,"held","Parent or child revision cannot be determined"); continue; }
     const lp = latest.get(u.parent)!;
-    if (!revMode && lp.rev !== u.parentRev) { (earlierOf.get(u.parent) ?? earlierOf.set(u.parent, []).get(u.parent)!).push(u); continue; }   // D-0056: kept in the note body, never dropped without a decision
+    if (!revMode && lp.rev !== u.parentRev) { disposition(u,"historical-structure","Earlier parent revision; source history, not current structure"); (earlierOf.get(u.parent) ?? earlierOf.set(u.parent, []).get(u.parent)!).push(u); continue; }   // D-0056: kept in the note body, never dropped without a decision
     const k = u.parent + "\0" + (revMode ? u.parentRev + "\0" : "") + u.line;
     const exP = existingBy.get(u.parent);
-    if (exP && !o.update && revMode) continue;   // BOM-026: a part number already in the vault is left as it is
-    if (exP && !o.update) {   // BOM-026: an assembly already in the vault is not re-read line by line; only its lines are kept to say where this file disagrees
+    if (exP && !o.update && revMode) {disposition(u,"existing-review","Existing master preserved; use reconciliation scan");continue;}   // BOM-026: a part number already in the vault is left as it is
+    if (exP && !o.update) { disposition(u,"existing-review","Existing master preserved; use reconciliation scan");  // BOM-026: an assembly already in the vault is not re-read line by line; only its lines are kept to say where this file disagrees
       const vr = /attribute revision = (?:"([^"]*)"|([^;]+));/.exec(exP.text), vaultRev = vr ? (vr[1] ?? vr[2] ?? "").trim() : "";
       if (vaultRev !== lp.rev) { otherRev.add(u.parent); continue; }
       if (!bomIsDrawing(u) && !(u.line && seenLine.has(k))) { seenLine.add(k); (existingUsages.get(u.parent) ?? existingUsages.set(u.parent, []).get(u.parent)!).push(u); }
@@ -486,8 +494,9 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
     }
     if (u.line && seenLine.has(k)) {
       const first = firstOf.get(k)!, ds = bomUsageDiffs(first, u, false);
-      if (!ds.length) { sameRows++; continue; }                                            // D-0098: an exact repeat is dropped and counted, whatever its dates
-      if (ds.every(([n]) => n === "child revision")) { (otherPins.get(first) ?? otherPins.set(first, []).get(first)!).push({ rev: u.childRev, row: u.row, from: u.from, to: u.to }); revRows++; continue; }   // D-0098, D-0172 (BOM-024): the same child at another revision, with its dates, is revision history, not a conflict
+      if (!ds.length) { disposition(u,"duplicate","Repeated structure values; other source facts may still contribute",{relatedRow:first.row}); sameRows++; continue; }                                            // D-0098: an exact repeat is dropped and counted, whatever its dates
+      if (ds.every(([n]) => n === "child revision")) { disposition(u,"revision-history","Alternate child revision; not selected structure pin",{relatedRow:first.row}); (otherPins.get(first) ?? otherPins.set(first, []).get(first)!).push({ rev: u.childRev, row: u.row, from: u.from, to: u.to }); revRows++; continue; }   // D-0098, D-0172 (BOM-024): the same child at another revision, with its dates, is revision history, not a conflict
+      disposition(u,"held","Conflicting duplicate line; review retained row",{relatedRow:first.row});
       const diff = bomUsageDiff(first, u, withDates);
       (dupes.get(u.parent) ?? dupes.set(u.parent, []).get(u.parent)!).push({ kept: first, other: u, diff });
       findings.push({ level: "warn", code: "DUP_LINE", message: `Row ${u.row}: parent ${u.parent} line ${u.line} appears again with different values (${diff}); the first (row ${first.row}) was kept and the other flagged in the note (D-0047).` });
@@ -620,6 +629,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
   const pinnedSym = (u: Usage): string => { const cl = cl1Of(u.childCl1, u.childRev), rv = u.childRev ? revInfo.get(u.child + "\0" + cl) : undefined, ci = info.get(u.child); return rv ? bomRevSymOf(rv.id, u.child, cl) : ci ? bomSymOf(ci.id, u.child) : "P_" + u.child.replace(/[^A-Za-z0-9]/g, "_"); };   // BOM-056
   const dateText = (f: string, tt: string): string => (f || tt ? ` (${[f ? "from " + f : "", tt ? "to " + tt : ""].filter(Boolean).join(" ")})` : "");
   const revLine = (u: Usage, scope: IdentScope, decl: string[], src: string[], hist: string[]): void => {
+    disposition(u,bomIsDrawing(u)?"generated-document":"generated-part","Structure generated; not yet applied");
     if (bomIsDrawing(u)) { drawingCount++; const dn = info.get(u.child); if (dn) decl.push(`        ref item ${scope.take(bomIdent(u.childName, u.child))} : ${bomDocSymOf(dn.id, u.child)};`); return; }
     usageCount++;
     const name = scope.take(bomIdent(u.childName, u.child)), discrete = BOM_DISCRETE.has(u.unit.toLowerCase()) && /^\d+$/.test(u.amount) && +u.amount > 0, props: string[] = [];
@@ -661,6 +671,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
         }
       }
       for (const u of (revMode ? [] : kids)) {
+        disposition(u,bomIsDrawing(u)?"generated-document":"generated-part","Structure generated; not yet applied");
         if (bomIsDrawing(u)) { drawingCount++; const dn = info.get(u.child); if (dn) decl.push(`        ref item ${scope.take(bomIdent(u.childName, u.child))} : ${bomDocSymOf(dn.id, u.child)};`); continue; }
         usageCount++;
         const cinf = info.get(u.child), name = scope.take(bomIdent(u.childName, u.child)), discrete = BOM_DISCRETE.has(u.unit.toLowerCase()) && /^\d+$/.test(u.amount) && +u.amount > 0;
@@ -836,12 +847,31 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
     const flags = [flagCallout("flagImport", `Part number ${pn} is in no BOM read`, `\`${o.salesSource ?? "sales ledger"}\``, [`Made from the sales ledger as a spare (NS-01). The part number is the ledger item name${itemNames.length > 1 ? "s" : ""} ${itemNames.map((n) => JSON.stringify(n)).join(", ")} with any trailing CL1 removed: confirm it. Description, source and structure are unknown until a BOM lists the part.`])];
     files.push({ path, content: bomStamp(renderNote({ type: "Object", subtype: "part", id, uid: uids.get("p:" + pn)!.uid, eaType: "BOM", title: pn, relFields: [], extraFields: extra, partNumber: pn, bodyText: "", flags, sourceLines: [`- BOM Part Number: ${pn}`, `- Sales ledger item names: ${itemNames.join(", ")}`, "- No BOM lists this part number; it is named by the sales ledger only."], sysml, sourceRole: "authoritative-model", primarySymbol: bomSymOf(id, pn) }), o.salesSource ?? o.sourceName, o.runDate.slice(0, 10)) });
   }
+  // Classify every parsed row not used in the selected generated structure.
+  for(const u of parsed.usages) {
+    const a=rowAudit[u.row-1]!;
+    if (a.disposition==="review") disposition(u,specification(u.parent)?"held":"historical-structure",specification(u.parent)?"Specification-controlled assembly requires review":"Not selected for generated CL1 structure; source row retained here");
+    const master=info.get(u.parent), cl=cl1Of(u.parentCl1,u.parentRev), revision=revInfo.get(u.parent+"\0"+cl);
+    if(master) a.target=(revMode&&revision?revision:master).path;
+  }
+  for(const a of rowAudit) if(a.disposition==="alternate"&&a.relatedRow){const primary=rowAudit[a.relatedRow-1]; if(primary?.target)a.target=primary.target; a.reason+="; primary disposition: "+(primary?.disposition??"review");}
+  evidence();
   const grouped: Finding[] = [];
   for (const f of sorted) grouped.push(f);
   if (!o.update && o.existing?.hasVault && rulesText === undefined) files.push({ path: CATEGORY_RULES_PATH, content: renderCategoryRules() });
   if (!o.update && o.existing?.hasVault && !termsOf.fromVault) { files.push({ path: COMPANY_TERMS_PATH, content: DEFAULT_COMPANY_TERMS_TEXT }); findings.push({ level: "info", code: "COMPANY_TERMS_WRITTEN", message: `${COMPANY_TERMS_PATH} was missing, so a note with made-up company terms is written there. Replace them with the company's product family words and EA profile names before the next import (D-0174).` }); }
-  files.push({ path: `99_System/11_Import/BOM Findings ${label}.md`, content: `# BOM Findings ${label}\n\nSource \`${o.sourceName}\` (${parsed.layout} layout), SHA-256 \`${o.fingerprint}\`.\n\n| Level | Code | Finding |\n|---|---|---|\n${grouped.map((f) => `| ${f.level} | ${f.code} | ${f.message.replace(/\|/g, "\\|")} |`).join("\n") || "| | | none |"}\n${skippedSection(parsed.skipped)}` });
+  files.push({ path: `99_System/11_Import/BOM Findings ${label}.md`, content: `# BOM Findings ${label}\n\nSource \`${o.sourceName}\` (${parsed.layout} layout), SHA-256 \`${o.fingerprint}\`.\n\n| Level | Code | Finding |\n|---|---|---|\n${grouped.map((f) => `| ${f.level} | ${f.code} | ${f.message.replace(/\|/g, "\\|")} |`).join("\n") || "| | | none |"}\n${skippedSection(parsed.skipped)}${bomRowAuditSection(rowAudit)}` });
   const freshParts = newParts.length;
-  return { status: "WRITE_READY", files, findings: sorted, problems,
+  return { rowAudit, status: "WRITE_READY", files, findings: sorted, problems,
     summary: { layout: parsed.layout, rows: parsed.usages.length, parts: freshParts, usages: usageCount, drawings: drawingCount, alternates, skippedParts: undetermined.size, existing: existingN, conflicts, eaMatched, bomOnly: eaMatched ? partPns.length - eaMatched : 0 } };
+}
+
+/** One mutually exclusive primary disposition per physical row in the selected grid.
+ * These are generation outcomes, never a claim of a successful vault write. */
+export function bomRowAuditCounts(rows:readonly BomRowAudit[]):Record<string,number> {
+ const counts:Record<string,number>={};for(const r of rows)counts[r.disposition]=(counts[r.disposition]??0)+1;return counts;
+}
+export function bomRowAuditSection(rows:readonly BomRowAudit[]):string {
+ const cell=(v:unknown)=>String(v??"").replace(/\|/g,"&#124;").replace(/\r?\n/g," ");
+ return "\n## Source row accounting\n\n"+rows.length+" rows in the selected worksheet grid (including header, preamble and blank rows). Generation outcomes only; not a vault write receipt. "+Object.entries(bomRowAuditCounts(rows)).map(([k,n])=>k+": "+n).join("; ")+".\n\n| Row | Disposition | Parent / revision | Line | Child / revision | Related row | Target | Reason | Source evidence (column numbers) |\n|---|---|---|---|---|---|---|---|---|\n"+rows.map(r=>"| "+[r.row,r.disposition,[r.parent,r.parentRevision].filter(Boolean).join(" "),r.line,[r.child,r.childRevision].filter(Boolean).join(" "),r.relatedRow,r.target,r.reason,r.evidence].map(cell).join(" | ")+" |").join("\n")+"\n";
 }

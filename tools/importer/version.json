@@ -1,6 +1,12 @@
 {
-  "version": "0.20.4",
+  "version": "0.20.6",
   "history": [
+    {
+      "version": "0.20.6",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "Physical BOM row accounting and findings ledger (D-0184)"
+    },
     {
       "version": "0.20.4",
       "date": "2026-12-06",

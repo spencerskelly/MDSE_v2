@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.6 — BOM row accounting
+
+- Every selected-grid row gets a primary generation disposition with evidence for non-generated rows; findings and update report ledger. D-0184.
+
 ### Candidate toolset 0.20.5 — Drawing and redline associations (2026-12-06)
 
 - Revision-aware drawing match, numbered manufacturer PNs, explicit current designation and redline baseline; changed drawing hashes held. D-0183.
