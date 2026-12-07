@@ -3,6 +3,7 @@
  * another managed mutation. Trusted filesystem; no guarantee against external writers. */
 type EvidenceFs=typeof import("node:fs");
 type EvidencePath=typeof import("node:path");
+export interface TransactionTargetReview {path:string;state:"before"|"after"|"both"|"other"|"held";detail:string}
 const evidenceId=/^TX-\d+-[a-f0-9]{16}(?:[a-f0-9]{16})?$/;
 export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRoot:string){
  const root=fs.realpathSync(vaultRoot),base="_ops/Transactions",max=64*1024*1024;
@@ -48,6 +49,41 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
    }catch(e){return {id,state:"review" as const,detail:e instanceof Error?e.message:String(e)};}
   });
  }
+ // Read-only inspection of a retained plan. Never synthesize a terminal receipt.
+ async function review(id:string){
+  if(!evidenceId.test(id))throw Error("Invalid transaction identity");
+  const prepared=json(base+"/"+id+"/prepared.json");
+  if(!prepared||prepared.meta?.id!==id)throw Error("Prepared transaction missing or invalid");
+  const historical=inspect().find(r=>r.id===id);
+  const targets:TransactionTargetReview[]=[];
+  const current= (rel:string):Uint8Array|null=>{
+   if(!rel||rel.startsWith("/")||rel.includes("\\")||/[<>:"|?*\x00-\x1f\x7f]/.test(rel)||rel.split("/").some(p=>!p||p.startsWith(".")||p.endsWith(".")||p.endsWith(" "))||rel.toLowerCase().startsWith("_ops/transactions/"))throw Error("Unsafe target path");
+   if(!/\.(md|json|db)$/i.test(rel))throw Error("Unsupported target type");
+   let at=root;
+   for(const [i,part] of rel.split("/").entries()){
+    if(fs.readdirSync(at).some(n=>n!==part&&n.normalize("NFKC").toLowerCase()===part.normalize("NFKC").toLowerCase()))throw Error("Target path alias");
+    at=path.join(at,part);const s=stat(at);if(!s)return null;
+    if(s.isSymbolicLink()||(i<rel.split("/").length-1&&!s.isDirectory()))throw Error("Unsafe target path");
+   }
+   const s=stat(at);if(!s||!s.isFile()||s.size>max)throw Error("Unsafe or oversized target");
+   return new Uint8Array(fs.readFileSync(at));
+  };
+  const result=(p:string,b:boolean,a:boolean):TransactionTargetReview=>({path:p,state:b&&a?"both":b?"before":a?"after":"other",detail:b||a?"Current content matches retained witness":"Unexpected content preserved; inspect manually"});
+  if(Array.isArray(prepared.operations)){
+   if(prepared.operations.length>25000)throw Error("Transaction target inspection limit exceeded");
+   const seen=new Set<string>();
+   for(const w of prepared.operations){
+    if(!w||typeof w.path!=="string"||seen.has(w.path.normalize("NFKC").toLowerCase())||!(w.before===null||typeof w.before==="string")||!(w.after===null||typeof w.after==="string"))throw Error("Invalid retained text operation");
+    seen.add(w.path.normalize("NFKC").toLowerCase());
+    try{const bytes=current(w.path),text=bytes===null?null:new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes);targets.push(result(w.path,text===w.before,text===w.after));}
+    catch(e){targets.push({path:w.path,state:"held",detail:e instanceof Error?e.message:String(e)});}
+   }
+  }else if(typeof prepared.path==="string"&&/^[a-f0-9]{64}$/.test(prepared.afterHash??"")&&(prepared.beforeHash===null||/^[a-f0-9]{64}$/.test(prepared.beforeHash??""))){
+   try{const bytes=current(prepared.path),hash=bytes===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");targets.push(result(prepared.path,hash===prepared.beforeHash,hash===prepared.afterHash));}
+   catch(e){targets.push({path:prepared.path,state:"held",detail:e instanceof Error?e.message:String(e)});}
+  }else throw Error("Unsupported prepared intent format");
+  return {id,historical:historical??null,actor:typeof prepared.meta.actor==="string"?prepared.meta.actor:"unknown",at:typeof prepared.meta.at==="string"?prepared.meta.at:"",targets,checkedAt:new Date().toISOString()};
+ }
  function assertClear(){const pending=inspect().filter(r=>r.state==="review");if(pending.length)throw Error("Unresolved transaction evidence: "+pending.map(r=>r.id).slice(0,5).join(", "));}
  function create(rel:string,bytes:Uint8Array){
   if(!/^_ops\/Transactions\/TX-\d+-[a-f0-9]{16}(?:[a-f0-9]{16})?\/(prepared\.json|receipt\.json|before\.db)$/.test(rel)||bytes.length>max)throw Error("Invalid evidence destination or size");
@@ -57,5 +93,5 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
   syncDir(path.dirname(dest));const actual=read(rel);
   if(!actual||actual.length!==bytes.length||!actual.every((v,i)=>v===bytes[i]))throw Error("Evidence readback failed");
  }
- return {create,inspect,assertClear};
+ return {create,inspect,review,assertClear};
 }
