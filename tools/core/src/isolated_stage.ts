@@ -1,0 +1,80 @@
+/* Prepare an isolated Git index from an approved engineering resolution.
+ * Never installs the index, edits the working tree, commits or pushes.
+ * The adapter must use a separate GIT_INDEX_FILE and exclusive local storage. */
+import {gitScopeFingerprint} from "./git_operation_journal.ts";
+import {publicationOid,publicationPathProblems} from "./publication_scope.ts";
+import type {PublicationPolicy} from "./publication_scope.ts";
+import type {ResolutionPlan} from "./engineering_resolution.ts";
+import {withWorkspaceLease} from "./workspace_lease.ts";
+import type {WorkspaceLeaseRecord,WorkspaceLeaseStore} from "./workspace_lease.ts";
+export interface StageSnapshot {head:string;branch:string;mergeHeads:string[];index:string;worktreeText:string;workspaceFingerprint:string}
+export interface PreparedStage {schema:1;id:string;actor:string;at:string;path:string;planFingerprint:string;before:StageSnapshot;candidateOid:string}
+export interface StageOutcome {schema:1;id:string;state:"prepared-index"|"uncertain";detail:string;indexFingerprint:string|null}
+export interface IsolatedStageHost {
+ lease:WorkspaceLeaseStore;
+ snapshot(path:string):Promise<StageSnapshot>;
+ /** Revalidate engineering plan against the exact current workspace. */
+ validate(plan:ResolutionPlan):Promise<string>;
+ readPlan():Promise<ResolutionPlan|null>;
+ hashBlob(text:string):Promise<string>;
+ prepare(intent:PreparedStage):Promise<void>;
+ readIntent(id:string):Promise<PreparedStage|null>;
+ /** Materialize candidate in a private index, not the live index. */
+ buildPrivateIndex(id:string,before:StageSnapshot,path:string,oid:string,text:string):Promise<string>;
+ finish(outcome:StageOutcome):Promise<void>;
+ readOutcome(id:string):Promise<StageOutcome|null>;
+}
+export interface StageEntry {mode:string;oid:string;stage:number;path:string}
+export function parseStageEntries(raw:string):StageEntry[]{
+ if(!raw)return [];
+ if(!raw.endsWith("\0"))throw Error("Incomplete index snapshot");
+ const seen=new Set<string>();
+ return raw.slice(0,-1).split("\0").map(line=>{
+  const m=/^([0-7]{6}) ([0-9a-f]{40}|[0-9a-f]{64}) ([0-3])\t([^\0]+)$/.exec(line);
+  if(!m)throw Error("Malformed index entry");
+  const key=m[4]+"\0"+m[3];if(seen.has(key))throw Error("Duplicate index entry");seen.add(key);
+  return {mode:m[1]!,oid:m[2]!,stage:Number(m[3]),path:m[4]!};
+ });
+}
+const stageOrder=(entries:StageEntry[])=>JSON.stringify([...entries].sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:a.stage-b.stage));
+export function verifyPreparedIndex(before:string,after:string,path:string,oids:readonly string[],candidateOid:string):void{
+ const old=parseStageEntries(before),next=parseStageEntries(after),stages=old.filter(e=>e.path===path).sort((a,b)=>a.stage-b.stage);
+ if(stages.length!==3||stages.some((e,i)=>e.stage!==i+1||e.mode!=="100644"||e.oid!==oids[i]))throw Error("Exact reviewed index stages not established");
+ const expected=[...old.filter(e=>e.path!==path),{mode:"100644",oid:candidateOid,stage:0,path}];
+ if(stageOrder(expected)!==stageOrder(next))throw Error("Private index differs outside the approved resolution");
+}
+export async function prepareIsolatedStage(host:IsolatedStageHost,plan:ResolutionPlan,policy:PublicationPolicy,lease:WorkspaceLeaseRecord):Promise<StageOutcome>{
+ if(lease.actor!==plan.actor||lease.operation!=="prepare-stage"||publicationPathProblems(plan.path,policy).length||!plan.path.toLowerCase().endsWith(".md"))throw Error("Resolution identity or scope invalid");
+ return withWorkspaceLease(host.lease,lease,async assertOwned=>{
+  const archived=await host.readPlan();
+  if(JSON.stringify(archived)!==JSON.stringify(plan))throw Error("Resolution archive missing or modified");
+  const {fingerprint,...unsigned}=plan;
+  if(await gitScopeFingerprint(unsigned)!==fingerprint)throw Error("Resolution fingerprint invalid");
+  const before=await host.snapshot(plan.path);
+  if(!publicationOid(before.head)||!before.branch||/^(main|master|trunk|release|production)(\/|$)/i.test(before.branch)||before.mergeHeads.length!==1||!before.mergeHeads.every(publicationOid))throw Error("Only an existing merge conflict on a non-protected branch is supported");
+  if(before.workspaceFingerprint!==plan.validationFingerprint||await host.validate(plan)!==plan.validationFingerprint)throw Error("Workspace validation changed; refresh proposal");
+  const oid=await host.hashBlob(plan.candidate);
+  if(!publicationOid(oid))throw Error("Invalid candidate blob identity");
+  const original=parseStageEntries(before.index).filter(e=>e.path===plan.path).sort((a,b)=>a.stage-b.stage);
+  if(original.length!==3||original.some((e,i)=>e.stage!==i+1||e.mode!=="100644"||e.oid!==plan.expectedOids[i]))throw Error("Reviewed index stages changed");
+  const intent:PreparedStage={schema:1,id:lease.id,actor:lease.actor,at:lease.at,path:plan.path,planFingerprint:plan.fingerprint,before,candidateOid:oid};
+  await host.prepare(intent);
+  if(JSON.stringify(await host.readIntent(lease.id))!==JSON.stringify(intent))throw Error("Staging intent readback failed");
+  try{
+   await assertOwned();
+   if(JSON.stringify(await host.snapshot(plan.path))!==JSON.stringify(before))throw Error("Workspace changed after staging intent");
+   const privateIndex=await host.buildPrivateIndex(lease.id,before,plan.path,oid,plan.candidate);
+   verifyPreparedIndex(before.index,privateIndex,plan.path,plan.expectedOids,oid);
+   await assertOwned();
+   if(JSON.stringify(await host.snapshot(plan.path))!==JSON.stringify(before))throw Error("Live workspace changed during private preparation");
+   const outcome:StageOutcome={schema:1,id:lease.id,state:"prepared-index",detail:"Private index verified; live index and working tree unchanged",indexFingerprint:await gitScopeFingerprint(privateIndex)};
+   await host.finish(outcome);
+   if(JSON.stringify(await host.readOutcome(lease.id))!==JSON.stringify(outcome))throw Error("Staging outcome readback failed");
+   return outcome;
+  }catch(e){
+   const outcome:StageOutcome={schema:1,id:lease.id,state:"uncertain",detail:"Private preparation incomplete; preserve intent and inspect before retrying",indexFingerprint:null};
+   try{if(await host.readOutcome(lease.id)===null)await host.finish(outcome);}catch{/* preserve intent */}
+   throw Error("Private stage "+lease.id+" requires review: "+(e instanceof Error?e.message:String(e)));
+  }
+ });
+}
