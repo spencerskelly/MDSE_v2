@@ -61,6 +61,13 @@ export function mountImportReview(root:HTMLElement,host:ImportReviewHost){
           finally{busy=false;if(!disposed){input.disabled=false;confirm.disabled=false;}}
         };
       }
+      if(snapshot.current.facts){
+        const fs=add("details","",details);add("summary","Source-derived scalar facts ("+snapshot.current.facts.length+")",fs);
+        const problems=snapshot.current.facts.filter(f=>f.status!=="present");
+        add("p",problems.length+" missing or different facts; distinct from worksheet row coverage.",fs);
+        for(const f of problems.slice(0,100))add("p",f.path+" · "+f.key+" · expected "+f.expected+" · current "+(f.actual??"(absent)"),fs);
+        if(problems.length>100)add("p","First 100 findings shown; full evidence retained in reconciliation record.",fs);
+      }
       const states=snapshot.current.noteStates;add("p",["before","after","other"].map(s=>s+": "+states.filter(x=>x.state===s).length).join(" · "),details);
       for(const n of states.filter(x=>x.state==="other").slice(0,100))add("p","Unexpected target content: "+n.path,details);
       const filter=add("input","",details) as HTMLInputElement;filter.type="search";filter.placeholder="Filter rows / paths / reasons";
