@@ -1,6 +1,12 @@
 {
-  "version": "0.20.12",
+  "version": "0.20.13",
   "history": [
+    {
+      "version": "0.20.13",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "Desktop read-only Git collaboration monitor and guarded Workbench transactions"
+    },
     {
       "version": "0.20.12",
       "date": "2026-12-06",
