@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.14 — Guarded committed synchronization
+
+- Core-only preview and explicit application of ancestry-verified publication and incoming fast-forward, endpoint fingerprint, exact remote lease, stale plan rejection, divergence review and uncertain outcome reporting. Synthetic local Git repositories exercise operation and concurrent remote change. No production or desktop mutation integration.
+
 ### Candidate 0.20.13 — Desktop Git collaboration monitor
 
 - Explicit remote/branch, bounded read-only Git checks, periodic and manual Workbench status, transaction gate for planned note edits, Undo and shared observations. Automatic Git mutations remain disabled. Fix Node strip-only syntax in synchronization controller.
