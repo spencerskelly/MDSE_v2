@@ -74,7 +74,7 @@ ol.how{padding-left:20px;margin:8px 0}ol.how li{margin:6px 0}
 
 <section class="card" id="cGen" aria-labelledby="h-gen"><h2 id="h-gen"><span class="badge">4</span>Build the vault</h2>
 <div class="row"><label>Vault name <input type="text" id="vname" value="MDSE Vault"></label><label>Source lineage <input type="text" id="lineage" value="EA8647" size="10"></label></div>
-<div class="row" style="margin-top:10px"><button id="genCheck" class="alt" disabled title="Runs the whole translation in memory and lists every flag it would write. Nothing is written.">Check for flags first</button><button id="genNew" disabled>Build new vault (ZIP)</button><button id="genAdd" disabled>Write to chosen folder</button><button id="checkNow" class="alt" disabled title="Compares every record of the chosen QEAX and BOM with the chosen vault and lists what is not in it. Nothing is written.">Check import</button><span id="genHint" class="mut"></span></div>
+<div class="row" style="margin-top:10px"><button id="genCheck" class="alt" disabled title="Runs the whole translation in memory and lists every flag it would write. Nothing is written.">Check for flags first</button><button id="genNew" disabled>Build new vault (ZIP)</button><button id="genAdd" disabled>Write to chosen folder</button><button id="eaPackage" class="alt" disabled>Export EA change package</button><button id="checkNow" class="alt" disabled title="Compares every record of the chosen QEAX and BOM with the chosen vault and lists what is not in it. Nothing is written.">Check import</button><span id="genHint" class="mut"></span></div>
 <div id="prog" hidden style="margin-top:14px" role="status" aria-live="polite">
  <div class="row" style="justify-content:space-between"><b id="plabel">Working…</b><span id="ppct" class="mut"></span></div>
  <div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="pbar"><div class="pfill" id="pfill"></div></div>
@@ -283,7 +283,7 @@ function unsafeFolderReason() {
 }
 function refreshButtons() {
   const ready = !!person && (!!source || !!bom);
-  $("genCheck").disabled = !ready; $("genNew").disabled = !ready; $("genAdd").disabled = !(ready && vaultHandle && !unsafeFolderReason()); $("checkNow").disabled = !(person && (source || bom) && vaultHandle && vaultExists); $("updPreview").disabled = !vaultHandle; $("bomScan").disabled = !(person && bom && vaultHandle && vaultExists); if ($("bomScan").disabled) $("bomApply").disabled = true; if (!vaultHandle) $("updApply").disabled = true;
+  $("genCheck").disabled = !ready; $("genNew").disabled = !ready; $("genAdd").disabled = !(ready && vaultHandle && !unsafeFolderReason()); $("eaPackage").disabled=!(person&&source&&!bom&&vaultHandle&&vaultExists); $("checkNow").disabled = !(person && (source || bom) && vaultHandle && vaultExists); $("updPreview").disabled = !vaultHandle; $("bomScan").disabled = !(person && bom && vaultHandle && vaultExists); if ($("bomScan").disabled) $("bomApply").disabled = true; if (!vaultHandle) $("updApply").disabled = true;
   $("genHint").textContent = !person ? "Enter your name first." : !(source || bom) ? "Choose a QEAX or a BOM first." : "";
   $("st2").className = source || bom ? "done" : person ? "now" : ""; $("st3").className = vaultHandle ? "done" : (source || bom) ? "now" : "";
 }
@@ -675,6 +675,45 @@ $("checkNow").addEventListener("click", async () => {
     }
     await runImportCheck({ eaRun, withBom: !!bom, written: [], afterWrite: false });
   } catch (e) { $("checkOut").innerHTML = `<p class=bad>Check failed: ${esc(e.message || String(e))}</p>`; reportFailure(e, "import check"); }
+});
+$("eaPackage").addEventListener("click",async()=>{
+  $("eaPackage").disabled=true;
+  try{
+    if(!person||!source||bom||!vaultHandle)throw Error("Select one QEAX source without a BOM and an existing vault");
+    const selected=source,root=vaultHandle,actor=person.code;
+    await rescanVault();
+    if(!vaultExists||source!==selected||vaultHandle!==root||bom)throw Error("EA source or vault changed");
+    const files=new Map(vaultFiles),marker=await readVaultFile(".vault.yaml");
+    if(!marker)throw Error("Existing .vault.yaml marker required");
+    progStart(STAGES);
+    const fingerprint=await fileSha256(selected.file),r=await assemble({hasVault:true,files,allPaths:new Set(allPaths)});
+    if(source!==selected||vaultHandle!==root||bom||person.code!==actor)throw Error("Source or target selection changed during preparation");
+    if(r.res?.status!=="WRITE_READY")throw Error("EA translation did not produce a write-ready change group");
+    if(r.res.ledger.some(l=>l.fixture_hash!==fingerprint))throw Error("EA ledger source fingerprint mismatch");
+    const writes=[],attachments=[];
+    for(const f of r.res.files){
+      if(f.bytes){
+        const sha256=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",f.bytes)),b=>b.toString(16).padStart(2,"0")).join("");
+        attachments.push({path:f.path,size:f.bytes.length,sha256});continue;
+      }
+      if(/^99_System\/11_Import\//.test(f.path))continue;
+      if(!importSnapshotPath(f.path))throw Error("Unsupported EA output path: "+f.path);
+      if((files.get(f.path)??null)!==f.content)writes.push({path:f.path,before:files.get(f.path)??null,after:f.content});
+    }
+    const proposed=new Map(files);for(const w of writes)proposed.set(w.path,w.after);
+    const own=new Map((r.res.notes??[]).map(n=>[n.path,n.guid])),hashes=new Map(),records=[];
+    for(const l of r.res.ledger){
+      if(!["t_object","t_connector","t_package"].includes(l.source_table))continue;
+      const target=l.target_file||"",text=proposed.get(target);
+      if(text!==undefined&&!hashes.has(target))hashes.set(target,await importPackageHash(text));
+      records.push({table:l.source_table,pk:l.source_pk,guid:l.ea_guid,disposition:l.disposition,target,reason:[l.diagnostic_code,l.operator_action,l.evidence].filter(Boolean).join(" · "),ownGuid:l.source_table==="t_object"&&own.get(target)===l.ea_guid?l.ea_guid:null,expectedHash:hashes.get(target)??null});
+    }
+    const pack=await createImportPackage({kind:"ea-model",actor,createdAt:new Date().toISOString(),sources:[{kind:"EA",name:selected.file.name,sha256:fingerprint}],vaultFingerprint:await importPackageHash(marker),snapshotFingerprint:await importSnapshotFingerprint(files),writes,proposalReport:JSON.stringify({summary:r.res.summary,warnings:r.res.warnings,changes:r.res.changes,attachmentNote:"Binary payloads are not included; pending binary additions block application."},null,2),eaEvidence:{records,attachments}});
+    if(source!==selected||vaultHandle!==root||bom||person.code!==actor)throw Error("Selection changed during export");
+    const url=URL.createObjectURL(new Blob([JSON.stringify(pack)],{type:"application/json"})),a=document.createElement("a");a.href=url;a.download="MDSE-EA-"+pack.fingerprint.slice(0,16)+".json";a.click();
+    progDone("Package prepared");$("genStatus").textContent="Exported "+writes.length+" proposed notes and "+records.length+" ledger records. "+attachments.length+" pending binary attachments; packages with pending binaries cannot be applied. No vault files written.";
+  }catch(e){progFail();$("genStatus").textContent=e.message||String(e);}
+  finally{refreshButtons();}
 });
 $("genAdd").addEventListener("click", async () => {
   try {
