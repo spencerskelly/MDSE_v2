@@ -9,6 +9,7 @@ import type {PublicationPolicy} from "../../core/src/publication_scope.ts";
 export async function validateImportReview(pack:ImportPackage,marker:string,files:Map<string,string>,policy:PublicationPolicy,options:BuildOptions={}):Promise<string[]>{
  await verifyImportTarget(pack,marker,files);
  const issues:string[]=[],next=new Map(files),changed=new Set(pack.writes.map(w=>w.path));
+ if(pack.eaEvidence?.attachments.length)issues.push(pack.eaEvidence.attachments.length+" binary additions require a separate coordinated attachment workflow; do not apply incomplete references");
  for(const w of pack.writes){if(publicationPathProblems(w.path,policy).length)issues.push("Outside configured scope: "+w.path);next.set(w.path,w.after);}
  const before=buildIndex(files,options),after=buildIndex(next,options);
  const identifiers=new Map<string,string>();
@@ -28,7 +29,7 @@ interface ImportReviewHost{history():Promise<ImportHistoryEntry[]>;inspect(finge
 export function mountImportReview(root:HTMLElement,host:ImportReviewHost){
  const doc=root.ownerDocument;
  const add=(tag:string,text="",parent=root)=>{const e=doc.createElement(tag);e.textContent=text;parent.appendChild(e);return e;};
- root.replaceChildren();add("h3","BOM change package review");add("p","Review a dependency-closed group exported by the Importer. To change individual BOM decisions, return to the Importer and export a revised package. No file deletions or release approval.");
+ root.replaceChildren();add("h3","Engineering import package review");add("p","Review a dependency-closed group exported by the Importer. BOM decisions remain in the Importer; EA changes use the existing merge planner. No file deletions or release approval.");
  const input=add("input") as HTMLInputElement;input.type="file";input.accept=".json,application/json";
  const status=add("p");status.setAttribute("role","status");const history=add("button","Import history");const historyBody=add("div");const body=add("div");let disposed=false,epoch=0,busy=false;
  history.onclick=async()=>{
@@ -56,7 +57,8 @@ export function mountImportReview(root:HTMLElement,host:ImportReviewHost){
       for(const s of ["all","missing","differs","held","by-rule","present"]){const option=add("option",s,select) as HTMLOptionElement;option.value=s;}
       const results=add("div","",details),more=add("button","Show more",details);let limit=100;
       const draw=()=>{
-       results.replaceChildren();const old=snapshot.historical?.rows??[],current=snapshot.current.rows??[];
+       results.replaceChildren();const toRows=(rec:ImportReconciliationRecord|null)=>rec?.rows??rec?.eaRows?.map((x,i)=>({row:i+1,status:x.status,target:x.target,reason:x.table+" / "+x.pk+" · "+x.reason,relatedDecisions:[],changedTargets:[]}))??[];
+       const old=toRows(snapshot.historical),current=toRows(snapshot.current);
        const rows=current.filter(x=>(select.value==="all"||x.status===select.value)&&[x.row,x.target,x.reason,...x.relatedDecisions].join(" ").toLowerCase().includes(filter.value.trim().toLowerCase()));
        add("p",rows.length+" matching current rows. Prior values refer to recorded reconciliation only.",results);
        for(const x of rows.slice(0,limit)){
@@ -82,7 +84,7 @@ export function mountImportReview(root:HTMLElement,host:ImportReviewHost){
    if(disposed||id!==epoch)return;
    add("p",pack.sources.map(s=>s.kind+": "+s.name+" · "+s.sha256).join("\n"),body);
    add("p",pack.writes.length+" proposed notes · preparer "+pack.actor+" · "+pack.fingerprint,body);
-   if(pack.rowEvidence)add("p",pack.rowEvidence.rows.length+" audited worksheet rows · "+pack.rowEvidence.decisions.length+" proposal decisions. Coverage will be verified after the decision.",body);else add("p","Legacy package: no structured source-row evidence.",body);
+   if(pack.rowEvidence)add("p",pack.rowEvidence.rows.length+" audited worksheet rows · "+pack.rowEvidence.decisions.length+" proposal decisions. Coverage will be verified after the decision.",body);else if(pack.eaEvidence){add("p",pack.eaEvidence.records.length+" EA ledger records · "+pack.eaEvidence.attachments.length+" pending binary additions",body);for(const f of pack.eaEvidence.attachments.slice(0,100))add("p",f.path+" · "+f.size+" bytes · "+f.sha256,body);}else add("p","Legacy package: no structured source-row evidence.",body);
    const proposal=add("details","",body);add("summary","Importer proposal report (not executed)",proposal);add("pre",pack.proposalReport,proposal).style.whiteSpace="pre-wrap";
    const changes=add("div","",body);let shown=0;
    const more=add("button","Show more",body);
