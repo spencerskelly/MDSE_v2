@@ -1,0 +1,61 @@
+/* Versioned BOM import handoff. Hashes identify content, not authorization.
+ * Approved BOM planner output is one dependency-closed group; never split it
+ * into arbitrary file selections after planning. No executable or binary payload. */
+import MDSE from "./mdse_core.js";
+export const IMPORT_PACKAGE_LIMIT=64*1024*1024;
+export interface ImportSource {kind:"BOM"|"sales";name:string;sha256:string}
+export interface ImportWrite {path:string;before:string|null;after:string}
+export interface ImportPackage {schema:1;kind:"bom-update";actor:string;createdAt:string;sources:ImportSource[];vaultFingerprint:string;snapshotFingerprint:string;writes:ImportWrite[];proposalReport:string;fingerprint:string}
+const importHashPattern=/^[0-9a-f]{64}$/;
+export async function importPackageHash(text:string):Promise<string>{
+ return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,"0")).join("");
+}
+export function importSnapshotPath(p:string):boolean{
+ return /\.md$/i.test(p)&&!p.split("/").some(s=>s.startsWith("."))&&!/^(99_System|_ops)\//i.test(p);
+}
+function importPath(p:string){
+ if(!importSnapshotPath(p)||p.includes("\\")||/[\x00-\x1f\x7f<>:"|?*]/.test(p)||p.split("/").some(s=>!s||s==="."||s===".."||s.endsWith(".")||s.endsWith(" ")||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(s)))throw Error("Unsafe import path: "+p);
+}
+export async function importSnapshotFingerprint(files:ReadonlyMap<string,string>):Promise<string>{
+ const rows:string[][]=[];
+ for(const [p,t] of [...files].filter(([p])=>importSnapshotPath(p)).sort(([a],[b])=>a<b?-1:a>b?1:0))rows.push([p,await importPackageHash(t)]);
+ return importPackageHash(JSON.stringify(rows));
+}
+function importMeta(text:string){
+ const n=MDSE.parse(text),m=n.meta;
+ if(new Set(n.keys).size!==n.keys.length||!/^\d{17}[a-z-]{13}$/.test(m.uid??"")||!m.id||!m.type||!m.partNumber)throw Error("Governed part identity required");
+ return m;
+}
+export function importValidateWrites(writes:ImportWrite[]){
+ if(!Array.isArray(writes)||!writes.length||writes.length>25000)throw Error("Expected 1–25000 note writes");
+ const seen=new Set<string>();
+ for(const w of writes){
+  if(!w||typeof w.path!=="string"||typeof w.after!=="string"||(w.before!==null&&typeof w.before!=="string")||w.before===w.after||w.after.includes("\0"))throw Error("Invalid import write");
+  importPath(w.path);const key=w.path.normalize("NFKC").toLowerCase();if(seen.has(key))throw Error("Duplicate or case-colliding import path");seen.add(key);
+  const after=importMeta(w.after);
+  if(w.before!==null){const before=importMeta(w.before);for(const k of ["uid","id","type","subtype","partNumber","revision","status","controlMethod","numberingStatus","partLifecycle"])if(before[k]!==after[k])throw Error("Protected identity or lifecycle change: "+w.path+" / "+k);}
+ }
+}
+export async function createImportPackage(input:Omit<ImportPackage,"schema"|"kind"|"fingerprint">):Promise<ImportPackage>{
+ const data={schema:1 as const,kind:"bom-update" as const,...input};
+ const pack={...data,fingerprint:await importPackageHash(JSON.stringify(data))};
+ return parseImportPackage(JSON.stringify(pack));
+}
+export async function parseImportPackage(raw:string):Promise<ImportPackage>{
+ if(new TextEncoder().encode(raw).length>IMPORT_PACKAGE_LIMIT)throw Error("Import package exceeds 64 MiB");
+ const p=JSON.parse(raw) as ImportPackage;
+ if(!p||p.schema!==1||p.kind!=="bom-update"||typeof p.actor!=="string"||!/^[A-Za-z0-9_-]{3,80}$/.test(p.actor)||typeof p.createdAt!=="string"||!Number.isFinite(Date.parse(p.createdAt))||!importHashPattern.test(p.vaultFingerprint)||!importHashPattern.test(p.snapshotFingerprint)||!importHashPattern.test(p.fingerprint)||typeof p.proposalReport!=="string"||!Array.isArray(p.sources)||p.sources.length<1||p.sources.length>2||p.sources[0]?.kind!=="BOM"||p.sources.some(s=>!s||!["BOM","sales"].includes(s.kind)||typeof s.name!=="string"||!s.name||s.name.length>512||!importHashPattern.test(s.sha256)))throw Error("Invalid BOM change package");
+ const {fingerprint,...data}=p;
+ if(await importPackageHash(JSON.stringify(data))!==fingerprint)throw Error("Import package fingerprint mismatch");
+ importValidateWrites(p.writes);return p;
+}
+export async function verifyImportTarget(pack:ImportPackage,vaultMarker:string,files:ReadonlyMap<string,string>):Promise<void>{
+ if(await importPackageHash(vaultMarker)!==pack.vaultFingerprint)throw Error("Target vault marker differs from package");
+ if(await importSnapshotFingerprint(files)!==pack.snapshotFingerprint)throw Error("Target note snapshot changed; rescan and export again");
+ const paths=new Map([...files.keys()].map(p=>[p.normalize("NFKC").toLowerCase(),p]));
+ for(const w of pack.writes){
+  const collision=paths.get(w.path.normalize("NFKC").toLowerCase());
+  if(collision&&collision!==w.path)throw Error("Case/Unicode collision: "+w.path);
+  if((files.get(w.path)??null)!==w.before)throw Error("Target baseline changed: "+w.path);
+ }
+}
