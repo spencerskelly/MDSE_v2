@@ -6883,6 +6883,75 @@ function base64Bytes(b64        )             {
   return out;
 }
 
+/* ../../core/src/user_databases.ts */
+/* Explicitly shared, per-owner/type operational records. Never auto-reset or migrate. */
+
+const USER_DB_ROOT="_ops/Databases";
+const USER_DB_TYPES=["review-observation"]         ;
+                                               
+                                                                                                              
+                                                        
+                                                                                                               
+                                                                             
+function userDbOwner(value       )       {
+ if(!/^[a-z0-9][a-z0-9_-]{2,39}$/.test(value)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/.test(value))throw Error("Set a unique lowercase personal database owner code (3–40 letters, digits, - or _).");
+ return value;
+}
+function userDbPath(type           ,owner       )       {
+ if(!USER_DB_TYPES.includes(type))throw Error("Unknown database type");
+ return USER_DB_ROOT+"/"+type+"/"+userDbOwner(owner)+".db";
+}
+function userDbOpen(SQL          ,type           ,owner       ,bytes                )            {
+ userDbPath(type,owner);
+ const db=new SQL.Database(bytes??undefined);
+ try{
+  if(bytes===null){
+   db.run("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+   db.run("INSERT INTO meta VALUES ('schema_name',?),('schema_version',?),('data_type',?),('owner',?)",["mdse-user-records","1",type,owner]);
+   db.run("CREATE TABLE records (id TEXT PRIMARY KEY NOT NULL,target_uid TEXT NOT NULL,note_path TEXT NOT NULL,text TEXT NOT NULL,at TEXT NOT NULL,author TEXT NOT NULL)");
+  }else{
+   const check=(k       )=>db.exec("SELECT value FROM meta WHERE key = ?",[k])[0]?.values[0]?.[0];
+   if(check("schema_name")!=="mdse-user-records"||check("schema_version")!=="1"||check("data_type")!==type||check("owner")!==owner)throw Error("Unrecognized schema version, data type or owner; no migration or reset performed");
+  }
+  return db;
+ }catch(e){db.close();throw e;}
+}
+function userDbRows(db            ,owner       )               {
+ const r=db.exec("SELECT id,target_uid,note_path,text,at,author FROM records ORDER BY id")[0];
+ return (r?.values??[]).map(v=>{
+  if(v.length!==6||v.some(x=>typeof x!=="string")||v[5]!==owner||!v[0]||!v[1]||!v[3])throw Error("Invalid record or author mismatch");
+  return {id:String(v[0]),targetUid:String(v[1]),notePath:String(v[2]),text:String(v[3]),at:String(v[4]),author:String(v[5])};
+ });
+}
+function userDbAppend(SQL          ,type           ,owner       ,bytes                ,record             )           {
+ if(record.author!==owner||!record.id||!record.targetUid||!record.text.trim()||!record.at)throw Error("Missing record identity, target UID, content, timestamp or matching owner");
+ const db=userDbOpen(SQL,type,owner,bytes);
+ try{
+  userDbRows(db,owner);
+  db.run("INSERT INTO records (id,target_uid,note_path,text,at,author) VALUES (?,?,?,?,?,?)",[record.id,record.targetUid,record.notePath,record.text,record.at,record.author]);
+  return db.export();
+ }finally{db.close();}
+}
+function userDbQuery(SQL          ,type           ,sources                        )            {
+ const rows              =[],issues         =[],seen=new Set        ();
+ let count=0;
+ for(const source of sources){
+  try{
+   const owner=source.path.slice((USER_DB_ROOT+"/"+type+"/").length,-3);
+   if(source.path!==userDbPath(type,owner))throw Error("Invalid shard path");
+   if(seen.has(source.path))throw Error("Duplicate shard path");seen.add(source.path);
+   const db=userDbOpen(SQL,type,owner,source.bytes);
+   try{for(const row of userDbRows(db,owner))rows.push({...row,source:source.path,duplicateId:false,duplicateObservation:false});count++;}finally{db.close();}
+  }catch(e){issues.push(source.path+": "+(e instanceof Error?e.message:String(e)));}
+ }
+ const ids=new Map               (), observations=new Map               ();
+ const key=(r             )=>JSON.stringify([r.targetUid,r.text.trim().replace(/\s+/g," ").toLowerCase()]);
+ for(const r of rows){ids.set(r.id,(ids.get(r.id)??0)+1);const k=key(r);observations.set(k,(observations.get(k)??0)+1);}
+ for(const r of rows){r.duplicateId=(ids.get(r.id)??0)>1;r.duplicateObservation=(observations.get(key(r))??0)>1;}
+ rows.sort((a,b)=>b.at.localeCompare(a.at)||a.source.localeCompare(b.source)||a.id.localeCompare(b.id));
+ return {rows,issues,sources:count};
+}
+
 /* ext_files.ts */
 /* External files (D-0173, WKB-080): drawings and datasheets that other systems own stay where those systems put them.
  * A note references a file with an `mdse-file` block: the named folder (a setting on each computer), the path below it,
@@ -14157,7 +14226,7 @@ function mountPanel(root             , host           , opt                     
   };
 }
 
-return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, txExecute, extCheck, skippedName };
+return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, txExecute, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbQuery, extCheck, skippedName };
 })();
 </script>
 <script>
