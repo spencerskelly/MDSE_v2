@@ -79,7 +79,7 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
     catch(e){targets.push({path:w.path,state:"held",detail:e instanceof Error?e.message:String(e)});}
    }
   }else if(typeof prepared.path==="string"&&/^[a-f0-9]{64}$/.test(prepared.afterHash??"")&&(prepared.beforeHash===null||/^[a-f0-9]{64}$/.test(prepared.beforeHash??""))){
-   try{const bytes=current(prepared.path),hash=bytes===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");targets.push(result(prepared.path,hash===prepared.beforeHash,hash===prepared.afterHash));}
+   try{const bytes=current(prepared.path),hash=bytes===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(bytes))),b=>b.toString(16).padStart(2,"0")).join("");targets.push(result(prepared.path,hash===prepared.beforeHash,hash===prepared.afterHash));}
    catch(e){targets.push({path:prepared.path,state:"held",detail:e instanceof Error?e.message:String(e)});}
   }else throw Error("Unsupported prepared intent format");
   return {id,historical:historical??null,actor:typeof prepared.meta.actor==="string"?prepared.meta.actor:"unknown",at:typeof prepared.meta.at==="string"?prepared.meta.at:"",targets,checkedAt:new Date().toISOString()};
