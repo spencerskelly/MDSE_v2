@@ -7,7 +7,7 @@ export interface ImportAttachmentWitness {path:string;size:number;sha256:string}
 export interface EaImportEvidence {records:EaImportWitness[];attachments:ImportAttachmentWitness[]}
 export interface EaImportResult {table:string;pk:string;target:string;status:"present"|"missing"|"differs"|"held"|"by-rule";reason:string}
 export function eaSourceGuid(text:string):string|null{
- try{const n=MDSE.parse(text);const source=(n.sourceLines??[]) as string[];const matches=source.map(l=>/^- EA GUID: (.+)$/.exec(l)?.[1]?.trim()).filter(Boolean);return matches.length===1?matches[0]!:null;}catch{return null;}
+ try{const n=MDSE.parse(text);const headings=n.h2 as [number,string][];const i=headings.findIndex(h=>h[1]==="## Source: EA");if(i<0||headings.filter(h=>h[1]==="## Source: EA").length!==1)return null;const source=n.text.slice(headings[i]![0],headings[i+1]?.[0]??n.text.length).split("\n") as string[];const matches=source.map(l=>/^- EA GUID: (.+)$/.exec(l)?.[1]?.trim()).filter(Boolean);return matches.length===1?matches[0]!:null;}catch{return null;}
 }
 export function validateEaEvidence(e:EaImportEvidence){
  if(!e||!Array.isArray(e.records)||e.records.length>500000||!Array.isArray(e.attachments)||e.attachments.length>10000)throw Error("Invalid EA import evidence");
