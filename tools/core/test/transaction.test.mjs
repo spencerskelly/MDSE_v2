@@ -28,3 +28,11 @@ test("rollback restores exact transaction state and never deletes an unexpected 
 test("completion receipt failure preserves verified source and prepared evidence",async()=>{
  const h=harness();h.adapter.finish=async()=>{throw Error("disk")};await assert.rejects(txExecute(h.adapter,meta,[{path:"a.md",before:"before",after:"after"}]),/source verified/);assert.equal(h.files.get("a.md"),"after");assert.equal(h.journal.length,1);
 });
+
+test("final readback catches earlier target drift and preserves external edit",async()=>{
+ const h=harness([["a.md","before"],["b.md","old"]]);
+ h.adapter.progress=async(n)=>{if(n===2)h.files.set("a.md","external edit");};
+ await assert.rejects(txExecute(h.adapter,meta,[{path:"a.md",before:"before",after:"after"},{path:"b.md",before:"old",after:"next"}]),/Final transaction readback changed/);
+ assert.equal(h.files.get("a.md"),"external edit");assert.equal(h.files.get("b.md"),"old");
+ assert.equal(h.journal.at(-1).state,"conflict");
+});
