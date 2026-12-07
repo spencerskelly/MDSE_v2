@@ -48,6 +48,8 @@ export async function txExecute<T>(adapter:TxAdapter<T>,meta:TxMeta,operations:r
    if(!txEqual(await adapter.read(w.path),w.after,adapter.equal))throw Error("Readback failed: "+w.path);
    verified.push(w.path);await adapter.progress?.(verified.length,writes.length);
   }
+  // An earlier target can change while later targets are being written.
+  for(const w of writes)if(!txEqual(await adapter.read(w.path),w.after,adapter.equal))throw Error("Final transaction readback changed: "+w.path);
  }catch(e){
   const conflicts=await txRecover(adapter,attempted), receipt:TxReceipt={id:meta.id,state:conflicts.length?"conflict":"recovered",attempted:attempted.map(w=>w.path),verified,conflicts,error:txError(e)};
   try{await adapter.finish(receipt);}catch(j){throw Error("Transaction "+meta.id+" failed; recovery receipt unavailable: "+txError(j)+"; "+txError(e)+"; "+conflicts.join("; "));}
