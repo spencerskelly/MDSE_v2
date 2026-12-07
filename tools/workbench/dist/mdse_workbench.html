@@ -531,6 +531,88 @@ async function txExecute   (adapter             ,meta       ,operations         
  return receipt;
 }
 
+/* ../../core/src/workspace_lease.ts */
+/* Cooperative workspace exclusion. This is not an OS lock on external writers.
+ * No timeout stealing, no automatic stale-lock removal. */
+                                                                                           
+                               
+                                                        
+                                            
+                                                     
+ 
+async function withWorkspaceLease   (store                    ,record                     ,work                                            )           {
+ if(record.schema!==1||!/^[A-Za-z0-9_-]{12,100}$/.test(record.id)||!/^[A-Za-z0-9_-]{3,80}$/.test(record.actor)||!record.operation||!record.at)throw Error("Invalid workspace lease identity");
+ const expected={...record};
+ if(!await store.acquire(expected))throw Error("Workspace lease occupied; inspect owner before retrying");
+ const assertOwned=async()=>{if(JSON.stringify(await store.read())!==JSON.stringify(expected))throw Error("Workspace lease ownership lost");};
+ try{await assertOwned();return await work(assertOwned);}
+ finally{
+  // An unknown or replaced lease must not be removed.
+  await assertOwned();await store.release(expected);
+ }
+}
+
+/* ../../core/src/workspace_coordination.ts */
+/* Shared desktop/Node lease store. Inject Node fs/path so browser bundles never
+ * resolve Node modules. A managed workspace marker is explicit opt-in.
+ * This is cooperative, not a guarantee against arbitrary filesystem writers. */
+
+
+const WORKSPACE_COORDINATION_MARKER=".mdse/workspace-coordination.json";
+const WORKSPACE_LEASE_PATH=".mdse/workspace-lease.json";
+                                          
+                                              
+function coordinationStat(fs            ,p       ){
+ try{return fs.lstatSync(p);}catch(e){if((e                         ).code==="ENOENT")return null;throw e;}
+}
+function coordinationRead(fs            ,p       )            {
+ const st=coordinationStat(fs,p);if(!st)return null;
+ if(st.isSymbolicLink()||!st.isFile()||st.size>16384)throw Error("Unsafe workspace coordination record");
+ return fs.readFileSync(p,"utf8");
+}
+function workspaceCoordination(fs            ,path              ,root       ){
+ const canonical=fs.realpathSync(root),folder=path.join(canonical,".mdse"),marker=path.join(canonical,WORKSPACE_COORDINATION_MARKER),lock=path.join(canonical,WORKSPACE_LEASE_PATH);
+ function checkFolder(create=false){
+  let st=coordinationStat(fs,folder);
+  if(!st&&create){try{fs.mkdirSync(folder,{mode:0o700});}catch(e){if((e                         ).code!=="EEXIST")throw e;}st=coordinationStat(fs,folder);}
+  if(st&&(!st.isDirectory()||st.isSymbolicLink()))throw Error("Unsafe workspace coordination folder");
+ }
+ function managed(){
+  checkFolder();const raw=coordinationRead(fs,marker);
+  if(raw===null)return false;
+  const m=JSON.parse(raw);if(m?.schema!==1||m.mode!=="managed")throw Error("Unknown workspace coordination marker");
+  return true;
+ }
+ const read=async()                                   =>{
+  checkFolder();const raw=coordinationRead(fs,lock);if(raw===null)return null;
+  const r=JSON.parse(raw)                        ;
+  if(r.schema!==1||!/^[A-Za-z0-9_-]{12,100}$/.test(r.id)||!/^[A-Za-z0-9_-]{3,80}$/.test(r.actor)||!r.operation||!r.at)throw Error("Invalid workspace lease; inspect before proceeding");
+  return r;
+ };
+ const store                    ={
+  acquire:async(record)=>{
+   checkFolder(true);
+   let fd       ;
+   try{fd=fs.openSync(lock,"wx",0o600);}catch(e){if((e                         ).code==="EEXIST")return false;throw e;}
+   try{fs.writeFileSync(fd,JSON.stringify(record));fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+   // Do not claim power-loss durability of the directory entry on every OS.
+   return true;
+  },
+  read,
+  release:async record=>{
+   if(JSON.stringify(await read())!==JSON.stringify(record))throw Error("Lease changed; preserve current owner");
+   fs.unlinkSync(lock);
+  }
+ };
+ async function run   (actor       ,operation       ,work               )           {
+  // Legacy vaults retain existing behavior. Never ignore an existing lock.
+  if(!managed()&&await read()===null)return work();
+  const record                     ={schema:1,id:crypto.randomUUID(),actor,operation,at:new Date().toISOString()};
+  return withWorkspaceLease(store,record,async assertOwned=>{await assertOwned();const result=await work();await assertOwned();return result;});
+ }
+ return {managed,store,run};
+}
+
 /* ../../core/src/sync_controller.ts */
 /* Host-independent synchronization monitor. No Git mutations or implicit release.
  * The same gate must be used by all cooperating writers before a host enables
@@ -552,6 +634,7 @@ async function txExecute   (adapter             ,meta       ,operations         
               
                                                          
                                      
+                                                                
  
 /** Shared non-blocking in-process exclusion: never wait with a stale write plan. */
 class SyncGate {
@@ -624,6 +707,7 @@ class SyncController {
     // Set the flight before running host code or notifying observers.
     this.flight = Promise.resolve().then(async () => {
       try {
+        const inspect=async()=>{
         finish({phase:"checking",detail:"Inspecting local and remote state",checkedAt:null,localHead:null,remoteHead:null});
         const local = await this.host.inspect();
         if (generation !== this.generation) return this.status;
@@ -641,6 +725,8 @@ class SyncController {
         return finish({phase:remote.head === local.head ? "current" : "review",
           detail:remote.head === local.head ? "Local and observed remote HEAD match; no mutation performed" : "Remote and local HEAD differ; review required; no automatic merge or push",
           checkedAt:this.host.now().toISOString(),localHead:local.head,remoteHead:remote.head});
+        };
+        return await (this.host.coordinate?this.host.coordinate(inspect):inspect());
       } catch (e) {
         return finish({phase:"error",detail:e instanceof Error ? e.message : String(e),checkedAt:null,localHead:null,remoteHead:null});
       } finally {
@@ -15400,7 +15486,7 @@ function mountPanel(root             , host           , opt                     
   };
 }
 
-return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, txExecute, SyncGate, SyncController, gitReadAdapter, collaborationReview, parseCollaborationPolicy, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, mountCollaborationPanel, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbQuery, extCheck, skippedName };
+return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, txExecute, SyncGate, SyncController, workspaceCoordination, gitReadAdapter, collaborationReview, parseCollaborationPolicy, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, mountCollaborationPanel, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbQuery, extCheck, skippedName };
 })();
 </script>
 <script>
