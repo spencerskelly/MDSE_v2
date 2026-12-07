@@ -829,7 +829,7 @@ class PanelView extends obsidian.ItemView {
     importButton.onclick=()=>{
       if(this.importReview_){this.importReview_.destroy();this.importReview_=null;review.style.display="none";body.style.display="";importButton.textContent="Import review";reviewButton.disabled=false;return;}
       body.style.display="none";review.style.display="";importButton.textContent="Back";reviewButton.disabled=true;
-      this.importReview_=WB.mountImportReview(review,{preview:(pack:any)=>this.plugin.previewImportPackage(pack),apply:(pack:any)=>this.plugin.decideImportPackage(pack,true),deny:(pack:any)=>this.plugin.decideImportPackage(pack,false)});
+      this.importReview_=WB.mountImportReview(review,{preview:(pack:any)=>this.plugin.previewImportPackage(pack),apply:(pack:any)=>this.plugin.decideImportPackage(pack,true),deny:(pack:any)=>this.plugin.decideImportPackage(pack,false),history:()=>this.plugin.importHistory(),inspect:(fingerprint:string)=>this.plugin.inspectImport(fingerprint)});
     };
     reviewButton.onclick=()=>{
       if(this.collaboration_){this.collaboration_.destroy();this.collaboration_=null;review.style.display="none";body.style.display="";reviewButton.textContent="Collaboration";reviewButton.setAttribute("aria-expanded","false");importButton.disabled=false;return;}
@@ -1039,15 +1039,47 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const pack=await WB.parseImportPackage(JSON.stringify(value));
     return this.withSyncTransaction(async()=>{const snapshot=await this.importPackageSnapshot(pack);return snapshot.issues;});
   }
+  importHistoryStore(){
+    const a=this.app.vault.adapter,root="_ops/ImportReceipts";
+    return {list:async()=>{if(!await a.exists(root))return [];const v=await a.list(root);if(v.folders.length)throw Error("Unexpected import history folders");return v.files.map((p:string)=>p.slice(root.length+1));},
+      read:async(p:string)=>{if(!/^(?:_ops\/ImportReceipts\/[a-f0-9]{64}(?:\.(?:intent|reconciliation))?\.json|_ops\/Transactions\/TX-\d+-[a-f0-9]{16}\/receipt\.json)$/.test(p))throw Error("Invalid import history path");if(!await a.exists(p))return null;const st=await a.stat(p);if(!st||st.type!=="file"||st.size>64*1024*1024)throw Error("Unsafe or oversized import history record");return a.read(p);}};
+  }
+  async readImportNoteSnapshot(){
+    const files=new Map<string,string>(),list=this.app.vault.getMarkdownFiles().filter((f:any)=>WB.importSnapshotPath(f.path));
+    for(let i=0;i<list.length;i+=50){await Promise.all(list.slice(i,i+50).map(async(f:any)=>files.set(f.path,await this.app.vault.read(f))));await tick();}
+    return files;
+  }
+  async importHistory(){return this.withSyncTransaction(()=>WB.inspectImportHistory(this.importHistoryStore()));}
+  async inspectImport(fingerprint:string){return this.withSyncTransaction(async()=>WB.reviewImportHistory(this.importHistoryStore(),fingerprint,await this.readImportNoteSnapshot(),new Date().toISOString()));}
+  async createImportEvidence(path:string,value:any){
+    if(!/^_ops\/ImportReceipts\/[a-f0-9]{64}\.(intent|reconciliation)\.json$/.test(path))throw Error("Invalid import evidence path");
+    const a=this.app.vault.adapter,fs=require("fs"),p=require("path"),root=fs.realpathSync(a.getBasePath()),text=JSON.stringify(value);
+    if(new TextEncoder().encode(text).length>64*1024*1024)throw Error("Import evidence exceeds local size limit");
+    let at=root;
+    for(const part of ["_ops","ImportReceipts"]){
+      const parent=at;at=p.join(at,part);try{await fs.promises.mkdir(at,{mode:0o700});}catch(e:any){if(e?.code!=="EEXIST")throw e;}
+      const st=await fs.promises.lstat(at);if(st.isSymbolicLink()||!st.isDirectory())throw Error("Unsafe import evidence directory");
+      const handle=await fs.promises.open(parent,"r");try{await handle.sync();}finally{await handle.close();}
+    }
+    const dir=await fs.promises.open(at,"r");
+    try{await dir.sync();const fd=await fs.promises.open(p.join(root,path),"wx",0o600);try{await fd.writeFile(text,"utf8");await fd.sync();}finally{await fd.close();}await dir.sync();}
+    finally{await dir.close();}
+    if(await fs.promises.readFile(p.join(root,path),"utf8")!==text)throw Error("Import evidence readback failed");
+  }
   async decideImportPackage(value:any,approve:boolean){
     const pack=await WB.parseImportPackage(JSON.stringify(value)),actor=this.settings.dbOwner;
     if(!/^[A-Za-z0-9_-]{3,80}$/.test(actor))throw Error("Configure your explicit shared database owner code before import decisions");
     const guarded=()=>this.withSyncTransaction(async()=>{
       const {files,issues}=await this.importPackageSnapshot(pack);
       if(approve&&issues.length)throw Error("Import validation blocked: "+issues.slice(0,10).join("; "));
-      const path="_ops/ImportReceipts/"+pack.fingerprint+".json";
-      if(await this.app.vault.adapter.exists(path))throw Error("This package already has a recorded decision; inspect transaction history");
-      const evidence=JSON.stringify({schema:1,packageFingerprint:pack.fingerprint,decision:approve?"approved":"denied",actor,preparer:pack.actor,at:new Date().toISOString(),sources:pack.sources,vaultFingerprint:pack.vaultFingerprint,snapshotFingerprint:pack.snapshotFingerprint,paths:pack.writes.map((w:any)=>w.path),proposalReport:pack.proposalReport},null,2);
+      const history=await WB.inspectImportHistory(this.importHistoryStore());
+      if(history.some((h:any)=>h.fingerprint===pack.fingerprint))throw Error("This package already has evidence; inspect import history");
+      if(history.some((h:any)=>h.state==="unresolved"))throw Error("Unresolved prior import; inspect history before applying another package");
+      const base="_ops/ImportReceipts/"+pack.fingerprint,path=base+".json";
+      const txId="TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join("");
+      const at=new Date().toISOString(),decision=approve?"approved":"denied";
+      const intent={schema:2,packageFingerprint:pack.fingerprint,txId,decision,actor,preparer:pack.actor,at,sources:pack.sources,vaultFingerprint:pack.vaultFingerprint,targets:await Promise.all(pack.writes.map(async(w:any)=>({path:w.path,beforeHash:w.before===null?null:await WB.importPackageHash(w.before),afterHash:await WB.importPackageHash(w.after)}))),rowEvidence:pack.rowEvidence??null};
+      const evidence=JSON.stringify({schema:2,packageFingerprint:pack.fingerprint,txId,decision,actor,preparer:pack.actor,at,sources:pack.sources,vaultFingerprint:pack.vaultFingerprint,snapshotFingerprint:pack.snapshotFingerprint,paths:pack.writes.map((w:any)=>w.path),proposalReport:pack.proposalReport},null,2);
       const writes:Array<{path:string;before:string|null;after:string}>=approve?pack.writes.slice():[];
       if(approve){
         // The existing numbering policy remains authoritative. Include its current records.
@@ -1056,8 +1088,14 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
         writes.splice(0,writes.length,...numbered);
       }
       writes.push({path,before:null,after:evidence});
-      await this.runNoteTransaction("BOM package "+pack.fingerprint+" / "+(approve?"approved":"denied")+" by "+actor,writes);
-      return approve?"Applied and verified "+pack.writes.length+" note changes. Decision and transaction records retained.":"Denial recorded; no engineering notes changed.";
+      await this.createImportEvidence(base+".intent.json",intent);
+      await this.runNoteTransaction("BOM package "+pack.fingerprint+" / "+decision+" by "+actor,writes,{id:txId,actor});
+      const current=await this.readImportNoteSnapshot();
+      const reconciliation=await WB.reconcileImportIntent(intent,current,new Date().toISOString());
+      await this.createImportEvidence(base+".reconciliation.json",reconciliation);
+      if(reconciliation.noteStates.some((n:any)=>n.state!==(approve?"after":"before")))throw Error("Transaction completed but current targets differ; inspect import history before retrying");
+      const counts=reconciliation.counts;
+      return (approve?"Applied and verified "+pack.writes.length+" note changes.":"Denial recorded; no engineering notes written.")+(counts?" Source rows: "+counts.present+" relationship/identity matches, "+(counts.missing+counts.differs+counts.held)+" review, "+counts["by-rule"]+" by rule.":" No structured row evidence.")+" See Import history.";
     });
     const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});return run;
   }
@@ -1896,8 +1934,8 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   /** Shared transaction adapter: normal replacements compare inside vault.process.
    * Create/delete are guarded but not cross-process atomic; recovery intent is
    * retained as private-vault JSON, outside model note indexing. */
-  async runNoteTransaction(summary:string, writes:Array<{path:string;before:string|null;after:string|null}>):Promise<void>{
-    const id="TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join("");
+  async runNoteTransaction(summary:string, writes:Array<{path:string;before:string|null;after:string|null}>,identity?:{id:string;actor:string}):Promise<void>{
+    const id=identity?.id??"TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join("");
     const root="_ops/Transactions/"+id, vault=this.app.vault;
     const read=async(path:string):Promise<string|null>=>{const file=vault.getAbstractFileByPath(path);return file?await vault.read(file):null;};
     const createVerified=async(path:string,text:string)=>{
@@ -1926,7 +1964,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       prepare:async(meta:any,operations:any[])=>createVerified(root+"/prepared.json",JSON.stringify({meta,operations},null,2)),
       finish:async(receipt:any)=>createVerified(root+"/receipt.json",JSON.stringify(receipt,null,2))
     };
-    try{await WB.txExecute(adapter,{id,actor:this.author||"unknown",context:summary,capability:"Obsidian process compare for replacement; guarded create/delete; no multi-file atomicity",at:new Date().toISOString()},writes);}
+    try{await WB.txExecute(adapter,{id,actor:identity?.actor??(this.author||"unknown"),context:summary,capability:"Obsidian process compare for replacement; guarded create/delete; no multi-file atomicity",at:new Date().toISOString()},writes);}
     finally{
       // Re-read rather than assuming rollback succeeded or a failed write was untouched.
       for(const w of writes){try{const t=await read(w.path);if(t===null)this.files.delete(w.path);else this.files.set(w.path,t);}catch{/* next rebuild reads disk */}}
