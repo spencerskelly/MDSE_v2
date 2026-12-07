@@ -756,6 +756,39 @@ class DocumentLinkScanModal extends obsidian.Modal {
 }
 
 /** Bounded read-only inventory and operation review; no cleanup actions. */
+class TransactionEvidenceModal extends obsidian.Modal {
+  plugin:any;closed=false;
+  constructor(app:any,plugin:any){super(app);this.plugin=plugin;}
+  onClose(){this.closed=true;this.contentEl.empty();}
+  onOpen(){
+    const el=this.contentEl;el.empty();el.createEl("h3",{text:"Engineering transaction recovery review"});
+    el.createEl("p",{text:"Read-only. Inspect retained intent and actual target content; no rollback, replay, receipt repair or journal deletion. Close other writers before inspection."});
+    const refresh=el.createEl("button",{text:"Inspect retained transactions"}),filter=el.createEl("input",{type:"search",placeholder:"Filter transaction ID"});
+    const status=el.createEl("p"),body=el.createDiv();let busy=false,rows:any[]=[];
+    const draw=()=>{
+      body.empty();const selected=rows.filter(r=>r.id.includes(filter.value.trim())).sort((a,b)=>Number(b.state==="review")-Number(a.state==="review")||b.id.localeCompare(a.id));
+      for(const row of selected.slice(0,200)){
+        const d=body.createEl("details");d.createEl("summary",{text:row.state+" · "+row.id});d.createEl("p",{text:row.detail});
+        const inspect=d.createEl("button",{text:"Compare current targets"}),detail=d.createDiv();
+        inspect.onclick=async()=>{if(busy)return;busy=true;inspect.disabled=true;refresh.disabled=true;detail.empty();
+          try{const r=await this.plugin.inspectTransactionEvidence(row.id);if(this.closed)return;
+            detail.createEl("p",{text:"Actor: "+r.actor+" · prepared: "+r.at+" · checked: "+r.checkedAt});
+            detail.createEl("p",{text:["before","after","both","other","held"].map(s=>s+": "+r.targets.filter((t:any)=>t.state===s).length).join(" · ")});
+            for(const t of r.targets.slice(0,250))detail.createEl("p",{text:t.state+" · "+t.path+" · "+t.detail});
+            if(r.targets.length>250)detail.createEl("p",{text:"First 250 targets shown; retained intent remains available locally."});
+          }catch(e:any){if(!this.closed)detail.createEl("p",{text:String(e?.message??e)});}finally{busy=false;if(!this.closed){inspect.disabled=false;refresh.disabled=false;}}
+        };
+      }
+      if(selected.length>200)body.createEl("p",{text:"First 200 records shown; filter by ID."});
+    };
+    filter.oninput=draw;
+    refresh.onclick=async()=>{if(busy)return;busy=true;refresh.disabled=true;status.textContent="Inspecting…";body.empty();
+      try{rows=await this.plugin.inspectTransactionEvidence();if(this.closed)return;status.textContent=rows.length+" records · "+rows.filter(r=>r.state==="review").length+" unresolved";draw();}
+      catch(e:any){if(!this.closed)status.textContent=String(e?.message??e);}finally{busy=false;if(!this.closed)refresh.disabled=false;}
+    };
+    refresh.click();
+  }
+}
 class DocumentInventoryReviewModal extends obsidian.Modal {
   plugin:any;closed=false;
   constructor(app:any,plugin:any){super(app);this.plugin=plugin;}
@@ -1148,6 +1181,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const pack=await WB.parseImportPackage(JSON.stringify(value)),actor=this.settings.dbOwner;
     if(!/^[A-Za-z0-9_-]{3,80}$/.test(actor))throw Error("Configure your explicit shared database owner code before import decisions");
     const guarded=()=>this.withSyncTransaction(async()=>{
+      await this.managedTransactionEvidence();
       const {files,issues}=await this.importPackageSnapshot(pack);
       if(approve&&issues.length)throw Error("Import validation blocked: "+issues.slice(0,10).join("; "));
       const history=await WB.inspectImportHistory(this.importHistoryStore());
@@ -1528,6 +1562,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   async confirmManagedDocument(plan:any,source:any){
     const guarded=()=>this.withSyncTransaction(async()=>{
       if(plan.actor!==this.settings.dbOwner)throw Error("Responsible user changed; review again");
+      await this.managedTransactionEvidence();
       const {host,policy}=this.managedDocumentService();
       return WB.applyManagedDocument(host,plan,source,policy,crypto.randomUUID());
     });
@@ -2112,13 +2147,20 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   /** Shared transaction adapter: normal replacements compare inside vault.process.
    * Create/delete are guarded but not cross-process atomic; recovery intent is
    * retained as private-vault JSON, outside model note indexing. */
-  async managedTransactionEvidence(){
+  async managedTransactionEvidence(requireClear=true){
     const adapter=this.app.vault.adapter;if(typeof adapter.getBasePath!=="function")return null;
     const fs=require("fs"),path=require("path"),root=adapter.getBasePath();
     if(!WB.workspaceCoordination(fs,path,root).managed())return null;
     const {runner}=this.makeGitRunner(),ignored=await runner.run(["--no-optional-locks","check-ignore","--no-index","--","_ops/Transactions/probe/prepared.json"]),tracked=await runner.run(["--no-optional-locks","ls-files","--","_ops/Transactions"]);
     if(ignored.code!==0||tracked.code!==0||tracked.stdout.length)throw Error("Transaction evidence must be ignored and untracked");
-    const store=WB.transactionEvidenceStore(fs,path,root);store.assertClear();return store;
+    const store=WB.transactionEvidenceStore(fs,path,root);if(requireClear)store.assertClear();return store;
+  }
+  async inspectTransactionEvidence(id?:string){
+    return this.withSyncTransaction(async()=>{
+      const store=await this.managedTransactionEvidence(false);
+      if(!store)throw Error("Managed desktop workspace required");
+      return id?store.review(id):store.inspect();
+    });
   }
   async runNoteTransaction(summary:string, writes:Array<{path:string;before:string|null;after:string|null}>,identity?:{id:string;actor:string}):Promise<void>{
     const id=identity?.id??"TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join("");
@@ -2170,7 +2212,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       const undo=()=>enqueue(async()=>{
         const reverse=[...writes].reverse().map(w=>({path:w.path,before:w.after,after:w.path===WB.NUMBER_REGISTER_PATH&&numberedPaths.size&&w.after!==null?WB.voidNumbers(w.after,numberedPaths):w.before}));
         await this.runNoteTransaction("Undo: "+plan.summary,reverse);
-        return "Undone; issued business numbers remain voided in the allocation register.";
+        return numberedPaths.size?"Undone; issued business numbers remain voided in the allocation register.":"Undone.";
       });
       return {message:plan.summary,undo};
     });
@@ -2200,6 +2242,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     this.addCommand({ id: "scan-documents-part", name: "Scan drawings and documents — current part", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => new DocumentLinkScanModal(this.app, this, "part", f.path).open()) });
     this.addCommand({ id: "scan-documents-eco", name: "Scan drawings and documents — parts in current ECO", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => new DocumentLinkScanModal(this.app, this, "eco", f.path).open()) });
     this.addCommand({id:"document-inventory-review",name:"Review document fingerprints and duplicates",callback:()=>new DocumentInventoryReviewModal(this.app,this).open()});
+    this.addCommand({id:"review-transaction-evidence",name:"Review interrupted engineering transactions",callback:()=>new TransactionEvidenceModal(this.app,this).open()});
     this.addCommand({id:"import-managed-document",name:"Import a managed document and link to current note",checkCallback:(chk:boolean)=>noteOpen(chk,(f:any)=>new ManagedDocumentModal(this.app,this,f.path).open())});
     this.addCommand({ id: "add-drawing", name: "Find and add a drawing to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "drawing"); }) });
     this.addCommand({ id: "add-datasheet", name: "Find and add a datasheet to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "datasheet"); }) });
