@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.24 — Import coverage expansion
+
+- Fix row evidence export for worksheet rows without generated targets. Extend shared packages to EA model notes and governed BOM document notes; retain EA ledger witnesses and pending attachment fingerprints. Block incomplete binary additions. Compare selected scalar source-derived facts separately from row coverage. Explicitly reconstruct missing reconciliation only after verified terminal receipt and matching current target states, preserving original evidence. Workbench 0.17.18.
+
 ### Candidate 0.20.23 — Import reconciliation and history
 
 - Retain structured worksheet-row witnesses and proposal decisions in BOM packages. Reconcile generated relationships and required note identities against the actual post-transaction vault, preserve linked intent/transaction/outcome evidence, and inspect historical versus current results in Workbench. Unresolved imports block new package application; no automatic replay or rollback. Workbench 0.17.17.
