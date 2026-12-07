@@ -2,6 +2,7 @@
  * Approved BOM planner output is one dependency-closed group; never split it
  * into arbitrary file selections after planning. No executable or binary payload. */
 import MDSE from "./mdse_core.js";
+import {decodeAttachmentPayload} from "./document_identity.ts";
 import {eaSourceGuid,validateEaEvidence} from "./ea_import_evidence.ts";
 import type {EaImportEvidence} from "./ea_import_evidence.ts";
 import {bomOwnedHash} from "./bom_own.ts";
@@ -56,7 +57,7 @@ export async function parseImportPackage(raw:string):Promise<ImportPackage>{
  if((p.kind==="ea-model"&&(p.sources.length!==1||!p.eaEvidence||p.rowEvidence!==undefined))||(p.kind==="bom-update"&&(p.eaEvidence!==undefined||(p.sources.length===2&&p.sources[1]?.kind!=="sales"))))throw Error("Invalid source sequence");
  const {fingerprint,...data}=p;
  if(await importPackageHash(JSON.stringify(data))!==fingerprint)throw Error("Import package fingerprint mismatch");
- importValidateWrites(p.writes,p.kind);if(p.rowEvidence!==undefined)validateImportRowEvidence(p.rowEvidence);if(p.eaEvidence!==undefined)validateEaEvidence(p.eaEvidence);return p;
+ importValidateWrites(p.writes,p.kind);if(p.rowEvidence!==undefined)validateImportRowEvidence(p.rowEvidence);if(p.eaEvidence!==undefined){validateEaEvidence(p.eaEvidence);for(const f of p.eaEvidence.attachments)if(f.data!==undefined)await decodeAttachmentPayload(f);}return p;
 }
 export async function verifyImportTarget(pack:ImportPackage,vaultMarker:string,files:ReadonlyMap<string,string>):Promise<void>{
  if(await importPackageHash(vaultMarker)!==pack.vaultFingerprint)throw Error("Target vault marker differs from package");
