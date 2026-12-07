@@ -23,22 +23,66 @@ export async function validateImportReview(pack:ImportPackage,marker:string,file
  for(const e of after.edges)if(!e.to&&!existing.has(edgeKey(e)))issues.push("New unresolved relationship: "+e.from+" / "+e.kind+" / "+e.toSymbol);
  return [...new Set(issues)].sort();
 }
-interface ImportReviewHost{preview(pack:ImportPackage):Promise<string[]>;apply(pack:ImportPackage):Promise<string>;deny(pack:ImportPackage):Promise<string>}
+import type {ImportHistoryEntry,ImportIntent,ImportReconciliationRecord} from "../../core/src/import_history.ts";
+interface ImportReviewHost{history():Promise<ImportHistoryEntry[]>;inspect(fingerprint:string):Promise<{intent:ImportIntent;current:ImportReconciliationRecord;historical:ImportReconciliationRecord|null}>;preview(pack:ImportPackage):Promise<string[]>;apply(pack:ImportPackage):Promise<string>;deny(pack:ImportPackage):Promise<string>}
 export function mountImportReview(root:HTMLElement,host:ImportReviewHost){
  const doc=root.ownerDocument;
  const add=(tag:string,text="",parent=root)=>{const e=doc.createElement(tag);e.textContent=text;parent.appendChild(e);return e;};
  root.replaceChildren();add("h3","BOM change package review");add("p","Review a dependency-closed group exported by the Importer. To change individual BOM decisions, return to the Importer and export a revised package. No file deletions or release approval.");
  const input=add("input") as HTMLInputElement;input.type="file";input.accept=".json,application/json";
- const status=add("p");status.setAttribute("role","status");const body=add("div");let disposed=false,epoch=0,busy=false;
+ const status=add("p");status.setAttribute("role","status");const history=add("button","Import history");const historyBody=add("div");const body=add("div");let disposed=false,epoch=0,busy=false;
+ history.onclick=async()=>{
+  if(disposed||busy)return;
+  const request=++epoch;body.replaceChildren();historyBody.replaceChildren();status.textContent="Reading import evidence…";
+  try{
+   const records=await host.history();if(disposed||request!==epoch)return;
+   status.textContent=records.length+" import package(s), "+records.filter(r=>r.state==="unresolved").length+" unresolved operations. Historical reconciliation is not a guarantee of current state.";
+   for(const r of records){
+    const section=add("details","",historyBody);add("summary",r.state+" · "+(r.source||r.fingerprint.slice(0,16))+" · "+r.at,section);
+    add("p",r.decision+" · "+r.actor+" · "+r.targetCount+" proposed targets · "+r.detail,section);
+    if(r.counts)add("p",Object.entries(r.counts).map(([k,n])=>k+": "+n).join(" · "),section);
+    if(!r.txId)continue;
+    const inspect=add("button","Inspect current state / retained evidence",section);
+    const details=add("div","",section);
+    inspect.onclick=async()=>{
+     if(disposed||busy||request!==epoch)return;details.replaceChildren();add("p","Inspecting…",details);
+     try{
+      const snapshot=await host.inspect(r.fingerprint);if(disposed||request!==epoch)return;details.replaceChildren();
+      add("p","Transaction "+snapshot.intent.txId+" · Current inspection only; no retry or rollback.",details);
+      const states=snapshot.current.noteStates;add("p",["before","after","other"].map(s=>s+": "+states.filter(x=>x.state===s).length).join(" · "),details);
+      for(const n of states.filter(x=>x.state==="other").slice(0,100))add("p","Unexpected target content: "+n.path,details);
+      const filter=add("input","",details) as HTMLInputElement;filter.type="search";filter.placeholder="Filter rows / paths / reasons";
+      const select=add("select","",details) as HTMLSelectElement;
+      for(const s of ["all","missing","differs","held","by-rule","present"]){const option=add("option",s,select) as HTMLOptionElement;option.value=s;}
+      const results=add("div","",details),more=add("button","Show more",details);let limit=100;
+      const draw=()=>{
+       results.replaceChildren();const old=snapshot.historical?.rows??[],current=snapshot.current.rows??[];
+       const rows=current.filter(x=>(select.value==="all"||x.status===select.value)&&[x.row,x.target,x.reason,...x.relatedDecisions].join(" ").toLowerCase().includes(filter.value.trim().toLowerCase()));
+       add("p",rows.length+" matching current rows. Prior values refer to recorded reconciliation only.",results);
+       for(const x of rows.slice(0,limit)){
+        const row=add("details","",results);add("summary","Row "+x.row+" · "+x.status+" · "+x.target,row);
+        const w=snapshot.intent.rowEvidence?.rows[x.row-1];add("p",x.reason+" · related proposal decisions: "+(x.relatedDecisions.join(", ")||"none"),row);
+        if(old[x.row-1])add("p","Recorded result: "+old[x.row-1]!.status+" · "+old[x.row-1]!.reason,row);
+        if(w)add("pre",w.disposition+" · "+w.reason+"\n"+w.evidence,row).style.whiteSpace="pre-wrap";
+       }
+       more.hidden=rows.length<=limit;
+      };
+      filter.oninput=select.onchange=()=>{limit=100;draw();};more.onclick=()=>{limit+=100;draw();};draw();
+     }catch(e){if(!disposed&&request===epoch)details.textContent=e instanceof Error?e.message:"Inspection unavailable";}
+    };
+   }
+  }catch(e){if(!disposed&&request===epoch)status.textContent=e instanceof Error?e.message:"History unavailable";}
+ };
  input.onchange=async()=>{
   if(disposed||busy)return;
-  const id=++epoch;body.replaceChildren();const file=input.files?.[0];if(!file)return;
+  const id=++epoch;historyBody.replaceChildren();body.replaceChildren();const file=input.files?.[0];if(!file)return;
   try{
    if(file.size>IMPORT_PACKAGE_LIMIT)throw Error("Package too large");
    status.textContent="Validating package…";const pack=await parseImportPackage(await file.text());const issues=await host.preview(pack);
    if(disposed||id!==epoch)return;
    add("p",pack.sources.map(s=>s.kind+": "+s.name+" · "+s.sha256).join("\n"),body);
    add("p",pack.writes.length+" proposed notes · preparer "+pack.actor+" · "+pack.fingerprint,body);
+   if(pack.rowEvidence)add("p",pack.rowEvidence.rows.length+" audited worksheet rows · "+pack.rowEvidence.decisions.length+" proposal decisions. Coverage will be verified after the decision.",body);else add("p","Legacy package: no structured source-row evidence.",body);
    const proposal=add("details","",body);add("summary","Importer proposal report (not executed)",proposal);add("pre",pack.proposalReport,proposal).style.whiteSpace="pre-wrap";
    const changes=add("div","",body);let shown=0;
    const more=add("button","Show more",body);
