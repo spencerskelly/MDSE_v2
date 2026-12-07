@@ -468,6 +468,69 @@ function bomOwnedHash(noteText        )         {
   return sha256Text(`${yaml.join("\n")}\n--\n${owned}`).slice(0, 16);
 }
 
+/* ../../core/src/transaction.ts */
+/* SVC-04/05: host-independent guarded write and recovery orchestration.
+ * Host compareWrite must compare immediately before mutation. It need not be
+ * atomic: capability limits are recorded in the durable prepared journal. */
+                                                                 
+                                                                                          
+                                                                                                                                                     
+                        
+                                   
+                        
+                                                                     
+                                                                 
+                                         
+                                                        
+ 
+const txEqual=   (a       ,b       ,eq                   )        =>a===null||b===null?a===b:eq(a,b);
+const txError=(e        )       =>e instanceof Error?e.message:String(e);
+function txValidate   (writes                      )      {
+ const seen=new Set        ();
+ for(const w of writes){
+  if(!w.path||w.path.startsWith("/")||w.path.includes("\\")||w.path.split("/").some(p=>!p||p==="."||p===".."||/[<>:"|?*\x00-\x1f]/.test(p)))throw Error("Unsafe transaction path: "+w.path);
+  const key=w.path.normalize("NFC").toLowerCase();if(seen.has(key))throw Error("Duplicate transaction target: "+w.path);seen.add(key);
+ }
+}
+async function txRecover   (adapter             ,writes                      )                  {
+ const conflicts         =[];
+ for(const w of [...writes].reverse()){
+  try{
+   const current=await adapter.read(w.path);
+   if(txEqual(current,w.before,adapter.equal))continue;
+   if(!txEqual(current,w.after,adapter.equal)){conflicts.push(w.path+": unexpected content preserved");continue;}
+   await adapter.compareWrite(w.path,w.after,w.before);
+   if(!txEqual(await adapter.read(w.path),w.before,adapter.equal))throw Error("Recovery readback failed");
+  }catch(e){conflicts.push(w.path+": "+txError(e));}
+ }
+ return conflicts;
+}
+async function txExecute   (adapter             ,meta       ,operations                      )                   {
+ txValidate(operations);
+ if(!meta.id||!meta.actor)throw Error("Transaction identity and actor required");
+ const writes=operations.filter(w=>!txEqual(w.before,w.after,adapter.equal));
+ for(const w of writes)if(!txEqual(await adapter.read(w.path),w.before,adapter.equal))throw Error("Stale transaction baseline: "+w.path);
+ await adapter.prepare(meta,writes); // must be durable and verified before ANY source mutation
+ const attempted             =[], verified         =[];
+ try{
+  for(const w of writes){
+   if(!txEqual(await adapter.read(w.path),w.before,adapter.equal))throw Error("Target changed during transaction: "+w.path);
+   attempted.push(w);await adapter.compareWrite(w.path,w.before,w.after);
+   if(!txEqual(await adapter.read(w.path),w.after,adapter.equal))throw Error("Readback failed: "+w.path);
+   verified.push(w.path);await adapter.progress?.(verified.length,writes.length);
+  }
+ }catch(e){
+  const conflicts=await txRecover(adapter,attempted), receipt          ={id:meta.id,state:conflicts.length?"conflict":"recovered",attempted:attempted.map(w=>w.path),verified,conflicts,error:txError(e)};
+  try{await adapter.finish(receipt);}catch(j){throw Error("Transaction "+meta.id+" failed; recovery receipt unavailable: "+txError(j)+"; "+txError(e)+"; "+conflicts.join("; "));}
+  throw Error("Transaction "+meta.id+" "+receipt.state+": "+txError(e)+(conflicts.length?"; "+conflicts.join("; "):""));
+ }
+ const receipt          ={id:meta.id,state:"completed",attempted:attempted.map(w=>w.path),verified,conflicts:[]};
+ // Source is verified. If recording completion fails, preserve it and surface
+ // the prepared journal; never silently replay or roll back a verified commit.
+ try{await adapter.finish(receipt);}catch(e){throw Error("Transaction "+meta.id+" source verified; completion receipt unavailable, review prepared journal: "+txError(e));}
+ return receipt;
+}
+
 /* ../../importer/src/bom_category.ts */
 /* BOM part classification (D-0072, D-0122): a level from `bomRole` and a category (the BOM file's `category` column, else the words of the description).
  * The two decide the folder `BOM/Parts/<Product|Assembly|Part>/<category>` (BOM-041); `bomCategory`, `bomRole`, `level` and `makeBuy` are the properties a person or a tool queries.
@@ -14094,7 +14157,7 @@ function mountPanel(root             , host           , opt                     
   };
 }
 
-return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, extCheck, skippedName };
+return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, txExecute, extCheck, skippedName };
 })();
 </script>
 <script>
