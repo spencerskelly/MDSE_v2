@@ -1078,7 +1078,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       const base="_ops/ImportReceipts/"+pack.fingerprint,path=base+".json";
       const txId="TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join("");
       const at=new Date().toISOString(),decision=approve?"approved":"denied";
-      const intent={schema:2,packageFingerprint:pack.fingerprint,txId,decision,actor,preparer:pack.actor,at,sources:pack.sources,vaultFingerprint:pack.vaultFingerprint,targets:await Promise.all(pack.writes.map(async(w:any)=>({path:w.path,beforeHash:w.before===null?null:await WB.importPackageHash(w.before),afterHash:await WB.importPackageHash(w.after)}))),rowEvidence:pack.rowEvidence??null};
+      const intent={schema:2,packageFingerprint:pack.fingerprint,txId,decision,actor,preparer:pack.actor,at,sources:pack.sources,vaultFingerprint:pack.vaultFingerprint,targets:await Promise.all(pack.writes.map(async(w:any)=>({path:w.path,beforeHash:w.before===null?null:await WB.importPackageHash(w.before),afterHash:await WB.importPackageHash(w.after)}))),rowEvidence:pack.rowEvidence??null,...(pack.eaEvidence?{eaEvidence:pack.eaEvidence}:{})};
       const evidence=JSON.stringify({schema:2,packageFingerprint:pack.fingerprint,txId,decision,actor,preparer:pack.actor,at,sources:pack.sources,vaultFingerprint:pack.vaultFingerprint,snapshotFingerprint:pack.snapshotFingerprint,paths:pack.writes.map((w:any)=>w.path),proposalReport:pack.proposalReport},null,2);
       const writes:Array<{path:string;before:string|null;after:string}>=approve?pack.writes.slice():[];
       if(approve){
@@ -1089,13 +1089,13 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       }
       writes.push({path,before:null,after:evidence});
       await this.createImportEvidence(base+".intent.json",intent);
-      await this.runNoteTransaction("BOM package "+pack.fingerprint+" / "+decision+" by "+actor,writes,{id:txId,actor});
+      await this.runNoteTransaction("Import package "+pack.fingerprint+" / "+decision+" by "+actor,writes,{id:txId,actor});
       const current=await this.readImportNoteSnapshot();
       const reconciliation=await WB.reconcileImportIntent(intent,current,new Date().toISOString());
       await this.createImportEvidence(base+".reconciliation.json",reconciliation);
       if(reconciliation.noteStates.some((n:any)=>n.state!==(approve?"after":"before")))throw Error("Transaction completed but current targets differ; inspect import history before retrying");
       const counts=reconciliation.counts;
-      return (approve?"Applied and verified "+pack.writes.length+" note changes.":"Denial recorded; no engineering notes written.")+(counts?" Source rows: "+counts.present+" relationship/identity matches, "+(counts.missing+counts.differs+counts.held)+" review, "+counts["by-rule"]+" by rule.":" No structured row evidence.")+" See Import history.";
+      return (approve?"Applied and verified "+pack.writes.length+" note changes.":"Denial recorded; no engineering notes written.")+(counts? " + (pack.kind==="ea-model"?"EA ledger targets: ":"Source rows: ")+counts.present+" matches, "+(counts.missing+counts.differs+counts.held)+" review, "+counts["by-rule"]+" by rule.":" No structured row evidence.")+" See Import history.";
     });
     const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});return run;
   }
