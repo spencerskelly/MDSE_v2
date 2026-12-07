@@ -5,7 +5,7 @@ import type {GitReadHost,GitTarget} from "./git_read_adapter.ts";
 import {publicationOid,publicationPathProblems,publicationReader} from "./publication_scope.ts";
 import type {PublicationPolicy,PublicationScope} from "./publication_scope.ts";
 import {GIT_JOURNAL_ROOT,gitOperationJournal} from "./git_operation_journal.ts";
-import type {GitJournalStore,GitJournalIntent,GitJournalOutcome} from "./git_operation_journal.ts";
+import type {GitJournalStore,GitJournalIntent,GitJournalOutcome,GitJournalResolution} from "./git_operation_journal.ts";
 import type {SyncGate,SyncLocal} from "./sync_controller.ts";
 
 export interface ReviewChange { path:string; index:string; worktree:string; conflict:boolean; problems:string[] }
@@ -57,7 +57,9 @@ export async function collaborationJournalReview(store:GitJournalStore):Promise<
     if(i.schema!==1||i.id!==id||!["commit","publish","fast-forward"].includes(i.operation)||typeof i.actor!=="string"||typeof i.at!=="string"||typeof i.branch!=="string"||
       !publicationOid(i.localHead)||!publicationOid(i.intendedHead)||(i.remoteHead!==null&&!publicationOid(i.remoteHead))||
       (o&&(o.schema!==1||o.id!==id||!["verified","uncertain","not-applied"].includes(o.state)||typeof o.detail!=="string")))throw Error("Invalid journal record");
-    rows.push({id,operation:i.operation,actor:i.actor,at:i.at,branch:i.branch,state:o?.state??"prepared",detail:o?.detail??"No terminal outcome; inspect before retrying",localHead:i.localHead,remoteHead:i.remoteHead,intendedHead:i.intendedHead});
+    const resolution=await store.read(GIT_JOURNAL_ROOT+"/"+id+".resolution.json");
+    const z=resolution===null?null:JSON.parse(resolution) as GitJournalResolution;
+    rows.push({id,operation:i.operation,actor:i.actor,at:i.at,branch:i.branch,state:z?"recovered":o?.state??"prepared",detail:z?"Intended state verified by "+z.actor+" at "+z.at+"; original outcome: "+(o?.state??"missing"):o?.detail??"No terminal outcome; inspect before retrying",localHead:i.localHead,remoteHead:i.remoteHead,intendedHead:i.intendedHead});
   }
   const pendingAgain=await gitOperationJournal(store).pending();
   if(JSON.stringify(pendingAgain)!==JSON.stringify(pending))throw Error("Journal changed during inspection");
