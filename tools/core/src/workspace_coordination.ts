@@ -31,7 +31,7 @@ export function workspaceCoordination(fs:WorkspaceFs,path:WorkspacePath,root:str
  const read=async():Promise<WorkspaceLeaseRecord|null>=>{
   checkFolder();const raw=coordinationRead(fs,lock);if(raw===null)return null;
   const r=JSON.parse(raw) as WorkspaceLeaseRecord;
-  if(r.schema!==1||!/^[A-Za-z0-9_-]{12,100}$/.test(r.id)||!/^[A-Za-z0-9_-]{3,80}$/.test(r.actor)||!r.operation||!r.at)throw Error("Invalid workspace lease; inspect before proceeding");
+  if(!r||r.schema!==1||!/^[A-Za-z0-9_-]{12,100}$/.test(r.id)||!/^[A-Za-z0-9_-]{3,80}$/.test(r.actor)||typeof r.operation!=="string"||!/^[A-Za-z0-9_-]{1,100}$/.test(r.operation)||typeof r.at!=="string"||!Number.isFinite(Date.parse(r.at)))throw Error("Invalid workspace lease; inspect before proceeding");
   return r;
  };
  const store:WorkspaceLeaseStore={
@@ -55,5 +55,11 @@ export function workspaceCoordination(fs:WorkspaceFs,path:WorkspacePath,root:str
   const record:WorkspaceLeaseRecord={schema:1,id:crypto.randomUUID(),actor,operation,at:new Date().toISOString()};
   return withWorkspaceLease(store,record,async assertOwned=>{await assertOwned();const result=await work();await assertOwned();return result;});
  }
- return {managed,store,run};
+ async function diagnose(){
+  try{
+   const enrolled=managed(),record=await read();
+   return {state:record?"occupied":enrolled?"available":"legacy",managed:enrolled,record,detail:record?"Lease present; age does not prove abandonment. No automatic removal.":enrolled?"No lease observed; not a reservation or proof of exclusive access.":"Workspace not enrolled in cooperative coordination."};
+  }catch(e){return {state:"review",managed:null,record:null,detail:e instanceof Error?e.message:String(e)};}
+ }
+ return {managed,store,run,diagnose};
 }
