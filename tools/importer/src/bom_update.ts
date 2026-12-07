@@ -536,5 +536,10 @@ export function bomPackageRowEvidence(scan:UpdateScan,approved:ReadonlySet<strin
   const complete=!!(generated&&target&&a.memberName&&a.parentMasterTarget&&a.childMasterTarget&&a.childTarget&&required.every(Boolean)&&member);
   return {row:a.row,disposition:a.disposition,reason:a.reason,target,proposals:[...new Set(paths.flatMap(p=>byPath.get(p)??[]))],evidence:a.evidence??"",required:complete?required as ImportRowIdentity[]:[],member:complete?{key:member!.key,body:importMemberBody(member!.lines)}:null,held:paths.some(p=>held.has(p))};
  });
- const result={rows,decisions};validateImportRowEvidence(result);return result;
+ const facts:NonNullable<ImportRowEvidence["facts"]>=[];
+ for(const [path,text] of scan.generated){
+  if(!/\.md$/i.test(path)||/^99_System\//i.test(path))continue;
+  try{const m=MDSE.parse(text).meta;for(const key of ["description","partNumber","revision"])if(typeof m[key]==="string"&&m[key])facts.push({path,key,expected:m[key]});}catch{/* no reliable scalar witness */}
+ }
+ const result={rows,decisions,facts};validateImportRowEvidence(result);return result;
 }
