@@ -43,3 +43,32 @@ No new production functionality or tool version increment is introduced by this 
 ### Qualification correction follow-up (0.20.28)
 
 Create the disposable fixture from the built candidate: `node scripts/create-desktop-acceptance-fixture.mjs`. It creates a new OS temporary directory, two synthetic vault clones, local bare remote, baseline/update TSVs and installed plugin artifacts with hashes in fixture.json. Check configured owner codes and publication scope manually. The local file remote is deliberately unsuitable for production synchronization; network tests require a separately approved disposable remote. No user vault is modified. The local private-identifier audit requires an explicit private denylist outside the repository and only prints aggregate findings; it is not a history or binary scan. The 0.20.27 baseline remains historical, not an acceptance pass for 0.20.28. Browser/desktop and 50k benchmark outcomes must be recorded against the new source; keep all gates open until actual evidence is reviewed.
+
+
+## Version-pinned desktop qualification — 0.20.30
+
+**Feature freeze.** Use [qualification-build.json](qualification-build.json) to identify the exact eight generated artifacts. Candidate run 47898529257 passed and generated artifacts are pinned at commit `4160d49ae3ef5bec5a566b4e6598d947f60dc905`. Workbench 0.17.24 and Testbench 0.2.5 must be installed together for this fixture. The subsequent qualification-only commit corrects the stale-undo browser assertion; it must not change any artifact bytes. The expanded suite is not qualified until the new acceptance run passes.
+
+From a separate checkout of the review branch at the qualification-procedure commit (not an existing engineering vault), using Node 22 and Git:
+
+```sh
+node scripts/verify-qualification-build.mjs --create-fixture
+```
+
+The verifier requires the pinned commits in local Git history, compares every generated artifact to its exact pinned Git blob, checks component versions, and prints SHA-256 values. If any byte differs, stop; do not update the pin to accommodate drift. Use a checkout without CRLF conversion. The script then creates two new synthetic vaults in a temporary folder, without network access or changes to any existing vault.
+
+### Desktop operator checklist
+
+| Step | Action | Required evidence |
+|---|---|---|
+| 1 | Confirm pinned artifact verification and fixture creation. | SHA-256 manifest, source/artifact commit, fixture.json. |
+| 2 | Open operator-a as a new vault in Obsidian; allow the installed community plugins only in this disposable vault. | Desktop OS, Obsidian version, plugin versions, startup errors. |
+| 3 | Confirm Workbench panel and Testbench commands; set distinct local owner codes; leave automatic synchronization disabled. | Settings and startup observations, no production endpoint. |
+| 4 | Browse model notes, aliases, tables, where-used and canvas; edit a synthetic note and check stale undo refusal. | Index metrics, original/edited content, context retention, no lost edit. |
+| 5 | Use baseline/update synthetic TSVs to exercise BOM preview, individual decisions, export and Workbench package review. | Source counts, decisions, target preimages, receipt and reconciliation; note any blocked or unsupported paths. |
+| 6 | Exercise managed document creation and reuse; test a stale target and an interrupted transaction in a separate disposable copy. | Document hashes, lease diagnostics, journal and recovery observation. No journal removal. |
+| 7 | Exercise Testbench with synthetic case/evidence; attempt to overwrite a submitted result. | Case/configuration identity, evidence hash, original retained. |
+| 8 | Open operator-b and verify independent local settings and compatible builds. | Distinct owner codes, same installed artifacts. Local file remote is not a supported production synchronization endpoint. |
+| 9 | Close and reopen each vault; record unresolved issues and private evidence. | Reproducible failure steps and register gate IDs. |
+
+Do not use live vaults or actual engineering files in this first qualification session. Do not confuse the operator checklist with the complete 26-gate register. All gates remain pending until reviewed against source-bound evidence; the configured local user codes are not authenticated identities. Preserve original evidence and keep live Git mutations disabled.
