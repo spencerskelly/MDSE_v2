@@ -41,7 +41,7 @@ test("a new CL2 value for a CL1 the vault has is added to that note, with a comp
   assert.ok(s.items.some((i) => i.category === "NEW_PART" && /WSH-1/.test(i.summary)), "the new washer part is offered");
   const note = find(next, "ASM-1 A");
   assert.match(note, /^CL2 value 01:/m); assert.match(note, /^CL2 value 02:/m); assert.doesNotMatch(note, /^### CL2 /m);
-  assert.match(note, /^revision: "?A02"?$/m, "the revision becomes the highest label");
+  assert.match(note, /^revision: "?A"?$/m, "CL2 does not change CL1 metadata"); assert.match(note, /attribute revision = "A";/);
   assert.match(note, /line = 3;/, "the new line is added");
   assert.match(note, /line = 1;/); assert.match(note, /line = 2;/);
   assert.match(find(next, "WSH-1"), /partNumber: "WSH-1"/);
