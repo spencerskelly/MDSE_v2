@@ -1,6 +1,12 @@
 {
-  "version": "0.20.19",
+  "version": "0.20.20",
   "history": [
+    {
+      "version": "0.20.20",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "Cooperative workspace lease, private Git index preparation, durable staging intent/outcome and restart inspection; no desktop mutation"
+    },
     {
       "version": "0.20.19",
       "date": "2026-12-06",
