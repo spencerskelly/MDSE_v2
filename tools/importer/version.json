@@ -1,6 +1,12 @@
 {
-  "version": "0.20.30",
+  "version": "0.20.31",
   "history": [
+    {
+      "version": "0.20.31",
+      "date": "2026-12-07",
+      "status": "candidate",
+      "summary": "Native filesystem identity for Git roots; explicit directory durability preflight before managed journal and evidence writes; unsupported managed Windows writes remain blocked."
+    },
     {
       "version": "0.20.30",
       "date": "2026-12-07",

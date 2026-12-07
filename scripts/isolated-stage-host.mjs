@@ -5,7 +5,8 @@ import {closeSync,existsSync,fsyncSync,lstatSync,mkdirSync,openSync,readFileSync
 import {join,dirname} from "node:path";
 import * as fs from "node:fs";
 import * as pathModule from "node:path";
-import {workspaceCoordination} from "../tools/core/src/workspace_coordination.ts";
+import {workspaceCoordination,assertDirectoryDurability} from "../tools/core/src/workspace_coordination.ts";
+import {sameGitDirectory} from "../tools/core/src/git_read_adapter.ts";
 import {verifyPreparedIndex} from "../tools/core/src/isolated_stage.ts";
 import {gitScopeFingerprint} from "../tools/core/src/git_operation_journal.ts";
 const validId=id=>/^[A-Za-z0-9_-]{12,100}$/.test(id);
@@ -27,9 +28,10 @@ export function isolatedStageHost(root,{planPath,validate}){
  const env={...process.env,GIT_TERMINAL_PROMPT:"0",GCM_INTERACTIVE:"Never"};
  for(const k of Object.keys(env))if(k.startsWith("GIT_")&&!["GIT_TERMINAL_PROMPT"].includes(k))delete env[k];
  const git=(args,{index,input}={})=>execFileSync("git",["--no-optional-locks","--literal-pathspecs","-c","core.fsmonitor=false","-c","core.splitIndex=false","-c","core.sparseCheckout=false","-c","protocol.ext.allow=never","-c","protocol.file.allow=never","-C",root,...args],{encoding:"utf8",env:index?{...env,GIT_INDEX_FILE:index}:env,input,timeout:15000,maxBuffer:32*1024*1024,stdio:["pipe","pipe","pipe"]});
- if(realpathSync(git(["rev-parse","--show-toplevel"]).trim())!==root)throw Error("Workspace must be Git root");
+ if(!sameGitDirectory(fs,git(["rev-parse","--show-toplevel"]).trim(),root))throw Error("Workspace must be Git root");
  // Store under the actual per-worktree Git directory, never a publishable vault path.
  const gitDir=realpathSync(git(["rev-parse","--absolute-git-dir"]).trim()),base=join(gitDir,"mdse-private-stage");
+ assertDirectoryDurability(fs,gitDir); // private preparation needs durable intent
  safeDir(base);if(existsSync(join(base,"workspace-lease.json")))throw Error("Legacy staging lease exists; inspect before migration");
  const opDir=id=>{if(!validId(id))throw Error("Invalid operation ID");return join(base,id);};
  const record=(id,name)=>join(opDir(id),name+".json");

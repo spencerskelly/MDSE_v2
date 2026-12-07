@@ -1,6 +1,7 @@
 /* Desktop-only durable evidence store; inject Node fs/path for browser bundles.
  * No journal cleanup or replay. A missing, malformed or conflict receipt blocks
  * another managed mutation. Trusted filesystem; no guarantee against external writers. */
+import {assertDirectoryDurability} from "./workspace_coordination.ts";
 type EvidenceFs=typeof import("node:fs");
 type EvidencePath=typeof import("node:path");
 export interface TransactionTargetReview {path:string;state:"before"|"after"|"both"|"other"|"held";detail:string}
@@ -8,7 +9,8 @@ const evidenceId=/^TX-\d+-[a-f0-9]{16}(?:[a-f0-9]{16})?$/;
 export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRoot:string){
  const root=fs.realpathSync(vaultRoot),base="_ops/Transactions",max=64*1024*1024;
  const stat=(p:string)=>{try{return fs.lstatSync(p);}catch(e){if((e as NodeJS.ErrnoException).code==="ENOENT")return null;throw e;}};
- const syncDir=(p:string)=>{const fd=fs.openSync(p,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}};
+ const syncDir=(p:string)=>assertDirectoryDurability(fs,p);
+ const assertWritable=()=>syncDir(root);
  const resolve=(rel:string,createParents=false)=>{
   if(!rel.startsWith(base+"/")&&rel!==base)throw Error("Outside evidence store");
   const parts=rel.split("/");if(parts.some(p=>!p||p==="."||p===".."||p.includes("\\")||/[\x00-\x1f]/.test(p)))throw Error("Unsafe evidence path");
@@ -106,11 +108,12 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
  function assertClear(){const pending=inspect().filter(r=>r.state==="review");if(pending.length)throw Error("Unresolved transaction evidence: "+pending.map(r=>r.id).slice(0,5).join(", "));}
  function create(rel:string,bytes:Uint8Array){
   if(!/^_ops\/Transactions\/TX-\d+-[a-f0-9]{16}(?:[a-f0-9]{16})?\/(prepared\.json|receipt\.json|review\.json|before\.db)$/.test(rel)||bytes.length>max)throw Error("Invalid evidence destination or size");
+  assertWritable(); // fail before creating any transaction folder or record
   const dest=resolve(rel,true);if(!dest)throw Error("Evidence destination unavailable");
   syncDir(path.dirname(dest));const fd=fs.openSync(dest,"wx",0o600);
   try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
   syncDir(path.dirname(dest));const actual=read(rel);
   if(!actual||actual.length!==bytes.length||!actual.every((v,i)=>v===bytes[i]))throw Error("Evidence readback failed");
  }
- return {create,inspect,review,recordReview,assertClear};
+ return {create,inspect,review,recordReview,assertClear,assertWritable};
 }

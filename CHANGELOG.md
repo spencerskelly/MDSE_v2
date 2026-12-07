@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.31 — Native filesystem identity and durability guard
+
+- Native filesystem identity for Git roots; explicit directory durability preflight before managed journal and evidence writes; unsupported managed Windows writes remain blocked. Workbench 0.17.25; Testbench 0.2.6. No pilot or production authorization.
+
 ### Candidate 0.20.30 — Recovery disposition and lease diagnostics
 
 - Correct binary recovery inspection Web Crypto type incompatibility. Record explicit local recovery observations in separate exclusive evidence records without clearing transaction blocks. Inspect one retained transaction without rescanning every other journal. Display cooperative lease state without acquiring or removing the lease. Workbench 0.17.24, Testbench 0.2.5 (shared coordination update).

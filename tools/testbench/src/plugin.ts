@@ -137,7 +137,9 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
   async coordinateWorkspace<T>(operation:string,fn:()=>Promise<T>):Promise<T>{
     const a=this.app.vault.adapter;
     if(typeof a.getBasePath!=="function"){if(await a.exists(".mdse/workspace-coordination.json")||await a.exists(".mdse/workspace-lease.json"))throw Error("Managed workspace requires desktop coordination");return fn();}
-    return TB.workspaceCoordination(require("fs"),require("path"),a.getBasePath()).run("testbench-local",operation,fn);
+    const fs=require("fs"),root=a.getBasePath(),coord=TB.workspaceCoordination(fs,require("path"),root);
+    if(coord.managed())TB.assertDirectoryDurability(fs,root);
+    return coord.run("testbench-local",operation,fn);
   }
   async saveDb() {
     const db = this.db; if (!db || !db.dirty) return;

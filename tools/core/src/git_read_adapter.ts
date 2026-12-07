@@ -7,6 +7,16 @@ export interface GitReadHost {
   sameRoot(path: string): Promise<boolean>;
   exists(path: string): Promise<boolean>;
 }
+/** Resolve both spellings through the native filesystem. Never case-fold a
+ * path: Windows can contain case-sensitive directories. When the canonical
+ * spellings still differ, require a nonzero filesystem object identity. */
+export function sameGitDirectory(fs:typeof import("node:fs"),a:string,b:string):boolean {
+  const x=fs.realpathSync.native(a),y=fs.realpathSync.native(b);
+  const sx=fs.statSync(x,{bigint:true}),sy=fs.statSync(y,{bigint:true});
+  if(!sx.isDirectory()||!sy.isDirectory())return false;
+  if(x===y)return true;
+  return sx.ino!==0n&&sy.ino!==0n&&sx.dev===sy.dev&&sx.ino===sy.ino;
+}
 export interface GitTarget { remote: string; branch: string }
 function gitTargetValid(target: GitTarget): boolean {
   return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(target.remote) &&

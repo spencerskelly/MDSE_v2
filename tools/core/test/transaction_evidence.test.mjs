@@ -69,3 +69,13 @@ test("recovery observation is explicit, exclusive, and never clears a blocked tr
  assert.equal(fs.existsSync(path.join(root,base,"receipt.json")),false);
  await assert.rejects(store.recordReview(id,expected,"fixture","Second review"),/not-yet-reviewed/);
 });
+
+test("unsupported directory flush blocks before creating any journal entry",t=>{
+ const {root}=fixture(t);
+ const incapable={...fs,fsyncSync:()=>{const e=Error("unsupported");e.code="EPERM";throw e;}};
+ const store=transactionEvidenceStore(incapable,path,root);
+ assert.throws(()=>store.assertWritable(),/directory durability unavailable/);
+ assert.throws(()=>store.create(base+"/prepared.json",encode({meta:{id},operations:[]})),/directory durability unavailable/);
+ assert.deepEqual(fs.readdirSync(root),[]);
+ assert.deepEqual(store.inspect(),[]);
+});

@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {gitReadAdapter} from "../src/git_read_adapter.ts";
+import * as fs from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {gitReadAdapter,sameGitDirectory} from "../src/git_read_adapter.ts";
 const head="a".repeat(40), ref="refs/heads/shared", tracking="refs/remotes/origin/shared";
 function fixture(){
  const f={commands:[],branch:"shared",upstream:tracking,root:true,remoteCode:0,remoteText:head+"\t"+ref+"\n",dirty:false,operation:false};
@@ -46,4 +49,14 @@ test("dirty state, Git operation and invalid targets",async()=>{
  for(const target of [{remote:"--upload-pack",branch:"shared"},{remote:"https://example.invalid",branch:"shared"},{remote:"origin",branch:"../main"},{remote:"origin",branch:"shared.lock"}]){
   assert.throws(()=>gitReadAdapter(f.host,target),/explicit/);
  }
+});
+
+test("filesystem identity accepts native path spellings and rejects sibling and child roots",t=>{
+ const root=fs.mkdtempSync(join(tmpdir(),"mdse-root-"));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const a=join(root,"Vault"),b=join(root,"Other"),child=join(a,"Child");
+ fs.mkdirSync(a);fs.mkdirSync(b);fs.mkdirSync(child);
+ assert.equal(sameGitDirectory(fs,a,fs.realpathSync.native(a)),true);
+ if(process.platform==="win32")assert.equal(sameGitDirectory(fs,a,a.replaceAll("\\","/")),true);
+ assert.equal(sameGitDirectory(fs,a,b),false);assert.equal(sameGitDirectory(fs,a,child),false);
+ fs.writeFileSync(join(root,"file"),"x");assert.equal(sameGitDirectory(fs,a,join(root,"file")),false);
 });

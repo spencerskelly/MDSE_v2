@@ -992,7 +992,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
         if(network&&err.killed){resolve({code:124,stdout:""});return;}
         reject(Error(err.code==="ENOENT"?"Git executable not found":"Git command failed or timed out"));
       });
-    }),sameRoot:async(p:string)=>fs.realpathSync(p)===root,exists:async(p:string)=>{try{await fs.promises.access(p);return true;}catch(e:any){if(e?.code==="ENOENT")return false;throw Error("Cannot inspect Git operation state");}}};
+    }),sameRoot:async(p:string)=>WB.sameGitDirectory(fs,p,root),exists:async(p:string)=>{try{await fs.promises.access(p);return true;}catch(e:any){if(e?.code==="ENOENT")return false;throw Error("Cannot inspect Git operation state");}}};
     return {runner,root,fs};
   }
   makeSyncController(remote:string,branch:string,seconds:number,epoch:number){
@@ -1036,6 +1036,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       if(new TextEncoder().encode(content).length>2*1024*1024)throw Error("Local archive exceeds record size limit");
       const ignored=await runner.run(["--no-optional-locks","check-ignore","--no-index","--",p]),tracked=await runner.run(["--no-optional-locks","ls-files","--",folder]);
       if(ignored.code!==0||tracked.code!==0||tracked.stdout.length)throw Error("Journal must be ignored and untracked");
+      WB.assertDirectoryDurability(fs,root);
       let at=root;
       for(const part of folder.split("/")){
         const parent=at;at=path.join(at,part);
@@ -1179,6 +1180,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     if(!/^_ops\/ImportReceipts\/[a-f0-9]{64}\.(intent|reconciliation)\.json$/.test(path))throw Error("Invalid import evidence path");
     const a=this.app.vault.adapter,fs=require("fs"),p=require("path"),root=fs.realpathSync(a.getBasePath()),text=JSON.stringify(value);
     if(new TextEncoder().encode(text).length>64*1024*1024)throw Error("Import evidence exceeds local size limit");
+    WB.assertDirectoryDurability(fs,root);
     let at=root;
     for(const part of ["_ops","ImportReceipts"]){
       const parent=at;at=p.join(at,part);try{await fs.promises.mkdir(at,{mode:0o700});}catch(e:any){if(e?.code!=="EEXIST")throw e;}
@@ -1519,6 +1521,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       try{const st=await fs.promises.lstat(path);if(!st.isFile()||st.isSymbolicLink()||st.size>WB.MANAGED_DOCUMENT_LIMIT)throw Error("Unsafe or oversized document");return new Uint8Array(await fs.promises.readFile(path));}catch(e:any){if(e?.code==="ENOENT")return null;throw e;}
     };
     const exclusive=async(rel:string,bytes:Uint8Array)=>{
+      WB.assertDirectoryDurability(fs,root);
       const path=await resolve(rel,true);if(!path)throw Error("Cannot resolve destination");
       await syncDir(p.dirname(path));const fd=await fs.promises.open(path,"wx",0o600);
       try{await fd.writeFile(bytes);await fd.sync();}finally{await fd.close();}
@@ -2166,7 +2169,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     if(!WB.workspaceCoordination(fs,path,root).managed())return null;
     const {runner}=this.makeGitRunner(),ignored=await runner.run(["--no-optional-locks","check-ignore","--no-index","--","_ops/Transactions/probe/prepared.json"]),tracked=await runner.run(["--no-optional-locks","ls-files","--","_ops/Transactions"]);
     if(ignored.code!==0||tracked.code!==0||tracked.stdout.length)throw Error("Transaction evidence must be ignored and untracked");
-    const store=WB.transactionEvidenceStore(fs,path,root);if(requireClear)store.assertClear();return store;
+    const store=WB.transactionEvidenceStore(fs,path,root);if(requireClear){store.assertClear();store.assertWritable();}return store;
   }
   async inspectWorkspaceLease(){
     const a=this.app.vault.adapter;

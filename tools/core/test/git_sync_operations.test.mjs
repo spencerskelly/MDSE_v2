@@ -1,4 +1,6 @@
 import test from "node:test";
+import * as fs from "node:fs";
+import {sameGitDirectory} from "../src/git_read_adapter.ts";
 import assert from "node:assert/strict";
 import {mkdtempSync,rmSync,writeFileSync,realpathSync,existsSync} from "node:fs";
 import {tmpdir} from "node:os";
@@ -24,7 +26,7 @@ function fixture(t){
  git(a,"switch","-c","shared");git(a,"push","-u","origin","shared");
  git(dir,"clone","-b","shared",bare,b);git(b,"config","user.name","Fixture");git(b,"config","user.email","fixture@example.invalid");git(b,"config","commit.gpgsign","false");
  const f={a,b,bare,git,gate:new SyncGate(),canUpdate:false,commands:[],endpoint,failPush:false,remoteChangeBeforePush:false};
- const host={sameRoot:async p=>realpathSync(p)===realpathSync(a),exists:async p=>existsSync(p),canUpdateWorktree:()=>f.canUpdate,run:async args=>{
+ const host={sameRoot:async p=>sameGitDirectory(fs,p,a),exists:async p=>existsSync(p),canUpdateWorktree:()=>f.canUpdate,run:async args=>{
   const cmd=args.find(x=>["rev-parse","symbolic-ref","config","status","ls-files","rev-list","ls-remote","remote","fetch","merge-base","push","merge"].includes(x));
   f.commands.push(cmd);
   if(cmd==="remote")return {code:0,stdout:f.endpoint+"\n"};

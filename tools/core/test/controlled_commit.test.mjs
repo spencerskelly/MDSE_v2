@@ -1,4 +1,6 @@
 import test from "node:test";
+import * as fs from "node:fs";
+import {sameGitDirectory} from "../src/git_read_adapter.ts";
 import assert from "node:assert/strict";
 import {mkdtempSync,rmSync,mkdirSync,writeFileSync,existsSync,realpathSync,readFileSync,readdirSync,openSync,writeSync,fsyncSync,closeSync} from "node:fs";
 import {tmpdir} from "node:os";
@@ -25,7 +27,7 @@ function fixture(t){
   const fd=openSync(dest,"wx");try{writeSync(fd,v);fsyncSync(fd);}finally{closeSync(fd);}
  }};
  f.store=store;f.journal=gitOperationJournal(store);
- const host={sameRoot:async p=>realpathSync(p)===realpathSync(a),exists:async p=>existsSync(p),canUpdateWorktree:()=>f.canUpdate,operationId:()=>"operation-"+String(++serial).padStart(6,"0"),now:()=>new Date(),run:async args=>{
+ const host={sameRoot:async p=>sameGitDirectory(fs,p,a),exists:async p=>existsSync(p),canUpdateWorktree:()=>f.canUpdate,operationId:()=>"operation-"+String(++serial).padStart(6,"0"),now:()=>new Date(),run:async args=>{
   f.commands.push(args);
   if(args.includes("update-ref")&&f.failRef)return {code:128,stdout:""};
   try{return {code:0,stdout:execFileSync("git",["-C",a,...args],{encoding:"utf8",stdio:["ignore","pipe","pipe"]})};}

@@ -7,6 +7,17 @@ export const WORKSPACE_COORDINATION_MARKER=".mdse/workspace-coordination.json";
 export const WORKSPACE_LEASE_PATH=".mdse/workspace-lease.json";
 type WorkspaceFs=typeof import("node:fs");
 type WorkspacePath=typeof import("node:path");
+/** Check the actual existing directory before any journal/target creation.
+ * Directory flush failure is a capability failure, never a successful sync.
+ * A successful probe is not proof against arbitrary hardware/power loss. */
+export function assertDirectoryDurability(fs:WorkspaceFs,dir:string):void {
+ try{
+  const fd=fs.openSync(dir,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+ }catch(e){
+  const code=(e as NodeJS.ErrnoException)?.code??"unknown";
+  throw Error("Managed write blocked: directory durability unavailable ("+code+"). Read-only review remains available; no fallback write.");
+ }
+}
 function coordinationStat(fs:WorkspaceFs,p:string){
  try{return fs.lstatSync(p);}catch(e){if((e as NodeJS.ErrnoException).code==="ENOENT")return null;throw e;}
 }
