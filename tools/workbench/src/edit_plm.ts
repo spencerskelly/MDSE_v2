@@ -4,17 +4,11 @@
  * The stored inverses (`implementedBy`, `describedBy`) are not written here: one command writes them after a merge (MOD-186, not built). */
 import type { ModelIndex, Note } from "./index.ts";
 import type { EditPlan } from "./edit.ts";
+import { PROPERTY_ENUMS, propertyValidate, propertyCategoryError, propertyFrontmatterError, propertyOptions } from "../../core/src/property_fields.ts";
+export const plmFieldOptions = propertyOptions;
 
 /** The governed lists of governance/schemas/properties.json (D-0124). A test compares them with the file, so they cannot drift. */
-export const PLM_LISTS: Record<string, string[]> = {
-  level: ["product", "assembly", "part"],
-  objectType: ["Product", "Assembly", "Part"],
-  partCategory: ["Charger", "BMID", "Kit", "Electronics", "Electrical", "Interconnects", "Mechanical", "Hardware", "Thermal", "Materials", "Identification", "Review"],
-  controlMethod: ["specification", "revision", "review"],
-  makeBuy: ["make", "buy", "other"],
-  sourcing: ["designed", "standard hardware", "OTS"],
-  businessLine: ["IPC", "GSE", "MHE", "BMID", "PD", "RV", "PT"],
-};
+export const PLM_LISTS = PROPERTY_ENUMS;
 export const PLM_FIELDS = ["level", "sourcing", "makeBuy", "businessLine", "objectType", "partCategory"];
 /** Fields only a Part has (a note with a part number); businessLine may also sit on an element a Part implements (MOD-188). */
 const PART_ONLY = new Set(["level", "sourcing", "makeBuy", "objectType", "partCategory"]);
@@ -65,18 +59,18 @@ export function planSetPartFields(ix: ModelIndex, files: Map<string, string>, pa
   const n = ix.notes.get(path), text = files.get(path), bad = (m: string): EditPlan => ({ summary: "", writes: [], problems: [m] });
   if (!n || text === undefined) return bad("That note is not in the vault.");
   let out = text; const said: string[] = [];
+  for(const k of Object.keys(vals))if(!PLM_FIELDS.includes(k))return bad("Unsupported property: "+k);
   for (const k of PLM_FIELDS) {
     const v = (vals as Record<string, string | undefined>)[k]; if (v === undefined) continue;
     if (PART_ONLY.has(k) && !plmIsPart(n)) return bad(`${k} belongs to a part (a note with a part number).`);
     if (MASTER_FIELDS.has(k) && !plmIsMaster(n)) return bad(`${k} belongs to a part master, not a revision or document.`);
-    if (v !== "" && !PLM_LISTS[k]!.includes(v)) return bad(`"${v}" is not a ${k} value. Allowed: ${PLM_LISTS[k]!.join(", ")}.`);
     const cur = String(n.meta[k] ?? ""); if (v === cur) continue;
+    const invalid=propertyValidate(k,v)??propertyFrontmatterError(text,k);if(invalid)return bad(invalid);
     out = plmSetYaml(out, k, v === "" ? null : yamlScalar(v)); said.push(v === "" ? `remove ${k}` : `${k}: ${v}`);
   }
   if ((vals.objectType !== undefined && vals.objectType !== String(n.meta.objectType ?? "")) || (vals.partCategory !== undefined && vals.partCategory !== String(n.meta.partCategory ?? ""))) {
     const ot = vals.objectType ?? String(n.meta.objectType ?? ""), pc = vals.partCategory ?? String(n.meta.partCategory ?? "");
-    const product = ["Charger", "BMID", "Kit"].includes(pc);
-    if (!ot || !pc || (pc !== "Review" && (ot === "Product") !== product)) return bad("Select a compatible object type and part category (or Review).");
+    const problem=propertyCategoryError(ot,pc);if(problem)return bad(problem);
   }
   if (out === text) return bad("Nothing changed.");
   return { summary: `${n.title}: ${said.join(", ")}.`, writes: [{ path, before: text, after: out }], problems: [] };
@@ -88,7 +82,8 @@ export function planSetPartFields(ix: ModelIndex, files: Map<string, string>, pa
 export function planControlMethod(ix: ModelIndex, files: Map<string,string>, path: string, method: string, reason: string): EditPlan {
   const n=ix.notes.get(path), before=files.get(path), bad=(m:string):EditPlan=>({summary:"",writes:[],problems:[m]});
   if (!n || before===undefined || !plmIsMaster(n)) return bad("Select the part master, not a revision or document.");
-  if (!PLM_LISTS.controlMethod!.includes(method)) return bad("Select specification, revision or review.");
+  if (propertyValidate("controlMethod",method)) return bad("Select specification, revision or review.");
+  const malformed=propertyFrontmatterError(before,"controlMethod");if(malformed)return bad(malformed);
   if (!reason.trim()) return bad("A reason is required for a control method change.");
   const previous=String(n.meta.controlMethod ?? "review");
   if (previous===method && n.meta.controlMethod) return bad("Nothing changed.");

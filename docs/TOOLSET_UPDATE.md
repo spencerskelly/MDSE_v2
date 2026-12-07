@@ -32,6 +32,8 @@
 
 **2026-12-06 (candidate 0.20.9, D-0187):** verify two synthetic owners, combined results/provenance, duplicate diagnostics, incompatible shard hold and guarded append. Private vault only; no draft publication or automatic synchronization. Desktop and second-host acceptance pending.
 
+**2026-12-06 (candidate 0.20.10, D-0188):** compare enum lists with governance, preserve unchanged legacy values, refuse invalid fields, calendar dates, URLs and complex YAML; preview through existing guarded edit pipeline. Flow Review deferral follows in this candidate. No dictionary migration.
+
 ## Version and age checks
 
 The Importer now has an **independent semantic version** in `tools/importer/version.json`. The offline header identifies **Importer vX.Y.Z**, **toolset vX.Y.Z** and a content build hash; `package.json` governs the paired toolset release. Workbench and Bootstrap versions are separately pinned in their `manifest.json` files and checked against installed versions by the Importer toolset comparison. For each shipped code change the applicable component and toolset version must increase; the CI version gate enforces this against PR base. The complete policy and release steps are in [VERSIONING.md](VERSIONING.md). An offline Importer cannot know if a newer release exists unless compared to an approved release record; do not infer currency from a matching file hash alone.

@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.10 — Common property validation
+
+- Approved PLM and ECO bindings share Core field registry and validation. D-0188.
+
 ### Candidate 0.20.9 — Per-user shared operational databases
 
 - Explicit shared review observations, per-owner/type SQLite shards and duplicate diagnostics. D-0187.

@@ -503,8 +503,8 @@ export function editView(c: EditCtx): HTMLElement {
         showPlan(QC.planAssignPartNumber(ix, host.files(), n.path)) }, "Preview assignment of next PN"));
     }
     const pick = (k: string, label: string): HTMLElement => {
-      const vals = PL.PLM_LISTS[k]!, own = cur(k), extra = own && !vals.includes(own) ? [h("option", { value: own, selected: true }, `${own} (not in the list)`)] : [];
-      const s = h("select", { "aria-label": label, onchange: () => showPlan(null) }, h("option", { value: "" }, "(not set)"), ...vals.map((x) => h("option", { value: x, selected: x === own ? true : undefined }, x)), ...extra) as HTMLSelectElement;
+      const own=cur(k);
+      const s=h("select",{"aria-label":label,onchange:()=>showPlan(null)},...PL.plmFieldOptions(k,own).map(x=>h("option",{value:x.value,selected:x.value===own||undefined},x.label))) as HTMLSelectElement;
       sels.set(k, s); return field(label, s);
     };
     if (isPart) v.append(pick("level", "Level"), pick("makeBuy", "Make or buy"), pick("sourcing", "Sourcing"));

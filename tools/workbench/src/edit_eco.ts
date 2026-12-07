@@ -6,6 +6,7 @@ import type { EditPlan, EdClasses } from "./edit.ts";
 import * as ED from "./edit.ts";
 import * as V from "./views.ts";
 import { plmLink } from "./edit_plm.ts";
+import { propertyValidate } from "../../core/src/property_fields.ts";
 import { nextEcoNumber } from "./quick_create.ts";
 
 export const ECO_ACTIONS = [["alter-cl1", "Alter (CL1)"], ["alter-cl2", "Alter (CL2)"], ["adjust-usage", "Adjust usage"]] as const;
@@ -66,14 +67,15 @@ export function planCreateEco(ix: ModelIndex, classes: EdClasses, o: EcoInput, f
   const bad = (p: string[]): EditPlan => ({ summary: "", writes: [], problems: p });
   const reason = o.reason.replace(/\s+/g, " ").trim(), desc = o.description.replace(/\r\n/g, "\n").trim(), owner = o.owner.trim(), url = o.jiraUrl.trim(), date = o.ecrDate.trim();
   const problems: string[] = [];
-  if (!reason) problems.push("A reason is required.");
+  if (propertyValidate("reason",reason)) problems.push("A reason is required and must be one line.");
   if (!desc) problems.push("A description is required.");
-  if (!owner || /\s/.test(owner)) problems.push("The owner is an author code, without spaces.");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) problems.push("The ECR date is YYYY-MM-dd.");
-  if (!/^https?:\/\/\S+$/.test(url)) problems.push("The Jira link must start with http:// or https://.");
+  if (propertyValidate("owner",owner)) problems.push("The owner is an author code, without spaces.");
+  if (propertyValidate("ecrDate",date)) problems.push("The ECR date is a real calendar date, YYYY-MM-dd.");
+  if (propertyValidate("jiraUrl",url)) problems.push("The Jira link must start with http:// or https:// and be a valid URL.");
   if (!o.items.length) problems.push("Add at least one changed item.");
   const key = (o.jiraKey ?? "").trim() || jiraKeyOf(url);
-  if (!key) problems.push("No Jira key: type it, or use a link that contains it (for example .../browse/ABC-123).");
+  if (propertyValidate("jiraKey",key)) problems.push("No Jira key or invalid key: type it, or use a link that contains it (for example .../browse/ABC-123).");
+  if (propertyValidate("branch",(o.branch??"").trim())) problems.push("Branch must be one line.");
   for (const c of ecoChecks(ix, o.items)) if (c.level === "error") problems.push(`${c.item}: ${c.text}`);
   if (problems.length) return bad(problems);
   const now = o.now ?? new Date();

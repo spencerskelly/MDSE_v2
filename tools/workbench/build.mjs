@@ -10,7 +10,7 @@ const rd = (p) => fs.readFileSync(path.join(here, p), "utf8");
 const strip = (s) => s.replace(/\nif \(typeof module !== "undefined"\)[^\n]*\n?$/, "\n");
 const CORE = strip(rd("../core/src/mdse_core.js"));
 const CLASSES = JSON.stringify(JSON.parse(rd("../core/src/classes.json")));
-const ORDER = ["dag_lib", "../../importer/src/sha256", "../../core/src/bom_own", "../../core/src/transaction", "../../importer/src/bom_category", "sysml_lang","sysml_scan", "index", "views", "member_nav", "outline", "canvas", "member_canvas", "edit", "numbering", "edit_plm", "bom_report", "edit_eco", "canvas_draw", "edit_rel", "edit_port", "merge_ops", "compare", "similar", "keywords", "term_discovery", "edit_help", "vault_files", "ui", "quick_create", "edit_ui", "../../core/src/mdse_db", "../../core/src/user_databases", "ext_files", "flow_defs", "flows", "flows_ui", "flow_guide", "flow_db", "panel"];
+const ORDER = ["dag_lib", "../../importer/src/sha256", "../../core/src/bom_own", "../../core/src/transaction", "../../core/src/property_fields", "../../importer/src/bom_category", "sysml_lang","sysml_scan", "index", "views", "member_nav", "outline", "canvas", "member_canvas", "edit", "numbering", "edit_plm", "bom_report", "edit_eco", "canvas_draw", "edit_rel", "edit_port", "merge_ops", "compare", "similar", "keywords", "term_discovery", "edit_help", "vault_files", "ui", "quick_create", "edit_ui", "../../core/src/mdse_db", "../../core/src/user_databases", "ext_files", "flow_defs", "flows", "flows_ui", "flow_guide", "flow_db", "panel"];
 const exportsOf = (code) => [...code.matchAll(/^export (?:async )?(?:function|const|class|interface|type)\s+(\w+)/gm)].map((m) => m[1]);
 function bundle(withPlugin) {
   const names = new Map(); const parts = [];

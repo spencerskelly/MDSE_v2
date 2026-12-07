@@ -2149,3 +2149,11 @@ Rules: +GOV-035.
 Separate explicit operational publication from local drafts. First type review-observation, keyed by record ID and target UID. Use `_ops/Databases/<data-type>/<owner>.db` in private vaults; personal owner code not authenticated. Discover compatible shards; preserve duplicate records, report incompatible and unreadable shards, no automatic reset/migration. Append-only guarded binary persistence through the shared transaction service; Workbench exposes explicit publication for a selected UID and a combined searchable read view. No automatic publication of drafts, push, synchronization or authentication. Markdown/SysML retains definition authority. Public repo exclusion is a backstop, not permission to store engineering data.
 
 Rules: +GOV-036 ~TST-010.
+
+## D-0188 — Common property validation and progressive review gates
+
+2026-12-06 · SVC-03 implementation slice
+
+Centralize approved PLM list validation and ECO field validation in Core; contract tests compare governed lists. Preserve raw legacy values and absent state; reject invalid new values and unknown fields. Existing PLM context, control method reason, numbering, Jira and source authority constraints remain. Planned edits still preview and use guarded transactions. Progressive flow Review deferrals are a separate marker, not a typed field value; follow-up implementation retains section submission evidence without inferring completion. No global dictionary migration or approval authority.
+
+Rules: +GOV-037.
