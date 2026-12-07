@@ -15,13 +15,17 @@ export interface GitJournalOutcome {
   schema:1; id:string; state:"verified"|"uncertain"|"not-applied";
   at:string; localHead:string|null; remoteHead:string|null; detail:string;
 }
+export interface GitJournalResolution {
+  schema:1;id:string;actor:string;at:string;state:"verified-current";
+  observedHead:string;endpointFingerprint:string|null;intentFingerprint:string;outcomeFingerprint:string;
+}
 export interface GitJournal {
   pending():Promise<string[]>;
   prepare(intent:GitJournalIntent):Promise<void>;
   finish(outcome:GitJournalOutcome):Promise<void>;
 }
 const journalId=(id:string)=>{if(!/^[a-zA-Z0-9_-]{12,100}$/.test(id))throw Error("Invalid operation ID");return id;};
-const journalPath=(id:string,kind:"intent"|"outcome")=>GIT_JOURNAL_ROOT+"/"+journalId(id)+"."+kind+".json";
+const journalPath=(id:string,kind:"intent"|"outcome"|"resolution")=>GIT_JOURNAL_ROOT+"/"+journalId(id)+"."+kind+".json";
 export function gitOperationJournal(store:GitJournalStore):GitJournal{
   async function write(path:string,value:unknown){
     const body=JSON.stringify(value,null,2)+"\n";
@@ -32,7 +36,7 @@ export function gitOperationJournal(store:GitJournalStore):GitJournal{
   async function pending():Promise<string[]>{
     const names=await store.list(GIT_JOURNAL_ROOT), ids=new Set<string>();
     for(const name of names){
-      const m=/^([a-zA-Z0-9_-]{12,100})\.(intent|outcome)\.json$/.exec(name);
+      const m=/^([a-zA-Z0-9_-]{12,100})\.(intent|outcome|resolution)\.json$/.exec(name);
       if(!m)throw Error("Unexpected operation journal entry; inspect local journal");
       ids.add(m[1]!);
     }
@@ -42,10 +46,16 @@ export function gitOperationJournal(store:GitJournalStore):GitJournal{
       if(p===null)throw Error("Operation outcome without intent; inspect local journal");
       const i=JSON.parse(p) as GitJournalIntent;
       if(i.schema!==1||i.id!==id||!["commit","publish","fast-forward"].includes(i.operation)||!i.actor||!i.at)throw Error("Invalid operation intent; inspect local journal");
-      if(q===null){out.push(id);continue;}
+      const resolution=await store.read(journalPath(id,"resolution"));
+      if(resolution!==null){
+        const z=JSON.parse(resolution) as GitJournalResolution;
+        if(z.schema!==1||z.id!==id||z.state!=="verified-current"||!z.actor||!z.at||z.observedHead!==i.intendedHead||z.endpointFingerprint!==i.endpointFingerprint||z.intentFingerprint!==await gitScopeFingerprint(p)||z.outcomeFingerprint!==await gitScopeFingerprint(q))throw Error("Invalid operation resolution; inspect local journal");
+      }
+      if(q===null){if(resolution===null)out.push(id);continue;}
       const r=JSON.parse(q) as GitJournalOutcome;
       if(r.schema!==1||r.id!==id||!["verified","uncertain","not-applied"].includes(r.state)||!r.at)throw Error("Invalid operation outcome; inspect local journal");
-      if(r.state==="uncertain")out.push(id);
+      if(resolution!==null&&r.state!=="uncertain")throw Error("Unexpected resolution of terminal operation");
+      if(r.state==="uncertain"&&resolution===null)out.push(id);
     }
     return out;
   }
