@@ -3,18 +3,20 @@
 import {importPackageHash} from "./import_package.ts";
 import {reconcileImportEvidence,validateImportRowEvidence,importRowCounts} from "./import_reconciliation.ts";
 import type {ImportRowEvidence,ImportRowResult,ImportRowStatus} from "./import_reconciliation.ts";
+import {reconcileEaEvidence,validateEaEvidence} from "./ea_import_evidence.ts";
+import type {EaImportEvidence,EaImportResult} from "./ea_import_evidence.ts";
 import type {TxReceipt} from "./transaction.ts";
 export const IMPORT_HISTORY_ROOT="_ops/ImportReceipts";
 export interface ImportIntent {
  schema:2;packageFingerprint:string;txId:string;decision:"approved"|"denied";actor:string;preparer:string;at:string;
  sources:{kind:string;name:string;sha256:string}[];vaultFingerprint:string;
  targets:{path:string;beforeHash:string|null;afterHash:string}[];
- rowEvidence:ImportRowEvidence|null;
+ rowEvidence:ImportRowEvidence|null;eaEvidence?:EaImportEvidence;
 }
 export interface ImportReconciliationRecord {
  schema:2;packageFingerprint:string;txId:string;at:string;
  noteStates:{path:string;state:"before"|"after"|"other"}[];
- rows:ImportRowResult[]|null;counts:Record<ImportRowStatus,number>|null;
+ rows:ImportRowResult[]|null;eaRows?:EaImportResult[];counts:Record<ImportRowStatus,number>|null;
 }
 export interface ImportHistoryStore {
  list():Promise<string[]>;
@@ -32,7 +34,7 @@ function historyIntent(raw:string,key:string):ImportIntent{
  if(i.schema!==2||i.packageFingerprint!==key||!historyTx(i.txId)||!["approved","denied"].includes(i.decision)||typeof i.actor!=="string"||typeof i.preparer!=="string"||typeof i.at!=="string"||!historyHash(i.vaultFingerprint)||!Array.isArray(i.sources)||!i.sources.length||!Array.isArray(i.targets)||i.targets.length>25000)throw Error("Invalid import intent");
  const seen=new Set<string>();
  for(const t of i.targets){if(!t||typeof t.path!=="string"||!t.path||t.path.startsWith("/")||t.path.includes("\\")||t.path.split("/").some(p=>!p||p.startsWith(".")||/[<>:"|?*\x00-\x1f]/.test(p))||!/\.md$/i.test(t.path)||/^(99_System|_ops)\//i.test(t.path)||seen.has(t.path)||!historyHash(t.afterHash)||(t.beforeHash!==null&&!historyHash(t.beforeHash)))throw Error("Invalid intent target");seen.add(t.path);}
- if(i.rowEvidence!==null)validateImportRowEvidence(i.rowEvidence);
+ if(i.rowEvidence!==null)validateImportRowEvidence(i.rowEvidence);if(i.eaEvidence!==undefined){if(i.rowEvidence!==null)throw Error("Mixed import evidence");validateEaEvidence(i.eaEvidence);}
  return i;
 }
 export async function reconcileImportIntent(i:ImportIntent,files:ReadonlyMap<string,string>,at:string):Promise<ImportReconciliationRecord>{
@@ -40,7 +42,8 @@ export async function reconcileImportIntent(i:ImportIntent,files:ReadonlyMap<str
  for(const t of i.targets){const text=files.get(t.path);const hash=text===undefined?null:await importPackageHash(text);noteStates.push({path:t.path,state:hash===t.afterHash?"after":hash===t.beforeHash?"before":"other"});}
  const written=new Set(i.decision==="approved"?noteStates.filter(n=>n.state==="after").map(n=>n.path):[]);
  const rows=i.rowEvidence?reconcileImportEvidence(i.rowEvidence,files,written):null;
- return {schema:2,packageFingerprint:i.packageFingerprint,txId:i.txId,at,noteStates,rows,counts:rows?importRowCounts(rows):null};
+ const eaRows=i.eaEvidence?await reconcileEaEvidence(i.eaEvidence,files):undefined;
+ return {schema:2,packageFingerprint:i.packageFingerprint,txId:i.txId,at,noteStates,rows,...(eaRows?{eaRows}:{}),counts:rows?importRowCounts(rows):eaRows?importRowCounts(eaRows.map((r,j)=>({row:j+1,status:r.status,reason:r.reason,target:r.target,relatedDecisions:[],changedTargets:[]}))):null};
 }
 export async function inspectImportHistory(store:ImportHistoryStore):Promise<ImportHistoryEntry[]>{
  const names=await store.list(),keys=new Set<string>();
@@ -70,8 +73,9 @@ export async function inspectImportHistory(store:ImportHistoryStore):Promise<Imp
      const rr=JSON.parse(rec) as ImportReconciliationRecord;
      if(rr.schema!==2||rr.txId!==i.txId||rr.packageFingerprint!==key||!Array.isArray(rr.noteStates)||rr.noteStates.length!==i.targets.length||rr.noteStates.some((n,j)=>n.path!==i.targets[j]?.path||n.state!==(i.decision==="approved"?"after":"before")))throw Error("Post-import target verification incomplete or mismatched");
      if(i.rowEvidence){if(!Array.isArray(rr.rows)||rr.rows.length!==i.rowEvidence.rows.length||rr.rows.some((row,j)=>row.row!==j+1||!["present","missing","differs","held","by-rule"].includes(row.status))||JSON.stringify(importRowCounts(rr.rows))!==JSON.stringify(rr.counts))throw Error("Source-row reconciliation incomplete or inconsistent");}
-     else if(rr.rows!==null||rr.counts!==null)throw Error("Unexpected row reconciliation");
-     entry.state=i.decision==="approved"?"applied":"denied";entry.counts=rr.counts;entry.detail=i.rowEvidence?"Transaction verified; historical row results are limited to generated relationship and identity evidence":"Transaction verified; no structured row evidence";
+     else if(i.eaEvidence){if(rr.rows!==null||!Array.isArray(rr.eaRows)||rr.eaRows.length!==i.eaEvidence.records.length||rr.eaRows.some((r,j)=>r.table!==i.eaEvidence!.records[j]?.table||r.pk!==i.eaEvidence!.records[j]?.pk||!["present","missing","differs","held","by-rule"].includes(r.status)))throw Error("EA ledger reconciliation incomplete or inconsistent");const counts=importRowCounts(rr.eaRows.map((r,j)=>({row:j+1,status:r.status,reason:r.reason,target:r.target,relatedDecisions:[],changedTargets:[]})));if(JSON.stringify(counts)!==JSON.stringify(rr.counts))throw Error("EA reconciliation counts differ");}
+     else if(rr.rows!==null||rr.counts!==null||rr.eaRows!==undefined)throw Error("Unexpected row reconciliation");
+     entry.state=i.decision==="approved"?"applied":"denied";entry.counts=rr.counts;entry.detail=i.rowEvidence?"Transaction verified; historical row results are limited to generated relationship and identity evidence":i.eaEvidence?"Transaction verified; EA ledger target-note matches only, not semantic or attachment certification":"Transaction verified; no structured row evidence";
     }
    }
   }catch(e){entry.state="unresolved";entry.detail=e instanceof Error?e.message:"Import evidence unreadable";}
