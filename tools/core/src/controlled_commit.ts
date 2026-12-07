@@ -1,6 +1,6 @@
 /* Controlled local commit creation. Explicitly staged, reviewed tree only;
  * no git add, stash, reset, implicit publication or release. */
-import {gitReadAdapter} from "./git_read_adapter.ts";
+import {gitReadAdapter,assertGitMutationRepository} from "./git_read_adapter.ts";
 import type {GitReadHost,GitTarget} from "./git_read_adapter.ts";
 import {publicationReader,publicationOid} from "./publication_scope.ts";
 import type {PublicationPolicy,PublicationChange} from "./publication_scope.ts";
@@ -25,6 +25,7 @@ export function controlledCommit(host:CommitHost,target:GitTarget,gate:SyncGate,
   const cleanMessage=(s:string)=>{if(!s.trim()||s.length>500||/[\x00-\x1f\x7f]/.test(s))throw Error("Supply a single-line commit message (1–500 characters)");return s.trim();};
   async function inspect(message:string):Promise<CommitPreview>{
     if(!host.canUpdateWorktree())throw Error("Commit creation requires a dedicated quiescent workspace");
+    await assertGitMutationRepository(host);
     if((await journal.pending()).length)throw Error("Unresolved Git operation journal; review before committing");
     const s=await read.inspect();
     if(s.blockers.length||s.unmerged||s.operations.length||!s.head||!publicationOid(s.head))throw Error("Local repository state requires review");
@@ -65,6 +66,7 @@ export function controlledCommit(host:CommitHost,target:GitTarget,gate:SyncGate,
       await journal.prepare({schema:1,id,operation:"commit",actor:person.code,at:host.now().toISOString(),branch:expected.branch,localHead:fresh.head,remoteHead:null,intendedHead:commit,scopeFingerprint:fresh.fingerprint,endpointFingerprint:null});
       prepared=true;
       // Recheck without calling inspect(), which correctly blocks unresolved intents.
+      await assertGitMutationRepository(host);
       const last=await read.inspect();
       if(!host.canUpdateWorktree()||last.head!==fresh.head||last.blockers.length||last.unmerged||last.operations.length||await out("write-tree")!==fresh.tree||(await run("diff","--quiet","--no-ext-diff","--")).code!==0||(await out("ls-files","--others","--exclude-standard","-z")).length)throw Error("State changed after commit intent");
       attempted=true;
