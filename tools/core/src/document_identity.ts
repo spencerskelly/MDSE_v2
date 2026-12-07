@@ -30,3 +30,36 @@ export function documentDuplicateGroups(rows:readonly DocumentInventoryResult[])
  for(const row of rows)if(row.state==="verified"&&row.sha256){const key=row.sha256+":"+row.size;const group=groups.get(key)??[];group.push(row);groups.set(key,group);}
  return [...groups.values()].filter(g=>g.length>1).sort((a,b)=>b.length-a.length||a[0]!.file.localeCompare(b[0]!.file));
 }
+
+export interface AttachmentPayload extends DocumentIdentity {path:string;data?:string}
+export interface AttachmentReadHost {read(path:string):Promise<Uint8Array|null>;create(path:string,bytes:Uint8Array):Promise<void>}
+export function attachmentPathAllowed(path:string):boolean{
+ return documentSafeRelative(path)&&path.startsWith("Attachments/")&&/\.(pdf|png|jpe?g|tiff?|docx|xlsx|txt|csv)$/i.test(path);
+}
+export async function decodeAttachmentPayload(f:AttachmentPayload):Promise<Uint8Array>{
+ if(!attachmentPathAllowed(f.path)||!Number.isSafeInteger(f.size)||f.size<1||f.size>25*1024*1024||typeof f.data!=="string"||f.data.length!==4*Math.ceil(f.size/3)||!/^[A-Za-z0-9+/]*={0,2}$/.test(f.data))throw Error("Unsupported or missing attachment payload: "+f.path);
+ const raw=atob(f.data),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+ if(!await verifyDocumentBytes(bytes,f))throw Error("Attachment payload hash or size mismatch: "+f.path);
+ return bytes;
+}
+export async function inspectAttachmentPayloads(host:AttachmentReadHost,files:readonly AttachmentPayload[],allow:(path:string)=>boolean){
+ const rows:{path:string;state:"create"|"reuse";bytes:Uint8Array}[]=[];
+ for(const f of files){
+  if(!allow(f.path))throw Error("Attachment outside configured scope: "+f.path);
+  const bytes=await decodeAttachmentPayload(f),old=await host.read(f.path);
+  if(old!==null&&!await verifyDocumentBytes(old,f))throw Error("Existing attachment differs; preserve it: "+f.path);
+  rows.push({path:f.path,state:old===null?"create":"reuse",bytes});
+ }
+ return rows;
+}
+/** Intent must already be durable. No rollback of binary files; preserve
+ * partial results and let the enclosing import history identify interruption. */
+export async function createAttachmentPayloads(host:AttachmentReadHost,files:readonly AttachmentPayload[],allow:(path:string)=>boolean){
+ const rows=await inspectAttachmentPayloads(host,files,allow);
+ for(const row of rows){
+  const witness=files.find(f=>f.path===row.path)!;
+  if(row.state==="create")await host.create(row.path,row.bytes);
+  if(!await verifyDocumentBytes(await host.read(row.path),witness))throw Error("Attachment readback failed: "+row.path);
+ }
+ return rows.map(r=>({path:r.path,state:r.state}));
+}
