@@ -54,3 +54,6 @@ evidence/
 # Local workspace coordination marker and transient lease.
 /.mdse/workspace-coordination.json
 /.mdse/workspace-lease.json
+
+# Local import decision evidence.
+/_ops/ImportReceipts/
