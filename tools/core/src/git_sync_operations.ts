@@ -2,7 +2,7 @@
  * divergent history, resolves conflicts, resets, stashes or approves releases.
  * Preview may fetch objects without updating tracking refs. Host must supply a
  * trusted Git runner, the shared gate, and explicit worktree capability. */
-import { gitReadAdapter } from "./git_read_adapter.ts";
+import {gitReadAdapter,assertGitMutationRepository} from "./git_read_adapter.ts";
 import type { GitReadHost, GitTarget } from "./git_read_adapter.ts";
 import type { SyncLocal, SyncGate } from "./sync_controller.ts";
 import {publicationReader} from "./publication_scope.ts";
@@ -47,6 +47,7 @@ export function gitSyncOperations(host:GitSyncHost,target:GitTarget,gate:SyncGat
   }
   async function classify():Promise<GitSyncPreview>{
     if((await safety.journal.pending()).length)return view(null,"review","Unresolved Git operation journal; inspect before synchronization");
+    await assertGitMutationRepository(host);
     const s=await read.inspect();
     if(blocked(s))return view(s,"review","Local changes, operations or target identity require review");
     const h=s.head!, cached=s.upstreamHead!, ep=await endpoint(), fingerprint=await endpointFingerprint(ep);
@@ -90,6 +91,7 @@ export function gitSyncOperations(host:GitSyncHost,target:GitTarget,gate:SyncGat
       id=safety.operationId();
       await safety.journal.prepare({schema:1,id,operation:fresh.action,actor,at:safety.now().toISOString(),branch:expected.branch,localHead:h,remoteHead:r,intendedHead:fresh.action==="publish"?h:r,scopeFingerprint:fresh.scopeFingerprint,endpointFingerprint:fresh.endpointFingerprint});
       prepared=true;
+      await assertGitMutationRepository(host);
       const finalCheck=await read.inspect(), finalObserved=await read.observe(finalCheck);
       if(blocked(finalCheck)||finalCheck.head!==h||finalCheck.upstreamHead!==fresh.cachedHead||finalObserved.kind!=="observed"||finalObserved.head!==r||await endpoint()!==ep||(fresh.action==="fast-forward"&&!host.canUpdateWorktree())){
         await finish("not-applied","State changed after durable intent; no mutation attempted");
