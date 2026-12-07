@@ -66,3 +66,15 @@ test("explicit recovery requires completed receipt and exact current target; ori
  const h=(await inspectImportHistory(f.store))[0];assert.equal(h.state,"applied");assert.match(h.detail,/reconstructed from current evidence/);
  await assert.rejects(prepareImportRecovery(f.store,f.key,f.files,"engineer-a","Review interrupted import",at),/already exists/);
 });
+
+test("completed EA note import requires attachment readback evidence; note rollback is not binary rollback",async()=>{
+ const f=await fixture(),witness={path:"Attachments/Drawing.pdf",size:10,sha256:"d".repeat(64)};
+ f.intent.rowEvidence=null;f.intent.eaEvidence={records:[],attachments:[witness]};
+ f.records.set(f.prefix+".intent.json",JSON.stringify(f.intent));f.complete();
+ const r=await reconcileImportIntent(f.intent,f.files,"2026-12-06T00:01:00Z",[{path:witness.path,state:"missing"}]);
+ f.records.set(f.prefix+".reconciliation.json",JSON.stringify(r));assert.equal((await inspectImportHistory(f.store))[0].state,"unresolved");
+ r.attachmentStates[0].state="present";f.records.set(f.prefix+".reconciliation.json",JSON.stringify(r));assert.equal((await inspectImportHistory(f.store))[0].state,"applied");
+ f.records.delete(f.prefix+".json");f.records.delete(f.prefix+".reconciliation.json");
+ f.records.set(f.receiptPath,JSON.stringify({id:f.txId,state:"recovered",verified:[],conflicts:[]}));
+ assert.match((await inspectImportHistory(f.store))[0].detail,/binary recovery/);
+});
