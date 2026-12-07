@@ -2,10 +2,12 @@
  * Approved BOM planner output is one dependency-closed group; never split it
  * into arbitrary file selections after planning. No executable or binary payload. */
 import MDSE from "./mdse_core.js";
+import {validateImportRowEvidence} from "./import_reconciliation.ts";
+import type {ImportRowEvidence} from "./import_reconciliation.ts";
 export const IMPORT_PACKAGE_LIMIT=64*1024*1024;
 export interface ImportSource {kind:"BOM"|"sales";name:string;sha256:string}
 export interface ImportWrite {path:string;before:string|null;after:string}
-export interface ImportPackage {schema:1;kind:"bom-update";actor:string;createdAt:string;sources:ImportSource[];vaultFingerprint:string;snapshotFingerprint:string;writes:ImportWrite[];proposalReport:string;fingerprint:string}
+export interface ImportPackage {schema:1;kind:"bom-update";actor:string;createdAt:string;sources:ImportSource[];vaultFingerprint:string;snapshotFingerprint:string;writes:ImportWrite[];proposalReport:string;rowEvidence?:ImportRowEvidence;fingerprint:string}
 const importHashPattern=/^[0-9a-f]{64}$/;
 const importIsHash=(v:unknown):v is string=>typeof v==="string"&&importHashPattern.test(v);
 export async function importPackageHash(text:string):Promise<string>{
@@ -49,7 +51,7 @@ export async function parseImportPackage(raw:string):Promise<ImportPackage>{
  if(p.sources.length===2&&p.sources[1]?.kind!=="sales")throw Error("Invalid source sequence");
  const {fingerprint,...data}=p;
  if(await importPackageHash(JSON.stringify(data))!==fingerprint)throw Error("Import package fingerprint mismatch");
- importValidateWrites(p.writes);return p;
+ importValidateWrites(p.writes);if(p.rowEvidence!==undefined)validateImportRowEvidence(p.rowEvidence);return p;
 }
 export async function verifyImportTarget(pack:ImportPackage,vaultMarker:string,files:ReadonlyMap<string,string>):Promise<void>{
  if(await importPackageHash(vaultMarker)!==pack.vaultFingerprint)throw Error("Target vault marker differs from package");
