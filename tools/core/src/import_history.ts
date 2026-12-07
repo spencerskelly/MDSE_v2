@@ -13,9 +13,11 @@ export interface ImportIntent {
  targets:{path:string;beforeHash:string|null;afterHash:string}[];
  rowEvidence:ImportRowEvidence|null;eaEvidence?:EaImportEvidence;
 }
+export interface ImportAttachmentState {path:string;state:"present"|"missing"|"differs"|"held"}
 export interface ImportReconciliationRecord {
  schema:2;packageFingerprint:string;txId:string;at:string;recovery?:{actor:string;reason:string;kind:"reconstructed-current-evidence"};
  noteStates:{path:string;state:"before"|"after"|"other"}[];
+ attachmentStates?:ImportAttachmentState[];
  rows:ImportRowResult[]|null;eaRows?:EaImportResult[];facts?:ImportFactResult[];counts:Record<ImportRowStatus,number>|null;
 }
 export interface ImportHistoryStore {
@@ -37,13 +39,13 @@ function historyIntent(raw:string,key:string):ImportIntent{
  if(i.rowEvidence!==null)validateImportRowEvidence(i.rowEvidence);if(i.eaEvidence!==undefined){if(i.rowEvidence!==null)throw Error("Mixed import evidence");validateEaEvidence(i.eaEvidence);}
  return i;
 }
-export async function reconcileImportIntent(i:ImportIntent,files:ReadonlyMap<string,string>,at:string):Promise<ImportReconciliationRecord>{
+export async function reconcileImportIntent(i:ImportIntent,files:ReadonlyMap<string,string>,at:string,attachmentStates?:ImportAttachmentState[]):Promise<ImportReconciliationRecord>{
  const noteStates:ImportReconciliationRecord["noteStates"]=[];
  for(const t of i.targets){const text=files.get(t.path);const hash=text===undefined?null:await importPackageHash(text);noteStates.push({path:t.path,state:hash===t.afterHash?"after":hash===t.beforeHash?"before":"other"});}
  const written=new Set(i.decision==="approved"?noteStates.filter(n=>n.state==="after").map(n=>n.path):[]);
  const rows=i.rowEvidence?reconcileImportEvidence(i.rowEvidence,files,written):null;
  const eaRows=i.eaEvidence?await reconcileEaEvidence(i.eaEvidence,files):undefined;
- return {schema:2,packageFingerprint:i.packageFingerprint,txId:i.txId,at,noteStates,rows,...(eaRows?{eaRows}:{}),...(i.rowEvidence?.facts?{facts:reconcileImportFacts(i.rowEvidence,files)}:{}),counts:rows?importRowCounts(rows):eaRows?importRowCounts(eaRows.map((r,j)=>({row:j+1,status:r.status,reason:r.reason,target:r.target,relatedDecisions:[],changedTargets:[]}))):null};
+ return {schema:2,packageFingerprint:i.packageFingerprint,txId:i.txId,at,noteStates,...(attachmentStates?{attachmentStates}:{}),rows,...(eaRows?{eaRows}:{}),...(i.rowEvidence?.facts?{facts:reconcileImportFacts(i.rowEvidence,files)}:{}),counts:rows?importRowCounts(rows):eaRows?importRowCounts(eaRows.map((r,j)=>({row:j+1,status:r.status,reason:r.reason,target:r.target,relatedDecisions:[],changedTargets:[]}))):null};
 }
 export async function inspectImportHistory(store:ImportHistoryStore):Promise<ImportHistoryEntry[]>{
  const names=await store.list(),keys=new Set<string>();
@@ -64,7 +66,7 @@ export async function inspectImportHistory(store:ImportHistoryStore):Promise<Imp
     const tx=JSON.parse(r) as TxReceipt;
     if(tx.id!==i.txId||!["completed","recovered","conflict"].includes(tx.state)||!Array.isArray(tx.verified)||!Array.isArray(tx.conflicts))throw Error("Invalid linked transaction receipt");
     if(tx.state==="conflict")throw Error("Transaction has unresolved conflicts");
-    if(tx.state==="recovered"){if(d!==null||rec!==null)throw Error("Recovered transaction has contradictory decision evidence");entry.state="recovered";entry.detail="Transaction reported rollback; inspect current targets before re-exporting";}
+    if(tx.state==="recovered"){if(i.decision==="approved"&&i.eaEvidence?.attachments.length)throw Error("Note rollback does not verify binary recovery; inspect retained attachments");if(d!==null||rec!==null)throw Error("Recovered transaction has contradictory decision evidence");entry.state="recovered";entry.detail="Transaction reported rollback; inspect current targets before re-exporting";}
     else{
      if(d===null)throw Error("Completed transaction has no decision record");
      const decision=JSON.parse(d);
@@ -72,6 +74,7 @@ export async function inspectImportHistory(store:ImportHistoryStore):Promise<Imp
      if(rec===null)throw Error("Transaction completed but post-import reconciliation missing; inspect current state, do not replay");
      const rr=JSON.parse(rec) as ImportReconciliationRecord;
      if(rr.schema!==2||rr.txId!==i.txId||rr.packageFingerprint!==key||!Array.isArray(rr.noteStates)||rr.noteStates.length!==i.targets.length||rr.noteStates.some((n,j)=>n.path!==i.targets[j]?.path||n.state!==(i.decision==="approved"?"after":"before")))throw Error("Post-import target verification incomplete or mismatched");
+     if(i.eaEvidence?.attachments.length&&i.decision==="approved"){if(!Array.isArray(rr.attachmentStates)||rr.attachmentStates.length!==i.eaEvidence.attachments.length||rr.attachmentStates.some((s,j)=>s.path!==i.eaEvidence!.attachments[j]?.path||s.state!=="present"))throw Error("Attachment readback evidence missing or incomplete");}
      if(i.rowEvidence){if(!Array.isArray(rr.rows)||rr.rows.length!==i.rowEvidence.rows.length||rr.rows.some((row,j)=>row.row!==j+1||!["present","missing","differs","held","by-rule"].includes(row.status))||JSON.stringify(importRowCounts(rr.rows))!==JSON.stringify(rr.counts))throw Error("Source-row reconciliation incomplete or inconsistent");}
      else if(i.eaEvidence){if(rr.rows!==null||!Array.isArray(rr.eaRows)||rr.eaRows.length!==i.eaEvidence.records.length||rr.eaRows.some((r,j)=>r.table!==i.eaEvidence!.records[j]?.table||r.pk!==i.eaEvidence!.records[j]?.pk||!["present","missing","differs","held","by-rule"].includes(r.status)))throw Error("EA ledger reconciliation incomplete or inconsistent");const counts=importRowCounts(rr.eaRows.map((r,j)=>({row:j+1,status:r.status,reason:r.reason,target:r.target,relatedDecisions:[],changedTargets:[]})));if(JSON.stringify(counts)!==JSON.stringify(rr.counts))throw Error("EA reconciliation counts differ");}
      else if(rr.rows!==null||rr.counts!==null||rr.eaRows!==undefined)throw Error("Unexpected row reconciliation");
@@ -101,13 +104,13 @@ export async function reviewImportHistory(store:ImportHistoryStore,fingerprint:s
 
 /** Only close missing reconciliation after a verified terminal transaction.
  * Reconstruct CURRENT evidence explicitly; no inference of historic row coverage. */
-export async function prepareImportRecovery(store:ImportHistoryStore,fingerprint:string,files:ReadonlyMap<string,string>,actor:string,reason:string,at:string):Promise<ImportReconciliationRecord>{
+export async function prepareImportRecovery(store:ImportHistoryStore,fingerprint:string,files:ReadonlyMap<string,string>,actor:string,reason:string,at:string,attachmentStates?:ImportAttachmentState[]):Promise<ImportReconciliationRecord>{
  if(!historyHash(fingerprint)||!/^[A-Za-z0-9_-]{3,80}$/.test(actor)||!reason.trim()||reason.length>1000||/[\x00-\x1f\x7f]/.test(reason))throw Error("Explicit recovery actor and reason required");
  const base=IMPORT_HISTORY_ROOT+"/"+fingerprint,path=base+".reconciliation.json";
  if(await store.read(path)!==null)throw Error("Reconciliation already exists; preserve original evidence");
  const raw=await store.read(base+".intent.json");if(raw===null)throw Error("Import intent unavailable");
  const intent=historyIntent(raw,fingerprint);
- const record=await reconcileImportIntent(intent,files,at);
+ const record=await reconcileImportIntent(intent,files,at,attachmentStates);
  if(record.noteStates.some(n=>n.state!==(intent.decision==="approved"?"after":"before")))throw Error("Current note states do not match the decision");
  record.recovery={actor,reason:reason.trim(),kind:"reconstructed-current-evidence"};
  // Run the same history verifier with the proposed append-only record.
