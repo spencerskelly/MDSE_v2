@@ -94,14 +94,14 @@ test("the viewer's check: size and time first, the hash decides", () => {
 });
 
 test("revision links are exact while masters show all applicable revisions, including MPNs", () => {
-  const master = X.extTargetOf("Parts/5913495.md", "---\npartNumber: 5913495\nmanufacturerPartNumber: ABC123\n---\n");
-  const revision = X.extTargetOf("Parts/5913495 E.md", "---\npartNumber: 5913495\nrevision: E\nmanufacturerPartNumber: ABC123\n---\n");
-  for (const n of ["5913495E.pdf", "5913495 E.pdf", "5913495 D.pdf", "5913495-01.pdf", "ABC123.pdf"]) {
+  const master = X.extTargetOf("Parts/8302764.md", "---\npartNumber: 8302764\nmanufacturerPartNumber: ABC123\n---\n");
+  const revision = X.extTargetOf("Parts/8302764 E.md", "---\npartNumber: 8302764\nrevision: E\nmanufacturerPartNumber: ABC123\n---\n");
+  for (const n of ["8302764E.pdf", "8302764 E.pdf", "8302764 D.pdf", "8302764-01.pdf", "ABC123.pdf"]) {
     assert.equal(X.matchDocumentToPart(n, master).matched, true, n);
   }
-  for (const n of ["5913495E.pdf", "5913495 E.pdf", "ABC123 E.pdf"]) assert.equal(X.matchDocumentToPart(n, revision).matched, true, n);
-  for (const n of ["5913495 D.pdf", "5913495-01.pdf", "ABC123.pdf", "59134950.pdf"]) assert.equal(X.matchDocumentToPart(n, revision).matched, false, n);
-  assert.equal(X.matchDocumentToPart("59134950.pdf", master).matched, false);
+  for (const n of ["8302764E.pdf", "8302764 E.pdf", "ABC123 E.pdf"]) assert.equal(X.matchDocumentToPart(n, revision).matched, true, n);
+  for (const n of ["8302764 D.pdf", "8302764-01.pdf", "ABC123.pdf", "83027640.pdf"]) assert.equal(X.matchDocumentToPart(n, revision).matched, false, n);
+  assert.equal(X.matchDocumentToPart("83027640.pdf", master).matched, false);
 });
 
 test("batch links preserve separate drawings and are idempotent", () => {
