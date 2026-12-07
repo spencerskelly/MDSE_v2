@@ -1,6 +1,12 @@
 {
-  "version": "0.20.14",
+  "version": "0.20.15",
   "history": [
+    {
+      "version": "0.20.15",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "Controlled staged-tree commit creation, attributable actor identity, complete introduced-history publication scope, and durable Git operation journal contract; desktop mutation remains disabled"
+    },
     {
       "version": "0.20.14",
       "date": "2026-12-06",
