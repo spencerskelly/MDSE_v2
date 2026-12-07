@@ -2201,6 +2201,10 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       return true;
     } });
     try { this.registerEvent(this.app.workspace.on("canvas:edge-menu", (menu: any, edge: any) => { const r = edge?.id ? WB.edgeRefOfId(String(edge.id)) : null; if (r) menu.addItem((i: any) => i.setTitle("Edit relationship (MDSE)").setIcon("pencil").onClick(() => this.editRelationship(r))); })); } catch { /* older Obsidian: the command still works */ }
+    this.addCommand({id:"index-performance",name:"Review last index performance",callback:async()=>{
+      await this.ensureIndex();const m=this.indexMetrics;if(!m){new obsidian.Notice("No completed index measurement");return;}
+      new obsidian.Notice("MDSE index: "+m.indexed+" model notes, "+m.parsed+" parsed, "+m.reused+" reused, "+m.skipped+" skipped. Total "+Math.round(m.totalMs)+" ms; parsing/registering "+Math.round(m.parseMs)+" ms; relationship resolution "+Math.round(m.resolveMs)+" ms.",12000);
+    }});
     this.addCommand({ id: "refresh", name: "Refresh MDSE Workbench index", callback: async () => { this.files = await readVault(this.app); await this.rebuild(); } });
     this.addCommand({ id: "show-note", name: "Show current note in MDSE Workbench", checkCallback: (chk: boolean) => noteOpen(chk, async () => { await this.openPanel(); await this.ensureIndex(); this.syncSelection(); }) });
     this.addCommand({ id: "table", name: "Show MDSE table in Workbench…", callback: () => lensPick("Which table?", (k) => k !== "dashboard" && k !== "note", (l) => this.openTable(l)) });
