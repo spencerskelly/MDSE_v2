@@ -1,6 +1,12 @@
 {
-  "version": "0.20.29",
+  "version": "0.20.30",
   "history": [
+    {
+      "version": "0.20.30",
+      "date": "2026-12-07",
+      "status": "candidate",
+      "summary": "Correct Web Crypto byte typing, append-only transaction recovery observations, cooperative workspace lease diagnostics and targeted evidence inspection"
+    },
     {
       "version": "0.20.29",
       "date": "2026-12-07",
