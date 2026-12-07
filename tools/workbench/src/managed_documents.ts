@@ -2,6 +2,7 @@
  * Hash buckets preserve content identity. Existing files are never replaced
  * or automatically removed. One filename per bucket; aliases require review. */
 import MDSE from "../../core/src/mdse_core.js";
+import {documentContentHash} from "../../core/src/document_identity.ts";
 import {extTargetOf,matchDocumentToPart,planAddExtRef,extRefsOf,isRedlineName} from "./ext_files.ts";
 import type {ExtKind,ExtRef} from "./ext_files.ts";
 import {publicationPathProblems} from "../../core/src/publication_scope.ts";
@@ -21,7 +22,7 @@ export interface ManagedDocumentHost {
  link(plan:ManagedDocumentPlan):Promise<void>;
 }
 export async function managedDocumentHash(bytes:Uint8Array):Promise<string>{
- return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(bytes))),v=>v.toString(16).padStart(2,"0")).join("");
+ return documentContentHash(bytes);
 }
 function managedDocFilename(name:string){
  if(!name||name.length>160||name.startsWith(".")||name.endsWith(".")||name.endsWith(" ")||/[\\/<>:"|?*\x00-\x1f\x7f]/.test(name)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)||!(/\.(pdf|png|jpe?g|tiff?|docx|xlsx|txt|csv)$/i.test(name)))throw Error("Unsupported or unsafe document filename");
