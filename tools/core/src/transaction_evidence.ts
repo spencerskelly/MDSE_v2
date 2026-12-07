@@ -33,8 +33,7 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
   const names=fs.readdirSync(p);if(names.length>5000)throw Error("Transaction journal inspection limit exceeded");
   return names;
  };
- function inspect(){
-  return list().map(id=>{
+ function inspectOne(id:string){
    try{
     if(!evidenceId.test(id))throw Error("Unrecognized transaction directory");
     const prepared=json(base+"/"+id+"/prepared.json"),receipt=json(base+"/"+id+"/receipt.json");
@@ -47,14 +46,14 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
     if(receipt.state==="completed"&&(JSON.stringify(receipt.verified)!==JSON.stringify(operations)||JSON.stringify(receipt.attempted)!==JSON.stringify(operations)))throw Error("Incomplete completion evidence");
     return {id,state:receipt.state as "completed"|"recovered",detail:"Terminal evidence present"};
    }catch(e){return {id,state:"review" as const,detail:e instanceof Error?e.message:String(e)};}
-  });
  }
+ function inspect(){return list().map(inspectOne);}
  // Read-only inspection of a retained plan. Never synthesize a terminal receipt.
  async function review(id:string){
   if(!evidenceId.test(id))throw Error("Invalid transaction identity");
   const prepared=json(base+"/"+id+"/prepared.json");
   if(!prepared||prepared.meta?.id!==id)throw Error("Prepared transaction missing or invalid");
-  const historical=inspect().find(r=>r.id===id);
+  const historical=inspectOne(id);
   const targets:TransactionTargetReview[]=[];
   const current= (rel:string):Uint8Array|null=>{
    if(!rel||rel.startsWith("/")||rel.includes("\\")||/[<>:"|?*\x00-\x1f\x7f]/.test(rel)||rel.split("/").some(p=>!p||p.startsWith(".")||p.endsWith(".")||p.endsWith(" "))||rel.toLowerCase().startsWith("_ops/transactions/"))throw Error("Unsafe target path");
@@ -82,16 +81,34 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
    try{const bytes=current(prepared.path),hash=bytes===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(bytes))),b=>b.toString(16).padStart(2,"0")).join("");targets.push(result(prepared.path,hash===prepared.beforeHash,hash===prepared.afterHash));}
    catch(e){targets.push({path:prepared.path,state:"held",detail:e instanceof Error?e.message:String(e)});}
   }else throw Error("Unsupported prepared intent format");
-  return {id,historical:historical??null,actor:typeof prepared.meta.actor==="string"?prepared.meta.actor:"unknown",at:typeof prepared.meta.at==="string"?prepared.meta.at:"",targets,checkedAt:new Date().toISOString()};
+  const hash=async(b:Uint8Array|null)=>b===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(b))),v=>v.toString(16).padStart(2,"0")).join("");
+  const preparedHash=await hash(read(base+"/"+id+"/prepared.json")),receiptHash=await hash(read(base+"/"+id+"/receipt.json"));
+  const disposition=json(base+"/"+id+"/review.json");
+  const reviewed=disposition!==null&&disposition.schema===1&&disposition.id===id&&disposition.preparedHash===preparedHash&&disposition.receiptHash===receiptHash&&["escalated","observed-before","observed-after"].includes(disposition.disposition)?disposition:null;
+  return {id,historical,preparedHash,receiptHash,disposition:reviewed,dispositionPresent:disposition!==null,actor:typeof prepared.meta.actor==="string"?prepared.meta.actor:"unknown",at:typeof prepared.meta.at==="string"?prepared.meta.at:"",targets,checkedAt:new Date().toISOString()};
+ }
+ /** An explicit, immutable observation, not permission to replay or clear a
+  * blocked transaction. Actor codes are local assertions, not authentication. */
+ async function recordReview(id:string,expected:{preparedHash:string|null;receiptHash:string|null;targets:TransactionTargetReview[]},actor:string,reason:string){
+  if(!/^[A-Za-z0-9_-]{3,80}$/.test(actor)||typeof reason!=="string"||!reason.trim()||reason.length>1000||/[\x00-\x1f\x7f]/.test(reason))throw Error("Explicit actor and single-line review reason required");
+  const fresh=await review(id);
+  if(fresh.historical.state!=="review"||fresh.dispositionPresent)throw Error("Only an unresolved, not-yet-reviewed intent can be recorded");
+  if(!fresh.preparedHash||fresh.preparedHash!==expected.preparedHash||fresh.receiptHash!==expected.receiptHash||JSON.stringify(fresh.targets)!==JSON.stringify(expected.targets))throw Error("Transaction evidence changed; inspect again");
+  const allBefore=fresh.targets.length>0&&fresh.targets.every(t=>t.state==="before"||t.state==="both");
+  const allAfter=fresh.targets.length>0&&fresh.targets.every(t=>t.state==="after"||t.state==="both");
+  const disposition=allAfter&&!allBefore?"observed-after":allBefore&&!allAfter?"observed-before":"escalated";
+  const record={schema:1,id,actor,reason:reason.trim(),at:fresh.checkedAt,preparedHash:fresh.preparedHash,receiptHash:fresh.receiptHash,disposition,targets:fresh.targets,blocking:true};
+  create(base+"/"+id+"/review.json",new TextEncoder().encode(JSON.stringify(record)));
+  return record;
  }
  function assertClear(){const pending=inspect().filter(r=>r.state==="review");if(pending.length)throw Error("Unresolved transaction evidence: "+pending.map(r=>r.id).slice(0,5).join(", "));}
  function create(rel:string,bytes:Uint8Array){
-  if(!/^_ops\/Transactions\/TX-\d+-[a-f0-9]{16}(?:[a-f0-9]{16})?\/(prepared\.json|receipt\.json|before\.db)$/.test(rel)||bytes.length>max)throw Error("Invalid evidence destination or size");
+  if(!/^_ops\/Transactions\/TX-\d+-[a-f0-9]{16}(?:[a-f0-9]{16})?\/(prepared\.json|receipt\.json|review\.json|before\.db)$/.test(rel)||bytes.length>max)throw Error("Invalid evidence destination or size");
   const dest=resolve(rel,true);if(!dest)throw Error("Evidence destination unavailable");
   syncDir(path.dirname(dest));const fd=fs.openSync(dest,"wx",0o600);
   try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
   syncDir(path.dirname(dest));const actual=read(rel);
   if(!actual||actual.length!==bytes.length||!actual.every((v,i)=>v===bytes[i]))throw Error("Evidence readback failed");
  }
- return {create,inspect,review,assertClear};
+ return {create,inspect,review,recordReview,assertClear};
 }
