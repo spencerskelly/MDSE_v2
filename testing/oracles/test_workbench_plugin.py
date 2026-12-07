@@ -198,7 +198,15 @@ class WorkbenchPlugin(unittest.TestCase):
             pg.evaluate("async p => { const r = await window.__plugin.updateNote(p, { kind: 'removeFlag', type: 'flagNote', title: 'Check pin', nth: 0 }); window.__u = r.undo; }", ISSUE)
             self.assertNotIn("flagNote", pg.evaluate("p => window.__notes[p]", ISSUE))
             pg.evaluate("p => { window.__notes[p] += 'edited'; }", ISSUE)
-            self.assertIn("changed since", pg.evaluate("async () => { try { await window.__u(); } catch (e) { return e.message; } }"))
+            # The shared transaction engine now rejects stale undo before preparing writes.
+            edited = pg.evaluate("p => window.__notes[p]", ISSUE)
+            journals = pg.evaluate("Object.keys(window.__files).filter(p => p.startsWith('_ops/Transactions/')).sort()")
+            result = pg.evaluate("async () => { try { await window.__u(); return 'unexpected success'; } catch (e) { return e.message; } }")
+            self.assertEqual(result, "Stale transaction baseline: " + ISSUE)
+            self.assertEqual(pg.evaluate("p => window.__notes[p]", ISSUE), edited,
+                             "stale undo preserves the intervening edit")
+            self.assertEqual(pg.evaluate("Object.keys(window.__files).filter(p => p.startsWith('_ops/Transactions/')).sort()"), journals,
+                             "stale undo must not prepare another transaction")
             err = pg.evaluate("async () => { try { await window.__plugin.updateNote('nope.md', { kind: 'status', value: 'x' }); } catch (e) { return String(e.message); } }")
             self.assertIn("not in the index", err)
             err = pg.evaluate("async p => { try { await window.__plugin.updateNote(p, { kind: 'status', value: 'x' }); } catch (e) { return String(e.message); } }", PCE_PATH)
