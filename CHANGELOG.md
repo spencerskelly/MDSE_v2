@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.18 — Engineering-aware conflict review
+
+- Three-way raw property comparison, protected identity/revision/lifecycle/approval and sourcing fields, narrowly scoped draft scalar proposals, advisory SysML usage and relationship comparison, append-only user DB record comparison. No automatic merge or data mutation. Workbench 0.17.13.
+
 ### Candidate 0.20.17 — Collaboration recovery and conflict comparison
 
 - Correct publication settings variable collision from 0.20.16. Compare pinned common ancestor and competing index/commit blobs without checkout; explicit exact-state journal recovery with append-only resolution and exclusive desktop writes. No file/index resolution, commit, push or merge control enabled. Workbench 0.17.12.
