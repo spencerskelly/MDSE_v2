@@ -53,3 +53,19 @@ test("binary intent is inspected by actual byte hash, not file name",async t=>{
  assert.equal((await store.review(id)).targets[0].state,"after");
  fs.writeFileSync(path.join(root,"Parts/A.db"),new Uint8Array([4]));assert.equal((await store.review(id)).targets[0].state,"other");
 });
+
+test("recovery observation is explicit, exclusive, and never clears a blocked transaction",async t=>{
+ const {store,root}=fixture(t);fs.mkdirSync(path.join(root,"Parts"));const target=path.join(root,"Parts/A.md");fs.writeFileSync(target,"after");
+ store.create(base+"/prepared.json",encode({meta:{id,actor:"fixture"},operations:[{path:"Parts/A.md",before:"before",after:"after"}]}));
+ const expected=await store.review(id);
+ fs.writeFileSync(target,"unexpected");
+ await assert.rejects(store.recordReview(id,expected,"fixture","Reviewed targets"),/changed/);
+ fs.writeFileSync(target,"after");
+ await assert.rejects(store.recordReview(id,expected,"fixture",""),/reason/);
+ const rec=await store.recordReview(id,expected,"fixture","Observed intended content");
+ assert.equal(rec.disposition,"observed-after");assert.equal(rec.blocking,true);
+ assert.equal((await store.review(id)).disposition.disposition,"observed-after");
+ assert.throws(()=>store.assertClear(),/Unresolved/);
+ assert.equal(fs.existsSync(path.join(root,base,"receipt.json")),false);
+ await assert.rejects(store.recordReview(id,expected,"fixture","Second review"),/not-yet-reviewed/);
+});
