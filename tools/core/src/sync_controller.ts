@@ -18,6 +18,7 @@ export interface SyncHost {
   now(): Date;
   schedule(callback: () => void, ms: number): () => void;
   changed?(status: SyncStatus): void;
+  coordinate?(work:()=>Promise<SyncStatus>):Promise<SyncStatus>;
 }
 /** Shared non-blocking in-process exclusion: never wait with a stale write plan. */
 export class SyncGate {
@@ -90,6 +91,7 @@ export class SyncController {
     // Set the flight before running host code or notifying observers.
     this.flight = Promise.resolve().then(async () => {
       try {
+        const inspect=async()=>{
         finish({phase:"checking",detail:"Inspecting local and remote state",checkedAt:null,localHead:null,remoteHead:null});
         const local = await this.host.inspect();
         if (generation !== this.generation) return this.status;
@@ -107,6 +109,8 @@ export class SyncController {
         return finish({phase:remote.head === local.head ? "current" : "review",
           detail:remote.head === local.head ? "Local and observed remote HEAD match; no mutation performed" : "Remote and local HEAD differ; review required; no automatic merge or push",
           checkedAt:this.host.now().toISOString(),localHead:local.head,remoteHead:remote.head});
+        };
+        return await (this.host.coordinate?this.host.coordinate(inspect):inspect());
       } catch (e) {
         return finish({phase:"error",detail:e instanceof Error ? e.message : String(e),checkedAt:null,localHead:null,remoteHead:null});
       } finally {
