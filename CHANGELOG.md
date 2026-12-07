@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.22 — Coordinated desktop BOM import pilot
+
+- Export dependency-closed reviewed BOM note changes as a fingerprinted JSON package; Workbench contextual review verifies vault snapshot, path scope, protected identities and recognized model relationships, then records an explicit group approval/denial using the existing coordinated transaction service. No automatic file deletions, toolset update, binary import, Git publication or release. Workbench 0.17.16.
+
 ### Candidate 0.20.21 — Unified writer coordination pilot
 
 - Common exclusive filesystem lease for managed Workbench/Testbench writes, Git observation and private staging, category changes routed through common transaction, browser importer managed-workspace direct-write guard. Workbench 0.17.15, Testbench 0.2.2. No automatic Git mutation or production enrollment.
