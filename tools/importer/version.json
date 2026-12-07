@@ -1,6 +1,12 @@
 {
-  "version": "0.20.24",
+  "version": "0.20.25",
   "history": [
+    {
+      "version": "0.20.25",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "Managed content-addressed document copies and existing revision-aware associations, exclusive creation and durable review evidence"
+    },
     {
       "version": "0.20.24",
       "date": "2026-12-06",
