@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {prepareManagedDocument,applyManagedDocument,managedDocumentHash} from "../src/managed_documents.ts";
+import {prepareManagedDocument,applyManagedDocument,managedDocumentHash,inspectDocumentOperations} from "../src/managed_documents.ts";
 import {extRefsOf} from "../src/ext_files.ts";
 import type {ManagedDocumentHost,ManagedDocumentSource,ManagedDocumentPlan} from "../src/managed_documents.ts";
 const path="Parts/5913495 E.md",base="---\ntype: Object\nid: OBJ-00001\nuid: 20261206120000000abcdefghijklm\nstatus: Draft\ntags: []\npartNumber: 5913495\nrevision: E\n---\n# Controller\n";
@@ -37,4 +37,12 @@ test("stale proposal and failed association preserve existing document and revie
  f.notes.set(path,base+"edited");await assert.rejects(applyManagedDocument(f.host,p,source,policy,"document-000001"),/stale/);assert.equal(f.files.size,0);
  f.notes.set(path,base);f.fail();await assert.rejects(applyManagedDocument(f.host,p,source,policy,"document-000002"),/requires review/);
  assert.equal(await managedDocumentHash(f.files.get(p.ref.file)!),p.sha256);assert.equal(f.notes.get(path),base);assert.equal(f.outcomes.get("document-000002")?.state,"review");
+});
+
+test("operation recovery inspection distinguishes verified binary from unlinked note",async()=>{
+ const f=fixture(),plan=await prepareManagedDocument(f.host,path,source,policy,actor,at);
+ f.fail();await assert.rejects(applyManagedDocument(f.host,plan,source,policy,"document-000003"));
+ const rows=await inspectDocumentOperations({list:async()=>["document-000003.intent.json","document-000003.outcome.json"],record:async n=>n.endsWith(".intent.json")?plan:f.outcomes.get("document-000003")??null,note:f.host.note,read:f.host.read});
+ assert.equal(rows[0]?.state,"review");assert.equal(rows[0]?.fileState,"matches");assert.equal(rows[0]?.noteState,"before");
+ assert.equal(f.files.size,1);
 });
