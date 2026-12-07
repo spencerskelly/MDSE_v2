@@ -20,3 +20,10 @@ test("modified payload, duplicate paths, protected fields and executable targets
 test("unrelated system and local journal files do not invalidate target note snapshot",async()=>{
  const f=await fixture();f.files.set("99_System/Guide.md","Generated");f.files.set("_ops/ImportReceipts/a.md","Receipt");f.files.set(".mdse/local.md","Local");await verifyImportTarget(f.pack,marker,f.files);
 });
+
+test("batched snapshot hashing preserves original sorted fingerprint across multiple batches",async()=>{
+ const files=new Map(Array.from({length:137},(_,i)=>["Parts/"+(136-i)+".md","note "+i]));files.set("_ops/Flows/ignored.md","ignored");
+ const expected=[];
+ for(const [p,t] of [...files].filter(([p])=>p.startsWith("Parts/")).sort(([a],[b])=>a<b?-1:a>b?1:0))expected.push([p,await importPackageHash(t)]);
+ assert.equal(await importSnapshotFingerprint(files),await importPackageHash(JSON.stringify(expected)));
+});
