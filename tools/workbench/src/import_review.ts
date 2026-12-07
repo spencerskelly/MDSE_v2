@@ -6,10 +6,10 @@ import type {ImportPackage} from "../../core/src/import_package.ts";
 import {parseImportPackage,IMPORT_PACKAGE_LIMIT,verifyImportTarget} from "../../core/src/import_package.ts";
 import {publicationPathProblems} from "../../core/src/publication_scope.ts";
 import type {PublicationPolicy} from "../../core/src/publication_scope.ts";
-export async function validateImportReview(pack:ImportPackage,marker:string,files:Map<string,string>,policy:PublicationPolicy,options:BuildOptions={}):Promise<string[]>{
+export async function validateImportReview(pack:ImportPackage,marker:string,files:Map<string,string>,policy:PublicationPolicy,options:BuildOptions={},verifiedAttachments=false):Promise<string[]>{
  await verifyImportTarget(pack,marker,files);
  const issues:string[]=[],next=new Map(files),changed=new Set(pack.writes.map(w=>w.path));
- if(pack.eaEvidence?.attachments.length)issues.push(pack.eaEvidence.attachments.length+" binary additions require a separate coordinated attachment workflow; do not apply incomplete references");
+ if(pack.eaEvidence?.attachments.length&&!verifiedAttachments)issues.push(pack.eaEvidence.attachments.length+" binary additions require a separate coordinated attachment workflow; do not apply incomplete references");
  for(const w of pack.writes){if(publicationPathProblems(w.path,policy).length)issues.push("Outside configured scope: "+w.path);next.set(w.path,w.after);}
  const before=buildIndex(files,options),after=buildIndex(next,options);
  const identifiers=new Map<string,string>();
