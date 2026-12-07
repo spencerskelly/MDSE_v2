@@ -1,6 +1,12 @@
 {
-  "version": "0.20.16",
+  "version": "0.20.17",
   "history": [
+    {
+      "version": "0.20.17",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "Immutable three-version conflict comparison and explicit exact-state operation recovery in Workbench"
+    },
     {
       "version": "0.20.16",
       "date": "2026-12-06",
