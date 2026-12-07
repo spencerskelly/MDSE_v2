@@ -1293,8 +1293,9 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       const file=WB.userDbPath("review-observation",owner), id="TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join(""), root="_ops/Transactions/"+id;
       const read=async(p:string):Promise<Uint8Array|null>=>(await a.exists(p))?new Uint8Array(await a.readBinary(p)):null;
       const equal=(x:Uint8Array,y:Uint8Array)=>x.length===y.length&&x.every((v,i)=>v===y[i]);
+      const evidence=await this.managedTransactionEvidence();
       const before=await read(file), after=WB.userDbAppend(SQL,"review-observation",owner,before,{id,targetUid:uid,notePath:path,text,at:new Date().toISOString(),author:owner}) as Uint8Array;
-      const create=async(p:string,b:Uint8Array)=>{await ensureFolder(this.app,p.slice(0,p.lastIndexOf("/")));if(await a.exists(p))throw Error("Recovery path exists: "+p);await a.writeBinary(p,b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));const got=await read(p);if(!got||!equal(got,b))throw Error("Recovery readback failed: "+p);};
+      const create=async(p:string,b:Uint8Array)=>{if(evidence){evidence.create(p,b);return;}await ensureFolder(this.app,p.slice(0,p.lastIndexOf("/")));if(await a.exists(p))throw Error("Recovery path exists: "+p);await a.writeBinary(p,b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));const got=await read(p);if(!got||!equal(got,b))throw Error("Recovery readback failed: "+p);};
       const encode=(o:any)=>new TextEncoder().encode(JSON.stringify(o,null,2)), hash=async(b:Uint8Array|null)=>b===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(b))),v=>v.toString(16).padStart(2,"0")).join("");
       const adapter={read,equal,compareWrite:async(p:string,e:Uint8Array|null,n:Uint8Array|null)=>{await ensureFolder(this.app,p.slice(0,p.lastIndexOf("/")));const got=await read(p);if(e===null?got!==null:got===null||!equal(got,e))throw Error("Database changed since read: "+p);if(n===null)await a.remove(p);else await a.writeBinary(p,n.buffer.slice(n.byteOffset,n.byteOffset+n.byteLength));},
         prepare:async(meta:any)=>{if(before)await create(root+"/before.db",before);await create(root+"/prepared.json",encode({meta,path:file,beforeHash:await hash(before),afterHash:await hash(after),beforeArchive:before?root+"/before.db":null}));},
@@ -2111,11 +2112,20 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   /** Shared transaction adapter: normal replacements compare inside vault.process.
    * Create/delete are guarded but not cross-process atomic; recovery intent is
    * retained as private-vault JSON, outside model note indexing. */
+  async managedTransactionEvidence(){
+    const adapter=this.app.vault.adapter;if(typeof adapter.getBasePath!=="function")return null;
+    const fs=require("fs"),path=require("path"),root=adapter.getBasePath();
+    if(!WB.workspaceCoordination(fs,path,root).managed())return null;
+    const {runner}=this.makeGitRunner(),ignored=await runner.run(["--no-optional-locks","check-ignore","--no-index","--","_ops/Transactions/probe/prepared.json"]),tracked=await runner.run(["--no-optional-locks","ls-files","--","_ops/Transactions"]);
+    if(ignored.code!==0||tracked.code!==0||tracked.stdout.length)throw Error("Transaction evidence must be ignored and untracked");
+    const store=WB.transactionEvidenceStore(fs,path,root);store.assertClear();return store;
+  }
   async runNoteTransaction(summary:string, writes:Array<{path:string;before:string|null;after:string|null}>,identity?:{id:string;actor:string}):Promise<void>{
     const id=identity?.id??"TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join("");
-    const root="_ops/Transactions/"+id, vault=this.app.vault;
+    const root="_ops/Transactions/"+id, vault=this.app.vault, evidence=await this.managedTransactionEvidence();
     const read=async(path:string):Promise<string|null>=>{const file=vault.getAbstractFileByPath(path);return file?await vault.read(file):null;};
     const createVerified=async(path:string,text:string)=>{
+      if(evidence){evidence.create(path,new TextEncoder().encode(text));return;}
       if(await read(path)!==null)throw Error("Transaction journal already exists: "+path);
       await ensureFolder(this.app,path.slice(0,path.lastIndexOf("/")));await vault.create(path,text);
       if(await read(path)!==text)throw Error("Transaction journal readback failed: "+path);
