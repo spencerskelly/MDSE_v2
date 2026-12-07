@@ -1056,7 +1056,10 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     }
     const marker=await adapter.read(".vault.yaml"),files=new Map<string,string>(),list=this.app.vault.getMarkdownFiles().filter((f:any)=>WB.importSnapshotPath(f.path));
     for(let i=0;i<list.length;i+=50){await Promise.all(list.slice(i,i+50).map(async(f:any)=>files.set(f.path,await this.app.vault.read(f))));await tick();}
-    const issues=await WB.validateImportReview(pack,marker,files,policy,{classes:CLASSES});
+    const attachments=pack.eaEvidence?.attachments??[];
+    let attachmentsReady=false;const attachmentIssues:string[]=[];
+    if(attachments.length){try{const {host}=this.managedDocumentService();await WB.inspectAttachmentPayloads(host,attachments,(p:string)=>WB.publicationPathAllowed(p,policy));attachmentsReady=true;}catch(e:any){attachmentIssues.push(String(e?.message??e));}}
+    const issues=[...await WB.validateImportReview(pack,marker,files,policy,{classes:CLASSES},attachmentsReady),...attachmentIssues];
     return {files,issues};
   }
   async previewImportPackage(value:any){
@@ -1074,14 +1077,21 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     return files;
   }
   async importHistory(){return this.withSyncTransaction(()=>WB.inspectImportHistory(this.importHistoryStore()));}
-  async inspectImport(fingerprint:string){return this.withSyncTransaction(async()=>WB.reviewImportHistory(this.importHistoryStore(),fingerprint,await this.readImportNoteSnapshot(),new Date().toISOString()));}
+  async inspectImport(fingerprint:string){return this.withSyncTransaction(async()=>{const snapshot=await WB.reviewImportHistory(this.importHistoryStore(),fingerprint,await this.readImportNoteSnapshot(),new Date().toISOString());const states=await this.importAttachmentStates(snapshot.intent);if(states)snapshot.current.attachmentStates=states;return snapshot;});}
+  async importAttachmentStates(intent:any){
+    const witnesses=intent.eaEvidence?.attachments??[];if(!witnesses.length)return undefined;
+    const {host}=this.managedDocumentService(),result=[];
+    for(const w of witnesses){try{const bytes=await host.read(w.path);result.push({path:w.path,state:bytes===null?"missing":await WB.verifyDocumentBytes(bytes,w)?"present":"differs"});}catch{result.push({path:w.path,state:"held"});}}
+    return result;
+  }
   async recoverImport(fingerprint:string,reason:string){
     const actor=this.settings.dbOwner;
     const guarded=()=>this.withSyncTransaction(async()=>{
       const a=this.app.vault.adapter;if(typeof a.getBasePath!=="function"||!WB.workspaceCoordination(require("fs"),require("path"),a.getBasePath()).managed())throw Error("Managed desktop workspace required");
       const store=this.importHistoryStore(),files=await this.readImportNoteSnapshot(),at=new Date().toISOString();
-      const record=await WB.prepareImportRecovery(store,fingerprint,files,actor,reason,at);
-      const latest=await WB.prepareImportRecovery(store,fingerprint,await this.readImportNoteSnapshot(),actor,reason,at);
+      const snapshot=await WB.reviewImportHistory(store,fingerprint,files,at);
+      const record=await WB.prepareImportRecovery(store,fingerprint,files,actor,reason,at,await this.importAttachmentStates(snapshot.intent));
+      const latest=await WB.prepareImportRecovery(store,fingerprint,await this.readImportNoteSnapshot(),actor,reason,at,await this.importAttachmentStates(snapshot.intent));
       if(JSON.stringify(latest)!==JSON.stringify(record))throw Error("Recovery evidence changed; inspect again");
       await this.createImportEvidence("_ops/ImportReceipts/"+fingerprint+".reconciliation.json",record);
       return "Current reconciliation evidence recorded; historical row coverage not reconstructed. No engineering notes changed.";
@@ -1115,7 +1125,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       const base="_ops/ImportReceipts/"+pack.fingerprint,path=base+".json";
       const txId="TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join("");
       const at=new Date().toISOString(),decision=approve?"approved":"denied";
-      const intent={schema:2,packageFingerprint:pack.fingerprint,txId,decision,actor,preparer:pack.actor,at,sources:pack.sources,vaultFingerprint:pack.vaultFingerprint,targets:await Promise.all(pack.writes.map(async(w:any)=>({path:w.path,beforeHash:w.before===null?null:await WB.importPackageHash(w.before),afterHash:await WB.importPackageHash(w.after)}))),rowEvidence:pack.rowEvidence??null,...(pack.eaEvidence?{eaEvidence:pack.eaEvidence}:{})};
+      const intent={schema:2,packageFingerprint:pack.fingerprint,txId,decision,actor,preparer:pack.actor,at,sources:pack.sources,vaultFingerprint:pack.vaultFingerprint,targets:await Promise.all(pack.writes.map(async(w:any)=>({path:w.path,beforeHash:w.before===null?null:await WB.importPackageHash(w.before),afterHash:await WB.importPackageHash(w.after)}))),rowEvidence:pack.rowEvidence??null,...(pack.eaEvidence?{eaEvidence:{...pack.eaEvidence,attachments:pack.eaEvidence.attachments.map(({data,...w}:any)=>w)}}:{})};
       const evidence=JSON.stringify({schema:2,packageFingerprint:pack.fingerprint,txId,decision,actor,preparer:pack.actor,at,sources:pack.sources,vaultFingerprint:pack.vaultFingerprint,snapshotFingerprint:pack.snapshotFingerprint,paths:pack.writes.map((w:any)=>w.path),proposalReport:pack.proposalReport},null,2);
       const writes:Array<{path:string;before:string|null;after:string}>=approve?pack.writes.slice():[];
       if(approve){
@@ -1126,11 +1136,12 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       }
       writes.push({path,before:null,after:evidence});
       await this.createImportEvidence(base+".intent.json",intent);
+      if(approve&&pack.eaEvidence?.attachments.length){const {host,policy}=this.managedDocumentService();await WB.createAttachmentPayloads(host,pack.eaEvidence.attachments,(p:string)=>WB.publicationPathAllowed(p,policy));}
       await this.runNoteTransaction("Import package "+pack.fingerprint+" / "+decision+" by "+actor,writes,{id:txId,actor});
       const current=await this.readImportNoteSnapshot();
-      const reconciliation=await WB.reconcileImportIntent(intent,current,new Date().toISOString());
+      const reconciliation=await WB.reconcileImportIntent(intent,current,new Date().toISOString(),await this.importAttachmentStates(intent));
       await this.createImportEvidence(base+".reconciliation.json",reconciliation);
-      if(reconciliation.noteStates.some((n:any)=>n.state!==(approve?"after":"before")))throw Error("Transaction completed but current targets differ; inspect import history before retrying");
+      if((approve&&reconciliation.attachmentStates?.some((s:any)=>s.state!=="present"))||reconciliation.noteStates.some((n:any)=>n.state!==(approve?"after":"before")))throw Error("Transaction completed but current targets differ; inspect import history before retrying");
       const counts=reconciliation.counts;
       return (approve?"Applied and verified "+pack.writes.length+" note changes.":"Denial recorded; no engineering notes written.")+(counts?" "+(pack.kind==="ea-model"?"EA ledger targets: ":"Source rows: ")+counts.present+" matches, "+(counts.missing+counts.differs+counts.held)+" review, "+counts["by-rule"]+" by rule.":" No structured row evidence.")+" See Import history.";
     });
@@ -1451,7 +1462,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       outcome:(id:string,value:any)=>writeJournal(id,"outcome",value),
       link:(plan:any)=>this.runNoteTransaction("Managed document "+plan.sha256+" linked by "+plan.actor,[{path:plan.notePath,before:plan.before,after:plan.after}])
     };
-    return {host,policy};
+    return {host,policy,resolve,read,exclusive,writeJournal,journal};
   }
   async previewManagedDocument(notePath:string,source:any){
     return this.withSyncTransaction(async()=>{const {host,policy}=this.managedDocumentService();return WB.prepareManagedDocument(host,notePath,source,policy,this.settings.dbOwner,new Date().toISOString());});
