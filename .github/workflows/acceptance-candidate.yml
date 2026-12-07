@@ -1,4 +1,5 @@
 name: Candidate acceptance evidence
+# Candidate 0.20.28: rebuilt artifacts, browser regression corrections, durable journal, desktop fixture.
 # Evidence only. This workflow cannot publish a build or authorize a release.
 on:
   push:
@@ -39,9 +40,14 @@ jobs:
           node scripts/check-versions.mjs --base origin/main
           bad=$(git ls-files | grep -Ei '\.(qea|qeax|eap|eapx|xlsx|xlsm)$' || true)
           if [ -n "$bad" ]; then echo "Prohibited file types in public repository"; exit 1; fi
+      - name: Build candidate artifacts from checked-out source (read-only workflow)
+        run: npm run build
+      - name: Create synthetic disposable desktop fixture
+        run: node scripts/create-desktop-acceptance-fixture.mjs
       - name: Full repository suite including browser and Python fixtures
         run: npm test
       - name: Larger synthetic workload and exact index parity
+        if: ${{ !cancelled() }}
         run: |
           set -o pipefail
           npm run benchmark:index -- 50000 | tee "$RUNNER_TEMP/index-benchmark.txt"
