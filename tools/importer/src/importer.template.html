@@ -518,6 +518,7 @@ async function pathNameConflicts(root, paths) {
 }
 const dirCache = new Map();   // folder path -> handle, per root; 23,000 files would otherwise walk the tree 23,000 times
 async function dirFor(root, parts) {
+  await browserWorkspaceWritable(root);
   let dir = root, key = "";
   if (!dirCache.has(root)) dirCache.set(root, new Map());
   const cache = dirCache.get(root);
@@ -533,6 +534,7 @@ function noteWritten(f) {
 let vaultIndex = null;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function writeFile(root, path, text, retry = true) {   // text is a string or a Uint8Array
+  await browserWorkspaceWritable(root);
   const parts = path.split("/");
   for (let attempt = 0; ; attempt++) {
     try {
@@ -565,6 +567,7 @@ const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i
  * Recovery archives are intentionally left in place even after successful Apply. */
 let lastWrittenPaths = [];
 async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) {
+  await browserWorkspaceWritable(vaultHandle);
   lastWrittenPaths = [];
   const paths = badPaths(files);
   if (paths.length) throw new Error("Unsafe Windows/macOS output: " + paths.slice(0, 3).join("; "));
@@ -715,6 +718,7 @@ async function readVaultFile(path) {
   }
 }
 async function removeVaultFile(path) {
+  await browserWorkspaceWritable(vaultHandle);
   try {
     const parts = path.split("/");
     let dir = vaultHandle;
