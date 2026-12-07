@@ -1,6 +1,12 @@
 {
-  "version": "0.20.26",
+  "version": "0.20.27",
   "history": [
+    {
+      "version": "0.20.27",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "Exact-content incremental parsing, coalesced desktop index rebuilds, shared import validation cache, batched snapshot hashing and reproducible index benchmark"
+    },
     {
       "version": "0.20.26",
       "date": "2026-12-06",
