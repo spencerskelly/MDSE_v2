@@ -1,6 +1,12 @@
 {
-  "version": "0.20.18",
+  "version": "0.20.19",
   "history": [
+    {
+      "version": "0.20.19",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "Explicit engineering conflict decisions, workspace validation and immutable local resolution proposal archives"
+    },
     {
       "version": "0.20.18",
       "date": "2026-12-06",
