@@ -1,6 +1,12 @@
 {
-  "version": "0.20.23",
+  "version": "0.20.24",
   "history": [
+    {
+      "version": "0.20.24",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "EA note handoff and ledger checks, governed BOM document notes, attachment inventory guard, selected scalar facts and explicit reconciliation recovery"
+    },
     {
       "version": "0.20.23",
       "date": "2026-12-06",
