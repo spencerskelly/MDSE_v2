@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.4 — CL1/CL2 normalization (2026-12-06)
+
+- CL1-only definition metadata, explicit legacy normalization, CL2 body observations, historical BOM report guard. D-0182.
+
 ### Candidate toolset 0.20.3 — Forward control-method transitions (2026-12-06)
 
 - Master-only control-method preview with reason; specification imports record observations and preserve historical pins, while holding changed facts for engineering review. D-0181.

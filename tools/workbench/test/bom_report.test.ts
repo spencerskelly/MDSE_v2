@@ -59,3 +59,13 @@ test("CSV: quotes and commas in a description do not break the row", () => {
   const csv = bomReportCsv(r);
   assert.ok(csv.includes('"CABLE, 3"" ""BLUE"""')); assert.ok(csv.includes("cut off"));
 });
+
+test("D-0182: pinned empty historical revision never expands a newer configuration",()=>{
+ const v=vault(), ix0=buildIndex(v,{classes}), path=pathOf(ix0,"3047337 A"), current=v.get(path)!;
+ const historical=current.replace(/    part def [^\n]+\{[\s\S]*?\n    \}/,m=>m.split("\n")[0]+"\n    }");
+ v.set(path,historical);
+ const other=path.replace(" A.md"," B.md"), oldId=/^id: (.*)$/m.exec(current)![1]!;
+ v.set(other,current.replace(/^id: (.*)$/m,"id: OBJ-99998").replace(/^uid: (.*)$/m,"uid: synthetic-other").replace(/^revision: A$/m,"revision: B").replace(/^# .*$/m,"# 3047337 B").replaceAll(oldId.replace("-","_"),"OBJ_99998").replaceAll("P_3047337_A","P_3047337_B"));
+ const ix=buildIndex(v,{classes}), r=bomReport(ix,path);
+ assert.equal(r.rows.length,1);
+});

@@ -1,4 +1,5 @@
 name: Synchronize approved alignment candidate
+# Candidate 0.20.4 — CL1-only definition metadata.
 # Retry after preserving missing master classification fields.
 on:
   push:

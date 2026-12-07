@@ -118,3 +118,8 @@ test("D-0181: explicit control method edit preserves all historical revision fil
  assert.deepEqual(plan.problems,[]); assert.equal(plan.writes.length,1); assert.equal(plan.writes[0]!.before,old);
  assert.match(plan.writes[0]!.after,/^controlMethod: specification$/m); assert.match(plan.writes[0]!.after,/Reason: Controlled drawing/); assert.match(plan.writes[0]!.after,/uid: uOBJ-00010/);
 });
+
+test("D-0182: CL1-only and legacy labels sort in CL1 order",()=>{
+ assert.ok(P.plmRevRank("A")<P.plmRevRank("B")&&P.plmRevRank("B")<P.plmRevRank("C"));
+ assert.ok(P.plmRevRank("-B")<P.plmRevRank("-C"));
+});
