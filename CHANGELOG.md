@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.19 — Controlled resolution proposals
+
+- Explicit choices and reasons for supported scalar index conflicts, pinned three-object identity, workspace identity and relationship checks, exclusive local source-version archive, and staging capability contract. Desktop proposal recording only; index/worktree unchanged. Workbench 0.17.14.
+
 ### Candidate 0.20.18 — Engineering-aware conflict review
 
 - Three-way raw property comparison, protected identity/revision/lifecycle/approval and sourcing fields, narrowly scoped draft scalar proposals, advisory SysML usage and relationship comparison, append-only user DB record comparison. No automatic merge or data mutation. Workbench 0.17.13.
