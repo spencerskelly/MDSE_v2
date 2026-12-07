@@ -64,7 +64,7 @@ export function mountCollaborationPanel(root:HTMLElement,host:CollaborationPanel
         }
         if(rows.length>200)make("p","Showing first 200 engineering changes. Full pinned source remains below.",summary);
         if(notes.candidate!==null&&!model.rows.length&&!model.issues.length){
-          const draft=make("details","",summary);make("summary","Descriptive-property draft proposal (not applied)",draft);
+          const draft=make("details","",summary);make("summary","Supported-property draft proposal (not applied)",draft);
           const pre=make("pre",notes.candidate,draft);pre.style.whiteSpace="pre-wrap";pre.style.maxHeight="360px";pre.style.overflow="auto";
         }
       }else if(r.versions.some(v=>v.text===null)){
