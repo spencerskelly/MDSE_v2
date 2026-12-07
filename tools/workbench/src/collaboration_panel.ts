@@ -3,6 +3,8 @@ import type {CollaborationReview} from "../../core/src/collaboration_review.ts";
 import type {PublicationScope} from "../../core/src/publication_scope.ts";
 import type {ConflictComparison} from "../../core/src/conflict_comparison.ts";
 import type {RecoveryPreview} from "../../core/src/operation_recovery.ts";
+import {engineeringNoteReview} from "../../core/src/engineering_conflict.ts";
+import {engineeringModelReview} from "./engineering_model_review.ts";
 
 export interface CollaborationPanelHost {
   review(remote:boolean):Promise<CollaborationReview>;
@@ -45,6 +47,29 @@ export function mountCollaborationPanel(root:HTMLElement,host:CollaborationPanel
       const r=await host.compare(path,kind,heads);if(disposed||request!==detailSerial)return;
       detail.replaceChildren();make("h4",r.path+" — "+r.classification,detail);
       make("p","Comparison of pinned objects; no file or index changes. "+r.checkedAt,detail);
+      if(r.path.toLowerCase().endsWith(".md")&&r.versions.length===3&&r.versions.every(v=>v.text!==null)){
+        const [ancestor,first,second]=r.versions.map(v=>v.text!) as [string,string,string];
+        const notes=engineeringNoteReview(ancestor,first,second),model=engineeringModelReview(ancestor,first,second);
+        const summary=make("details","",detail);make("summary","Engineering changes ("+(notes.rows.length+model.rows.length)+")",summary);
+        make("p","Advisory comparison only. Protected identities, revisions, approvals and authoritative source require their existing engineering workflow.",summary);
+        for(const issue of [...notes.issues,...model.issues])make("p",issue,summary);
+        const rows=[...notes.rows,...model.rows];
+        for(const row of rows.slice(0,200)){
+          const group=make("details","",summary);make("summary",row.category+" · "+row.key+" · "+row.state+(row.protected?" · protected":""),group);
+          make("p",row.reason,group);
+          for(const [i,v] of [row.base,row.first,row.second].entries()){
+            make("strong",r.versions[i]!.label,group);
+            const pre=make("pre",v??"(absent)",group);pre.style.whiteSpace="pre-wrap";pre.style.overflowWrap="anywhere";pre.style.maxHeight="240px";pre.style.overflow="auto";
+          }
+        }
+        if(rows.length>200)make("p","Showing first 200 engineering changes. Full pinned source remains below.",summary);
+        if(notes.candidate!==null&&!model.rows.length&&!model.issues.length){
+          const draft=make("details","",summary);make("summary","Descriptive-property draft proposal (not applied)",draft);
+          const pre=make("pre",notes.candidate,draft);pre.style.whiteSpace="pre-wrap";pre.style.maxHeight="360px";pre.style.overflow="auto";
+        }
+      }else if(r.versions.some(v=>v.text===null)){
+        make("p","A version is absent or unavailable for text review. Preserve all competing object IDs; no automatic attachment or database merge.",detail);
+      }
       for(const v of r.versions){
         const section=make("details","",detail);make("summary",v.label+" · "+short(v.oid),section);
         if(v.text===null)make("p",v.reason??"Preview unavailable",section);
