@@ -9,6 +9,7 @@ on:
       - tools/testbench/**
       - scripts/isolated-stage-host.mjs
       - scripts/durable-journal-probe.mjs
+      - scripts/experimental/**
       - tools/base-vault/**
       - scripts/cross-platform-tests.mjs
       - .github/workflows/cross-platform-import.yml
@@ -31,6 +32,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
+      - name: Read-only recovery contract regression
+        run: node --test scripts/experimental/recovery-ledger.test.mjs
       - name: Synthetic native journal process-crash experiment (not a write qualification)
         run: node --experimental-sqlite scripts/durable-journal-probe.mjs
       - name: Test importer and Workbench on host filesystem

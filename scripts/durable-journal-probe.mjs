@@ -3,6 +3,7 @@
  * Run with Node 22: node --experimental-sqlite scripts/durable-journal-probe.mjs
  * No actual engineering vault, supplied database, or network is used. */
 import assert from "node:assert/strict";
+import {inspectRecoveryLedger,recoveryHash,recoveryIntentHash} from "./experimental/recovery-ledger.mjs";
 import {DatabaseSync} from "node:sqlite";
 import {spawnSync} from "node:child_process";
 import {mkdtempSync,readFileSync,writeFileSync,openSync,fsyncSync,closeSync,rmSync,existsSync,realpathSync} from "node:fs";
@@ -82,7 +83,16 @@ if(process.argv[2]==="--child"){
     }
     assert.deepEqual(d.prepare("SELECT kind,payload FROM evidence ORDER BY kind").all(),rows);
     assert.equal(readFileSync(target,"utf8"),text);
-    results.push({mode,records:expected,target:text===before?"before":"after",reviewRequired:expected.length===1});
+    // Convert the synthetic DB witnesses into the shared recovery contract.
+    const i={schema:1,vaultId:"synthetic-vault",seq:1,id:"operation-1",targets:[{path:"target.txt",before:recoveryHash(before),after:recoveryHash(after)}]};
+    const entries=rows.length?[{intent:i,receipt:rows.length===2?{schema:1,id:i.id,intentHash:recoveryIntentHash(i),state:"completed",verified:[{path:"target.txt",hash:recoveryHash(after)}]}:null}]:[];
+    const inspect=()=>inspectRecoveryLedger({vaultId:i.vaultId,entries,readHash:async()=>recoveryHash(readFileSync(target))});
+    const assessment=await inspect();
+    assert.equal(assessment.state,rows.length===1?"blocked":"consistent");
+    if(rows.length===1)assert.equal(assessment.pending.state,text===before?"before":"after");
+    // A committed receipt cannot hide a subsequent unexpected file change.
+    if(rows.length===2){writeFileSync(target,"synthetic divergence");const changed=await inspect();assert.equal(changed.state,"blocked");assert.equal(changed.targets[0].state,"unexpected");assert.equal(readFileSync(target,"utf8"),"synthetic divergence");}
+    results.push({mode,records:expected,target:text===before?"before":"after",reviewRequired:assessment.state==="blocked",postReceiptDivergenceChecked:rows.length===2});
    }finally{d.close();}
   }finally{rmSync(dir,{recursive:true,force:true});}
  }

@@ -23,3 +23,14 @@ This is an experiment, not a migration, application integration or power-cut tes
 ## Decisions deliberately not made
 
 No native dependency or storage backend is approved for production; no assumption that the Obsidian runtime exposes node:sqlite. If it does not, evaluate a small separately provisioned desktop helper with an authenticated local boundary, or another independently validated native journal. Network shares, cloud-sync folders, removable media and unsupported filesystems remain unqualified. No power-loss guarantee is inferred from the process-kill probe.
+
+
+## Recovery contract increment (2026-12-07)
+
+The original native probe passed all four forced process termination boundaries on Windows and macOS in run 47908713913. Candidate build synchronization passed in run 47908699903 and published 0.20.31 artifacts at 1b35c928. Nine positive file-backed Windows durability tests remain failing. The existing 0.20.30 qualification pin is historical.
+
+The experimental read-only contract in `scripts/experimental/recovery-ledger.mjs` requires ordered, vault-bound intents, exact receipt binding, complete terminal target witnesses, path identity continuity and current byte hashes for the latest witnessed target versions. Later valid journaled updates supersede earlier witnesses. Missing receipts always block, even if every target matches the desired state. Current read errors never count as absence. A completed receipt does not bypass current target reconciliation. Tests cover legitimate supersession, create/delete, malformed records, unexpected content and interrupted multi-target operations. The native probe also checks the new contract and injects synthetic divergence after a receipt.
+
+This is a contract prototype, not the production database schema or host adapter. The caller must establish the complete journal snapshot, verified actual file hashes, vault identity, storage capability and a stable observation boundary; an empty ledger is not proof of successful provisioning. No authorization, replay, external-edit adoption, compaction or mutation is implemented. Hash witnesses do not replace retained full pre/postimages. A consistent result means only that the supplied witnessed targets match; it is not approval to enable writing. The native probe maps its synthetic DB records into the contract for testing; it does not yet persist the contract's intent identity and sequence directly.
+
+Run locally: `node --test scripts/experimental/recovery-ledger.test.mjs`, followed by `node --experimental-sqlite scripts/durable-journal-probe.mjs`. Both remain separate from shipped application artifacts.
