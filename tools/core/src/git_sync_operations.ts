@@ -7,7 +7,7 @@ import type { GitReadHost, GitTarget } from "./git_read_adapter.ts";
 import type { SyncLocal, SyncGate } from "./sync_controller.ts";
 
 export type GitSyncAction = "none" | "publish" | "fast-forward" | "review";
-export interface GitSyncPreview { action:GitSyncAction; reason:string; branch:string; remote:string; localHead:string|null; remoteHead:string|null; cachedHead:string|null }
+export interface GitSyncPreview { action:GitSyncAction; reason:string; branch:string; remote:string; localHead:string|null; remoteHead:string|null; cachedHead:string|null; endpointFingerprint:string|null }
 export interface GitSyncReceipt { state:"current"|"review"|"deferred"|"uncertain"; detail:string; action:GitSyncAction; localHead:string|null; remoteHead:string|null }
 export interface GitSyncHost extends GitReadHost {
   /** True only in a dedicated, quiescent workspace with independent writers excluded.
@@ -20,7 +20,7 @@ export function gitSyncOperations(host:GitSyncHost,target:GitTarget,gate:SyncGat
   const run=async(...args:string[])=>host.run(["--no-optional-locks","-c","core.fsmonitor=false","-c","protocol.ext.allow=never","-c","protocol.file.allow=never","-c","push.followTags=false","-c","push.recurseSubmodules=no","-c","remote."+expected.remote+".mirror=false",...args]);
   const out=async(...args:string[])=>{const r=await run(...args);if(r.code!==0)throw Error("Git operation unavailable: "+args[0]);return r.stdout.trimEnd();};
   const blocked=(s:SyncLocal)=>s.blockers.length||s.dirty||s.unmerged||s.operations.length||!gitSyncOid(s.head)||!gitSyncOid(s.upstreamHead);
-  const view=(s:SyncLocal|null,action:GitSyncAction,reason:string,remoteHead:string|null=null):GitSyncPreview=>({action,reason,branch:expected.branch,remote:expected.remote,localHead:s?.head??null,remoteHead,cachedHead:s?.upstreamHead??null});
+  const view=(s:SyncLocal|null,action:GitSyncAction,reason:string,remoteHead:string|null=null,endpointFingerprint:string|null=null):GitSyncPreview=>({action,reason,branch:expected.branch,remote:expected.remote,localHead:s?.head??null,remoteHead,cachedHead:s?.upstreamHead??null,endpointFingerprint});
   const receipt=(p:GitSyncPreview,state:GitSyncReceipt["state"],detail:string,localHead=p.localHead,remoteHead=p.remoteHead):GitSyncReceipt=>({state,detail,action:p.action,localHead,remoteHead});
   async function endpoint():Promise<string>{
     if(/^(main|master|trunk|release|production)(\/|$)/i.test(expected.branch))throw Error("Protected branch is not a collaboration target");
@@ -33,6 +33,7 @@ export function gitSyncOperations(host:GitSyncHost,target:GitTarget,gate:SyncGat
     if(defaultRef.length!==1||defaultRef[0]===ref)throw Error("Cannot establish non-default collaboration branch");
     return fetch;
   }
+  async function endpointFingerprint(ep:string):Promise<string>{return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ep))),b=>b.toString(16).padStart(2,"0")).join("");}
   async function ancestor(a:string,b:string):Promise<boolean>{
     const r=await run("merge-base","--is-ancestor",a,b);
     if(r.code===0)return true;if(r.code===1)return false;throw Error("Cannot establish commit ancestry");
@@ -40,7 +41,7 @@ export function gitSyncOperations(host:GitSyncHost,target:GitTarget,gate:SyncGat
   async function classify():Promise<GitSyncPreview>{
     const s=await read.inspect();
     if(blocked(s))return view(s,"review","Local changes, operations or target identity require review");
-    const h=s.head!, cached=s.upstreamHead!, ep=await endpoint();
+    const h=s.head!, cached=s.upstreamHead!, ep=await endpoint(), fingerprint=await endpointFingerprint(ep);
     const r=await read.observe(s);
     if(r.kind!=="observed"||!gitSyncOid(r.head))return view(s,"review",r.kind==="observed"?"Invalid remote identity":r.reason);
     if(h===r.head)return view(s,"none","Local and observed remote commits match",r.head);
@@ -49,8 +50,8 @@ export function gitSyncOperations(host:GitSyncHost,target:GitTarget,gate:SyncGat
     const again=await read.inspect(), observed=await read.observe(again);
     if(blocked(again)||again.head!==h||again.upstreamHead!==cached||observed.kind!=="observed"||observed.head!==r.head||await endpoint()!==ep)
       return view(again,"review","Repository changed during preview; check again");
-    if(await ancestor(r.head,h))return view(s,"publish","Committed local history is a fast-forward of the observed remote",r.head);
-    if(await ancestor(h,r.head))return view(s,"fast-forward","Remote history is a fast-forward of the local commit",r.head);
+    if(await ancestor(r.head,h))return view(s,"publish","Committed local history is a fast-forward of the observed remote",r.head,fingerprint);
+    if(await ancestor(h,r.head))return view(s,"fast-forward","Remote history is a fast-forward of the local commit",r.head,fingerprint);
     return view(s,"review","Divergent history; preserve both sides and review",r.head);
   }
   async function preview():Promise<GitSyncPreview>{
@@ -63,9 +64,10 @@ export function gitSyncOperations(host:GitSyncHost,target:GitTarget,gate:SyncGat
     try{
       if(approved.action!=="publish"&&approved.action!=="fast-forward")return receipt(approved,"review","Only explicitly reviewed publish or fast-forward plans may be applied");
       const fresh=await classify();
-      if(fresh.action!==approved.action||fresh.branch!==approved.branch||fresh.remote!==approved.remote||fresh.localHead!==approved.localHead||fresh.remoteHead!==approved.remoteHead||fresh.cachedHead!==approved.cachedHead)
+      if(fresh.action!==approved.action||fresh.branch!==approved.branch||fresh.remote!==approved.remote||fresh.localHead!==approved.localHead||fresh.remoteHead!==approved.remoteHead||fresh.cachedHead!==approved.cachedHead||fresh.endpointFingerprint!==approved.endpointFingerprint)
         return receipt(fresh,"review","Preview is stale; review a new plan");
       const h=fresh.localHead!, r=fresh.remoteHead!, ep=await endpoint();
+      if(await endpointFingerprint(ep)!==fresh.endpointFingerprint)return receipt(fresh,"review","Configured endpoint changed; review a new plan");
       const last=await read.inspect(), remote=await read.observe(last);
       if(blocked(last)||last.head!==h||last.upstreamHead!==fresh.cachedHead||remote.kind!=="observed"||remote.head!==r||await endpoint()!==ep)
         return receipt(fresh,"review","State changed before operation; no mutation attempted");
@@ -75,7 +77,7 @@ export function gitSyncOperations(host:GitSyncHost,target:GitTarget,gate:SyncGat
         // Explicit expected remote OID is a lease, not permission to rewrite history.
         // Pinned source OID + proven ancestor + exact lease prevent a non-fast-forward.
         attempted=true;
-        await out("push","--porcelain","--force-with-lease="+ref+":"+r,expected.remote,h+":"+ref);
+        await out("push","--porcelain","--force-with-lease="+ref+":"+r,"--",ep,h+":"+ref);
       }else{
         if(!await ancestor(h,r))return receipt(fresh,"review","Fast-forward ancestry no longer established");
         attempted=true;
