@@ -694,7 +694,8 @@ $("eaPackage").addEventListener("click",async()=>{
     for(const f of r.res.files){
       if(f.bytes){
         const sha256=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",f.bytes)),b=>b.toString(16).padStart(2,"0")).join("");
-        attachments.push({path:f.path,size:f.bytes.length,sha256});continue;
+        let data="";for(let i=0;i<f.bytes.length;i+=32768)data+=String.fromCharCode(...f.bytes.subarray(i,i+32768));
+        attachments.push({path:f.path,size:f.bytes.length,sha256,data:btoa(data)});continue;
       }
       if(/^99_System\/11_Import\//.test(f.path))continue;
       if(!importSnapshotPath(f.path))throw Error("Unsupported EA output path: "+f.path);
@@ -708,10 +709,10 @@ $("eaPackage").addEventListener("click",async()=>{
       if(text!==undefined&&!hashes.has(target))hashes.set(target,await importPackageHash(text));
       records.push({table:l.source_table,pk:l.source_pk,guid:l.ea_guid,disposition:l.disposition,target,reason:[l.diagnostic_code,l.operator_action,l.evidence].filter(Boolean).join(" · "),ownGuid:l.source_table==="t_object"&&own.get(target)===l.ea_guid?l.ea_guid:null,expectedHash:hashes.get(target)??null});
     }
-    const pack=await createImportPackage({kind:"ea-model",actor,createdAt:new Date().toISOString(),sources:[{kind:"EA",name:selected.file.name,sha256:fingerprint}],vaultFingerprint:await importPackageHash(marker),snapshotFingerprint:await importSnapshotFingerprint(files),writes,proposalReport:JSON.stringify({summary:r.res.summary,warnings:r.res.warnings,changes:r.res.changes,attachmentNote:"Binary payloads are not included; pending binary additions block application."},null,2),eaEvidence:{records,attachments}});
+    const pack=await createImportPackage({kind:"ea-model",actor,createdAt:new Date().toISOString(),sources:[{kind:"EA",name:selected.file.name,sha256:fingerprint}],vaultFingerprint:await importPackageHash(marker),snapshotFingerprint:await importSnapshotFingerprint(files),writes,proposalReport:JSON.stringify({summary:r.res.summary,warnings:r.res.warnings,changes:r.res.changes,attachmentNote:"Binary payloads are included with content hashes; existing files must match or be absent."},null,2),eaEvidence:{records,attachments}});
     if(source!==selected||vaultHandle!==root||bom||person.code!==actor)throw Error("Selection changed during export");
     const url=URL.createObjectURL(new Blob([JSON.stringify(pack)],{type:"application/json"})),a=document.createElement("a");a.href=url;a.download="MDSE-EA-"+pack.fingerprint.slice(0,16)+".json";a.click();
-    progDone("Package prepared");$("genStatus").textContent="Exported "+writes.length+" proposed notes and "+records.length+" ledger records. "+attachments.length+" pending binary attachments; packages with pending binaries cannot be applied. No vault files written.";
+    progDone("Package prepared");$("genStatus").textContent="Exported "+writes.length+" proposed notes and "+records.length+" ledger records. "+attachments.length+" attachment payloads; Workbench must verify and create them before note application. No vault files written.";
   }catch(e){progFail();$("genStatus").textContent=e.message||String(e);}
   finally{refreshButtons();}
 });
