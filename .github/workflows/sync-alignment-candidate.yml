@@ -1,4 +1,5 @@
 name: Synchronize approved alignment candidate
+# Candidate 0.20.21 unified writer coordination and browser write guard.
 # Candidate 0.20.20 private index staging and workspace lease.
 # Candidate 0.20.19 controlled resolution proposals and workspace validation.
 # Candidate 0.20.18 engineering-aware conflict review.
