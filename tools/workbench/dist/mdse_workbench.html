@@ -715,6 +715,558 @@ function gitReadAdapter(host             , target           ) {
   return {inspect,observe};
 }
 
+/* ../../core/src/publication_scope.ts */
+/* Explicit private-vault publication scope. Path and mode guards are not a
+ * secret scanner. Every introduced commit is reviewed, not just the final diff. */
+
+                                                                                       
+                                                                                                                                           
+                                                                                      
+                                                                                                       
+const publicationOid=(s       )        =>/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(s);
+function publicationPathParts(path       )          {
+  if(!path||path.startsWith("/")||path.includes("\\")||/[\x00-\x1f\x7f<>:"|?*]/.test(path))throw Error("Unsafe publication path");
+  const p=path.split("/");
+  if(p.some(x=>!x||x==="."||x===".."||x.endsWith(".")||x.endsWith(" ")))throw Error("Unsafe publication path");
+  return p;
+}
+function publicationPathProblems(path       , policy                  )         {
+  let parts         ;
+  try{parts=publicationPathParts(path);}catch{return ["Unsafe publication path"];}
+  const low=parts.map(x=>x.normalize("NFKC").toLowerCase()), file=low[low.length-1] , key=low.join("/");
+  if(low.some(x=>x.startsWith(".")||["node_modules","tmp","temp","scratch","private","credentials","secrets","__pycache__"].includes(x))||
+     key.startsWith("_ops/transactions/")||key.startsWith("_ops/sync/")||key.startsWith("99_system/22_views/")||
+     /(^|[._ -])(credential[s]?|secret[s]?|password[s]?|token[s]?|private[_ -]?key)([._ -]|$)/i.test(file)||
+     /\.(pem|key|pfx|p12|kdbx|log|bak|tmp|swp)$/i.test(file))return ["Local-only or sensitive-looking path"];
+  const roots=policy.roots.map(r=>publicationPathParts(r).join("/"));
+  if(!roots.some(r=>path.startsWith(r+"/")))return ["Path outside approved publication roots"];
+  if(!policy.extensions.some(ext=>/^\.[a-z0-9]+$/.test(ext)&&file.endsWith(ext)))return ["File type outside approved publication scope"];
+  return [];
+}
+function parsePublicationRaw(raw       ,policy                  )                    {
+  if(raw==="")return [];
+  if(!raw.endsWith("\0"))throw Error("Incomplete raw Git diff");
+  const fields=raw.slice(0,-1).split("\0");
+  if(fields.length%2)throw Error("Unexpected raw Git diff fields");
+  const seen=new Set        (), result                    =[];
+  for(let i=0;i<fields.length;i+=2){
+    const m=/^:([0-7]{6}) ([0-7]{6}) ([0-9a-f]{40}|[0-9a-f]{64}) ([0-9a-f]{40}|[0-9a-f]{64}) ([ADM T])$/.exec(fields[i] );
+    if(!m)throw Error("Unsupported raw Git change; no rename inference allowed");
+    const path=fields[i+1] , oldMode=m[1] ,newMode=m[2] ,oldOid=m[3] ,newOid=m[4] ,status=m[5] ;
+    const problems=publicationPathProblems(path,policy), normalized=path.normalize("NFKC").toLowerCase();
+    if(seen.has(normalized))problems.push("Case or Unicode collision");seen.add(normalized);
+    if(!["000000","100644"].includes(oldMode)||!["000000","100644"].includes(newMode))problems.push("Non-regular or executable file mode");
+    if(status==="T")problems.push("File type change requires review");
+    result.push({status,path,oldMode,newMode,oldOid,newOid,problems});
+  }
+  return result;
+}
+function publicationReader(host            ,policy                  ){
+  // Snapshot configuration; mutable arrays must not change an approved plan.
+  const allowed={roots:[...policy.roots],extensions:[...policy.extensions]};
+  if(!allowed.roots.length||!allowed.extensions.length)throw Error("Explicit publication roots and extensions required");
+  allowed.roots.forEach(publicationPathParts);
+  if(allowed.extensions.some(x=>!/^\.[a-z0-9]+$/.test(x)))throw Error("Invalid publication extension");
+  const run=async(...args         )=>host.run(["--no-optional-locks","-c","core.fsmonitor=false",...args]);
+  const read=async(...args         )=>{const r=await run(...args);if(r.code!==0)throw Error("Publication inspection failed: "+args[0]);return r.stdout;};
+  const diff=async(base       ,head       )=>parsePublicationRaw(await read("diff-tree","--no-commit-id","-r","--raw","--no-abbrev","--no-renames","-z",base,head),allowed);
+  const validate=(oid       )=>{if(!publicationOid(oid))throw Error("Invalid Git object identity");};
+  async function history(base       ,head       )                          {
+    validate(base);validate(head);
+    if((await run("merge-base","--is-ancestor",base,head)).code!==0)throw Error("Publication is not a fast-forward");
+    const ids=(await read("rev-list","--reverse","--max-count=501",base+".."+head)).trim().split(/\s+/).filter(Boolean);
+    if(ids.length>500)throw Error("Publication exceeds 500 commits; split review");
+    const commits                    =[],problems         =[];
+    let parent=base;
+    for(const oid of ids){
+      validate(oid);
+      const line=(await read("rev-list","--parents","-n","1",oid)).trim().split(/\s+/);
+      if(line.length!==2||line[0]!==oid||line[1]!==parent)throw Error("Non-linear publication history requires separate review");
+      const changes=await diff(parent,oid);
+      for(const c of changes)for(const p of c.problems)problems.push(oid.slice(0,12)+": "+c.path+": "+p);
+      commits.push({oid,parent,changes});parent=oid;
+    }
+    if(parent!==head)throw Error("Incomplete publication history");
+    return {base,head,commits,problems};
+  }
+  async function staged(base       )                             {
+    validate(base);
+    return parsePublicationRaw(await read("diff","--cached","--raw","--no-abbrev","--no-renames","-z",base),allowed);
+  }
+  async function tree(base       ,treeOid       )                             {
+    validate(base);validate(treeOid);return diff(base,treeOid);
+  }
+  return {history,staged,tree};
+}
+
+/* ../../core/src/git_operation_journal.ts */
+/* Local-only operation records. The host must provide create-exclusive durable
+ * storage and readback. Records are not Git approvals or authenticated identity. */
+const GIT_JOURNAL_ROOT=".mdse/sync-journal";
+                           
+                                                   
+                                         
+                                                 
+ 
+                            
+                                                                                 
+                                                                     
+                                                                                
+ 
+                             
+                                                                  
+                                                                          
+ 
+                                
+                                                                     
+                                                                                                         
+ 
+                      
+                              
+                                                 
+                                                  
+ 
+const journalId=(id       )=>{if(!/^[a-zA-Z0-9_-]{12,100}$/.test(id))throw Error("Invalid operation ID");return id;};
+const journalPath=(id       ,kind                                )=>GIT_JOURNAL_ROOT+"/"+journalId(id)+"."+kind+".json";
+function gitOperationJournal(store                )           {
+  async function write(path       ,value        ){
+    const body=JSON.stringify(value,null,2)+"\n";
+    if(await store.read(path)!==null)throw Error("Operation record already exists");
+    await store.create(path,body);
+    if(await store.read(path)!==body)throw Error("Operation journal readback failed");
+  }
+  async function pending()                  {
+    const names=await store.list(GIT_JOURNAL_ROOT), ids=new Set        ();
+    for(const name of names){
+      const m=/^([a-zA-Z0-9_-]{12,100})\.(intent|outcome|resolution)\.json$/.exec(name);
+      if(!m)throw Error("Unexpected operation journal entry; inspect local journal");
+      ids.add(m[1] );
+    }
+    const out         =[];
+    for(const id of [...ids].sort()){
+      const p=await store.read(journalPath(id,"intent")), q=await store.read(journalPath(id,"outcome"));
+      if(p===null)throw Error("Operation outcome without intent; inspect local journal");
+      const i=JSON.parse(p)                    ;
+      if(i.schema!==1||i.id!==id||!["commit","publish","fast-forward"].includes(i.operation)||!i.actor||!i.at)throw Error("Invalid operation intent; inspect local journal");
+      const resolution=await store.read(journalPath(id,"resolution"));
+      if(resolution!==null){
+        const z=JSON.parse(resolution)                        ;
+        if(z.schema!==1||z.id!==id||z.state!=="verified-current"||!z.actor||!z.at||z.observedHead!==i.intendedHead||z.endpointFingerprint!==i.endpointFingerprint||z.intentFingerprint!==await gitScopeFingerprint(p)||z.outcomeFingerprint!==await gitScopeFingerprint(q))throw Error("Invalid operation resolution; inspect local journal");
+      }
+      if(q===null){if(resolution===null)out.push(id);continue;}
+      const r=JSON.parse(q)                     ;
+      if(r.schema!==1||r.id!==id||!["verified","uncertain","not-applied"].includes(r.state)||!r.at)throw Error("Invalid operation outcome; inspect local journal");
+      if(resolution!==null&&r.state!=="uncertain")throw Error("Unexpected resolution of terminal operation");
+      if(r.state==="uncertain"&&resolution===null)out.push(id);
+    }
+    return out;
+  }
+  return {
+    pending,
+    prepare:async(intent)=>{
+      if(await store.read(journalPath(intent.id,"outcome"))!==null)throw Error("Operation outcome already exists");
+      await write(journalPath(intent.id,"intent"),intent);
+    },
+    finish:async(outcome)=>{
+      if(await store.read(journalPath(outcome.id,"intent"))===null)throw Error("No prepared operation");
+      await write(journalPath(outcome.id,"outcome"),outcome);
+    }
+  };
+}
+async function gitScopeFingerprint(value        )                {
+  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(value)))),b=>b.toString(16).padStart(2,"0")).join("");
+}
+
+/* ../../core/src/collaboration_review.ts */
+/* Read-only collaboration review. Remote review is explicit; it may download
+ * objects, never updates refs, index, or worktree. No apply action is exposed. */
+
+
+
+
+
+
+
+                                                                                                          
+                                                                                                                                                                                             
+                               
+                                                                                                                   
+                                                                                                          
+                                                                                           
+ 
+function parseCollaborationPolicy(roots       ,extensions       )                       {
+  const policy={roots:[...new Set(roots.split(";").map(s=>s.trim()).filter(Boolean))],extensions:[...new Set(extensions.split(",").map(s=>s.trim().toLowerCase()).filter(Boolean))]};
+  if(!policy.roots.length&&!policy.extensions.length)return null;
+  if(!policy.roots.length||!policy.extensions.length||policy.extensions.some(x=>!/^\.[a-z0-9]+$/.test(x)))throw Error("Enter explicit vault-relative roots (semicolon separated) and extensions such as .md (comma separated)");
+  for(const root of policy.roots){
+    if(publicationPathProblems(root+"/example"+policy.extensions[0] ,{roots:[root],extensions:policy.extensions}).length)
+      throw Error("Invalid or local-only publication root: "+root);
+  }
+  return policy;
+}
+function parseReviewStatus(raw       ,policy                       )               {
+  if(!raw)return [];
+  if(!raw.endsWith("\0"))throw Error("Incomplete Git status");
+  const rows               =[], seen=new Set        ();
+  for(const field of raw.slice(0,-1).split("\0")){
+    if(field.length<4||field[2]!==" ")throw Error("Unexpected Git status record");
+    const index=field[0] ,worktree=field[1] ,path=field.slice(3),xy=index+worktree;
+    if(!/^[ MADTUC?]{2}$/.test(xy)||xy==="  "||xy.includes("C")||(xy.includes("?")&&xy!=="??"))throw Error("Unsupported Git status; refresh review");
+    const key=path.normalize("NFKC").toLowerCase();
+    const problems=policy?publicationPathProblems(path,policy):["Publication scope not configured"];
+    if(seen.has(key))problems.push("Case or Unicode collision");seen.add(key);
+    const conflict=xy.includes("U")||xy==="AA"||xy==="DD";
+    if(conflict)problems.push("Unmerged change");
+    if(xy.includes("T"))problems.push("File type change requires review");
+    rows.push({path,index,worktree,conflict,problems});
+  }
+  return rows;
+}
+async function collaborationJournalReview(store                )                                                    {
+  const pending=await gitOperationJournal(store).pending(), names=await store.list(GIT_JOURNAL_ROOT);
+  const rows                   =[];
+  for(const name of names.filter(n=>n.endsWith(".intent.json")).sort()){
+    const id=name.slice(0,-12);
+    if(!/^[a-zA-Z0-9_-]{12,100}$/.test(id))throw Error("Invalid journal entry");
+    const raw=await store.read(GIT_JOURNAL_ROOT+"/"+name);
+    if(raw===null)throw Error("Journal changed during inspection");
+    const i=JSON.parse(raw)                    ;
+    const outcome=await store.read(GIT_JOURNAL_ROOT+"/"+id+".outcome.json");
+    const o=outcome===null?null:JSON.parse(outcome)                     ;
+    if(i.schema!==1||i.id!==id||!["commit","publish","fast-forward"].includes(i.operation)||typeof i.actor!=="string"||typeof i.at!=="string"||typeof i.branch!=="string"||
+      !publicationOid(i.localHead)||!publicationOid(i.intendedHead)||(i.remoteHead!==null&&!publicationOid(i.remoteHead))||
+      (o&&(o.schema!==1||o.id!==id||!["verified","uncertain","not-applied"].includes(o.state)||typeof o.detail!=="string")))throw Error("Invalid journal record");
+    const resolution=await store.read(GIT_JOURNAL_ROOT+"/"+id+".resolution.json");
+    const z=resolution===null?null:JSON.parse(resolution)                        ;
+    rows.push({id,operation:i.operation,actor:i.actor,at:i.at,branch:i.branch,state:z?"recovered":o?.state??"prepared",detail:z?"Intended state verified by "+z.actor+" at "+z.at+"; original outcome: "+(o?.state??"missing"):o?.detail??"No terminal outcome; inspect before retrying",localHead:i.localHead,remoteHead:i.remoteHead,intendedHead:i.intendedHead});
+  }
+  const pendingAgain=await gitOperationJournal(store).pending();
+  if(JSON.stringify(pendingAgain)!==JSON.stringify(pending))throw Error("Journal changed during inspection");
+  return {rows:rows.sort((a,b)=>b.at.localeCompare(a.at)||a.id.localeCompare(b.id)),pending};
+}
+async function collaborationReview(host            ,target          ,gate         ,policy                       ,store                ,observeRemote=false)                             {
+  const release=gate.tryAcquire("sync");if(!release)throw Error("Another transaction or Git operation is active; retry review");
+  try{
+    const read=gitReadAdapter(host,target);
+    const run=async(...args         )=>host.run(["--no-optional-locks","-c","core.fsmonitor=false","-c","protocol.ext.allow=never","-c","protocol.file.allow=never",...args]);
+    const out=async(...args         )=>{const r=await run(...args);if(r.code!==0)throw Error("Git review failed: "+args[0]);return r.stdout;};
+    const local=await read.inspect();
+    const statusArgs=["status","--porcelain=v1","-z","--no-renames","--untracked-files=all","--ignore-submodules=none"];
+    const raw=await out(...statusArgs), changes=parseReviewStatus(raw,policy);
+    const issues=[...local.blockers];
+    if(local.unmerged||local.operations.length)issues.push("Unmerged entries or Git operation in progress");
+    if(!policy)issues.push("Configure explicit publication roots and extensions to review eligibility");
+    else if(changes.some(c=>c.problems.length))issues.push("Local changes contain paths or states requiring review");
+    let journal                   =[],pending         =[];
+    try{const j=await collaborationJournalReview(store);journal=j.rows;pending=j.pending;if(pending.length)issues.push("Unresolved operation journal; do not retry mutations");}
+    catch{issues.push("Operation journal unreadable or inconsistent; inspect local records");}
+    let source                              ="cached",comparisonHead=local.upstreamHead,localHistory                      =null,remoteHistory                      =null;
+    if(observeRemote){
+      const remote=await read.observe(local);
+      if(remote.kind!=="observed"){source="unavailable";comparisonHead=null;issues.push(remote.reason);}
+      else{source="observed";comparisonHead=remote.head;}
+      if(comparisonHead&&policy&&local.head&&comparisonHead!==local.head){
+        const known=await run("cat-file","-e",comparisonHead+"^{commit}");
+        if(known.code!==0){
+          // Explicit remote review only. Never fetch into a branch or tracking ref.
+          const fetched=await run("fetch","--no-tags","--no-write-fetch-head","--refmap=","--no-recurse-submodules","--no-auto-maintenance",target.remote,"refs/heads/"+target.branch);
+          if(fetched.code!==0){issues.push("Remote commit objects unavailable");comparisonHead=null;source="unavailable";}
+        }
+        const again=await read.observe(local);
+        if(comparisonHead&&(again.kind!=="observed"||again.head!==comparisonHead)){issues.push("Remote moved during inspection; refresh review");comparisonHead=null;source="unavailable";}
+      }
+    }
+    if(policy&&local.head&&comparisonHead&&!local.blockers.length){
+      try{
+        const scope=publicationReader(host,policy), a=local.head,b=comparisonHead;
+        const base=(await out("merge-base","--all",a,b)).trim().split(/\s+/);
+        if(base.length!==1||!publicationOid(base[0] ))throw Error("No unique common ancestor");
+        const common=base[0] ;
+        if(common!==a&&common!==b)issues.push("Divergent history; both sides require review");
+        localHistory=await scope.history(common,a);
+        remoteHistory=await scope.history(common,b);
+        if(localHistory?.problems.length||remoteHistory?.problems.length)issues.push("Committed history contains excluded paths or modes");
+      }catch(e){issues.push(e instanceof Error?e.message:"History unavailable");}
+    }
+    const last=await read.inspect(), lastRaw=await out(...statusArgs);
+    if(JSON.stringify(last)!==JSON.stringify(local)||lastRaw!==raw)throw Error("Local state changed during review; refresh");
+    return {local,changes,localHistory,remoteHistory,journal,pending,issues,source,comparisonHead,checkedAt:new Date().toISOString(),policyConfigured:!!policy,complete:issues.length===0};
+  }finally{release();}
+}
+
+/* ../../core/src/conflict_comparison.ts */
+/* Read-only comparison of immutable Git blobs. Never checks out either side.
+ * Index stage labels deliberately avoid "mine/theirs" (rebase reverses them). */
+
+
+
+
+                                                                                                                              
+                                                                                                                                   
+                                                
+const conflictPath=(p       )=>{if(!p||p.startsWith("/")||p.includes("\\")||/[\x00-\x1f\x7f]/.test(p)||p.split("/").some(x=>!x||x==="."||x===".."))throw Error("Invalid conflict path");};
+function conflictClassification(base            ,left            ,right            )       {
+ if(left===right)return "Same content";
+ if(left===base)return "Only second side changed";
+ if(right===base)return "Only first side changed";
+ if(base===null)return "Competing additions";
+ if(left===null||right===null)return "Deletion versus modification";
+ return "Both sides changed";
+}
+async function compareConflict(host            ,target          ,gate         ,path       ,kind                  ,heads                                  )                            {
+ conflictPath(path);
+ const release=gate.tryAcquire("sync");if(!release)throw Error("Another transaction or Git operation is active");
+ try{
+  const reader=gitReadAdapter(host,target), initial=await reader.inspect();
+  if(initial.blockers.length)throw Error("Repository target requires review");
+  const run=async(...args         )=>host.run(["--no-optional-locks","--literal-pathspecs","-c","core.fsmonitor=false",...args]);
+  const out=async(...args         )=>{const r=await run(...args);if(r.code!==0)throw Error("Conflict inspection failed: "+args[0]);return r.stdout;};
+  const parseTree=async(oid       )                            =>{
+   const raw=await out("ls-tree","-z",oid,"--",path);
+   if(!raw)return null;
+   const m=/^([0-7]{6}) (?:blob|tree|commit) ([0-9a-f]{40}|[0-9a-f]{64})\t([^\0]+)\0$/.exec(raw);
+   if(!m||m[3]!==path)throw Error("Unexpected tree entry");
+   return {mode:m[1] ,oid:m[2] };
+  };
+  const stageRaw=async()=>out("ls-files","--unmerged","-z","--",path);
+  let entries                       ,labels         ,baseline            =null;
+  if(kind==="index"){
+   baseline=await stageRaw();if(!baseline)throw Error("No unresolved index conflict for this path");
+   if(!baseline.endsWith("\0"))throw Error("Incomplete conflict index");
+   entries=[null,null,null];labels=["Stage 1 — common ancestor","Stage 2 — first side","Stage 3 — second side"];
+   for(const line of baseline.slice(0,-1).split("\0")){
+    const m=/^([0-7]{6}) ([0-9a-f]{40}|[0-9a-f]{64}) ([123])\t([^\0]+)$/.exec(line);
+    if(!m||m[4]!==path||entries[Number(m[3])-1])throw Error("Invalid conflict index entry");
+    entries[Number(m[3])-1]={mode:m[1] ,oid:m[2] };
+   }
+  }else{
+   if(!heads||!publicationOid(heads.local)||!publicationOid(heads.comparison)||initial.head!==heads.local)throw Error("History comparison is stale");
+   const bases=(await out("merge-base","--all",heads.local,heads.comparison)).trim().split(/\s+/);
+   if(bases.length!==1||!publicationOid(bases[0] ))throw Error("No unique common ancestor");
+   entries=await Promise.all([bases[0] ,heads.local,heads.comparison].map(parseTree));
+   labels=["Common ancestor","Local commit","Comparison commit (snapshot)"];
+  }
+  const versions                  =[];
+  for(const [i,e] of entries.entries()){
+   const label=labels[i] ;
+   if(!e){versions.push({label,oid:null,mode:null,size:null,text:null,reason:"Path absent"});continue;}
+   const v                ={label,oid:e.oid,mode:e.mode,size:null,text:null,reason:null};
+   if(e.mode!=="100644"){v.reason="Non-regular or executable file; no text preview";}
+   else{
+    const size=Number((await out("cat-file","-s",e.oid)).trim());
+    if(!Number.isSafeInteger(size)||size<0)throw Error("Invalid blob size");
+    v.size=size;
+    const root=path.includes("/")?path.slice(0,path.lastIndexOf("/")):"";
+    if(!root||publicationPathProblems(path,{roots:[root],extensions:[".md",".txt",".sysml"]}).length)v.reason="Preview restricted to ordinary engineering text paths";
+    else if(size>128*1024)v.reason="Blob exceeds 128 KiB preview limit";
+    else{
+     const text=await out("cat-file","blob",e.oid);
+     if(text.includes("\0")||text.includes("\uFFFD")||new TextEncoder().encode(text).length!==size)v.reason="Binary or unsupported text encoding";
+     else v.text=text;
+    }
+   }
+   versions.push(v);
+  }
+  const final=await reader.inspect();
+  if(JSON.stringify(final)!==JSON.stringify(initial)||(kind==="index"&&await stageRaw()!==baseline))throw Error("Conflict state changed; refresh comparison");
+  return {path,kind,versions,classification:conflictClassification(entries[0]?.oid??null,entries[1]?.oid??null,entries[2]?.oid??null),checkedAt:new Date().toISOString()};
+ }finally{release();}
+}
+
+/* ../../core/src/operation_recovery.ts */
+/* Recovery verifies the intended final state; it never retries a Git mutation.
+ * No inference of "not applied" from the old HEAD (a ref may have moved twice). */
+
+
+
+
+
+
+                                                                                                                                                                                                                                   
+function operationRecovery(host            ,target          ,gate         ,store                ){
+ const read=gitReadAdapter(host,target), journal=gitOperationJournal(store);
+ const path=(id       ,kind       )=>{if(!/^[A-Za-z0-9_-]{12,100}$/.test(id))throw Error("Invalid operation ID");return GIT_JOURNAL_ROOT+"/"+id+"."+kind+".json";};
+ const run=async(...args         )=>host.run(["--no-optional-locks","-c","core.fsmonitor=false","-c","protocol.ext.allow=never","-c","protocol.file.allow=never",...args]);
+ async function inspect(id       )                         {
+  if(!(await journal.pending()).includes(id))throw Error("Operation is not unresolved");
+  const p=await store.read(path(id,"intent")),q=await store.read(path(id,"outcome"));
+  if(p===null)throw Error("Missing operation intent");
+  const i=JSON.parse(p)                    ;
+  if(i.branch!==target.branch||!publicationOid(i.intendedHead)||!publicationOid(i.localHead))throw Error("Operation target or identity invalid");
+  const base={id,operation:i.operation,branch:i.branch,intendedHead:i.intendedHead,intentFingerprint:await gitScopeFingerprint(p),outcomeFingerprint:await gitScopeFingerprint(q),endpointFingerprint:i.endpointFingerprint};
+  const s=await read.inspect();
+  const fail=(reason       )                =>({...base,eligible:false,reason,observedHead:s.head});
+  if(s.blockers.length||s.unmerged||s.operations.length||s.dirty||s.head!==i.intendedHead)return fail("Exact intended clean local state not established; manual review required");
+  if(i.operation!=="commit"){
+   const fetch=await run("remote","get-url","--all",target.remote),push=await run("remote","get-url","--push","--all",target.remote);
+   const endpoint=fetch.stdout.trimEnd();
+   if(fetch.code!==0||push.code!==0||!endpoint||/[\r\n]/.test(endpoint)||endpoint!==push.stdout.trimEnd())return fail("Remote endpoint cannot be established");
+   const fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(endpoint))),b=>b.toString(16).padStart(2,"0")).join("");
+   if(fingerprint!==i.endpointFingerprint)return fail("Remote endpoint differs from operation intent");
+   const observed=await read.observe(s);
+   if(observed.kind!=="observed"||observed.head!==i.intendedHead)return fail("Exact intended remote state not established; manual review required");
+   const again=await run("remote","get-url","--all",target.remote);
+   if(again.code!==0||again.stdout.trimEnd()!==endpoint)return fail("Remote endpoint changed during review");
+  }
+  if(JSON.stringify(await read.inspect())!==JSON.stringify(s)||await store.read(path(id,"intent"))!==p||await store.read(path(id,"outcome"))!==q)return fail("State changed during review");
+  return {...base,eligible:true,reason:"Exact intended state observed; eligible to record recovery (not proof of original execution)",observedHead:s.head};
+ }
+ async function preview(id       ){const release=gate.tryAcquire("sync");if(!release)throw Error("Another transaction or Git operation is active");try{return await inspect(id);}finally{release();}}
+ async function resolve(approved                ,actor       ){
+  if(!/^[A-Za-z0-9_-]{3,80}$/.test(actor))throw Error("Explicit actor code required");
+  const release=gate.tryAcquire("sync");if(!release)throw Error("Another transaction or Git operation is active");
+  try{
+   const fresh=await inspect(approved.id);
+   if(!fresh.eligible||JSON.stringify(fresh)!==JSON.stringify(approved))throw Error("Recovery preview stale or not eligible");
+   const r                     ={schema:1,id:fresh.id,actor,at:new Date().toISOString(),state:"verified-current",observedHead:fresh.intendedHead,endpointFingerprint:fresh.endpointFingerprint,intentFingerprint:fresh.intentFingerprint,outcomeFingerprint:fresh.outcomeFingerprint};
+   const dest=path(fresh.id,"resolution"),body=JSON.stringify(r,null,2)+"\n";
+   if(await store.read(dest)!==null)throw Error("Resolution already exists");
+   await store.create(dest,body);if(await store.read(dest)!==body)throw Error("Recovery record readback failed");
+   if((await journal.pending()).includes(fresh.id))throw Error("Recovery record not accepted");
+   return r;
+  }finally{release();}
+ }
+ return {preview,resolve};
+}
+
+/* collaboration_panel.ts */
+/* Collaboration review stays in the existing Workbench panel. No mutation controls. */
+
+
+
+
+                                  
+                                                      
+                                 
+                                                                                                                   
+                                                                              
+                                                                                
+ 
+function mountCollaborationPanel(root            ,host                       ){
+  const doc=root.ownerDocument;
+  const make=(tag       ,text="",parent            =root)            =>{
+    const e=doc.createElement(tag);if(text)e.textContent=text;parent.appendChild(e);return e;
+  };
+  root.replaceChildren();
+  const heading=make("h3","Collaboration review");
+  heading.style.margin="0 0 8px";
+  make("p","Review local changes, committed history and recovery records. This view cannot commit, publish, merge or approve a release.");
+  const controls=make("div");controls.style.display="flex";controls.style.gap="8px";controls.style.flexWrap="wrap";
+  const local=make("button","Refresh local",controls)                     ;
+  const remote=make("button","Review shared branch",controls)                     ;
+  remote.title="Explicit remote observation; may download Git objects without updating refs";
+  const filter=make("input","",controls)                    ;filter.type="search";filter.placeholder="Filter paths, commits, journal";filter.setAttribute("aria-label","Filter collaboration review");
+  const status=make("p","");status.setAttribute("role","status");
+  const detail=make("div");
+  const body=make("div");
+  let current                         =null,disposed=false,serial=0,busy=false,limit=200;
+  const short=(s            )=>s?s.slice(0,12):"—";
+  const matches=(...values         )=>values.join(" ").toLowerCase().includes(filter.value.trim().toLowerCase());
+  const item=(parent            ,lines         )=>{
+    const row=make("div","",parent);row.style.padding="6px 0";row.style.borderBottom="1px solid var(--background-modifier-border)";row.style.overflowWrap="anywhere";
+    for(const [i,line] of lines.entries()){const e=make(i===0?"strong":"div",line,row);if(i>0)e.style.fontSize="var(--font-ui-smaller)";}
+    return row;
+  };
+  let detailSerial=0;
+  function resetDetail(){++detailSerial;detail.replaceChildren();}
+  async function compare(path       ,kind                  ,heads                                  ){
+    if(!host.compare||busy||disposed)return;
+    resetDetail();const request=detailSerial;make("p","Inspecting immutable versions…",detail);
+    try{
+      const r=await host.compare(path,kind,heads);if(disposed||request!==detailSerial)return;
+      detail.replaceChildren();make("h4",r.path+" — "+r.classification,detail);
+      make("p","Comparison of pinned objects; no file or index changes. "+r.checkedAt,detail);
+      for(const v of r.versions){
+        const section=make("details","",detail);make("summary",v.label+" · "+short(v.oid),section);
+        if(v.text===null)make("p",v.reason??"Preview unavailable",section);
+        else{const pre=make("pre",v.text,section);pre.style.whiteSpace="pre-wrap";pre.style.overflowWrap="anywhere";pre.style.maxHeight="360px";pre.style.overflow="auto";}
+      }
+      const close=make("button","Close comparison",detail);close.onclick=resetDetail;
+    }catch(e){if(!disposed&&request===detailSerial)detail.textContent=e instanceof Error?e.message:"Comparison unavailable";}
+  }
+  async function recover(id       ){
+    if(!host.previewRecovery||!host.recordRecovery||busy||disposed)return;
+    resetDetail();const request=detailSerial;make("p","Inspecting operation evidence…",detail);
+    try{
+      const plan=await host.previewRecovery(id);if(disposed||request!==detailSerial)return;
+      detail.replaceChildren();make("h4","Recovery review: "+id,detail);make("p",plan.preview.reason,detail);
+      make("p","Intended "+short(plan.preview.intendedHead)+" · observed "+short(plan.preview.observedHead),detail);
+      if(plan.preview.eligible){
+        make("p","Confirm only after review. This appends a local recovery record; it does not retry, commit, merge or approve anything.",detail);
+        const b=make("button","Record verified recovery",detail)                     ;
+        b.onclick=async()=>{if(b.disabled||disposed||request!==detailSerial)return;b.disabled=true;local.disabled=remote.disabled=true;busy=true;
+          try{await host.recordRecovery (plan);if(!disposed&&request===detailSerial){resetDetail();status.textContent="Recovery recorded; refresh local snapshot.";current=null;draw();}}
+          catch(e){if(!disposed&&request===detailSerial)make("p",e instanceof Error?e.message:"Recovery record failed; inspect journal",detail);}
+          finally{if(!disposed){busy=false;local.disabled=remote.disabled=false;}}
+        };
+      }
+      const close=make("button","Close recovery review",detail);close.onclick=()=>{if(!busy)resetDetail();};
+    }catch(e){if(!disposed&&request===detailSerial)detail.textContent=e instanceof Error?e.message:"Recovery review unavailable";}
+  }
+  function draw(){
+    if(disposed)return;
+    body.replaceChildren();if(!current)return;
+    const r=current, localState=r.local;
+    make("h4","Repository snapshot",body);
+    item(body,["Branch: "+(localState.branch??"detached"),"Local "+short(localState.head)+" · comparison "+short(r.comparisonHead),
+      r.source==="observed"?"Remote observed at review time":r.source==="cached"?"Cached upstream only — not remote freshness evidence":"Remote unavailable",
+      "Checked "+r.checkedAt,"Cached ahead "+(localState.ahead??"unknown")+" · behind "+(localState.behind??"unknown")]);
+    if(r.issues.length){const section=make("div","",body);make("h4","Needs review",section);for(const issue of r.issues)item(section,[issue]);}
+    make("h4","Local file changes ("+r.changes.length+")",body);
+    make("p","Path checks are preliminary, not content or file-mode approval. Ignored files are not enumerated.",body);
+    const localRows=r.changes.filter(c=>matches(c.path,c.index+c.worktree,...c.problems));
+    for(const c of localRows.slice(0,limit)){
+      const row=item(body,[c.path,"Index "+c.index+" · working copy "+c.worktree,c.problems.length?c.problems.join("; "):"Path within configured scope"]);
+      if(c.conflict&&host.compare){const b=make("button","Compare index versions",row);b.onclick=()=>void compare(c.path,"index");}
+      if(c.path.toLowerCase().endsWith(".md")&&c.index!=="D"&&c.worktree!=="D"&&!c.conflict){const b=make("button","Open existing note",row)                     ;b.onclick=()=>host.openExisting(c.path);}
+    }
+    if(!localRows.length)make("p","No matching local changes.",body);
+    if(localRows.length>limit)make("p","Showing "+limit+" of "+localRows.length+" matching files.",body);
+    function history(title       ,h                      ){
+      make("h4",title+(h?" ("+h.commits.length+")":""),body);
+      if(!h){make("p","No history available in this snapshot. Check repository and comparison status above.",body);return;}
+      const entries=h.commits.filter(c=>matches(c.oid)||c.changes.some(x=>matches(x.path,...x.problems)));
+      let remaining=limit;
+      for(const commit of entries.slice(0,limit)){
+        const section=item(body,[commit.oid,commit.changes.length+" changed paths · parent "+short(commit.parent)]);
+        const matched=commit.changes.filter(c=>matches(commit.oid,c.path,...c.problems)), shown=matched.slice(0,remaining);
+        for(const c of shown)make("div",c.status+" "+c.path+(c.problems.length?" — "+c.problems.join("; "):" — scope check passed"),section);
+        remaining-=shown.length;
+        if(matched.length>shown.length)make("div","Some matching files are hidden by the display limit; filter or show more.",section);
+      }
+      if(entries.length>limit)make("p","Showing "+limit+" of "+entries.length+" matching commits.",body);
+      if(!entries.length)make("p","No matching commits.",body);
+    }
+    history("Local committed history",r.localHistory);history("Shared committed history",r.remoteHistory);
+    if(host.compare&&r.localHistory&&r.remoteHistory&&localState.head&&r.comparisonHead){
+      const left=new Set(r.localHistory.commits.flatMap(c=>c.changes.map(x=>x.path))),right=new Set(r.remoteHistory.commits.flatMap(c=>c.changes.map(x=>x.path)));
+      const overlap=[...left].filter(p=>right.has(p)).sort();
+      if(overlap.length){make("h4","Competing paths ("+overlap.length+")",body);for(const path of overlap.filter(p=>matches(p)).slice(0,limit)){const row=item(body,[path,"Changed in both committed histories; compare before resolution"]);const b=make("button","Compare committed versions",row);b.onclick=()=>void compare(path,"history",{local:localState.head ,comparison:r.comparisonHead });}}
+    }
+    make("h4","Operation journal ("+r.journal.length+")",body);
+    if(r.pending.length)make("p",r.pending.length+" unresolved operation(s). Do not retry before review.",body);
+    const records=r.journal.filter(j=>matches(j.id,j.actor,j.branch,j.operation,j.state,j.detail,j.at));
+    for(const j of records.slice(0,limit)){const row=item(body,[j.operation+" · "+j.state,j.id+" · "+j.actor+" · "+j.at,"Branch "+j.branch+" · local "+short(j.localHead)+" · remote "+short(j.remoteHead)+" · intended "+short(j.intendedHead),j.detail]);if(r.pending.includes(j.id)&&host.previewRecovery&&host.recordRecovery){const b=make("button","Review recovery",row);b.onclick=()=>void recover(j.id);}}
+    if(!records.length)make("p","No matching journal records.",body);
+    if(records.length>limit)make("p","Showing "+limit+" of "+records.length+" matching records.",body);
+    if(localRows.length>limit||records.length>limit||[r.localHistory,r.remoteHistory].some(h=>h&&(h.commits.length>limit||h.commits.reduce((n,c)=>n+c.changes.length,0)>limit))){
+      const more=make("button","Show more results",body)                     ;more.onclick=()=>{limit+=200;draw();};
+    }
+  }
+  async function refresh(observe        ){
+    if(disposed||busy)return;resetDetail();busy=true;const request=++serial;
+    local.disabled=remote.disabled=true;current=null;draw();status.textContent=observe?"Reviewing shared branch…":"Reviewing local repository…";
+    try{
+      const result=await host.review(observe);if(disposed||serial!==request)return;
+      current=result;limit=200;status.textContent=result.complete?"Snapshot collected. Not publication authorization.":"Snapshot collected with review items.";draw();
+    }catch(e){if(!disposed&&serial===request)status.textContent=e instanceof Error?e.message:"Collaboration review unavailable";}
+    finally{if(!disposed&&serial===request){busy=false;local.disabled=remote.disabled=false;}}
+  }
+  local.onclick=()=>void refresh(false);remote.onclick=()=>void refresh(true);filter.oninput=()=>{limit=200;draw();};
+  void refresh(false);
+  return {destroy(){disposed=true;++serial;++detailSerial;root.replaceChildren();}};
+}
+
 /* ../../core/src/property_fields.ts */
 /* Approved property binding pilot (SVC-03). Lists are contract-tested
  * against governance/schemas/properties.json. No draft dictionary authorization. */
@@ -14541,7 +15093,7 @@ function mountPanel(root             , host           , opt                     
   };
 }
 
-return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, txExecute, SyncGate, SyncController, gitReadAdapter, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbQuery, extCheck, skippedName };
+return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, txExecute, SyncGate, SyncController, gitReadAdapter, collaborationReview, parseCollaborationPolicy, compareConflict, operationRecovery, mountCollaborationPanel, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbQuery, extCheck, skippedName };
 })();
 </script>
 <script>
