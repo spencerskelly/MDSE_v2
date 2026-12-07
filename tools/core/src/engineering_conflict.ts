@@ -5,14 +5,14 @@ export type EngineeringDeltaState="first-only"|"second-only"|"same-change"|"comp
 export interface EngineeringDelta {category:string;key:string;base:string|null;first:string|null;second:string|null;state:EngineeringDeltaState;protected:boolean;reason:string}
 export interface EngineeringNoteReview {rows:EngineeringDelta[];issues:string[];candidate:string|null}
 interface EngineeringNoteParts {fields:Map<string,string>;order:string[];body:string;eol:string}
-const engProtected=(k:string)=>/^(uid|id|guid|eaGuid|sourceUid|type|subtype|name|primarySymbol|sourceRole|partNumber|revision|cl1|cl2|ecoNumber|numberingStatus|partLifecycle|controlMethod|status|branch|jiraKey|jiraUrl|.*approver|.*approvedOn|issuedDate|openedOn)$/i.test(k);
-const engSafeFields=new Set(["description","manufacturer","manufacturerPartNumber"]);
+const engProtected=(k:string)=>/^(uid|id|guid|eaGuid|sourceUid|type|subtype|name|primarySymbol|sourceRole|partNumber|revision|cl1|cl2|ecoNumber|numberingStatus|partLifecycle|controlMethod|status|branch|jiraKey|jiraUrl|manufacturer\d*|mfgPn\d*|manufacturerPartNumber|bomOwns|importHash|importSource|importedOn|.*approver|.*approvedOn|issuedDate|openedOn)$/i.test(k);
+const engSafeFields=new Set(["description","businessLine"]);
 function engNoteParts(text:string):EngineeringNoteParts{
  const eol=text.includes("\r\n")?"\r\n":"\n";
  if(text.includes("\r")&&text.replace(/\r\n/g,"").includes("\r"))throw Error("Unsupported line endings");
  if(eol==="\r\n"&&text.replace(/\r\n/g,"").includes("\n"))throw Error("Mixed line endings");
  const m=/^---\n([\s\S]*?)\n---(?:\n|$)/.exec(text.replace(/\r\n/g,"\n"));
- if(!m)throw Error("Missing conventional YAML frontmatter");
+ if(!m||!m[0].endsWith("\n"))throw Error("Missing conventional YAML frontmatter with closed delimiter line");
  const fields=new Map<string,string>(),order:string[]=[];
  let key:string|null=null;
  for(const line of m[1]!.split("\n")){
@@ -44,13 +44,13 @@ export function engineeringNoteReview(base:string,first:string,second:string):En
   const values=[b,l,r].map(n=>n.fields.get(key)??null) as [string|null,string|null,string|null];
   const protectedField=engProtected(key), scalar=values.every(v=>engScalar(v)!==null);
   const candidateAllowed=engSafeFields.has(key)&&scalar&&!protectedField;
-  const row=engineeringDelta("Property",key,...values,protectedField,protectedField?"Identity, revision, lifecycle or approval workflow required":candidateAllowed?"Independent descriptive scalar; eligible for draft proposal only":"Complex or governed property; review source");
+  const row=engineeringDelta("Property",key,...values,protectedField,protectedField?"Identity, revision, lifecycle or approval workflow required":candidateAllowed?"Explicitly supported scalar; eligible for draft proposal only":"Complex or governed property; review source");
   if(!row)continue;
   rows.push(row);
   if(!candidateAllowed||row.state==="competing"){can=false;continue;}
   const chosen=row.state==="second-only"?values[2]:values[1];
   const val=engScalar(chosen);
-  if(val===null||(Object.hasOwn(PROPERTY_RULES,key)&&propertyValidate(key,val))){can=false;issues.push("Property validation failed: "+key);continue;}
+  if(val===null||(Object.hasOwn(PROPERTY_RULES,key)&&values.some(v=>propertyValidate(key,engScalar(v))))){can=false;issues.push("Property validation failed: "+key);continue;}
   selected.set(key,chosen!);
  }
  const identity=b.fields.get("uid");
