@@ -7,6 +7,7 @@ export interface ImportSource {kind:"BOM"|"sales";name:string;sha256:string}
 export interface ImportWrite {path:string;before:string|null;after:string}
 export interface ImportPackage {schema:1;kind:"bom-update";actor:string;createdAt:string;sources:ImportSource[];vaultFingerprint:string;snapshotFingerprint:string;writes:ImportWrite[];proposalReport:string;fingerprint:string}
 const importHashPattern=/^[0-9a-f]{64}$/;
+const importIsHash=(v:unknown):v is string=>typeof v==="string"&&importHashPattern.test(v);
 export async function importPackageHash(text:string):Promise<string>{
  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,"0")).join("");
 }
@@ -23,7 +24,7 @@ export async function importSnapshotFingerprint(files:ReadonlyMap<string,string>
 }
 function importMeta(text:string){
  const n=MDSE.parse(text),m=n.meta;
- if(new Set(n.keys).size!==n.keys.length||!/^\d{17}[a-z-]{13}$/.test(m.uid??"")||!m.id||!m.type||!m.partNumber)throw Error("Governed part identity required");
+ if(new Set(n.keys).size!==n.keys.length||!/^\d{17}[a-z-]{13}$/.test(m.uid??"")||!m.id||m.type!=="Object"||!m.partNumber)throw Error("Governed part identity required");
  return m;
 }
 export function importValidateWrites(writes:ImportWrite[]){
@@ -33,7 +34,7 @@ export function importValidateWrites(writes:ImportWrite[]){
   if(!w||typeof w.path!=="string"||typeof w.after!=="string"||(w.before!==null&&typeof w.before!=="string")||w.before===w.after||w.after.includes("\0"))throw Error("Invalid import write");
   importPath(w.path);const key=w.path.normalize("NFKC").toLowerCase();if(seen.has(key))throw Error("Duplicate or case-colliding import path");seen.add(key);
   const after=importMeta(w.after);
-  if(w.before!==null){const before=importMeta(w.before);for(const k of ["uid","id","type","subtype","partNumber","revision","status","controlMethod","numberingStatus","partLifecycle"])if(before[k]!==after[k])throw Error("Protected identity or lifecycle change: "+w.path+" / "+k);}
+  if(w.before!==null){const before=importMeta(w.before);for(const k of [...new Set(["uid","id","type","subtype","partNumber","revision","status","controlMethod","numberingStatus","partLifecycle","primarySymbol","sourceRole","ecoNumber","jiraKey","jiraUrl","branch","issuedDate","openedOn",...Object.keys(before).filter(k=>/approver|approvedOn/i.test(k)),...Object.keys(after).filter(k=>/approver|approvedOn/i.test(k))])])if(before[k]!==after[k])throw Error("Protected identity or lifecycle change: "+w.path+" / "+k);}
  }
 }
 export async function createImportPackage(input:Omit<ImportPackage,"schema"|"kind"|"fingerprint">):Promise<ImportPackage>{
@@ -44,7 +45,8 @@ export async function createImportPackage(input:Omit<ImportPackage,"schema"|"kin
 export async function parseImportPackage(raw:string):Promise<ImportPackage>{
  if(new TextEncoder().encode(raw).length>IMPORT_PACKAGE_LIMIT)throw Error("Import package exceeds 64 MiB");
  const p=JSON.parse(raw) as ImportPackage;
- if(!p||p.schema!==1||p.kind!=="bom-update"||typeof p.actor!=="string"||!/^[A-Za-z0-9_-]{3,80}$/.test(p.actor)||typeof p.createdAt!=="string"||!Number.isFinite(Date.parse(p.createdAt))||!importHashPattern.test(p.vaultFingerprint)||!importHashPattern.test(p.snapshotFingerprint)||!importHashPattern.test(p.fingerprint)||typeof p.proposalReport!=="string"||!Array.isArray(p.sources)||p.sources.length<1||p.sources.length>2||p.sources[0]?.kind!=="BOM"||p.sources.some(s=>!s||!["BOM","sales"].includes(s.kind)||typeof s.name!=="string"||!s.name||s.name.length>512||!importHashPattern.test(s.sha256)))throw Error("Invalid BOM change package");
+ if(!p||p.schema!==1||p.kind!=="bom-update"||typeof p.actor!=="string"||!/^[A-Za-z0-9_-]{3,80}$/.test(p.actor)||typeof p.createdAt!=="string"||!Number.isFinite(Date.parse(p.createdAt))||!importIsHash(p.vaultFingerprint)||!importIsHash(p.snapshotFingerprint)||!importIsHash(p.fingerprint)||typeof p.proposalReport!=="string"||!Array.isArray(p.sources)||p.sources.length<1||p.sources.length>2||p.sources[0]?.kind!=="BOM"||p.sources.some(s=>!s||!["BOM","sales"].includes(s.kind)||typeof s.name!=="string"||!s.name||s.name.length>512||!importIsHash(s.sha256)))throw Error("Invalid BOM change package");
+ if(p.sources.length===2&&p.sources[1]?.kind!=="sales")throw Error("Invalid source sequence");
  const {fingerprint,...data}=p;
  if(await importPackageHash(JSON.stringify(data))!==fingerprint)throw Error("Import package fingerprint mismatch");
  importValidateWrites(p.writes);return p;
