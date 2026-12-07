@@ -80,3 +80,31 @@ export async function applyManagedDocument(host:ManagedDocumentHost,approved:Man
   return {id,action:fresh.action,file:fresh.ref.file};
  }catch(e){try{await host.outcome(id,{state:"review",detail:"Preserve existing file and inspect association: "+(e instanceof Error?e.message:String(e))});}catch{/* original intent retained */}throw Error("Document operation "+id+" requires review; no automatic document deletion");}
 }
+
+export interface DocumentOperationReader {list():Promise<string[]>;record(name:string):Promise<unknown|null>;note(path:string):Promise<string|null>;read(path:string):Promise<Uint8Array|null>}
+export interface DocumentOperationReview {id:string;file:string;notePath:string;state:"verified"|"review";fileState:string;noteState:string;detail:string}
+export async function inspectDocumentOperations(host:DocumentOperationReader):Promise<DocumentOperationReview[]>{
+ const names=await host.list(),ids=new Set<string>();
+ for(const name of names){const m=/^([A-Za-z0-9_-]{12,100})\.(intent|outcome)\.json$/.exec(name);if(!m)throw Error("Unexpected document operation record");ids.add(m[1]!);}
+ if(ids.size>1000)throw Error("Document history exceeds inspection limit");
+ const result:DocumentOperationReview[]=[];
+ for(const id of ids){
+  const row:DocumentOperationReview={id,file:"",notePath:"",state:"review",fileState:"unknown",noteState:"unknown",detail:""};
+  try{
+   const p=await host.record(id+".intent.json") as ManagedDocumentPlan|null;
+   const outcome=await host.record(id+".outcome.json") as {state:string;detail:string}|null;
+   if(!p||p.schema!==1||!p.ref||p.ref.root!=="vault"||!/^[a-f0-9]{64}$/.test(p.sha256)||!p.ref.file.startsWith(MANAGED_DOCUMENT_ROOT+"/"+p.sha256+"/")||p.ref.sha256!==p.sha256||typeof p.before!=="string"||typeof p.after!=="string")throw Error("Invalid document intent");
+   managedDocFilename(p.ref.file.slice((MANAGED_DOCUMENT_ROOT+"/"+p.sha256+"/").length));
+   if(publicationPathProblems(p.notePath,{roots:[p.notePath.split("/")[0]!],extensions:[".md"]}).length)throw Error("Unsafe note target");
+   const {fingerprint,...data}=p;if(await gitScopeFingerprint(data)!==fingerprint)throw Error("Intent fingerprint mismatch");
+   row.file=p.ref.file;row.notePath=p.notePath;
+   const bytes=await host.read(row.file),note=await host.note(row.notePath);
+   row.fileState=bytes===null?"missing":bytes.length===p.ref.size&&await managedDocumentHash(bytes)===p.sha256?"matches":"differs";
+   row.noteState=note===p.after?"after":note===p.before?"before":note===null?"missing":"changed";
+   row.state=outcome?.state==="verified"?"verified":"review";
+   row.detail=(outcome?.detail??"No terminal outcome")+"; current inspection only. No retry or deletion.";
+  }catch(e){row.detail=e instanceof Error?e.message:String(e);}
+  result.push(row);
+ }
+ return result;
+}
