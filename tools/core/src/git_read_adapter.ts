@@ -60,3 +60,17 @@ export function gitReadAdapter(host: GitReadHost, target: GitTarget) {
   }
   return {inspect,observe};
 }
+
+/** Mutation preflight, distinct from read-only monitoring. Avoid history
+ * substitutions and index flags that can conceal local working-tree changes. */
+export async function assertGitMutationRepository(host:GitReadHost):Promise<void>{
+ const out=async(...args:string[])=>{const r=await host.run(["--no-optional-locks","--no-replace-objects","-c","core.fsmonitor=false",...args]);if(r.code!==0)throw Error("Cannot establish Git mutation preconditions: "+args[0]);return r.stdout;};
+ if((await out("rev-parse","--is-shallow-repository")).trim()!=="false")throw Error("Shallow or unknown repository history; mutation blocked");
+ if((await out("for-each-ref","--format=%(refname)","refs/replace")).trim())throw Error("Replacement refs present; mutation blocked");
+ for(const name of ["info/grafts","index.lock"]){
+  const p=(await out("rev-parse","--path-format=absolute","--git-path",name)).trim();
+  if(!p||await host.exists(p))throw Error("Git graft or index lock requires review: "+name);
+ }
+ const flags=await out("ls-files","-v","-z");
+ if(flags&&(flags.includes("\uFFFD")||!flags.endsWith("\0")||flags.slice(0,-1).split("\0").some(row=>!/^H .+$/s.test(row))))throw Error("Nonstandard or hidden index entries require review (assume-unchanged, skip-worktree, conflicts)");
+}
