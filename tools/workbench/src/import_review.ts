@@ -25,7 +25,7 @@ export async function validateImportReview(pack:ImportPackage,marker:string,file
  return [...new Set(issues)].sort();
 }
 import type {ImportHistoryEntry,ImportIntent,ImportReconciliationRecord} from "../../core/src/import_history.ts";
-interface ImportReviewHost{history():Promise<ImportHistoryEntry[]>;inspect(fingerprint:string):Promise<{intent:ImportIntent;current:ImportReconciliationRecord;historical:ImportReconciliationRecord|null}>;preview(pack:ImportPackage):Promise<string[]>;apply(pack:ImportPackage):Promise<string>;deny(pack:ImportPackage):Promise<string>}
+interface ImportReviewHost{recover(fingerprint:string,reason:string):Promise<string>;history():Promise<ImportHistoryEntry[]>;inspect(fingerprint:string):Promise<{intent:ImportIntent;current:ImportReconciliationRecord;historical:ImportReconciliationRecord|null}>;preview(pack:ImportPackage):Promise<string[]>;apply(pack:ImportPackage):Promise<string>;deny(pack:ImportPackage):Promise<string>}
 export function mountImportReview(root:HTMLElement,host:ImportReviewHost){
  const doc=root.ownerDocument;
  const add=(tag:string,text="",parent=root)=>{const e=doc.createElement(tag);e.textContent=text;parent.appendChild(e);return e;};
@@ -50,6 +50,17 @@ export function mountImportReview(root:HTMLElement,host:ImportReviewHost){
      try{
       const snapshot=await host.inspect(r.fingerprint);if(disposed||request!==epoch)return;details.replaceChildren();
       add("p","Transaction "+snapshot.intent.txId+" · Current inspection only; no retry or rollback.",details);
+      if(r.state==="unresolved"&&snapshot.historical===null){
+        add("p","If the terminal transaction receipt verifies completion, record a new reconciliation of current state. This cannot prove the original row coverage.",details);
+        const reason=add("input","",details) as HTMLInputElement;reason.placeholder="Recovery reason";reason.setAttribute("aria-label","Recovery reason");
+        const confirm=add("button","Record current recovery evidence",details) as HTMLButtonElement;
+        confirm.onclick=async()=>{
+          if(disposed||busy||request!==epoch)return;busy=true;confirm.disabled=true;input.disabled=true;
+          try{const msg=await host.recover(r.fingerprint,reason.value);if(!disposed&&request===epoch){details.replaceChildren();add("p",msg,details);}}
+          catch(e){if(!disposed&&request===epoch)add("p",e instanceof Error?e.message:"Recovery blocked",details);}
+          finally{busy=false;if(!disposed){input.disabled=false;confirm.disabled=false;}}
+        };
+      }
       const states=snapshot.current.noteStates;add("p",["before","after","other"].map(s=>s+": "+states.filter(x=>x.state===s).length).join(" · "),details);
       for(const n of states.filter(x=>x.state==="other").slice(0,100))add("p","Unexpected target content: "+n.path,details);
       const filter=add("input","",details) as HTMLInputElement;filter.type="search";filter.placeholder="Filter rows / paths / reasons";
