@@ -531,6 +531,67 @@ async function txExecute   (adapter             ,meta       ,operations         
  return receipt;
 }
 
+/* ../../core/src/property_fields.ts */
+/* Approved property binding pilot (SVC-03). Lists are contract-tested
+ * against governance/schemas/properties.json. No draft dictionary authorization. */
+const PROPERTY_ENUMS                           = {
+  level: ["product", "assembly", "part"],
+  objectType: ["Product", "Assembly", "Part"],
+  partCategory: ["Charger", "BMID", "Kit", "Electronics", "Electrical", "Interconnects", "Mechanical", "Hardware", "Thermal", "Materials", "Identification", "Review"],
+  controlMethod: ["specification", "revision", "review"],
+  makeBuy: ["make", "buy", "other"],
+  sourcing: ["designed", "standard hardware", "OTS"],
+  businessLine: ["IPC", "GSE", "MHE", "BMID", "PD", "RV", "PT"],
+};
+
+                                                     
+                                                                                                                             
+const PROPERTY_RULES                            ={
+ level:{kind:"enum",scope:"part"},sourcing:{kind:"enum",scope:"part"},makeBuy:{kind:"enum",scope:"part"},
+ businessLine:{kind:"enum",scope:"part-or-element"},objectType:{kind:"enum",scope:"master"},
+ partCategory:{kind:"enum",scope:"master"},controlMethod:{kind:"enum",scope:"master",required:true,dedicated:true},
+ reason:{kind:"text",scope:"eco",required:true},owner:{kind:"token",scope:"eco",required:true},
+ ecrDate:{kind:"date",scope:"eco",required:true},jiraUrl:{kind:"url",scope:"eco",required:true},
+ jiraKey:{kind:"token",scope:"eco",required:true},branch:{kind:"text",scope:"eco"}
+};
+                                                                                      
+function propertyRead(key       ,raw        )             {
+ if(!Object.hasOwn(PROPERTY_RULES,key))return {state:"unsupported",raw};
+ if(raw===undefined||raw===null||raw==="")return {state:"not_recorded",raw};
+ return {state:propertyValidate(key,raw)?"legacy":"present",raw};
+}
+function propertyValidate(key       ,value        )            {
+ const rule=Object.hasOwn(PROPERTY_RULES,key)?PROPERTY_RULES[key]:undefined;
+ if(!rule)return "Unsupported property: "+key;
+ if(typeof value!=="string")return key+" must be a string; no implicit conversion";
+ if(!value.trim())return rule.required?key+" is required":value===""?null:key+" must not contain only whitespace";
+ if(value!==value.trim()||/[\r\n\x00-\x1f]/.test(value))return key+" must be a single trimmed value";
+ if(rule.kind==="enum"&&!PROPERTY_ENUMS[key]?.includes(value))return '"'+value+'" is not a '+key+" value. Allowed: "+PROPERTY_ENUMS[key]?.join(", ")+".";
+ if(rule.kind==="token"&&/\s/.test(value))return key+" must not contain spaces";
+ if(rule.kind==="date"){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return key+" must be YYYY-MM-dd";
+  const d=new Date(value+"T00:00:00Z");if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==value)return key+" must be a real calendar date (YYYY-MM-dd)";
+ }
+ if(rule.kind==="url"){try{const u=new URL(value);if(!["http:","https:"].includes(u.protocol)||!u.hostname||/\s/.test(value)||u.username||u.password)return key+" must be a valid HTTP(S) URL";}catch{return key+" must be a valid HTTP(S) URL";}}
+ return null;
+}
+function propertyOptions(key       ,raw        )                                   {
+ const vals=Object.hasOwn(PROPERTY_ENUMS,key)?PROPERTY_ENUMS[key] :[],out=[{value:"",label:"(not set)"},...vals.map(value=>({value,label:value}))];
+ if(typeof raw==="string"&&raw&&!vals.includes(raw))out.push({value:raw,label:raw+" (legacy — preserved)"});
+ return out;
+}
+function propertyCategoryError(objectType       ,category       )            {
+ const product=["Charger","BMID","Kit"].includes(category);
+ return !objectType||!category||(category!=="Review"&&(objectType==="Product")!==product)?"Select a compatible object type and part category (or Review).":null;
+}
+function propertyFrontmatterError(text       ,key       )            {
+ const m=/^---\n([\s\S]*?)\n---(?:\n|$)/.exec(text.replace(/\r\n/g,"\n"));if(!m)return "No editable front matter.";
+ const rows=m[1] .split("\n"),hits=rows.map((line,i)=>line.startsWith(key+":")?i:-1).filter(i=>i>=0);
+ if(hits.length>1)return "Duplicate property "+key+"; resolve in the source first.";
+ if(hits.length){const at=hits[0] ,value=rows[at] .slice(key.length+1).trim();if(/^[>|\[\{&*!]/.test(value)||/^\s+\S/.test(rows[at+1]??""))return "Complex property "+key+"; review source first.";}
+ return null;
+}
+
 /* ../../importer/src/bom_category.ts */
 /* BOM part classification (D-0072, D-0122): a level from `bomRole` and a category (the BOM file's `category` column, else the words of the description).
  * The two decide the folder `BOM/Parts/<Product|Assembly|Part>/<category>` (BOM-041); `bomCategory`, `bomRole`, `level` and `makeBuy` are the properties a person or a tool queries.
@@ -3414,16 +3475,11 @@ function auditNumbers(files                           )                      {
  * The stored inverses (`implementedBy`, `describedBy`) are not written here: one command writes them after a merge (MOD-186, not built). */
 
 
+
+const plmFieldOptions = propertyOptions;
+
 /** The governed lists of governance/schemas/properties.json (D-0124). A test compares them with the file, so they cannot drift. */
-const PLM_LISTS                           = {
-  level: ["product", "assembly", "part"],
-  objectType: ["Product", "Assembly", "Part"],
-  partCategory: ["Charger", "BMID", "Kit", "Electronics", "Electrical", "Interconnects", "Mechanical", "Hardware", "Thermal", "Materials", "Identification", "Review"],
-  controlMethod: ["specification", "revision", "review"],
-  makeBuy: ["make", "buy", "other"],
-  sourcing: ["designed", "standard hardware", "OTS"],
-  businessLine: ["IPC", "GSE", "MHE", "BMID", "PD", "RV", "PT"],
-};
+const PLM_LISTS = PROPERTY_ENUMS;
 const PLM_FIELDS = ["level", "sourcing", "makeBuy", "businessLine", "objectType", "partCategory"];
 /** Fields only a Part has (a note with a part number); businessLine may also sit on an element a Part implements (MOD-188). */
 const PART_ONLY = new Set(["level", "sourcing", "makeBuy", "objectType", "partCategory"]);
@@ -3474,18 +3530,18 @@ function planSetPartFields(ix            , files                     , path     
   const n = ix.notes.get(path), text = files.get(path), bad = (m        )           => ({ summary: "", writes: [], problems: [m] });
   if (!n || text === undefined) return bad("That note is not in the vault.");
   let out = text; const said           = [];
+  for(const k of Object.keys(vals))if(!PLM_FIELDS.includes(k))return bad("Unsupported property: "+k);
   for (const k of PLM_FIELDS) {
     const v = (vals                                      )[k]; if (v === undefined) continue;
     if (PART_ONLY.has(k) && !plmIsPart(n)) return bad(`${k} belongs to a part (a note with a part number).`);
     if (MASTER_FIELDS.has(k) && !plmIsMaster(n)) return bad(`${k} belongs to a part master, not a revision or document.`);
-    if (v !== "" && !PLM_LISTS[k] .includes(v)) return bad(`"${v}" is not a ${k} value. Allowed: ${PLM_LISTS[k] .join(", ")}.`);
     const cur = String(n.meta[k] ?? ""); if (v === cur) continue;
+    const invalid=propertyValidate(k,v)??propertyFrontmatterError(text,k);if(invalid)return bad(invalid);
     out = plmSetYaml(out, k, v === "" ? null : yamlScalar(v)); said.push(v === "" ? `remove ${k}` : `${k}: ${v}`);
   }
   if ((vals.objectType !== undefined && vals.objectType !== String(n.meta.objectType ?? "")) || (vals.partCategory !== undefined && vals.partCategory !== String(n.meta.partCategory ?? ""))) {
     const ot = vals.objectType ?? String(n.meta.objectType ?? ""), pc = vals.partCategory ?? String(n.meta.partCategory ?? "");
-    const product = ["Charger", "BMID", "Kit"].includes(pc);
-    if (!ot || !pc || (pc !== "Review" && (ot === "Product") !== product)) return bad("Select a compatible object type and part category (or Review).");
+    const problem=propertyCategoryError(ot,pc);if(problem)return bad(problem);
   }
   if (out === text) return bad("Nothing changed.");
   return { summary: `${n.title}: ${said.join(", ")}.`, writes: [{ path, before: text, after: out }], problems: [] };
@@ -3497,7 +3553,8 @@ function planSetPartFields(ix            , files                     , path     
 function planControlMethod(ix            , files                    , path        , method        , reason        )           {
   const n=ix.notes.get(path), before=files.get(path), bad=(m       )         =>({summary:"",writes:[],problems:[m]});
   if (!n || before===undefined || !plmIsMaster(n)) return bad("Select the part master, not a revision or document.");
-  if (!PLM_LISTS.controlMethod .includes(method)) return bad("Select specification, revision or review.");
+  if (propertyValidate("controlMethod",method)) return bad("Select specification, revision or review.");
+  const malformed=propertyFrontmatterError(before,"controlMethod");if(malformed)return bad(malformed);
   if (!reason.trim()) return bad("A reason is required for a control method change.");
   const previous=String(n.meta.controlMethod ?? "review");
   if (previous===method && n.meta.controlMethod) return bad("Nothing changed.");
@@ -3669,6 +3726,7 @@ const ED = { edIdent, edUsageIdent, edAuthor, edUid, edNextId, edKeyword, edElem
 const V = { qtyOf, LIMIT_LEVELS, structure, measuredOf, bom, bomCategoryOfNote, bomByCategory, whereUsed, requirementText, isRequirement, traceMatrix, behavior, designTypes, portsOfType, internalStructure, INHERIT_FROM, inheritedMembers, interfaces, TYPE_COLOR, SUBTYPE_COLOR, PORT_COLOR, typeColor, EDGE_COLOR, edgeName, edgeLook, muted, PROFILES, defaultSpec, specIsDefault, CLASSIFIERS, classOf, traverse, collapseGraph, layoutRadial, tableRows, relationshipRows, edgeKinds, folderTree, reviewQueue, objectsWithoutPort, dashboard, search, pickRows, statusChoices, functionalTrace, LENSES, LENS_GROUPS, TOOLBAR_GROUPS, LENS_PROFILE, lensHasCanvas, lensHasTable, viewPartLifecycle, viewIsPart, lensTables };
 
 
+
 const ECO_ACTIONS = [["alter-cl1", "Alter (CL1)"], ["alter-cl2", "Alter (CL2)"], ["adjust-usage", "Adjust usage"]]         ;
                                                  
                                                                                                                                                                                                                  
@@ -3727,14 +3785,15 @@ function planCreateEco(ix            , classes           , o          , files   
   const bad = (p          )           => ({ summary: "", writes: [], problems: p });
   const reason = o.reason.replace(/\s+/g, " ").trim(), desc = o.description.replace(/\r\n/g, "\n").trim(), owner = o.owner.trim(), url = o.jiraUrl.trim(), date = o.ecrDate.trim();
   const problems           = [];
-  if (!reason) problems.push("A reason is required.");
+  if (propertyValidate("reason",reason)) problems.push("A reason is required and must be one line.");
   if (!desc) problems.push("A description is required.");
-  if (!owner || /\s/.test(owner)) problems.push("The owner is an author code, without spaces.");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) problems.push("The ECR date is YYYY-MM-dd.");
-  if (!/^https?:\/\/\S+$/.test(url)) problems.push("The Jira link must start with http:// or https://.");
+  if (propertyValidate("owner",owner)) problems.push("The owner is an author code, without spaces.");
+  if (propertyValidate("ecrDate",date)) problems.push("The ECR date is a real calendar date, YYYY-MM-dd.");
+  if (propertyValidate("jiraUrl",url)) problems.push("The Jira link must start with http:// or https:// and be a valid URL.");
   if (!o.items.length) problems.push("Add at least one changed item.");
   const key = (o.jiraKey ?? "").trim() || jiraKeyOf(url);
-  if (!key) problems.push("No Jira key: type it, or use a link that contains it (for example .../browse/ABC-123).");
+  if (propertyValidate("jiraKey",key)) problems.push("No Jira key or invalid key: type it, or use a link that contains it (for example .../browse/ABC-123).");
+  if (propertyValidate("branch",(o.branch??"").trim())) problems.push("Branch must be one line.");
   for (const c of ecoChecks(ix, o.items)) if (c.level === "error") problems.push(`${c.item}: ${c.text}`);
   if (problems.length) return bad(problems);
   const now = o.now ?? new Date();
@@ -5305,7 +5364,7 @@ async function readDirHandle(dir           , prefix = "", out = new Map         
 
 
 const BR = { sourcesOf, bomReport, BOM_REPORT_COLUMNS, bomReportCsv };
-const PL = { PLM_LISTS, PLM_FIELDS, plmIsMaster, plmIsPart, plmIsDocLike, plmSetYaml, plmLink, plmTargets, plmSources, planSetPartFields, planControlMethod, planSetLinks, plmCandidates, plmRevRank, plmRevisionChain, plmRevDiff };
+const PL = { plmFieldOptions, PLM_LISTS, PLM_FIELDS, plmIsMaster, plmIsPart, plmIsDocLike, plmSetYaml, plmLink, plmTargets, plmSources, planSetPartFields, planControlMethod, planSetLinks, plmCandidates, plmRevRank, plmRevisionChain, plmRevDiff };
 
                 
                                                                                           
@@ -6651,8 +6710,8 @@ function editView(c         )              {
         showPlan(QC.planAssignPartNumber(ix, host.files(), n.path)) }, "Preview assignment of next PN"));
     }
     const pick = (k        , label        )              => {
-      const vals = PL.PLM_LISTS[k] , own = cur(k), extra = own && !vals.includes(own) ? [h("option", { value: own, selected: true }, `${own} (not in the list)`)] : [];
-      const s = h("select", { "aria-label": label, onchange: () => showPlan(null) }, h("option", { value: "" }, "(not set)"), ...vals.map((x) => h("option", { value: x, selected: x === own ? true : undefined }, x)), ...extra)                     ;
+      const own=cur(k);
+      const s=h("select",{"aria-label":label,onchange:()=>showPlan(null)},...PL.plmFieldOptions(k,own).map(x=>h("option",{value:x.value,selected:x.value===own||undefined},x.label)))                     ;
       sels.set(k, s); return field(label, s);
     };
     if (isPart) v.append(pick("level", "Level"), pick("makeBuy", "Make or buy"), pick("sourcing", "Sourcing"));
@@ -12260,6 +12319,7 @@ const FLOW_DEFS            = [
                                   
                                                                                               
                                                                                     
+                                                                                     
  
 
 const FLOWS_DIR = "_ops/Flows";
@@ -12435,7 +12495,7 @@ function sectionContent(def         , rec            , s             )          
   const o                          = {};
   for (const b of s.blocks) {
     if (!flowShown(def, rec, b)) continue;
-    for (const f of b.fields ?? []) if (f.kind !== "read") o[f.id] = rec.vals[f.id] ?? "";
+    for (const f of b.fields ?? []) if (f.kind !== "read") {o[f.id] = rec.vals[f.id] ?? ""; if(flowNeedsReview(rec,f))o["review:"+f.id]=true;}
     if (b.t === "table" && b.id && b.id !== "files") o["table:" + b.id] = rec.rows[b.id] ?? [];
   }
   return o;
@@ -12455,10 +12515,23 @@ function sectionState(def         , rec            , s             )            
   const sub = rec.sub[s.key]; if (!sub) return "open";
   return sub.hash === flowHash(sectionContent(def, rec, s)) ? "submitted" : "stale";
 }
-/** Labels of required visible fields that are empty. */
+/** A review marker is valid only for a required, unanswered, editable field. */
+function flowNeedsReview(rec           ,f          )         {
+ return !!f.req&&f.kind!=="read"&&!(rec.vals[f.id]??"").trim()&&rec.review?.[f.id]===true;
+}
+function flowReviewFields(def        ,rec           ,s             )            {
+ return (s?[s]:flowSections(def)).flatMap(sec=>sec.blocks.filter(b=>flowShown(def,rec,b)).flatMap(b=>(b.fields??[]).filter(f=>flowNeedsReview(rec,f))));
+}
+function setFlowReview(rec           ,f          ,enabled        )        {
+ if(enabled&&(!f.req||f.kind==="read"||(rec.vals[f.id]??"").trim()))return false;
+ if(enabled){(rec.review??={})[f.id]=true;rec.status="open";}
+ else if(rec.review)delete rec.review[f.id];
+ return true;
+}
+/** Labels of required visible fields that are empty and not explicitly deferred. */
 function missingRequired(def         , rec            , s             )           {
   const out           = [];
-  for (const b of s.blocks) { if (!flowShown(def, rec, b)) continue; for (const f of b.fields ?? []) if (f.req && f.kind !== "read" && !(rec.vals[f.id] ?? "").trim()) out.push(f.label); }
+  for (const b of s.blocks) { if (!flowShown(def, rec, b)) continue; for (const f of b.fields ?? []) if (f.req && f.kind !== "read" && !(rec.vals[f.id] ?? "").trim() && !flowNeedsReview(rec,f)) out.push(f.label); }
   return out;
 }
 /** Submit one section. Returns the new record, or the reason it cannot be submitted. */
@@ -12470,7 +12543,7 @@ function submitSection(def         , rec            , key        , by        , n
   const at = now.toISOString(), wasSubmitted = !!rec.sub[key];
   const next             = { ...rec, sub: { ...rec.sub, [key]: { at, by, hash: flowHash(sectionContent(def, rec, s)) } }, events: [...rec.events, { at, by, ev: wasSubmitted ? "reopened" : "section_submitted", section: key }] };
   if (wasSubmitted) next.events.push({ at, by, ev: "section_submitted", section: key });
-  const done = secs.filter(submittable).every((x) => sectionState(def, next, x) === "submitted");
+  const done = secs.filter(submittable).every((x) => sectionState(def, next, x) === "submitted") && !flowReviewFields(def,next).length;
   if (done && next.status !== "complete") { next.status = "complete"; next.events.push({ at, by, ev: "completed" }); }
   else if (!done) next.status = "open";
   return { rec: next };
@@ -12508,6 +12581,8 @@ function renderFlowNote(def         , rec            )         {
     `sectionsSubmitted: [${sub.map((s) => flYq(s.title)).join(", ")}]`, "---"];
   const body           = [`# ${rec.flowId} ${def.name}${rec.pickTitle ? " — " + rec.pickTitle : ""}`, "",
     "Evidence of work written by the MDSE Workbench. Only submitted sections are listed. Edit the flow in the Workbench (Flow menu), not here: the block at the end is read back.", ""];
+  const review=flowReviewFields(def,rec);
+  if(review.length)body.push("## Outstanding review items","",...review.map(f=>"- "+f.label+" ("+f.id+"): unanswered"),"");
   for (const s of sub) {
     const at = rec.sub[s.key] ;
     body.push(`## ${s.title}`, "", `Submitted ${at.at} by ${at.by}.`, "");
@@ -12516,7 +12591,7 @@ function renderFlowNote(def         , rec            )         {
       const fields = (b.fields ?? []).map((f) => {
         const v = f.kind === "read" ? (f.dyn ? dynValue(f.dyn, null, rec, def) : f.v ?? "") : rec.vals[f.id] ?? "";
         const was = rec.base[f.id] !== undefined && rec.base[f.id] !== v ? ` (was: ${rec.base[f.id]})` : "";
-        return f.kind === "read" && f.dyn && v === "—" ? null : `- **${f.label}:** ${v || "—"}${was}`;
+        return f.kind === "read" && f.dyn && v === "—" ? null : `- **${f.label}:** ${flowNeedsReview(rec,f) ? "Review — unanswered, deferred" : v || "—"}${was}`;
       }).filter((x)              => !!x);
       if (fields.length) body.push(...fields, "");
       if (b.t === "table" && b.id && b.id !== "files") {
@@ -12580,7 +12655,7 @@ function planSaveFlow(def         , rec            , files                     )
 
 
 
-const F = { FLOWS_DIR, FLOW_GROUPS, flowDefs, flowDef, flowSections, allFields, noteValue, dynValue, linkedRequirements, flowTableRows, authorName, nextFlowId, flowPath, startFlow, flowShown, submittable, fieldOptions, sectionContent, flowHash, sectionState, missingRequired, submitSection, firmwareYaml, planGroups, renderFlowNote, parseFlowNote, flowListVersion, listFlows, planSaveFlow };
+const F = { FLOWS_DIR, FLOW_GROUPS, flowDefs, flowDef, flowSections, allFields, noteValue, dynValue, linkedRequirements, flowTableRows, authorName, nextFlowId, flowPath, startFlow, flowShown, submittable, fieldOptions, sectionContent, flowHash, sectionState, flowNeedsReview, flowReviewFields, setFlowReview, missingRequired, submitSection, firmwareYaml, planGroups, renderFlowNote, parseFlowNote, flowListVersion, listFlows, planSaveFlow };
 const X = { EXT_BLOCK, EXT_KINDS, EXT_HEADING, DEFAULT_EXT_ROOTS, renderExtBlock, parseExtBlock, extRefsOf, nameMatchesPn, drawingRevisionMatches, isRedlineName, revFromName, EXT_FILE_TYPES, skippedName, findExtFiles, userZoneEnd, withExtRef, withoutExtRef, planAddExtRef, planRemoveExtRef, extTargetOf, extCheck, matchDocumentToPart, planAddExtRefs, planCurrentDrawing };
 /** This computer's flow database (D-0170), when the host has one. Drafts are unsaved edits between submits. */
                      
@@ -12690,7 +12765,7 @@ function flowView(ctx         )              {
     const { def, rec } = CUR, ix = ctx.getIx(), secs = F.flowSections(def);
     const subs = secs.filter(F.submittable), done = subs.filter((s) => F.sectionState(def, rec, s) === "submitted").length;
     const changed = Object.keys(rec.base).filter((k) => (rec.vals[k] ?? "") !== rec.base[k]).length;
-    const missing = subs.reduce((a, s) => a + F.missingRequired(def, rec, s).length, 0);
+    const missing = subs.reduce((a, s) => a + F.missingRequired(def, rec, s).length, 0), review=F.flowReviewFields(def,rec);
     const saved = ctx.host.files().has(F.flowPath(rec.flowId));
     const help = ctx.host.openGuide ? h("button", { class: "fhelp", "aria-label": "How to complete this flow", title: "How to complete this flow: the guide for each section",
       onclick: () => { const first = subs.find((s) => F.sectionState(def, rec, s) !== "submitted"), i = first ? secs.indexOf(first) : -1;
@@ -12699,7 +12774,7 @@ function flowView(ctx         )              {
       h("div", {}, h("b", {}, `${def.name} flow`), " ", h("span", { class: "chip" + (rec.status === "complete" ? " ok" : "") }, rec.status === "complete" ? "All sections submitted" : "Open")),
       h("div", { class: "ids" }, `Flow ID ${rec.flowId} · GUID ${rec.guid}`),
       h("div", { class: "cnt" }, "Works on: ", rec.pick ? h("a", { href: "#", onclick: (e       ) => { e.preventDefault(); ctx.open(rec.pick); } }, rec.pickTitle || rec.pick) : h("i", {}, "nothing selected"), h("span", { class: "mut" }, ` (${def.pick})`)),
-      h("div", { class: "cnt" }, `${done} of ${subs.length} sections submitted · ${changed} field${changed === 1 ? "" : "s"} changed · ${missing} required field${missing === 1 ? "" : "s"} empty`),
+      h("div", { class: "cnt" }, `${done} of ${subs.length} sections submitted · ${changed} field${changed === 1 ? "" : "s"} changed · ${missing} required field${missing === 1 ? "" : "s"} empty · ${review.length} deferred for review`),
       h("div", { class: "cnt mut" }, (saved ? `Saved as ${F.flowPath(rec.flowId)}. Each submit saves it again.` : "Not saved yet. The first submitted section saves the flow.") + (ctx.host.store ? " Edits in between are kept on this computer." : "")),
       h("div", { class: "acts2" },
         saved ? h("button", { class: "sm", onclick: () => ctx.open(F.flowPath(rec.flowId)) }, "Open the record note") : null,
@@ -12707,6 +12782,7 @@ function flowView(ctx         )              {
         h("button", { class: "sm", onclick: () => { open.clear(); redraw(); } }, "Collapse all"),
         h("button", { class: "sm", onclick: () => { closeFlow(); ctx.done("Flow closed. Saved sections stay in the record; reopen it from the Flow menu.", null); } }, "Close flow")),
       RESTORED ? h("div", { class: "cnt" }, `Restored unsaved edits from this computer (${RESTORED.slice(0, 16).replace("T", " ")}).`) : null,
+      review.length ? h("div",{class:"err"},"Outstanding review: "+review.map(f=>f.label).join("; ")+". The flow cannot complete until resolved.") : null,
       ...others(rec),
       note ? h("div", { class: "err" }, note) : null,
       !rec.pick && def.id !== "NEW" ? h("div", { class: "err" }, `No note was selected when this flow started. It expects: ${def.pick}.`) : null);
@@ -12728,8 +12804,8 @@ function flowView(ctx         )              {
     const rec = CUR.rec; draftTimer = setTimeout(() => { draftTimer = null; try { st.saveDraft(rec); } catch (e) { console.error(e); } }, 800);
   }
   function section(def           , rec              , s               , i        , ix                   )              {
-    const st = F.sectionState(def, rec, s), can = F.submittable(s);
-    const chip = !can ? null : st === "submitted" ? h("span", { class: "chip ok" }, "Submitted") : st === "stale" ? h("span", { class: "chip st" }, "Edited since submitted") : h("span", { class: "chip" }, "Not submitted");
+    const st = F.sectionState(def, rec, s), can = F.submittable(s), review=F.flowReviewFields(def,rec,s);
+    const chip = !can ? null : st === "submitted" ? h("span", { class: review.length?"chip st":"chip ok" }, review.length?"Submitted — Review":"Submitted") : st === "stale" ? h("span", { class: "chip st" }, "Edited since submitted") : h("span", { class: "chip" }, "Not submitted");
     const d = h("details", { class: "fs" }, h("summary", {}, `${i + 1}. ${s.title}`, chip))                      ;
     d.open = open.has(s.key);
     d.addEventListener("toggle", () => { if (d.open) open.add(s.key); else open.delete(s.key); });
@@ -12739,10 +12815,10 @@ function flowView(ctx         )              {
     if (can) {
       const miss = F.missingRequired(def, rec, s);
       const box = h("input", { type: "checkbox", checked: st === "submitted" || undefined, disabled: (st === "submitted" || busy) || undefined,
-        title: miss.length ? "Fill in: " + miss.join(", ") : "Confirms this section was checked and its values are correct, and saves the flow" })                    ;
+        title: miss.length ? "Fill in: " + miss.join(", ") : "Records this section, including any outstanding review items, and saves the flow" })                    ;
       box.addEventListener("change", () => { if (box.checked) void submit(s.key); });
       d.append(h("label", { class: "subrow" }, box,
-        h("span", {}, h("b", {}, "Submitted"), " — I checked this section and the values are correct.",
+        h("span", {}, h("b", {}, "Submitted"), review.length?" — record progress with outstanding review items; not final acceptance.":" — I checked this section and the values are correct.",
           st === "stale" ? h("span", { class: "err" }, " Edited since it was submitted; submit it again.") : "",
           miss.length && st !== "submitted" ? h("span", { class: "hint" }, ` Required: ${miss.join(", ")}.`) : "",
           st === "submitted" ? h("span", { class: "hint" }, ` ${rec.sub[s.key] .at.slice(0, 16).replace("T", " ")} by ${rec.sub[s.key] .by}. Change a value to reopen it.`) : "")));
@@ -12773,8 +12849,9 @@ function flowView(ctx         )              {
     if (f.kind !== "select") (inp                    ).value = cur;
     const was = h("div", { class: "was" }, `${def.wasLabel} ${base || "—"}`), box = h("div", { class: chg ? "chg" : "" }, lab, inp, chg ? was : "", f.hint ? h("div", { class: "hint" }, f.hint) : "");
     const mark = ()       => { const c = base !== undefined && (rec.vals[f.id] ?? "") !== base; box.className = c ? "chg" : ""; if (c && !was.isConnected) inp.after(was); else if (!c) was.remove(); };
-    inp.addEventListener("input", () => { rec.vals[f.id] = (inp                    ).value; touched(); if (f.kind !== "select") mark(); });
-    inp.addEventListener("change", () => { rec.vals[f.id] = (inp                    ).value; note = ""; touched(); if (f.kind === "select") redraw(); else mark(); });
+    inp.addEventListener("input", () => { rec.vals[f.id] = (inp                    ).value; if(rec.vals[f.id] .trim())F.setFlowReview(rec,f,false); touched(); if (f.kind !== "select") mark(); });
+    inp.addEventListener("change", () => { rec.vals[f.id] = (inp                    ).value; if(rec.vals[f.id] .trim())F.setFlowReview(rec,f,false); note = ""; touched(); if (f.kind === "select") redraw(); else mark(); });
+    if(f.req&&!cur.trim())box.append(h("button",{class:"sm",onclick:()=>{F.setFlowReview(rec,f,!F.flowNeedsReview(rec,f));touched();redraw();}},F.flowNeedsReview(rec,f)?"Review — clear deferral":"Defer for review"));
     return box;
   }
 

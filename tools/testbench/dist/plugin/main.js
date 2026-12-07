@@ -7218,6 +7218,7 @@ const V = { qtyOf, LIMIT_LEVELS, structure, measuredOf, bom, bomCategoryOfNote, 
                                   
                                                                                               
                                                                                     
+                                                                                     
  
 
 const FLOWS_DIR = "_ops/Flows";
@@ -7393,7 +7394,7 @@ function sectionContent(def         , rec            , s             )          
   const o                          = {};
   for (const b of s.blocks) {
     if (!flowShown(def, rec, b)) continue;
-    for (const f of b.fields ?? []) if (f.kind !== "read") o[f.id] = rec.vals[f.id] ?? "";
+    for (const f of b.fields ?? []) if (f.kind !== "read") {o[f.id] = rec.vals[f.id] ?? ""; if(flowNeedsReview(rec,f))o["review:"+f.id]=true;}
     if (b.t === "table" && b.id && b.id !== "files") o["table:" + b.id] = rec.rows[b.id] ?? [];
   }
   return o;
@@ -7413,10 +7414,23 @@ function sectionState(def         , rec            , s             )            
   const sub = rec.sub[s.key]; if (!sub) return "open";
   return sub.hash === flowHash(sectionContent(def, rec, s)) ? "submitted" : "stale";
 }
-/** Labels of required visible fields that are empty. */
+/** A review marker is valid only for a required, unanswered, editable field. */
+function flowNeedsReview(rec           ,f          )         {
+ return !!f.req&&f.kind!=="read"&&!(rec.vals[f.id]??"").trim()&&rec.review?.[f.id]===true;
+}
+function flowReviewFields(def        ,rec           ,s             )            {
+ return (s?[s]:flowSections(def)).flatMap(sec=>sec.blocks.filter(b=>flowShown(def,rec,b)).flatMap(b=>(b.fields??[]).filter(f=>flowNeedsReview(rec,f))));
+}
+function setFlowReview(rec           ,f          ,enabled        )        {
+ if(enabled&&(!f.req||f.kind==="read"||(rec.vals[f.id]??"").trim()))return false;
+ if(enabled){(rec.review??={})[f.id]=true;rec.status="open";}
+ else if(rec.review)delete rec.review[f.id];
+ return true;
+}
+/** Labels of required visible fields that are empty and not explicitly deferred. */
 function missingRequired(def         , rec            , s             )           {
   const out           = [];
-  for (const b of s.blocks) { if (!flowShown(def, rec, b)) continue; for (const f of b.fields ?? []) if (f.req && f.kind !== "read" && !(rec.vals[f.id] ?? "").trim()) out.push(f.label); }
+  for (const b of s.blocks) { if (!flowShown(def, rec, b)) continue; for (const f of b.fields ?? []) if (f.req && f.kind !== "read" && !(rec.vals[f.id] ?? "").trim() && !flowNeedsReview(rec,f)) out.push(f.label); }
   return out;
 }
 /** Submit one section. Returns the new record, or the reason it cannot be submitted. */
@@ -7428,7 +7442,7 @@ function submitSection(def         , rec            , key        , by        , n
   const at = now.toISOString(), wasSubmitted = !!rec.sub[key];
   const next             = { ...rec, sub: { ...rec.sub, [key]: { at, by, hash: flowHash(sectionContent(def, rec, s)) } }, events: [...rec.events, { at, by, ev: wasSubmitted ? "reopened" : "section_submitted", section: key }] };
   if (wasSubmitted) next.events.push({ at, by, ev: "section_submitted", section: key });
-  const done = secs.filter(submittable).every((x) => sectionState(def, next, x) === "submitted");
+  const done = secs.filter(submittable).every((x) => sectionState(def, next, x) === "submitted") && !flowReviewFields(def,next).length;
   if (done && next.status !== "complete") { next.status = "complete"; next.events.push({ at, by, ev: "completed" }); }
   else if (!done) next.status = "open";
   return { rec: next };
@@ -7466,6 +7480,8 @@ function renderFlowNote(def         , rec            )         {
     `sectionsSubmitted: [${sub.map((s) => flYq(s.title)).join(", ")}]`, "---"];
   const body           = [`# ${rec.flowId} ${def.name}${rec.pickTitle ? " — " + rec.pickTitle : ""}`, "",
     "Evidence of work written by the MDSE Workbench. Only submitted sections are listed. Edit the flow in the Workbench (Flow menu), not here: the block at the end is read back.", ""];
+  const review=flowReviewFields(def,rec);
+  if(review.length)body.push("## Outstanding review items","",...review.map(f=>"- "+f.label+" ("+f.id+"): unanswered"),"");
   for (const s of sub) {
     const at = rec.sub[s.key] ;
     body.push(`## ${s.title}`, "", `Submitted ${at.at} by ${at.by}.`, "");
@@ -7474,7 +7490,7 @@ function renderFlowNote(def         , rec            )         {
       const fields = (b.fields ?? []).map((f) => {
         const v = f.kind === "read" ? (f.dyn ? dynValue(f.dyn, null, rec, def) : f.v ?? "") : rec.vals[f.id] ?? "";
         const was = rec.base[f.id] !== undefined && rec.base[f.id] !== v ? ` (was: ${rec.base[f.id]})` : "";
-        return f.kind === "read" && f.dyn && v === "—" ? null : `- **${f.label}:** ${v || "—"}${was}`;
+        return f.kind === "read" && f.dyn && v === "—" ? null : `- **${f.label}:** ${flowNeedsReview(rec,f) ? "Review — unanswered, deferred" : v || "—"}${was}`;
       }).filter((x)              => !!x);
       if (fields.length) body.push(...fields, "");
       if (b.t === "table" && b.id && b.id !== "files") {
@@ -7553,7 +7569,7 @@ function h(tag        , attrs                          = {}, ...kids         )  
 
 
 
-const F = { FLOWS_DIR, FLOW_GROUPS, flowDefs, flowDef, flowSections, allFields, noteValue, dynValue, linkedRequirements, flowTableRows, authorName, nextFlowId, flowPath, startFlow, flowShown, submittable, fieldOptions, sectionContent, flowHash, sectionState, missingRequired, submitSection, firmwareYaml, planGroups, renderFlowNote, parseFlowNote, flowListVersion, listFlows, planSaveFlow };
+const F = { FLOWS_DIR, FLOW_GROUPS, flowDefs, flowDef, flowSections, allFields, noteValue, dynValue, linkedRequirements, flowTableRows, authorName, nextFlowId, flowPath, startFlow, flowShown, submittable, fieldOptions, sectionContent, flowHash, sectionState, flowNeedsReview, flowReviewFields, setFlowReview, missingRequired, submitSection, firmwareYaml, planGroups, renderFlowNote, parseFlowNote, flowListVersion, listFlows, planSaveFlow };
 const X = { EXT_BLOCK, EXT_KINDS, EXT_HEADING, DEFAULT_EXT_ROOTS, renderExtBlock, parseExtBlock, extRefsOf, nameMatchesPn, drawingRevisionMatches, isRedlineName, revFromName, EXT_FILE_TYPES, skippedName, findExtFiles, userZoneEnd, withExtRef, withoutExtRef, planAddExtRef, planRemoveExtRef, extTargetOf, extCheck, matchDocumentToPart, planAddExtRefs, planCurrentDrawing };
 /** This computer's flow database (D-0170), when the host has one. Drafts are unsaved edits between submits. */
                      
@@ -7663,7 +7679,7 @@ function flowView(ctx         )              {
     const { def, rec } = CUR, ix = ctx.getIx(), secs = F.flowSections(def);
     const subs = secs.filter(F.submittable), done = subs.filter((s) => F.sectionState(def, rec, s) === "submitted").length;
     const changed = Object.keys(rec.base).filter((k) => (rec.vals[k] ?? "") !== rec.base[k]).length;
-    const missing = subs.reduce((a, s) => a + F.missingRequired(def, rec, s).length, 0);
+    const missing = subs.reduce((a, s) => a + F.missingRequired(def, rec, s).length, 0), review=F.flowReviewFields(def,rec);
     const saved = ctx.host.files().has(F.flowPath(rec.flowId));
     const help = ctx.host.openGuide ? h("button", { class: "fhelp", "aria-label": "How to complete this flow", title: "How to complete this flow: the guide for each section",
       onclick: () => { const first = subs.find((s) => F.sectionState(def, rec, s) !== "submitted"), i = first ? secs.indexOf(first) : -1;
@@ -7672,7 +7688,7 @@ function flowView(ctx         )              {
       h("div", {}, h("b", {}, `${def.name} flow`), " ", h("span", { class: "chip" + (rec.status === "complete" ? " ok" : "") }, rec.status === "complete" ? "All sections submitted" : "Open")),
       h("div", { class: "ids" }, `Flow ID ${rec.flowId} · GUID ${rec.guid}`),
       h("div", { class: "cnt" }, "Works on: ", rec.pick ? h("a", { href: "#", onclick: (e       ) => { e.preventDefault(); ctx.open(rec.pick); } }, rec.pickTitle || rec.pick) : h("i", {}, "nothing selected"), h("span", { class: "mut" }, ` (${def.pick})`)),
-      h("div", { class: "cnt" }, `${done} of ${subs.length} sections submitted · ${changed} field${changed === 1 ? "" : "s"} changed · ${missing} required field${missing === 1 ? "" : "s"} empty`),
+      h("div", { class: "cnt" }, `${done} of ${subs.length} sections submitted · ${changed} field${changed === 1 ? "" : "s"} changed · ${missing} required field${missing === 1 ? "" : "s"} empty · ${review.length} deferred for review`),
       h("div", { class: "cnt mut" }, (saved ? `Saved as ${F.flowPath(rec.flowId)}. Each submit saves it again.` : "Not saved yet. The first submitted section saves the flow.") + (ctx.host.store ? " Edits in between are kept on this computer." : "")),
       h("div", { class: "acts2" },
         saved ? h("button", { class: "sm", onclick: () => ctx.open(F.flowPath(rec.flowId)) }, "Open the record note") : null,
@@ -7680,6 +7696,7 @@ function flowView(ctx         )              {
         h("button", { class: "sm", onclick: () => { open.clear(); redraw(); } }, "Collapse all"),
         h("button", { class: "sm", onclick: () => { closeFlow(); ctx.done("Flow closed. Saved sections stay in the record; reopen it from the Flow menu.", null); } }, "Close flow")),
       RESTORED ? h("div", { class: "cnt" }, `Restored unsaved edits from this computer (${RESTORED.slice(0, 16).replace("T", " ")}).`) : null,
+      review.length ? h("div",{class:"err"},"Outstanding review: "+review.map(f=>f.label).join("; ")+". The flow cannot complete until resolved.") : null,
       ...others(rec),
       note ? h("div", { class: "err" }, note) : null,
       !rec.pick && def.id !== "NEW" ? h("div", { class: "err" }, `No note was selected when this flow started. It expects: ${def.pick}.`) : null);
@@ -7701,8 +7718,8 @@ function flowView(ctx         )              {
     const rec = CUR.rec; draftTimer = setTimeout(() => { draftTimer = null; try { st.saveDraft(rec); } catch (e) { console.error(e); } }, 800);
   }
   function section(def           , rec              , s               , i        , ix                   )              {
-    const st = F.sectionState(def, rec, s), can = F.submittable(s);
-    const chip = !can ? null : st === "submitted" ? h("span", { class: "chip ok" }, "Submitted") : st === "stale" ? h("span", { class: "chip st" }, "Edited since submitted") : h("span", { class: "chip" }, "Not submitted");
+    const st = F.sectionState(def, rec, s), can = F.submittable(s), review=F.flowReviewFields(def,rec,s);
+    const chip = !can ? null : st === "submitted" ? h("span", { class: review.length?"chip st":"chip ok" }, review.length?"Submitted — Review":"Submitted") : st === "stale" ? h("span", { class: "chip st" }, "Edited since submitted") : h("span", { class: "chip" }, "Not submitted");
     const d = h("details", { class: "fs" }, h("summary", {}, `${i + 1}. ${s.title}`, chip))                      ;
     d.open = open.has(s.key);
     d.addEventListener("toggle", () => { if (d.open) open.add(s.key); else open.delete(s.key); });
@@ -7712,10 +7729,10 @@ function flowView(ctx         )              {
     if (can) {
       const miss = F.missingRequired(def, rec, s);
       const box = h("input", { type: "checkbox", checked: st === "submitted" || undefined, disabled: (st === "submitted" || busy) || undefined,
-        title: miss.length ? "Fill in: " + miss.join(", ") : "Confirms this section was checked and its values are correct, and saves the flow" })                    ;
+        title: miss.length ? "Fill in: " + miss.join(", ") : "Records this section, including any outstanding review items, and saves the flow" })                    ;
       box.addEventListener("change", () => { if (box.checked) void submit(s.key); });
       d.append(h("label", { class: "subrow" }, box,
-        h("span", {}, h("b", {}, "Submitted"), " — I checked this section and the values are correct.",
+        h("span", {}, h("b", {}, "Submitted"), review.length?" — record progress with outstanding review items; not final acceptance.":" — I checked this section and the values are correct.",
           st === "stale" ? h("span", { class: "err" }, " Edited since it was submitted; submit it again.") : "",
           miss.length && st !== "submitted" ? h("span", { class: "hint" }, ` Required: ${miss.join(", ")}.`) : "",
           st === "submitted" ? h("span", { class: "hint" }, ` ${rec.sub[s.key] .at.slice(0, 16).replace("T", " ")} by ${rec.sub[s.key] .by}. Change a value to reopen it.`) : "")));
@@ -7746,8 +7763,9 @@ function flowView(ctx         )              {
     if (f.kind !== "select") (inp                    ).value = cur;
     const was = h("div", { class: "was" }, `${def.wasLabel} ${base || "—"}`), box = h("div", { class: chg ? "chg" : "" }, lab, inp, chg ? was : "", f.hint ? h("div", { class: "hint" }, f.hint) : "");
     const mark = ()       => { const c = base !== undefined && (rec.vals[f.id] ?? "") !== base; box.className = c ? "chg" : ""; if (c && !was.isConnected) inp.after(was); else if (!c) was.remove(); };
-    inp.addEventListener("input", () => { rec.vals[f.id] = (inp                    ).value; touched(); if (f.kind !== "select") mark(); });
-    inp.addEventListener("change", () => { rec.vals[f.id] = (inp                    ).value; note = ""; touched(); if (f.kind === "select") redraw(); else mark(); });
+    inp.addEventListener("input", () => { rec.vals[f.id] = (inp                    ).value; if(rec.vals[f.id] .trim())F.setFlowReview(rec,f,false); touched(); if (f.kind !== "select") mark(); });
+    inp.addEventListener("change", () => { rec.vals[f.id] = (inp                    ).value; if(rec.vals[f.id] .trim())F.setFlowReview(rec,f,false); note = ""; touched(); if (f.kind === "select") redraw(); else mark(); });
+    if(f.req&&!cur.trim())box.append(h("button",{class:"sm",onclick:()=>{F.setFlowReview(rec,f,!F.flowNeedsReview(rec,f));touched();redraw();}},F.flowNeedsReview(rec,f)?"Review — clear deferral":"Defer for review"));
     return box;
   }
 
