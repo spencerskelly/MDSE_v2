@@ -235,7 +235,7 @@ export function planCurrentDrawing(files:Map<string,string>,path:string,ref:Pick
  for(const x of [...hits].reverse()) {
    if(x.ref.kind!=="drawing")continue;
    const role=x===chosen?"current":x.ref.drawingRole==="current"?"historical":x.ref.drawingRole;
-   if(role===x.ref.drawingRole)continue;
+   if(role===undefined || role===x.ref.drawingRole)continue;
    const block=renderExtBlock({...x.ref,drawingRole:role});
    after=after.slice(0,x.start)+(before.includes("\r\n")?block.replace(/\n/g,"\r\n"):block)+after.slice(x.end);
  }
