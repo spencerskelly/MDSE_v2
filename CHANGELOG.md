@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.29 — Transaction recovery and integrated regression
+
+- Correct ordinary undo status without changing number retention. Add managed transaction current-target recovery inspection, check unresolved journals before import or managed-document side effects, and reject shallow/substituted Git history and hidden index entries for controlled mutation. Verify synthetic desktop clone and artifact baselines. Workbench 0.17.23; Testbench unchanged.
+
 ### Candidate 0.20.28 — Qualification and integrity corrections
 
 - Align browser API test doubles and transaction recovery expectations; require final transaction-wide postimage readback. Managed Workbench transaction journal uses exclusive creation and file/directory flush, with incomplete/conflicting evidence blocking additional managed transactions. Add synthetic disposable desktop fixture and local private-identifier audit; replace identified discussion-derived test literals. Workbench 0.17.22, Testbench unchanged.
