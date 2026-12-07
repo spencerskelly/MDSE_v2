@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.20 — Private-index staging and workspace coordination
+
+- Core workspace lease and journaled staging preparation, Node-only private-index adapter, exact reviewed blob and index checks, restart inspection, real disposable Git regression fixtures. No live index or worktree installation; Workbench 0.17.14 unchanged.
+
 ### Candidate 0.20.19 — Controlled resolution proposals
 
 - Explicit choices and reasons for supported scalar index conflicts, pinned three-object identity, workspace identity and relationship checks, exclusive local source-version archive, and staging capability contract. Desktop proposal recording only; index/worktree unchanged. Workbench 0.17.14.
