@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.26 — Bulk document integration
+
+- Shared byte identity across document inventory, managed copies, EA attachment handoff and Testbench evidence. Bounded duplicate report and export, read-only managed-document recovery review, approved EA attachment creation/reuse before note transaction, and attachment readback in import history. Preserve partial files, no automatic deletion or replacement. Workbench 0.17.20, Testbench 0.2.3.
+
 ### Candidate 0.20.25 — Managed document copy pilot
 
 - Add an explicit desktop managed-document import with content fingerprint, duplicate detection inside the managed store, revision-aware existing mdse-file association, exclusive binary creation and durable intent/outcome. Preserve original external documents and existing references; retain verified binary if association fails. Workbench 0.17.19.
