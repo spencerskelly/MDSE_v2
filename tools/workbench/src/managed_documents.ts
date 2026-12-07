@@ -1,0 +1,81 @@
+/* Managed copies complement external references; PDM originals remain external.
+ * Hash buckets preserve content identity. Existing files are never replaced
+ * or automatically removed. One filename per bucket; aliases require review. */
+import MDSE from "../../core/src/mdse_core.js";
+import {extTargetOf,matchDocumentToPart,planAddExtRef,extRefsOf,isRedlineName} from "./ext_files.ts";
+import type {ExtKind,ExtRef} from "./ext_files.ts";
+import {publicationPathProblems} from "../../core/src/publication_scope.ts";
+import type {PublicationPolicy} from "../../core/src/publication_scope.ts";
+import {gitScopeFingerprint} from "../../core/src/git_operation_journal.ts";
+export const MANAGED_DOCUMENT_ROOT="Documents/Managed";
+export const MANAGED_DOCUMENT_LIMIT=25*1024*1024;
+export interface ManagedDocumentSource {name:string;bytes:Uint8Array;kind:ExtKind}
+export interface ManagedDocumentPlan {schema:1;notePath:string;before:string;after:string;uid:string;actor:string;at:string;ref:ExtRef;sha256:string;action:"create"|"reuse";fingerprint:string}
+export interface ManagedDocumentHost {
+ note(path:string):Promise<string|null>;
+ bucket(hash:string):Promise<string[]>;
+ read(path:string):Promise<Uint8Array|null>;
+ create(path:string,bytes:Uint8Array):Promise<void>;
+ intent(id:string,plan:ManagedDocumentPlan):Promise<void>;
+ outcome(id:string,value:{state:"verified"|"review";detail:string}):Promise<void>;
+ link(plan:ManagedDocumentPlan):Promise<void>;
+}
+export async function managedDocumentHash(bytes:Uint8Array):Promise<string>{
+ return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(bytes))),v=>v.toString(16).padStart(2,"0")).join("");
+}
+function managedDocFilename(name:string){
+ if(!name||name.length>160||name.startsWith(".")||name.endsWith(".")||name.endsWith(" ")||/[\\/<>:"|?*\x00-\x1f\x7f]/.test(name)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)||!(/\.(pdf|png|jpe?g|tiff?|docx|xlsx|txt|csv)$/i.test(name)))throw Error("Unsupported or unsafe document filename");
+}
+function managedDocType(source:ManagedDocumentSource){
+ const b=source.bytes,n=source.name.toLowerCase(),starts=(v:number[])=>v.every((x,i)=>b[i]===x);
+ if(!b.length||b.length>MANAGED_DOCUMENT_LIMIT)throw Error("Document must be 1 byte–25 MiB");
+ if(n.endsWith(".pdf")&&!starts([37,80,68,70,45]))throw Error("PDF signature mismatch");
+ if(n.endsWith(".png")&&!starts([137,80,78,71,13,10,26,10]))throw Error("PNG signature mismatch");
+ if(/\.jpe?g$/.test(n)&&!starts([255,216,255]))throw Error("JPEG signature mismatch");
+ if(/\.tiff?$/.test(n)&&!starts([73,73,42,0])&&!starts([77,77,0,42]))throw Error("TIFF signature mismatch");
+ if(/\.(docx|xlsx)$/.test(n)&&!starts([80,75,3,4]))throw Error("Office container signature mismatch");
+ if(/\.(txt|csv)$/.test(n)){try{if(new TextDecoder("utf-8",{fatal:true}).decode(b).includes("\0"))throw Error("NUL");}catch{throw Error("Unsupported text encoding");}}
+ if(source.kind==="drawing"&&!/\.(pdf|png|jpe?g|tiff?)$/.test(n))throw Error("Drawing format not supported");
+ if(source.kind==="datasheet"&&!/\.(pdf|png|jpe?g)$/.test(n))throw Error("Datasheet format not supported");
+}
+export async function prepareManagedDocument(host:ManagedDocumentHost,notePath:string,source:ManagedDocumentSource,policy:PublicationPolicy,actor:string,at:string):Promise<ManagedDocumentPlan>{
+ managedDocFilename(source.name);managedDocType(source);
+ if(!["drawing","datasheet","document"].includes(source.kind)||!/^[A-Za-z0-9_-]{3,80}$/.test(actor)||!Number.isFinite(Date.parse(at)))throw Error("Explicit actor and document kind required");
+ if(!notePath.endsWith(".md")||publicationPathProblems(notePath,policy).length)throw Error("Note outside configured scope");
+ const before=await host.note(notePath);if(before===null)throw Error("Target note missing");
+ const n=MDSE.parse(before);if(!/^\d{17}[a-z-]{13}$/.test(n.meta.uid??"")||!n.meta.id)throw Error("Governed target identity required");
+ const sha256=await managedDocumentHash(source.bytes),file=MANAGED_DOCUMENT_ROOT+"/"+sha256+"/"+source.name;
+ if(publicationPathProblems(file,policy).length)throw Error("Managed document outside configured scope");
+ const bucket=await host.bucket(sha256);
+ if(bucket.some(p=>p!==file)||bucket.length>1)throw Error("Duplicate content under a different filename or unexpected bucket entry; review existing file");
+ const old=await host.read(file);
+ if(old!==null&&(old.length!==source.bytes.length||await managedDocumentHash(old)!==sha256))throw Error("Existing content-addressed file differs; preserve it");
+ if((old!==null)!==bucket.includes(file))throw Error("Document bucket changed during review");
+ const target=extTargetOf(notePath,before),matched=matchDocumentToPart(source.name,target);
+ if(source.kind==="drawing"&&(!n.meta.partNumber||!matched.matched||isRedlineName(source.name)))throw Error("Drawing must match explicit part/revision; redlines use existing baseline workflow");
+ if(source.kind==="document"&&n.meta.partNumber&&target.rev&&!matched.matched)throw Error("Revision-specific document requires matching filename; use explicit external review for other associations");
+ const ref:ExtRef={kind:source.kind,root:"vault",file,rev:matched.matched?matched.revision:"",sha256,size:source.bytes.length,mtime:0,added:at,by:actor};
+ const same=extRefsOf(before).find(x=>x.ref.kind===ref.kind&&x.ref.root==="vault"&&x.ref.file===file);
+ const plan=planAddExtRef(new Map([[notePath,before]]),notePath,ref);
+ if(plan.problems.length)throw Error(plan.problems.join("; "));
+ const after=same&&same.ref.sha256===sha256?before:plan.writes[0]?.after??before;
+ const data={schema:1 as const,notePath,before,after,uid:n.meta.uid!,actor,at,ref,sha256,action:old===null?"create" as const:"reuse" as const};
+ return {...data,fingerprint:await gitScopeFingerprint(data)};
+}
+/** Caller owns common workspace lease. Preserve verified binary on link failure. */
+export async function applyManagedDocument(host:ManagedDocumentHost,approved:ManagedDocumentPlan,source:ManagedDocumentSource,policy:PublicationPolicy,id:string){
+ if(!/^[A-Za-z0-9_-]{12,100}$/.test(id))throw Error("Invalid document operation identity");
+ const fresh=await prepareManagedDocument(host,approved.notePath,source,policy,approved.actor,approved.at);
+ if(JSON.stringify(fresh)!==JSON.stringify(approved))throw Error("Document proposal stale; review again");
+ await host.intent(id,fresh);
+ try{
+  if(fresh.action==="create")await host.create(fresh.ref.file,source.bytes);
+  const bytes=await host.read(fresh.ref.file);
+  if(bytes===null||bytes.length!==fresh.ref.size||await managedDocumentHash(bytes)!==fresh.sha256)throw Error("Managed document readback failed");
+  if(await host.note(fresh.notePath)!==fresh.before)throw Error("Note changed; preserve verified document");
+  if(fresh.after!==fresh.before)await host.link(fresh);
+  if(await host.note(fresh.notePath)!==fresh.after)throw Error("Note link readback failed");
+  await host.outcome(id,{state:"verified",detail:"Document and association verified"});
+  return {id,action:fresh.action,file:fresh.ref.file};
+ }catch(e){try{await host.outcome(id,{state:"review",detail:"Preserve existing file and inspect association: "+(e instanceof Error?e.message:String(e))});}catch{/* original intent retained */}throw Error("Document operation "+id+" requires review; no automatic document deletion");}
+}
