@@ -5,8 +5,8 @@ import {classes} from "../../workbench/test/harness.ts";
 import {verificationRequirements,verificationRows} from "../../workbench/src/flows.ts";
 import {startRun,planSaveReport,renderReport,runReportPath} from "../src/tb_run.ts";
 const p="R.md",c="V.md",files=new Map([
- [p,"---\ntype: Requirement\nsubtype: functional\nid: REQ-00001\nuid: uR\nstatus: Draft\nprimarySymbol: R1::Req\n---\n# Requirement\n\n"+"~~~sysml\npackage R1 {\n requirement def Req;\n}\n~~~\n".replaceAll("~~~","\x60\x60\x60")],
- [c,"---\ntype: Verification\nsubtype: test\nid: VER-00001\nuid: uV\nstatus: Draft\nprimarySymbol: V1::Case\n---\n# Test\n\n## Test setup\nBench A\n## Initial state\nOff\n## Final state\nOff\n## Equipment\nMeter\n## Applicable configurations\nConfig A\n\n"+"~~~sysml\npackage V1 {\n verification def Case {\n  requirement r : R1::Req;\n  objective o {\n   verify r;\n  }\n }\n}\n~~~\n".replaceAll("~~~","\x60\x60\x60")]
+ [p,"---\ntype: Requirement\nsubtype: functional\nid: REQ-00001\nuid: uR\nstatus: Draft\nprimarySymbol: R1::Fault_report\n---\n# Requirement\n\n"+"## SysML v2\n\n~~~sysml\npackage R1 {\n requirement def Fault_report;\n}\n~~~\n".replaceAll("~~~","\x60\x60\x60")],
+ [c,"---\ntype: Verification\nsubtype: test\nid: VER-00001\nuid: uV\nstatus: Draft\nprimarySymbol: V1::Fault_timing\n---\n# Test\n\n## Test setup\nBench A\n## Initial state\nOff\n## Final state\nOff\n## Equipment\nMeter\n## Applicable configurations\nConfig A\n\n"+"## SysML v2\n\n~~~sysml\npackage V1 {\n verification def Fault_timing {\n  requirement r : R1::Fault_report;\n  objective o {\n   verify r;\n  }\n }\n}\n~~~\n".replaceAll("~~~","\x60\x60\x60")]
 ]);
 test("explicit trace produces unselected candidate with setup and state evidence",()=>{
  const ix=buildIndex(files,{classes});assert.equal(verificationRequirements(ix,p).length,1);
