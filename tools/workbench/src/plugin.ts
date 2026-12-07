@@ -828,7 +828,7 @@ class PanelView extends obsidian.ItemView {
     reviewButton.onclick=()=>{
       if(this.collaboration_){this.collaboration_.destroy();this.collaboration_=null;review.style.display="none";body.style.display="";reviewButton.textContent="Collaboration";reviewButton.setAttribute("aria-expanded","false");return;}
       body.style.display="none";review.style.display="";reviewButton.textContent="Back";reviewButton.setAttribute("aria-expanded","true");
-      this.collaboration_=WB.mountCollaborationPanel(review,{review:(remote:boolean)=>this.plugin.reviewCollaboration(remote),compare:(path:string,kind:"index"|"history",heads?:{local:string;comparison:string})=>this.plugin.compareCollaboration(path,kind,heads),previewRecovery:(id:string)=>this.plugin.previewRecovery(id),recordRecovery:(plan:any)=>this.plugin.recordRecovery(plan),openExisting:(path:string)=>{
+      this.collaboration_=WB.mountCollaborationPanel(review,{review:(remote:boolean)=>this.plugin.reviewCollaboration(remote),compare:(path:string,kind:"index"|"history",heads?:{local:string;comparison:string})=>this.plugin.compareCollaboration(path,kind,heads),previewRecovery:(id:string)=>this.plugin.previewRecovery(id),recordRecovery:(plan:any)=>this.plugin.recordRecovery(plan),previewResolution:(request:any)=>this.plugin.previewEngineeringResolution(request),recordResolution:(review:any)=>this.plugin.recordEngineeringResolution(review),openExisting:(path:string)=>{
         const file=this.plugin.app.vault.getAbstractFileByPath(path);
         if(file?.extension==="md")void openArtifact(this.plugin.app,file);
         else new obsidian.Notice("MDSE: no existing Markdown note at that path");
@@ -906,11 +906,12 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     else if(enabled)throw Error("Configure the shared branch before enabling monitoring");
     Object.assign(this.settings,{syncRemote:remote,syncBranch:branch,syncSeconds:seconds,syncEnabled:enabled,syncRoots:roots,syncExtensions:extensions});await this.saveSettings();this.resetSync();
   }
-  gitJournalStore(runner:any,root:string,fs:any){
+  gitJournalStore(runner:any,root:string,fs:any,archive=false){
     const path=require("path");
-    const folder=".mdse/sync-journal";
+    const folder=archive?".mdse/resolution-plans":".mdse/sync-journal";
+    const entryPattern=archive?/^\.mdse\/resolution-plans\/[A-Za-z0-9_-]{12,100}\.json$/:/^\.mdse\/sync-journal\/[A-Za-z0-9_-]{12,100}\.(intent|outcome|resolution)\.json$/;
     const journalPath=async(p:string)=>{
-      if(p!==folder&&!/^\.mdse\/sync-journal\/[A-Za-z0-9_-]{12,100}\.(intent|outcome|resolution)\.json$/.test(p))throw Error("Invalid journal path");
+      if(p!==folder&&!entryPattern.test(p))throw Error("Invalid journal path");
       let at=root;
       for(const part of p.split("/")){
         at=path.join(at,part);
@@ -924,8 +925,9 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       return at;
     };
     const create=async(p:string,content:string)=>{
-      if(!/^\.mdse\/sync-journal\/[A-Za-z0-9_-]{12,100}\.resolution\.json$/.test(p))throw Error("Desktop journal currently permits recovery records only");
-      const ignored=await runner.run(["--no-optional-locks","check-ignore","--no-index","--",p]),tracked=await runner.run(["--no-optional-locks","ls-files","--",".mdse/sync-journal"]);
+      if(!(archive?entryPattern.test(p):/^\.mdse\/sync-journal\/[A-Za-z0-9_-]{12,100}\.resolution\.json$/.test(p)))throw Error("Desktop journal currently permits recovery records and separate resolution plans only");
+      if(new TextEncoder().encode(content).length>2*1024*1024)throw Error("Local archive exceeds record size limit");
+      const ignored=await runner.run(["--no-optional-locks","check-ignore","--no-index","--",p]),tracked=await runner.run(["--no-optional-locks","ls-files","--",folder]);
       if(ignored.code!==0||tracked.code!==0||tracked.stdout.length)throw Error("Journal must be ignored and untracked");
       let at=root;
       for(const part of folder.split("/")){
@@ -971,6 +973,38 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   async recordRecovery(plan:any){
     if(plan.epoch!==this.syncEpoch)throw Error("Collaboration settings changed; refresh");
     return this.recoveryService().resolve(plan.preview,this.settings.dbOwner);
+  }
+  engineeringResolutionService(){
+    const {runner,root,fs}=this.makeGitRunner(),epoch=this.syncEpoch;
+    const target={remote:this.settings.syncRemote,branch:this.settings.syncBranch};
+    const policy=WB.parseCollaborationPolicy(this.settings.syncRoots,this.settings.syncExtensions);
+    if(!policy)throw Error("Configure publication scope before resolution review");
+    const store=this.gitJournalStore(runner,root,fs,true);
+    const archivePath=(id:string)=>".mdse/resolution-plans/"+id+".json";
+    const assertEpoch=()=>{if(epoch!==this.syncEpoch)throw Error("Collaboration settings changed; refresh");};
+    return WB.engineeringResolution({
+      compare:async(path:string)=>{assertEpoch();return WB.compareConflict(runner,target,new WB.SyncGate(),path,"index");},
+      validate:async(path:string,candidate:string)=>{
+        assertEpoch();
+        const files=new Map<string,string>(),list=this.app.vault.getMarkdownFiles();
+        for(let i=0;i<list.length;i+=50){await Promise.all(list.slice(i,i+50).map(async(f:any)=>files.set(f.path,await this.app.vault.read(f))));await tick();assertEpoch();}
+        // Snapshot validation is advisory; the desktop cannot exclude independent writers.
+        return WB.validateResolutionWorkspace(files,path,candidate,{classes:CLASSES});
+      },
+      archive:async(id:string,plan:any)=>{assertEpoch();await store.create(archivePath(id),JSON.stringify(plan,null,2)+"\n");},
+      readArchive:async(id:string)=>{const s=await store.read(archivePath(id));return s===null?null:JSON.parse(s);},
+      operationId:()=>crypto.randomUUID(),canStage:()=>false,
+      compareAndStage:async()=>{throw Error("Desktop staging unavailable");}
+    },this.syncGate,policy);
+  }
+  async previewEngineeringResolution(request:any){
+    const epoch=this.syncEpoch,plan=await this.engineeringResolutionService().preview({...request,actor:this.settings.dbOwner});
+    if(epoch!==this.syncEpoch)throw Error("Collaboration settings changed; refresh");
+    return {epoch,plan};
+  }
+  async recordEngineeringResolution(review:any){
+    if(review.epoch!==this.syncEpoch||review.plan.actor!==this.settings.dbOwner)throw Error("Collaboration settings or actor changed; refresh");
+    return this.engineeringResolutionService().confirm(review.plan,false);
   }
   async checkSync(){if(!this.syncController){new obsidian.Notice("MDSE: "+this.syncStatus.detail,8000);return;}const s=await this.syncController.checkNow();new obsidian.Notice("MDSE Git: "+s.detail,8000);}
   async withSyncTransaction<T>(fn:()=>Promise<T>):Promise<T>{
