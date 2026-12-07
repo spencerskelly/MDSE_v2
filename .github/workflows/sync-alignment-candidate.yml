@@ -1,4 +1,5 @@
 name: Synchronize approved alignment candidate
+# Candidate 0.20.24 EA import, document notes, recovery and source-fact checks.
 # Candidate 0.20.23 source-row reconciliation and import history.
 # Candidate 0.20.22 coordinated BOM import package and desktop review.
 # Candidate 0.20.21 unified writer coordination and browser write guard.
