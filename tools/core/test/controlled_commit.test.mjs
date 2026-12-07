@@ -63,3 +63,16 @@ test("publication path and raw diff guards reject local state, executable modes 
  const changes=parsePublicationRaw(":000000 100755 "+zero+" "+oid+" A\0Engineering/script.md\0",policy);
  assert.ok(changes[0].problems.length);assert.throws(()=>parsePublicationRaw("incomplete",policy),/Incomplete/);
 });
+
+test("hidden index entries and replacement refs block controlled commit",async t=>{
+ const f=fixture(t);f.stage();const old=f.git(f.a,"rev-parse","HEAD");
+ f.git(f.a,"update-index","--assume-unchanged","Engineering/record.md");
+ await assert.rejects(f.ops.preview("Update"),/hidden index/);
+ f.git(f.a,"update-index","--no-assume-unchanged","Engineering/record.md");
+ f.git(f.a,"update-index","--skip-worktree","Engineering/record.md");
+ await assert.rejects(f.ops.preview("Update"),/hidden index/);
+ f.git(f.a,"update-index","--no-skip-worktree","Engineering/record.md");
+ f.git(f.a,"update-ref","refs/replace/"+old,old);
+ await assert.rejects(f.ops.preview("Update"),/Replacement refs/);
+ assert.ok(!f.commands.some(x=>x.includes("update-ref")));
+});
