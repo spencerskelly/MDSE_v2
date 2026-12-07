@@ -829,7 +829,7 @@ class PanelView extends obsidian.ItemView {
     importButton.onclick=()=>{
       if(this.importReview_){this.importReview_.destroy();this.importReview_=null;review.style.display="none";body.style.display="";importButton.textContent="Import review";reviewButton.disabled=false;return;}
       body.style.display="none";review.style.display="";importButton.textContent="Back";reviewButton.disabled=true;
-      this.importReview_=WB.mountImportReview(review,{preview:(pack:any)=>this.plugin.previewImportPackage(pack),apply:(pack:any)=>this.plugin.decideImportPackage(pack,true),deny:(pack:any)=>this.plugin.decideImportPackage(pack,false),history:()=>this.plugin.importHistory(),inspect:(fingerprint:string)=>this.plugin.inspectImport(fingerprint)});
+      this.importReview_=WB.mountImportReview(review,{preview:(pack:any)=>this.plugin.previewImportPackage(pack),apply:(pack:any)=>this.plugin.decideImportPackage(pack,true),deny:(pack:any)=>this.plugin.decideImportPackage(pack,false),history:()=>this.plugin.importHistory(),inspect:(fingerprint:string)=>this.plugin.inspectImport(fingerprint),recover:(fingerprint:string,reason:string)=>this.plugin.recoverImport(fingerprint,reason)});
     };
     reviewButton.onclick=()=>{
       if(this.collaboration_){this.collaboration_.destroy();this.collaboration_=null;review.style.display="none";body.style.display="";reviewButton.textContent="Collaboration";reviewButton.setAttribute("aria-expanded","false");importButton.disabled=false;return;}
@@ -1051,6 +1051,19 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   }
   async importHistory(){return this.withSyncTransaction(()=>WB.inspectImportHistory(this.importHistoryStore()));}
   async inspectImport(fingerprint:string){return this.withSyncTransaction(async()=>WB.reviewImportHistory(this.importHistoryStore(),fingerprint,await this.readImportNoteSnapshot(),new Date().toISOString()));}
+  async recoverImport(fingerprint:string,reason:string){
+    const actor=this.settings.dbOwner;
+    const guarded=()=>this.withSyncTransaction(async()=>{
+      const a=this.app.vault.adapter;if(typeof a.getBasePath!=="function"||!WB.workspaceCoordination(require("fs"),require("path"),a.getBasePath()).managed())throw Error("Managed desktop workspace required");
+      const store=this.importHistoryStore(),files=await this.readImportNoteSnapshot(),at=new Date().toISOString();
+      const record=await WB.prepareImportRecovery(store,fingerprint,files,actor,reason,at);
+      const latest=await WB.prepareImportRecovery(store,fingerprint,await this.readImportNoteSnapshot(),actor,reason,at);
+      if(JSON.stringify(latest)!==JSON.stringify(record))throw Error("Recovery evidence changed; inspect again");
+      await this.createImportEvidence("_ops/ImportReceipts/"+fingerprint+".reconciliation.json",record);
+      return "Current reconciliation evidence recorded; historical row coverage not reconstructed. No engineering notes changed.";
+    });
+    const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});return run;
+  }
   async createImportEvidence(path:string,value:any){
     if(!/^_ops\/ImportReceipts\/[a-f0-9]{64}\.(intent|reconciliation)\.json$/.test(path))throw Error("Invalid import evidence path");
     const a=this.app.vault.adapter,fs=require("fs"),p=require("path"),root=fs.realpathSync(a.getBasePath()),text=JSON.stringify(value);
