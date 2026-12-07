@@ -52,6 +52,8 @@ jobs:
         run: node --test scripts/experimental/vault-inventory.test.mjs
       - name: Immutable content store regression (synthetic only)
         run: node --experimental-sqlite --test scripts/experimental/content-store.test.mjs
+      - name: Content-bound lineage regression (synthetic only)
+        run: node --experimental-sqlite --test scripts/experimental/content-lineage.test.mjs
       - name: Synthetic native journal process-crash experiment (not a write qualification)
         run: node --experimental-sqlite scripts/durable-journal-probe.mjs
       - name: Test importer and Workbench on host filesystem

@@ -2,7 +2,7 @@
  * references, production permissions, automatic repair, or garbage collection.
  * The caller must verify the expected whole-file hash independently. */
 import {DatabaseSync} from "node:sqlite";
-import {createHash} from "node:crypto";
+import {createHash,randomBytes} from "node:crypto";
 import {mkdtempSync,writeFileSync,readFileSync,lstatSync,realpathSync,openSync,closeSync} from "node:fs";
 import {dirname,basename,join} from "node:path";
 import {tmpdir} from "node:os";
@@ -12,9 +12,10 @@ export const CHUNK_BYTES=256*1024;
 const maxBytes=1024*1024*1024,maxChunks=maxBytes/CHUNK_BYTES;
 const digest=s=>typeof s==="string"&&/^[a-f0-9]{64}$/.test(s);
 const schema=[
+ "CREATE TABLE identity (singleton INTEGER PRIMARY KEY CHECK(singleton=1), id TEXT NOT NULL UNIQUE) STRICT",
  "CREATE TABLE chunks (hash TEXT PRIMARY KEY, bytes BLOB NOT NULL, size INTEGER NOT NULL CHECK(size>0 AND size<=262144)) STRICT",
  "CREATE TABLE manifests (hash TEXT PRIMARY KEY, size INTEGER NOT NULL CHECK(size>=0), payload TEXT NOT NULL, digest TEXT NOT NULL) STRICT",
- ...["chunks","manifests"].flatMap(t=>["UPDATE","DELETE"].map(a=>"CREATE TRIGGER "+t+"_"+a.toLowerCase()+" BEFORE "+a+" ON "+t+" BEGIN SELECT RAISE(ABORT,'immutable content'); END"))
+ ...["identity","chunks","manifests"].flatMap(t=>["UPDATE","DELETE"].map(a=>"CREATE TRIGGER "+t+"_"+a.toLowerCase()+" BEFORE "+a+" ON "+t+" BEGIN SELECT RAISE(ABORT,'immutable content'); END"))
 ];
 function configure(db){
  db.exec("PRAGMA busy_timeout=0; PRAGMA synchronous=EXTRA;");
@@ -34,7 +35,7 @@ export function provisionContentFixture(){
  writeFileSync(join(root,"fixture.marker"),marker,{flag:"wx"});
  const p=join(root,"content.sqlite");closeSync(openSync(p,"wx",0o600));
  const db=new DatabaseSync(p);
- try{configure(db);db.exec("BEGIN IMMEDIATE");for(const sql of schema)db.exec(sql);db.exec("COMMIT");}finally{db.close();}
+ try{configure(db);db.exec("BEGIN IMMEDIATE");for(const sql of schema)db.exec(sql);db.prepare("INSERT INTO identity VALUES(1,?)").run(randomBytes(32).toString("hex"));db.exec("COMMIT");}finally{db.close();}
  return root;
 }
 export function openContentFixture(root){
@@ -114,5 +115,6 @@ export function openContentFixture(root){
   return tx("DEFERRED",()=>{verify(ref);return verify(ref,sink);});
  }
  function stats(){return tx("DEFERRED",()=>db.prepare("SELECT (SELECT count(*) FROM manifests) AS manifests,(SELECT count(*) FROM chunks) AS chunks,(SELECT coalesce(sum(size),0) FROM chunks) AS bytes").get());}
- return {put,inspect,retrieve,stats,close(){if(active)throw Error("Content connection busy");if(!closed){closed=true;db.close();}}};
+ function identity(){return tx("DEFERRED",()=>{const rows=db.prepare("SELECT id FROM identity").all();if(rows.length!==1||!digest(rows[0].id))throw Error("Invalid content store identity");return rows[0].id;});}
+ return {put,inspect,retrieve,stats,identity,close(){if(active)throw Error("Content connection busy");if(!closed){closed=true;db.close();}}};
 }

@@ -11,7 +11,7 @@ import {publicationPathProblems} from "../../tools/core/src/publication_scope.ts
 import {classifyChanges,proposeReconciliation} from "./external-change-review.mjs";
 const marker="MDSE native journal fixture v1";
 const schema=[
- "CREATE TABLE enrollment (vault TEXT PRIMARY KEY, schema INTEGER NOT NULL CHECK(schema=1), lineage TEXT NOT NULL UNIQUE) STRICT",
+ "CREATE TABLE enrollment (vault TEXT PRIMARY KEY, schema INTEGER NOT NULL CHECK(schema=1), lineage TEXT NOT NULL UNIQUE, contentStoreId TEXT) STRICT",
  "CREATE TABLE intents (seq INTEGER PRIMARY KEY CHECK(seq>0), id TEXT NOT NULL UNIQUE, payload TEXT NOT NULL, digest TEXT NOT NULL, owner TEXT NOT NULL, actor TEXT NOT NULL, context TEXT NOT NULL, at TEXT NOT NULL) STRICT",
  "CREATE TABLE images (seq INTEGER NOT NULL REFERENCES intents(seq), ordinal INTEGER NOT NULL, path TEXT NOT NULL, before BLOB, after BLOB, PRIMARY KEY(seq,ordinal)) STRICT",
  "CREATE TABLE receipts (seq INTEGER PRIMARY KEY REFERENCES intents(seq), payload TEXT NOT NULL, digest TEXT NOT NULL) STRICT",
@@ -35,7 +35,8 @@ function configure(db){
  db.exec("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=0; PRAGMA synchronous=EXTRA;");
  if(db.prepare("PRAGMA journal_mode").get().journal_mode!=="delete"||db.prepare("PRAGMA synchronous").get().synchronous!==3||db.prepare("PRAGMA foreign_keys").get().foreign_keys!==1)throw Error("Unsupported journal configuration");
 }
-export function provisionSyntheticJournal(vaultId){
+export function provisionSyntheticJournal(vaultId,contentStoreId=null){
+ if(contentStoreId!==null&&!/^[a-f0-9]{64}$/.test(contentStoreId))throw Error("Invalid content store binding");
  if(!validId(vaultId))throw Error("Invalid vault identity");
  const root=mkdtempSync(join(tmpdir(),"mdse-native-ledger-"));
  writeFileSync(join(root,"fixture.marker"),marker,{flag:"wx"});
@@ -45,7 +46,7 @@ export function provisionSyntheticJournal(vaultId){
   db.exec("PRAGMA journal_mode=DELETE;");configure(db);
   db.exec("BEGIN IMMEDIATE");
   for(const sql of schema)db.exec(sql);
-  db.prepare("INSERT INTO enrollment VALUES(?,1,?)").run(vaultId,randomBytes(32).toString("hex"));
+  db.prepare("INSERT INTO enrollment VALUES(?,1,?,?)").run(vaultId,randomBytes(32).toString("hex"),contentStoreId);
   db.exec("COMMIT");
  }finally{db.close();}
  return root;
@@ -54,8 +55,8 @@ function validateDb(db,vaultId){
  const actual=db.prepare("SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'").all().map(x=>x.sql).sort();
  const expected=schema.slice().sort();
  if(JSON.stringify(actual)!==JSON.stringify(expected))throw Error("Unexpected journal schema");
- const rows=db.prepare("SELECT vault,schema,lineage FROM enrollment").all();
- if(rows.length!==1||rows[0].vault!==vaultId||rows[0].schema!==1||!/^[a-f0-9]{64}$/.test(rows[0].lineage))throw Error("Journal enrollment mismatch");
+ const rows=db.prepare("SELECT vault,schema,lineage,contentStoreId FROM enrollment").all();
+ if(rows.length!==1||rows[0].vault!==vaultId||rows[0].schema!==1||!/^[a-f0-9]{64}$/.test(rows[0].lineage)||(rows[0].contentStoreId!==null&&!/^[a-f0-9]{64}$/.test(rows[0].contentStoreId)))throw Error("Journal enrollment mismatch");
  if(db.prepare("PRAGMA integrity_check").all().some(r=>r.integrity_check!=="ok")||db.prepare("PRAGMA foreign_key_check").all().length)throw Error("Journal integrity check failed");
 }
 export function openSyntheticJournal(root,vaultId){
@@ -243,7 +244,7 @@ export function openSyntheticJournal(root,vaultId){
  async function lineageSnapshot(){
   return transaction("DEFERRED",async()=>{
    snapshot(); // validate full images, schema, stored hashes and enrollment
-   const lineage=db.prepare("SELECT lineage FROM enrollment").get().lineage;
+   const {lineage,contentStoreId}=db.prepare("SELECT lineage,contentStoreId FROM enrollment").get();
    const events=[];
    const base=enrolled();if(base)events.push(recoveryHash(JSON.stringify(["initial-baseline",base.digest])));
    for(const r of db.prepare("SELECT * FROM intents ORDER BY seq").all()){
@@ -251,7 +252,15 @@ export function openSyntheticJournal(root,vaultId){
     const receipt=db.prepare("SELECT payload,digest FROM receipts WHERE seq=?").get(r.seq);
     if(receipt)events.push(recoveryHash(JSON.stringify(["receipt",r.seq,receipt.payload,receipt.digest])));
    }
-   return {vaultId,lineage,events};
+   // References derive from validated complete journal images. Their hashes
+   // are already bound by intent/baseline digests in the witnessed chain.
+   const refs=new Map();
+   if(contentStoreId!==null){
+    const add=value=>{if(value!==null){const hash=recoveryHash(value);refs.set(hash,{hash,size:value.length});}};
+    for(const row of db.prepare("SELECT content FROM baseline_images").iterate())add(row.content);
+    for(const row of db.prepare("SELECT before,after FROM images").iterate()){add(row.before);add(row.after);}
+   }
+   return {vaultId,lineage,contentStoreId,events,refs:[...refs.values()].sort((a,b)=>a.hash.localeCompare(b.hash))};
   });
  }
  return {inspect,prepare,finish,reconcile,enrollBaseline,lineageSnapshot,close(){if(active)throw Error("Journal connection busy");if(!closed){db.close();closed=true;}}};

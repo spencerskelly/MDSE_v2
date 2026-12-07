@@ -8,6 +8,7 @@ import {dirname,basename,join} from "node:path";
 import {tmpdir} from "node:os";
 import {openSyntheticJournal,provisionSyntheticJournal} from "./native-journal.mjs";
 import {recoveryHash} from "./recovery-ledger.mjs";
+import {openContentFixture,provisionContentFixture} from "./content-store.mjs";
 const marker="MDSE independent lineage witness v1";
 const schema=[
  "CREATE TABLE binding (vault TEXT PRIMARY KEY, lineage TEXT NOT NULL, rootIdentity TEXT NOT NULL) STRICT",
@@ -32,12 +33,15 @@ function configure(db){
  if(db.prepare("PRAGMA journal_mode").get().journal_mode!=="delete"||db.prepare("PRAGMA synchronous").get().synchronous!==3)throw Error("Unsupported witness configuration");
 }
 function chain(s,rootIdentity){
- const heads=[recoveryHash(JSON.stringify(["genesis",s.vaultId,s.lineage,rootIdentity]))];
+ const heads=[recoveryHash(JSON.stringify(["genesis",s.vaultId,s.lineage,rootIdentity,s.contentStoreId]))];
  for(const event of s.events)heads.push(recoveryHash(JSON.stringify([heads.at(-1),event])));
  return heads;
 }
-export async function provisionLineageFixture(vaultId){
- const root=provisionSyntheticJournal(vaultId),j=openSyntheticJournal(root,vaultId);
+export async function provisionLineageFixture(vaultId,{withContent=false}={}){
+ const content=withContent?provisionContentFixture():null;
+ let contentId=null;
+ if(content){const store=openContentFixture(content);try{contentId=store.identity();}finally{store.close();}}
+ const root=provisionSyntheticJournal(vaultId,contentId),j=openSyntheticJournal(root,vaultId);
  let s;try{s=await j.lineageSnapshot();}finally{j.close();}
  const witness=mkdtempSync(join(tmpdir(),"mdse-lineage-witness-")),id=tempRoot(root,"mdse-native-ledger-").identity;
  writeFileSync(join(witness,"witness.marker"),marker,{flag:"wx"});
@@ -50,9 +54,9 @@ export async function provisionLineageFixture(vaultId){
   db.prepare("INSERT INTO checkpoints VALUES(0,?)").run(chain(s,id)[0]);
   db.exec("COMMIT");
  }finally{db.close();}
- return {root,witness,vaultId};
+ return {root,witness,vaultId,...(content?{content}:{})};
 }
-export function openLineageFixture({root,witness,vaultId}){
+export function openLineageFixture({root,witness,vaultId,content=null}){
  const identity=tempRoot(root,"mdse-native-ledger-").identity;
  const db=new DatabaseSync(witnessFile(witness)),j=openSyntheticJournal(root,vaultId);
  let active=false,closed=false;
@@ -71,11 +75,36 @@ export function openLineageFixture({root,witness,vaultId}){
   finally{active=false;}
  }
  try{configure(db);binding();}catch(e){j.close();db.close();throw e;}
+ function withStore(s,fn){
+  if(s.contentStoreId===null){if(content!==null)throw Error("Unexpected content store");return;}
+  if(!content)throw Error("Bound content store missing");
+  const store=openContentFixture(content);
+  try{
+   if(store.identity()!==s.contentStoreId)throw Error("Content store identity mismatch");
+   return fn(store);
+  }finally{store.close();}
+ }
+ function verifyContent(s){
+  withStore(s,store=>{
+   for(const ref of s.refs)if(store.inspect(ref).state!=="verified")throw Error("Missing or corrupt retained content: "+ref.hash);
+  });
+ }
+ function retain(s,images){
+  withStore(s,store=>{
+   for(const value of images){
+    if(value===null)continue;
+    if(!(value instanceof Uint8Array))throw Error("Invalid retained image");
+    const b=Buffer.from(value),ref={hash:recoveryHash(b),size:b.length};
+    store.put(ref,[b]);
+   }
+  });
+ }
  async function compare(){
   const b=binding(),s=await j.lineageSnapshot();
   if(s.vaultId!==b.vault||s.lineage!==b.lineage)throw Error("Journal lineage identity mismatch");
   const heads=chain(s,identity),rows=db.prepare("SELECT ordinal,head FROM checkpoints ORDER BY ordinal").all();
   if(rows.length!==heads.length||rows.some((r,i)=>r.ordinal!==i||r.head!==heads[i]))throw Error("Journal and independent witness diverge; preserve both");
+  verifyContent(s);
   return {s,heads};
  }
  async function inspect(read){
@@ -85,9 +114,13 @@ export function openLineageFixture({root,witness,vaultId}){
    return r;
   });}catch(e){return {state:"blocked",issues:[String(e.message??e)],pending:null,targets:[]};}
  }
- async function advance(fn,interrupt,events=1){
+ async function advance(fn,interrupt,events=1,images=[]){
   const result=await transaction("IMMEDIATE",async()=>{
-   const before=await compare(),value=await fn(before.heads.at(-1));
+   const before=await compare();
+   // Commit immutable images first. An interruption can leave unreferenced
+   // content, never a journal reference to an uncommitted image.
+   retain(before.s,images);
+   const value=await fn(before.heads.at(-1));
    // Deliberately model a crash after journal commit, before witness commit.
    interrupt?.("journal-committed");
    const s=await j.lineageSnapshot(),heads=chain(s,identity);
@@ -101,7 +134,13 @@ export function openLineageFixture({root,witness,vaultId}){
   return result;
  }
  async function head(){return transaction("DEFERRED",async()=>(await compare()).heads.at(-1));}
- return {inspect,head,enrollBaseline:(request,read,scan,interrupt)=>advance(h=>j.enrollBaseline(request,read,scan,h),interrupt),reconcile:(request,read,interrupt)=>advance(h=>j.reconcile(request,read,h),interrupt,2),prepare:(plan,read,interrupt)=>advance(()=>j.prepare(plan,read),interrupt),finish:(grant,read,interrupt)=>advance(()=>j.finish(grant,read),interrupt),close(){
+ return {inspect,head,enrollBaseline:(request,read,scan,interrupt)=>{
+  const r=structuredClone(request);return advance(h=>j.enrollBaseline(r,read,scan,h),interrupt,1,r.images.map(t=>t.content));
+ },reconcile:(request,read,interrupt)=>{
+  const r=structuredClone(request);return advance(h=>j.reconcile(r,read,h),interrupt,2,r.images.flatMap(t=>[t.before,t.after]));
+ },prepare:(plan,read,interrupt)=>{
+  const p=structuredClone(plan);return advance(()=>j.prepare(p,read),interrupt,1,p.targets.flatMap(t=>[t.before,t.after]));
+ },finish:(grant,read,interrupt)=>advance(()=>j.finish(grant,read),interrupt),close(){
   if(active)throw Error("Witness busy");
   if(!closed){closed=true;try{j.close();}finally{db.close();}}
  }};
