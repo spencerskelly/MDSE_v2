@@ -878,7 +878,7 @@ $("bomPackage").addEventListener("click", async () => {
     const r=applyBomUpdate(sc,{approved,denied,sourceName:bom.file.name,runDate:sc.runDate});
     const writes=r.writes.filter(f=>importSnapshotPath(f.path)).map(f=>{if(f.bytes)throw Error("Binary import handoff unavailable");return {path:f.path,before:sc.scanFiles.get(f.path)??null,after:f.content};}).filter(w=>w.before!==w.after);
     if(r.writes.some(f=>!importSnapshotPath(f.path)&&!/^99_System\/11_Import\/BOM Update [^/]+\.md$/.test(f.path)))throw Error("Unsupported output in managed import package");
-    const pack=await createImportPackage({actor:person.code,createdAt:new Date().toISOString(),sources:sc.packageSources,vaultFingerprint:await importPackageHash(sc.packageVaultMarker),snapshotFingerprint:await importSnapshotFingerprint(sc.scanFiles),writes,proposalReport:r.report});
+    const pack=await createImportPackage({actor:person.code,createdAt:new Date().toISOString(),sources:sc.packageSources,vaultFingerprint:await importPackageHash(sc.packageVaultMarker),snapshotFingerprint:await importSnapshotFingerprint(sc.scanFiles),writes,proposalReport:r.report,rowEvidence:bomPackageRowEvidence(sc,approved,denied)});
     if(sc!==bomScanned||sc.packageRoot!==vaultHandle||sc.packageBom!==bom||sc.packageSales!==sales)throw Error("Selection changed during package creation");
     const url=URL.createObjectURL(new Blob([JSON.stringify(pack)],{type:"application/json"})),a=document.createElement("a");a.href=url;a.download="MDSE-BOM-"+pack.fingerprint.slice(0,16)+".json";a.click();
     $("bomUpdStatus").textContent="Exported "+writes.length+" proposed note changes as one dependency-closed group. Open Import review in Workbench. No vault files written.";
