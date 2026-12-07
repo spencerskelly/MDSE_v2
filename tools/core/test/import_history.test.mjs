@@ -1,0 +1,54 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {reconcileImportEvidence,validateImportRowEvidence,importRowCounts} from "../src/import_reconciliation.ts";
+import {inspectImportHistory,reconcileImportIntent,reviewImportHistory,IMPORT_HISTORY_ROOT} from "../src/import_history.ts";
+import {importPackageHash} from "../src/import_package.ts";
+const path="BOM/Parent.md",child="BOM/Child.md",uid="20261206120000000abcdefghijklm",uid2="20261206120000001abcdefghijklm";
+const note=(id,u,body)=>"---\ntype: Object\nid: "+id+"\nuid: "+u+"\nstatus: Draft\ntags: []\n---\n## SysML v2\n\x60\x60\x60sysml\npackage P {\n    part def Parent {\n"+body+"\n    }\n}\n\x60\x60\x60\n";
+const usage=q=>"        part p : OBJ_00002::P_Child ["+q+"] {\n            attribute line = \"1\";\n            attribute childRevision = \"A\";\n        }";
+const base=note("OBJ-00001",uid,usage(1)),after=note("OBJ-00001",uid,usage(2)),childText=note("OBJ-00002",uid2,"");
+const rowEvidence={decisions:[{id:"change-1",path,category:"LINE_CHANGED",decision:"approved"}],rows:[
+ {row:1,disposition:"header",reason:"Header",target:"",proposals:[],evidence:"",required:[],member:null,held:false},
+ {row:2,disposition:"generated-part",reason:"Generated",target:path,proposals:["change-1"],evidence:"",required:[{path,id:"OBJ-00001",uid},{path:child,id:"OBJ-00002",uid:uid2}],member:{key:"usage:1",body:usage(2).replace("part p","part _")},held:false},
+ {row:3,disposition:"held",reason:"Unknown hierarchy",target:"",proposals:[],evidence:"source value",required:[],member:null,held:false}
+]};
+test("row reconciliation distinguishes match, changed relationship, missing identity and held rows",()=>{
+ const files=new Map([[path,base],[child,childText]]);
+ assert.deepEqual(reconcileImportEvidence(rowEvidence,files).map(r=>r.status),["by-rule","differs","held"]);
+ files.set(path,after);const rows=reconcileImportEvidence(rowEvidence,files,new Set([path]));
+ assert.deepEqual(importRowCounts(rows),{present:1,missing:0,differs:0,held:1,"by-rule":1});assert.deepEqual(rows[1].changedTargets,[path]);
+ files.delete(child);assert.equal(reconcileImportEvidence(rowEvidence,files)[1].status,"missing");
+});
+test("row evidence rejects gaps, unknown proposal IDs, and invalid relationship witness",()=>{
+ const missing=structuredClone(rowEvidence);missing.rows[1].row=3;assert.throws(()=>validateImportRowEvidence(missing));
+ const bad=structuredClone(rowEvidence);bad.rows[1].proposals=["unknown"];assert.throws(()=>validateImportRowEvidence(bad));
+ const noTarget=structuredClone(rowEvidence);noTarget.rows[1].required.shift();assert.throws(()=>validateImportRowEvidence(noTarget));
+});
+async function fixture(decision="approved"){
+ const key="a".repeat(64),txId="TX-123456-1234567890abcdef",prefix=IMPORT_HISTORY_ROOT+"/"+key,records=new Map();
+ const intent={schema:2,packageFingerprint:key,txId,decision,actor:"engineer-a",preparer:"engineer-b",at:"2026-12-06T00:00:00Z",sources:[{kind:"BOM",name:"sample.xlsx",sha256:"b".repeat(64)}],vaultFingerprint:"c".repeat(64),targets:[{path,beforeHash:await importPackageHash(base),afterHash:await importPackageHash(after)}],rowEvidence};
+ records.set(prefix+".intent.json",JSON.stringify(intent));
+ const store={list:async()=>[...records.keys()].filter(p=>p.startsWith(IMPORT_HISTORY_ROOT+"/")).map(p=>p.slice(IMPORT_HISTORY_ROOT.length+1)),read:async p=>records.get(p)??null};
+ const files=new Map([[path,decision==="approved"?after:base],[child,childText]]);
+ const receiptPath="_ops/Transactions/"+txId+"/receipt.json";
+ const complete=()=>{records.set(prefix+".json",JSON.stringify({schema:2,packageFingerprint:key,txId,decision}));records.set(receiptPath,JSON.stringify({id:txId,state:"completed",verified:[prefix+".json",...(decision==="approved"?[path]:[])],conflicts:[]}));};
+ return {key,prefix,txId,intent,records,store,files,receiptPath,complete};
+}
+test("missing terminal receipt or post reconciliation remains unresolved; never infer completion from current files",async()=>{
+ const f=await fixture();
+ assert.equal((await inspectImportHistory(f.store))[0].state,"unresolved");f.complete();
+ assert.equal((await inspectImportHistory(f.store))[0].state,"unresolved");
+ const rec=await reconcileImportIntent(f.intent,f.files,"2026-12-06T00:01:00Z");f.records.set(f.prefix+".reconciliation.json",JSON.stringify(rec));
+ const h=(await inspectImportHistory(f.store))[0];assert.equal(h.state,"applied");assert.equal(h.counts.present,1);
+ f.files.set(path,base);const review=await reviewImportHistory(f.store,f.key,f.files,"2026-12-06T00:02:00Z");assert.equal(review.current.rows[1].status,"differs");assert.equal(review.historical.rows[1].status,"present");assert.deepEqual(review.current.rows[1].changedTargets,[]);
+});
+test("denial preserves baseline and does not claim a written relationship",async()=>{
+ const f=await fixture("denied");f.complete();const rec=await reconcileImportIntent(f.intent,f.files,"2026-12-06T00:01:00Z");f.records.set(f.prefix+".reconciliation.json",JSON.stringify(rec));
+ assert.equal((await inspectImportHistory(f.store))[0].state,"denied");assert.equal(rec.rows[1].status,"differs");assert.deepEqual(rec.rows[1].changedTargets,[]);
+});
+test("rollback receipt distinguished from conflict and contradictory decision evidence",async()=>{
+ const f=await fixture();f.records.set(f.receiptPath,JSON.stringify({id:f.txId,state:"recovered",verified:[],conflicts:[]}));
+ assert.equal((await inspectImportHistory(f.store))[0].state,"recovered");
+ f.records.set(f.receiptPath,JSON.stringify({id:f.txId,state:"conflict",verified:[],conflicts:["target"]}));
+ assert.equal((await inspectImportHistory(f.store))[0].state,"unresolved");
+});
