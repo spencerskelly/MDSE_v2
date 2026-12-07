@@ -1,6 +1,6 @@
 /* Review a dependency-closed BOM change group. Never independently select
  * arbitrary generated note writes; return to the BOM planner to change choices. */
-import {buildIndex} from "./index.ts";
+import {createIndexParseCache} from "./index.ts";
 import type {BuildOptions} from "./index.ts";
 import type {ImportPackage} from "../../core/src/import_package.ts";
 import {parseImportPackage,IMPORT_PACKAGE_LIMIT,verifyImportTarget} from "../../core/src/import_package.ts";
@@ -11,7 +11,8 @@ export async function validateImportReview(pack:ImportPackage,marker:string,file
  const issues:string[]=[],next=new Map(files),changed=new Set(pack.writes.map(w=>w.path));
  if(pack.eaEvidence?.attachments.length&&!verifiedAttachments)issues.push(pack.eaEvidence.attachments.length+" binary additions require a separate coordinated attachment workflow; do not apply incomplete references");
  for(const w of pack.writes){if(publicationPathProblems(w.path,policy).length)issues.push("Outside configured scope: "+w.path);next.set(w.path,w.after);}
- const before=buildIndex(files,options),after=buildIndex(next,options);
+ const cache=createIndexParseCache();
+ const before=(await cache.build(files,options)).index,after=(await cache.build(next,options)).index;
  const identifiers=new Map<string,string>();
  for(const [p,n] of after.notes){
   for(const key of ["uid:"+n.uid,...(n.id?["id:"+n.id]:[]),...(n.guid?["guid:"+n.guid]:[]),...[...new Set([n.def?.symbol,n.meta.primarySymbol].filter(Boolean))].map(s=>"symbol:"+s)]){
