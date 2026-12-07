@@ -316,7 +316,7 @@ class InterruptedExistingImportBrowser(unittest.TestCase):
               };
             }""")
             pg.click("#genAdd")
-            pg.wait_for_function("document.getElementById('genStatus').textContent.includes('Import stopped and attempted rollback')")
+            pg.wait_for_function("document.getElementById('genStatus').textContent.includes('recovered:')")
             self.assertIn("Injected BOM import interruption", pg.inner_text("#genStatus"))
             self.assertEqual(pg.evaluate("window.__read('10_Model/Charger.md')"), "my note\n")
             self.assertNotIn("INCOMPLETE rollback", pg.inner_text("#genStatus"))
@@ -436,7 +436,7 @@ class BomUpdateBrowser(unittest.TestCase):
               };
             }""")
             pg.click("#bomApply")
-            pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('attempted rollback')")
+            pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('recovered:')")
             status = pg.inner_text("#bomUpdStatus")
             self.assertIn("Injected BOM update interruption", status); self.assertNotIn("INCOMPLETE rollback", status)
             self.assertEqual(pg.evaluate("window.__read(%r)" % path), before, "the note is as it was before Apply")
