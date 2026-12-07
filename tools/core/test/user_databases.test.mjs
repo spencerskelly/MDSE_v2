@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {loadSqlJsNode} from "../src/sqljs_node.ts";
-import {userDbPath,userDbAppend,userDbQuery} from "../src/user_databases.ts";
+import {userDbPath,userDbAppend,userDbQuery,userDbCompare} from "../src/user_databases.ts";
 const SQL=await loadSqlJsNode(),type="review-observation";
 const record=(author,id="id1",text="Check source")=>({id,author,targetUid:"synthetic-uid",notePath:"Synthetic.md",text,at:"2026-12-06T00:00:00Z"});
 test("separate owner/type shards, append only, combined query preserves provenance and duplicates",()=>{
@@ -23,4 +23,17 @@ test("wrong owner, unsafe path, corrupt and future schema files are not reset",(
  assert.equal(q.sources,1);assert.equal(q.rows.length,1);assert.equal(q.issues.length,2);
  const db=new SQL.Database(a);db.run("UPDATE meta SET value='99' WHERE key='schema_version'");const future=db.export();db.close();
  assert.throws(()=>userDbAppend(SQL,type,"owner-a",future,record("owner-a","id2")),/schema version/);
+});
+
+test("append-only shard comparison retains independent records and blocks identity collisions or deletion",()=>{
+ const owner="owner-a",base=userDbAppend(SQL,type,owner,null,record(owner));
+ const first=userDbAppend(SQL,type,owner,base,record(owner,"id2","First"));
+ const second=userDbAppend(SQL,type,owner,base,record(owner,"id3","Second"));
+ const ok=userDbCompare(SQL,type,owner,base,first,second);
+ assert.deepEqual(ok.candidateRecords.map(r=>r.id),["id1","id2","id3"]);assert.equal(ok.issues.length,0);
+ const collision=userDbAppend(SQL,type,owner,base,record(owner,"id2","Competing"));
+ assert.equal(userDbCompare(SQL,type,owner,base,first,collision).candidateRecords,null);
+ assert.equal(userDbCompare(SQL,type,owner,base,null,second).candidateRecords,null);
+ const db=new SQL.Database(base);db.run("UPDATE records SET text='changed' WHERE id='id1'");const modified=db.export();db.close();
+ assert.equal(userDbCompare(SQL,type,owner,base,modified,second).candidateRecords,null);
 });
