@@ -808,7 +808,7 @@ function hostFor(plugin: any): any {
 }
 
 class PanelView extends obsidian.ItemView {
-  plugin: any; app_: any = null; syncLabel: HTMLElement | null = null; syncListener: (()=>void)|null=null; collaboration_: {destroy():void}|null=null;
+  plugin: any; app_: any = null; syncLabel: HTMLElement | null = null; syncListener: (()=>void)|null=null; collaboration_: {destroy():void}|null=null; importReview_: {destroy():void}|null=null;
   constructor(leaf: any, plugin: any) { super(leaf); this.plugin = plugin; }
   getViewType() { return PANEL; }
   getDisplayText() { return "MDSE Workbench"; }
@@ -825,9 +825,15 @@ class PanelView extends obsidian.ItemView {
     this.app_ = WB.mountPanel(body, hostFor(this.plugin), { mode: "panel" });
     const review=this.contentEl.createDiv();review.style.flex="1";review.style.minHeight="0";review.style.overflow="auto";review.style.padding="8px";review.style.display="none";
     const reviewButton=bar.createEl("button",{text:"Collaboration"});reviewButton.setAttribute("aria-expanded","false");
+    const importButton=bar.createEl("button",{text:"Import review"});
+    importButton.onclick=()=>{
+      if(this.importReview_){this.importReview_.destroy();this.importReview_=null;review.style.display="none";body.style.display="";importButton.textContent="Import review";reviewButton.disabled=false;return;}
+      body.style.display="none";review.style.display="";importButton.textContent="Back";reviewButton.disabled=true;
+      this.importReview_=WB.mountImportReview(review,{preview:(pack:any)=>this.plugin.previewImportPackage(pack),apply:(pack:any)=>this.plugin.decideImportPackage(pack,true),deny:(pack:any)=>this.plugin.decideImportPackage(pack,false)});
+    };
     reviewButton.onclick=()=>{
-      if(this.collaboration_){this.collaboration_.destroy();this.collaboration_=null;review.style.display="none";body.style.display="";reviewButton.textContent="Collaboration";reviewButton.setAttribute("aria-expanded","false");return;}
-      body.style.display="none";review.style.display="";reviewButton.textContent="Back";reviewButton.setAttribute("aria-expanded","true");
+      if(this.collaboration_){this.collaboration_.destroy();this.collaboration_=null;review.style.display="none";body.style.display="";reviewButton.textContent="Collaboration";reviewButton.setAttribute("aria-expanded","false");importButton.disabled=false;return;}
+      body.style.display="none";review.style.display="";reviewButton.textContent="Back";reviewButton.setAttribute("aria-expanded","true");importButton.disabled=true;
       this.collaboration_=WB.mountCollaborationPanel(review,{review:(remote:boolean)=>this.plugin.reviewCollaboration(remote),compare:(path:string,kind:"index"|"history",heads?:{local:string;comparison:string})=>this.plugin.compareCollaboration(path,kind,heads),previewRecovery:(id:string)=>this.plugin.previewRecovery(id),recordRecovery:(plan:any)=>this.plugin.recordRecovery(plan),previewResolution:(request:any)=>this.plugin.previewEngineeringResolution(request),recordResolution:(review:any)=>this.plugin.recordEngineeringResolution(review),openExisting:(path:string)=>{
         const file=this.plugin.app.vault.getAbstractFileByPath(path);
         if(file?.extension==="md")void openArtifact(this.plugin.app,file);
@@ -837,7 +843,7 @@ class PanelView extends obsidian.ItemView {
     this.plugin.apps.add(this.app_);
     await this.plugin.attachIndex(this.app_);
   }
-  async onClose() { this.collaboration_?.destroy();this.collaboration_=null;if(this.syncListener)this.plugin.syncListeners.delete(this.syncListener);this.syncLabel=null;this.syncListener=null;this.plugin.apps.delete(this.app_); this.app_?.destroy(); }
+  async onClose() { this.importReview_?.destroy();this.importReview_=null;this.collaboration_?.destroy();this.collaboration_=null;if(this.syncListener)this.plugin.syncListeners.delete(this.syncListener);this.syncLabel=null;this.syncListener=null;this.plugin.apps.delete(this.app_); this.app_?.destroy(); }
 }
 
 class TableView extends obsidian.ItemView {
@@ -1005,6 +1011,55 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   async recordEngineeringResolution(review:any){
     if(review.epoch!==this.syncEpoch||review.plan.actor!==this.settings.dbOwner)throw Error("Collaboration settings or actor changed; refresh");
     return this.coordinateWorkspace("record-resolution",()=>this.engineeringResolutionService().confirm(review.plan,false));
+  }
+  async importPackageSnapshot(pack:any){
+    const adapter=this.app.vault.adapter,policy=WB.parseCollaborationPolicy(this.settings.syncRoots,this.settings.syncExtensions);
+    if(!policy)throw Error("Configure explicit publication roots and extensions before desktop import");
+    if(typeof adapter.getBasePath!=="function")throw Error("Desktop filesystem vault required");
+    const fs=require("fs"),path=require("path"),root=fs.realpathSync(adapter.getBasePath());
+    if(!WB.workspaceCoordination(fs,path,root).managed())throw Error("Managed workspace required for coordinated import");
+    // Reject symlinks, non-file targets, and case/Unicode aliases before transaction creation.
+    for(const w of pack.writes){
+      let at=root;
+      for(const [i,part] of w.path.split("/").entries()){
+        const names:string[]=await fs.promises.readdir(at);
+        const matching=names.filter(n=>n.normalize("NFKC").toLowerCase()===part.normalize("NFKC").toLowerCase());
+        if(matching.some(n=>n!==part)||matching.length>1)throw Error("Case/Unicode path collision: "+w.path);
+        at=path.join(at,part);
+        try{const st=await fs.promises.lstat(at);if(st.isSymbolicLink()||(i===w.path.split("/").length-1?!st.isFile():!st.isDirectory()))throw Error("Unsafe import target: "+w.path);}
+        catch(e:any){if(e?.code==="ENOENT")break;throw e;}
+      }
+    }
+    const marker=await adapter.read(".vault.yaml"),files=new Map<string,string>(),list=this.app.vault.getMarkdownFiles().filter((f:any)=>WB.importSnapshotPath(f.path));
+    for(let i=0;i<list.length;i+=50){await Promise.all(list.slice(i,i+50).map(async(f:any)=>files.set(f.path,await this.app.vault.read(f))));await tick();}
+    const issues=await WB.validateImportReview(pack,marker,files,policy,{classes:CLASSES});
+    return {files,issues};
+  }
+  async previewImportPackage(value:any){
+    const pack=await WB.parseImportPackage(JSON.stringify(value));
+    return this.withSyncTransaction(async()=>{const snapshot=await this.importPackageSnapshot(pack);return snapshot.issues;});
+  }
+  async decideImportPackage(value:any,approve:boolean){
+    const pack=await WB.parseImportPackage(JSON.stringify(value)),actor=this.settings.dbOwner;
+    if(!/^[A-Za-z0-9_-]{3,80}$/.test(actor))throw Error("Configure your explicit shared database owner code before import decisions");
+    const guarded=()=>this.withSyncTransaction(async()=>{
+      const {files,issues}=await this.importPackageSnapshot(pack);
+      if(approve&&issues.length)throw Error("Import validation blocked: "+issues.slice(0,10).join("; "));
+      const path="_ops/ImportReceipts/"+pack.fingerprint+".json";
+      if(await this.app.vault.adapter.exists(path))throw Error("This package already has a recorded decision; inspect transaction history");
+      const evidence=JSON.stringify({schema:1,packageFingerprint:pack.fingerprint,decision:approve?"approved":"denied",actor,preparer:pack.actor,at:new Date().toISOString(),sources:pack.sources,vaultFingerprint:pack.vaultFingerprint,snapshotFingerprint:pack.snapshotFingerprint,paths:pack.writes.map((w:any)=>w.path),proposalReport:pack.proposalReport},null,2);
+      const writes:Array<{path:string;before:string|null;after:string}>=approve?pack.writes.slice():[];
+      if(approve){
+        // The existing numbering policy remains authoritative. Include its current records.
+        for(const p of [WB.NUMBER_POLICY_PATH,WB.NUMBER_REGISTER_PATH]){const f=this.app.vault.getAbstractFileByPath(p);if(f)files.set(p,await this.app.vault.read(f));}
+        const numbered=WB.withNumberRegister(files,writes,actor,new Date());
+        writes.splice(0,writes.length,...numbered);
+      }
+      writes.push({path,before:null,after:evidence});
+      await this.runNoteTransaction("BOM package "+pack.fingerprint+" / "+(approve?"approved":"denied")+" by "+actor,writes);
+      return approve?"Applied and verified "+pack.writes.length+" note changes. Decision and transaction records retained.":"Denial recorded; no engineering notes changed.";
+    });
+    const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});return run;
   }
   async checkSync(){if(!this.syncController){new obsidian.Notice("MDSE: "+this.syncStatus.detail,8000);return;}const s=await this.syncController.checkNow();new obsidian.Notice("MDSE Git: "+s.detail,8000);}
   async coordinateWorkspace<T>(operation:string,fn:()=>Promise<T>):Promise<T>{
