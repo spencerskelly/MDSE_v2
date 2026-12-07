@@ -1,4 +1,5 @@
 name: Synchronize approved alignment candidate
+# Candidate 0.20.17 conflict comparison and operation recovery; settings collision fixed.
 # Candidate 0.20.16 contextual Workbench collaboration review.
 # Candidate 0.20.15 controlled commits, publication scope and operation journal.
 # Candidate 0.20.14 guarded committed sync — synthetic two-clone regression.
