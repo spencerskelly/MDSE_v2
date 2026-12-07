@@ -2133,3 +2133,11 @@ Rules: +BOM-077.
 Use the existing revision update scan against empty or populated vaults. For generated rows retain the actual generated member name and required parent/child identities; compare actual SysML relationship to generated declaration and check required notes, marking missing, differs or held. Related-note proposal identifiers are explanatory, not exact field-to-row mappings. Keep prior generation ledger and include pre-write snapshot in update report. Post-write check rescan reports unresolved rows as incomplete. Historical/alternate/root records remain conservatively held pending field-level verification. First-import UI routing and exact per-proposal receipts remain follow-up work.
 
 Rules: +BOM-078.
+
+## D-0186 — Shared guarded transaction and conflict-preserving recovery
+
+2026-12-06 · SVC-04/05 implementation slice
+
+Share transaction orchestration between Workbench planned note edits and importer guarded writes. Before source mutation, verify baseline and durable prepared intent; Workbench retains exact text images, importer retains existing verified byte backups and SHA-256 pre/postimage references. Per-operation checks and readback, rollback only known exact state, terminal receipt. Undo is a new transaction, including number register voiding. Unknown bytes are preserved; missing completion receipt after verified source is a recovery issue. No multi-file atomicity or authenticated approval proof; browser and deletion operations have non-atomic compare gaps. Journal review/restart UI, retention, testbench/other mutation adapters and strong identity integration remain pending. No public engineering data.
+
+Rules: +GOV-035.

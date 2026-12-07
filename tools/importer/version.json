@@ -1,6 +1,12 @@
 {
-  "version": "0.20.7",
+  "version": "0.20.8",
   "history": [
+    {
+      "version": "0.20.8",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "Shared guarded transaction and conflict-preserving recovery (D-0186)"
+    },
     {
       "version": "0.20.7",
       "date": "2026-12-06",

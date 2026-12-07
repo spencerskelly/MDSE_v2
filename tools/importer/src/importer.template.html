@@ -532,7 +532,7 @@ function noteWritten(f) {
 }
 let vaultIndex = null;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function writeFile(root, path, text) {   // text is a string or a Uint8Array
+async function writeFile(root, path, text, retry = true) {   // text is a string or a Uint8Array
   const parts = path.split("/");
   for (let attempt = 0; ; attempt++) {
     try {
@@ -542,7 +542,7 @@ async function writeFile(root, path, text) {   // text is a string or a Uint8Arr
     } catch (e) {
       // "state had changed since it was read from disk" (InvalidStateError) is what a virus scanner, OneDrive or the search indexer causes by touching a new file mid-write: try again
       const transient = e && (e.name === "InvalidStateError" || e.name === "NoModificationAllowedError" || e.name === "NotReadableError");
-      if (transient && attempt < 6) { dirCache.delete(root); await sleep(60 * 2 ** attempt); continue; }
+      if (retry && transient && attempt < 6) { dirCache.delete(root); await sleep(60 * 2 ** attempt); continue; }
       const err = new Error(`${e && e.name ? e.name + ": " : ""}${e && e.message ? e.message : e} [path: ${path}${attempt ? `, after ${attempt + 1} tries` : ""}]`);
       if (e && e.name) err.name = e.name; throw err;
     }
@@ -585,13 +585,13 @@ async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) 
       const proposed = f.bytes || encode.encode(f.content);
       if (sameBytes(bytes, proposed)) continue; // Identical output: no write or backup required.
       originals.set(f.path, bytes);
-    } else originals.set(f.path, null);
+    } else { if (originallyScanned.has(f.path)) throw new Error("Scanned note disappeared: " + f.path); originals.set(f.path, null); }
     writes.push(f);
   }
-  lastWrittenPaths = writes.map((f) => f.path);
   if (!writes.length) return 0;
   const stamp = localIso().replace("T", " ").replace(/:/g, ".");
-  const backupRoot = `99_System/11_Import/Import ${stamp}/Replaced/`;
+  const id = "TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join("");
+  const journalRoot = `99_System/11_Import/Import ${stamp} ${id}/`, backupRoot = journalRoot+"Replaced/";
   const backups = [...originals].filter(([, b]) => b !== null).map(([path, bytes]) => ({
     path: backupRoot + path, bytes
   }));
@@ -607,37 +607,32 @@ async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) 
     if (!f || !sameBytes(new Uint8Array(await f.arrayBuffer()), b.bytes))
       throw new Error("Recovery archive could not be verified: " + b.path);
   }
-  const touched = [];
-  try {
-    let n = 0;
-    for (const f of writes) {
-      // Detect an edit occurring after preflight and before a particular write.
-      const current = await existingVaultFile(f.path), old = originals.get(f.path);
-      if ((!current && old !== null) || (current && old === null) ||
-        (current && old !== null && !sameBytes(new Uint8Array(await current.arrayBuffer()), old)))
-        throw new Error("Target changed during import: " + f.path + ". No further writes attempted.");
-      touched.push(f.path);
-      const proposed = f.bytes || encode.encode(f.content);
-      await writeFile(vaultHandle, f.path, proposed);
-      const check = await existingVaultFile(f.path);
-      if (!check || !sameBytes(new Uint8Array(await check.arrayBuffer()), proposed))
-        throw new Error("Import read-back verification failed: " + f.path);
-      noteWritten(f); n++;
-      if (n % 20 === 0 || n === writes.length) { onProgress(n, writes.length); await sleep(0); }
-    }
-    return n;
-  } catch (err) {
-    const failures = [];
-    for (const path of touched.reverse()) {
-      try {
-        const before = originals.get(path);
-        if (before === null) await removeVaultFile(path);
-        else if (before) await writeFile(vaultHandle, path, before);
-        else throw new Error("missing original snapshot");
-      } catch (e) { failures.push(path + ": " + (e.message || e)); }
-    }
-    throw new Error(`Import stopped and attempted rollback: ${err.message || err}.${failures.length ? " INCOMPLETE rollback: " + failures.slice(0, 5).join("; ") : " Original files restored where possible."} Recovery archives remain under ${backupRoot}`);
-  }
+  const read = async path => { const file=await existingVaultFile(path); return file?new Uint8Array(await file.arrayBuffer()):null; };
+  const hash = async bytes => bytes===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("");
+  const journal = async (name,record) => {
+    const path=journalRoot+name, data=encode.encode(JSON.stringify(record,null,2));
+    if(await existingVaultFile(path))throw Error("Transaction journal already exists: "+path);
+    await writeFile(vaultHandle,path,data,false);const check=await read(path);
+    if(!check||!sameBytes(check,data))throw Error("Transaction journal readback failed: "+path);
+  };
+  const operations=writes.map(f=>({path:f.path,before:originals.get(f.path),after:f.bytes||encode.encode(f.content)}));
+  const adapter={
+    read,equal:sameBytes,
+    compareWrite:async(path,expected,next)=>{
+      const cur=await read(path);
+      if(expected===null?cur!==null:cur===null||!sameBytes(cur,expected))throw Error("Target changed: "+path);
+      if(next===null)await removeVaultFile(path);else await writeFile(vaultHandle,path,next,false);
+    },
+    prepare:async(meta,ops)=>journal("prepared.json",{meta,operations:await Promise.all(ops.map(async w=>({path:w.path,beforeHash:await hash(w.before),afterHash:await hash(w.after),beforeArchive:w.before===null?null:backupRoot+w.path})))}),
+    finish:receipt=>journal("receipt.json",receipt),
+    progress:async(n,total)=>{if(n%20===0||n===total){onProgress(n,total);await sleep(0);}}
+  };
+  try{
+    const receipt=await txExecute(adapter,{id,actor:person.code,context:"Importer guarded write",capability:"Browser compare/read then write; no atomic CAS; no multi-file atomicity",at:new Date().toISOString()},operations);
+    lastWrittenPaths=receipt.verified;for(const f of writes)noteWritten(f);
+    return receipt.verified.length;
+  }catch(e){lastWrittenPaths=[];await rescanVault();throw Error(String(e.message||e)+" Recovery evidence: "+journalRoot);}
+
 }
 /* ---- D-0175: import check. After every import the vault is read again and every record of the source is looked for
  * in it; the result is written to 99_System/11_Import/Import Check <time>.md (after a write) or offered as a file. ---- */

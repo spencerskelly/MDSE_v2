@@ -28,6 +28,8 @@
 
 **2026-12-06 (candidate 0.20.7, D-0185):** scan empty and populated vault, remove a child revision or change quantity, check row-level missing/different state and incomplete post-write report. First-import routing and field-level verification are pending.
 
+**2026-12-06 (candidate 0.20.8, D-0186):** inject stale targets, journal failure, write failure and third-party edits; verify rollback restores only exact transaction postimages, guarded undo retains voided business numbers and completion receipt failure preserves verified source. Workbench journals under `_ops/Transactions`; importer journals beside verified recovery copies. No restart UI or cross-file atomic guarantee.
+
 ## Version and age checks
 
 The Importer now has an **independent semantic version** in `tools/importer/version.json`. The offline header identifies **Importer vX.Y.Z**, **toolset vX.Y.Z** and a content build hash; `package.json` governs the paired toolset release. Workbench and Bootstrap versions are separately pinned in their `manifest.json` files and checked against installed versions by the Importer toolset comparison. For each shipped code change the applicable component and toolset version must increase; the CI version gate enforces this against PR base. The complete policy and release steps are in [VERSIONING.md](VERSIONING.md). An offline Importer cannot know if a newer release exists unless compared to an approved release record; do not infer currency from a matching file hash alone.

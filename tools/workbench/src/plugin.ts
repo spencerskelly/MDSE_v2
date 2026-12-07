@@ -1602,70 +1602,62 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   }
 
   /* ---- Edit lens (D-0030): apply a previewed plan; every file is checked against what the preview was built from ---- */
+  /** Shared transaction adapter: normal replacements compare inside vault.process.
+   * Create/delete are guarded but not cross-process atomic; recovery intent is
+   * retained as private-vault JSON, outside model note indexing. */
+  async runNoteTransaction(summary:string, writes:Array<{path:string;before:string|null;after:string|null}>):Promise<void>{
+    const id="TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join("");
+    const root="_ops/Transactions/"+id, vault=this.app.vault;
+    const read=async(path:string):Promise<string|null>=>{const file=vault.getAbstractFileByPath(path);return file?await vault.read(file):null;};
+    const createVerified=async(path:string,text:string)=>{
+      if(await read(path)!==null)throw Error("Transaction journal already exists: "+path);
+      await ensureFolder(this.app,path.slice(0,path.lastIndexOf("/")));await vault.create(path,text);
+      if(await read(path)!==text)throw Error("Transaction journal readback failed: "+path);
+    };
+    const adapter={
+      read,equal:(a:string,b:string)=>a===b,
+      compareWrite:async(path:string,expected:string|null,next:string|null)=>{
+        if(await read(path)!==expected)throw Error("Target changed: "+path);
+        const file=vault.getAbstractFileByPath(path);
+        if(expected===null){
+          if(next===null)return;
+          await ensureFolder(this.app,path.includes("/")?path.slice(0,path.lastIndexOf("/")):"");
+          if(vault.getAbstractFileByPath(path))throw Error("Target appeared: "+path);
+          await vault.create(path,next);
+        }else if(next===null){
+          if(!file||await vault.read(file)!==expected)throw Error("Delete baseline changed: "+path);
+          await vault.delete(file);
+        }else{
+          if(!file)throw Error("Target missing: "+path);
+          await vault.process(file,(cur:string)=>{if(cur!==expected)throw Error("Target changed: "+path);return next;});
+        }
+      },
+      prepare:async(meta:any,operations:any[])=>createVerified(root+"/prepared.json",JSON.stringify({meta,operations},null,2)),
+      finish:async(receipt:any)=>createVerified(root+"/receipt.json",JSON.stringify(receipt,null,2))
+    };
+    try{await WB.txExecute(adapter,{id,actor:this.author||"unknown",context:summary,capability:"Obsidian process compare for replacement; guarded create/delete; no multi-file atomicity",at:new Date().toISOString()},writes);}
+    finally{
+      // Re-read rather than assuming rollback succeeded or a failed write was untouched.
+      for(const w of writes){try{const t=await read(w.path);if(t===null)this.files.delete(w.path);else this.files.set(w.path,t);}catch{/* next rebuild reads disk */}}
+      this.laterRebuild(200);
+    }
+  }
+  txQueue:Promise<unknown>=Promise.resolve();
   async applyPlan(plan: { summary: string; writes: Array<{ path: string; before: string | null; after: string; remove?: boolean }>; problems: string[] }): Promise<{ message: string; undo: () => Promise<string> }> {
     if (plan.problems.length || !plan.writes.length) throw new Error(plan.problems[0] ?? "Nothing to write.");
-    const numberedWrites = WB.withNumberRegister(this.files, plan.writes, this.author || "unknown", new Date());
-    const numberedPaths = new Set(plan.writes.filter((w: any) => {
-      const next = WB.newNumberIdentity(w.after);
-      const previous = w.before === null ? null : WB.newNumberIdentity(w.before);
-      return next && !previous;
-    }).map((w: any) => w.path));
-    const done: Array<{ path: string; before: string | null; after: string; remove?: boolean }> = [];
-    const back = async (markVoided = false): Promise<void> => {
-      for (const w of done.reverse()) {
-        if (markVoided && w.path === WB.NUMBER_REGISTER_PATH && numberedPaths.size) {
-          const f = this.app.vault.getAbstractFileByPath(w.path);
-          if (!f) throw new Error("Number register is missing; identifiers cannot be safely undone.");
-          const voided = WB.voidNumbers(w.after, numberedPaths);
-          await this.app.vault.process(f, (cur: string) => { if (cur !== w.after) throw new Error("Number register changed; manual review required."); return voided; });
-          this.files.set(w.path, voided);
-          continue;
-        }
-        if ((w as { remove?: boolean }).remove) { await restoreRemoved(w); continue; }
-        const f = this.app.vault.getAbstractFileByPath(w.path);
-        if (!f) continue;
-        if (w.before === null) await this.app.vault.delete(f); else await this.app.vault.process(f, () => w.before);
-        if (w.before === null) this.files.delete(w.path); else this.files.set(w.path, w.before);
-      }
-    };
-    const restoreRemoved = async (w: { path: string; before: string | null }): Promise<void> => {          // a removed file comes back
-      if (this.app.vault.getAbstractFileByPath(w.path)) return;
-      await ensureFolder(this.app, w.path.includes("/") ? w.path.slice(0, w.path.lastIndexOf("/")) : "");
-      await this.app.vault.create(w.path, w.before ?? ""); this.files.set(w.path, w.before ?? "");
-    };
-    try {
-      for (const w of numberedWrites) {
-        if ((w as { remove?: boolean }).remove) {
-          const f = this.app.vault.getAbstractFileByPath(w.path);
-          if (!f) throw new Error(`${w.path} is gone. Preview again.`);
-          if ((await this.app.vault.read(f)) !== w.before) throw new Error(`"${w.path}" changed since the preview. Preview again.`);
-          await this.app.vault.delete(f); this.files.delete(w.path);
-        } else if (w.before === null) {
-          if (this.app.vault.getAbstractFileByPath(w.path)) throw new Error(`${w.path} already exists. Preview again.`);
-          await ensureFolder(this.app, w.path.includes("/") ? w.path.slice(0, w.path.lastIndexOf("/")) : "");
-          await this.app.vault.create(w.path, w.after);
-        } else {
-          const f = this.app.vault.getAbstractFileByPath(w.path);
-          if (!f) throw new Error(`${w.path} is gone. Preview again.`);
-          await this.app.vault.process(f, (cur: string) => { if (cur !== w.before) throw new Error(`"${w.path}" changed since the preview. Preview again.`); return w.after; });
-        }
-        if (!(w as { remove?: boolean }).remove) this.files.set(w.path, w.after);
-        done.push(w);
-      }
-    } catch (e) { await back(); this.laterRebuild(200); throw e; }
-    this.laterRebuild(200);
-    const applied = [...done];
-    const undo = async (): Promise<string> => {
-      for (const w of applied) {
-        const f = this.app.vault.getAbstractFileByPath(w.path);
-        if ((w as { remove?: boolean }).remove) { if (f) throw new Error(`"${w.path}" exists again; not undone.`); continue; }
-        if (!f) continue;
-        const cur = await this.app.vault.read(f);
-        if (cur !== w.after) throw new Error(`"${w.path}" changed since; not undone.`);
-      }
-      done.length = 0; done.push(...applied); await back(true); this.laterRebuild(200); return "Undone; issued business numbers remain voided in the allocation register.";
-    };
-    return { message: plan.summary, undo };
+    const enqueue=<T>(fn:()=>Promise<T>):Promise<T>=>{const run=this.txQueue.then(fn,fn);this.txQueue=run.catch(()=>{});return run;};
+    return enqueue(async()=>{
+      const numberedWrites=WB.withNumberRegister(this.files,plan.writes,this.author||"unknown",new Date()) as Array<{path:string;before:string|null;after:string;remove?:boolean}>;
+      const numberedPaths=new Set(plan.writes.filter(w=>WB.newNumberIdentity(w.after)&&!(w.before!==null&&WB.newNumberIdentity(w.before))).map(w=>w.path));
+      const writes=numberedWrites.map(w=>({path:w.path,before:w.before,after:w.remove?null:w.after}));
+      await this.runNoteTransaction(plan.summary,writes);
+      const undo=()=>enqueue(async()=>{
+        const reverse=[...writes].reverse().map(w=>({path:w.path,before:w.after,after:w.path===WB.NUMBER_REGISTER_PATH&&numberedPaths.size&&w.after!==null?WB.voidNumbers(w.after,numberedPaths):w.before}));
+        await this.runNoteTransaction("Undo: "+plan.summary,reverse);
+        return "Undone; issued business numbers remain voided in the allocation register.";
+      });
+      return {message:plan.summary,undo};
+    });
   }
 
   /* ---- lifecycle ---- */

@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.8 — Shared guarded transactions
+
+- Shared Workbench and importer transaction orchestration, durable intent, verified writes, guarded undo and conflict-preserving rollback. D-0186.
+
 ### Candidate 0.20.7 — Progressive BOM reconciliation
 
 - Compare generated relationship and required note identities against current vault and expose missing/different/held rows. D-0185.
