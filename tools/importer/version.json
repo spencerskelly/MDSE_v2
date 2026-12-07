@@ -1,6 +1,12 @@
 {
-  "version": "0.20.27",
+  "version": "0.20.28",
   "history": [
+    {
+      "version": "0.20.28",
+      "date": "2026-12-07",
+      "status": "candidate",
+      "summary": "Integrated browser regression corrections, final transaction readback, durable desktop journal guard, synthetic desktop fixture and local privacy audit"
+    },
     {
       "version": "0.20.27",
       "date": "2026-12-06",
