@@ -1266,14 +1266,15 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     }
     return this.building;
   }
-  async rebuild() {
-    const pr = this.files.get(PARSER_REPORT);
-    this.rebuilding = true;
-    try { this.ix = await WB.buildIndexAsync(this.files, { classes: CLASSES, ...(pr ? { parserReport: pr } : {}), yieldEvery: 300, yieldFn: tick }); }
-    finally { this.rebuilding = false; }
-    this.reindexFlows();
-    this.apps.forEach((a: any) => a.setIndex(this.ix));
-    this.syncSelection();
+  indexMetrics:any=null;
+  indexRebuilder:any=WB.createIndexRebuilder(()=>this.files,()=>({classes:CLASSES,parserReport:this.files.get(PARSER_REPORT)??"",yieldEvery:300,yieldFn:tick}),(ix:any,metrics:any)=>{
+    this.ix=ix;this.indexMetrics=metrics;
+    this.reindexFlows();this.apps.forEach((a:any)=>a.setIndex(this.ix));this.syncSelection();
+  });
+  async rebuild(){
+    this.rebuilding=true;
+    try{await this.indexRebuilder.rebuild();}
+    finally{this.rebuilding=this.indexRebuilder.busy();}
   }
   /* Shared review observations: explicit publication only; never publish local drafts. */
   sharedSql:Promise<any>|null=null;
@@ -1604,11 +1605,21 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     };
   }
   laterRebuild(ms = 1500) { clearTimeout(this.rebuildTimer); if (this.ix) this.rebuildTimer = setTimeout(() => { this.rebuildTimer = null; this.rebuild(); }, ms); }
+  trackTickets=new Map<string,object>();
   async track(path: string, file: any) {
     if (!this.ix || !/\.md$/i.test(path) || path.startsWith("99_System/22_Views") ) return;
-    const before = this.files.get(path);
-    if (file) this.files.set(path, await this.app.vault.cachedRead(file)); else this.files.delete(path);
-    const after = this.files.get(path);
+    const ticket={},source=this.files;this.trackTickets.set(path,ticket);
+    let text:string|undefined;
+    try{if(file)text=await this.app.vault.cachedRead(file);}
+    catch(e){if(this.trackTickets.get(path)===ticket){this.trackTickets.delete(path);console.error("MDSE note read failed",path,e);}return;}
+    if(this.trackTickets.get(path)!==ticket)return;
+    this.trackTickets.delete(path);
+    if(this.files!==source){this.track(path,this.app.vault.getAbstractFileByPath(path));return;}
+    if(file&&file.path!==path)return;
+    const before=this.files.get(path);
+    if(text===undefined)this.files.delete(path);else this.files.set(path,text);
+    const after=this.files.get(path);
+    if(before===after)return;
     // A plain note (meeting notes, flow records, documents) that was not and is not a model note cannot change the
     // model: keep the index, adjust its count of skipped notes, and skip the full rebuild. Model notes and 99_System
     // files (parser report, schemas) still rebuild as before.
@@ -2234,5 +2245,5 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
         this.registerEvent(this.app.vault.on(ev, fn));
     });
   }
-  onunload() { this.syncEpoch++;this.syncController?.stop();this.syncController=null;this.syncListeners.clear();clearTimeout(this.flowDbTimer); this.saveFlowDb().catch(() => {}); ++this.discoveryEpoch; clearTimeout(this.discoveryTimer); clearTimeout(this.rebuildTimer); clearTimeout(this.drawTimer); removePreview(this.app).catch(() => {}); }
+  onunload() { this.indexRebuilder.close(); this.syncEpoch++;this.syncController?.stop();this.syncController=null;this.syncListeners.clear();clearTimeout(this.flowDbTimer); this.saveFlowDb().catch(() => {}); ++this.discoveryEpoch; clearTimeout(this.discoveryTimer); clearTimeout(this.rebuildTimer); clearTimeout(this.drawTimer); removePreview(this.app).catch(() => {}); }
 };
