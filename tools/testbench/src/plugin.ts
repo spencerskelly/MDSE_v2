@@ -157,10 +157,14 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
     return this.coordinateWorkspace("test-evidence-write",()=>this.writeEvidenceUnlocked(path,bytes));
   }
   async writeEvidenceUnlocked(path: string, bytes: Uint8Array): Promise<string> {
+    if(!TB.documentSafeRelative(path)||!bytes.length)throw Error("Unsafe or empty evidence file");
+    const identity={sha256:await TB.documentContentHash(bytes),size:bytes.length};
     const a = this.app.vault.adapter, dot = path.lastIndexOf("."), stem = dot > path.lastIndexOf("/") ? path.slice(0, dot) : path, ext = dot > path.lastIndexOf("/") ? path.slice(dot) : "";
     let p = path, i = 2; while (await a.exists(p)) p = `${stem}-${i++}${ext}`;
     await ensureFolder(this.app, p.slice(0, p.lastIndexOf("/")));
+    if(await a.exists(p))throw Error("Evidence destination appeared; preserve existing file");
     await this.app.vault.createBinary(p, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+    if(!await TB.verifyDocumentBytes(new Uint8Array(await a.readBinary(p)),identity))throw Error("Evidence readback failed; preserve file for review: "+p);
     return p;
   }
 
@@ -202,7 +206,7 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
       open: (path: string) => p.app.workspace.openLinkText(path, "", true),
       applyPlan: (plan: any) => p.applyPlan(plan),
       writeEvidence: (path: string, bytes: Uint8Array) => p.writeEvidence(path, bytes),
-      sha256: async (bytes: Uint8Array) => new TB.Sha256().update(bytes).hex(),
+      sha256: async (bytes: Uint8Array) => TB.documentContentHash(bytes),
       saveDbLater: () => p.saveDbLater(),
       inbox: (since: number) => p.inbox(since), inboxRead: (f: any) => p.inboxRead(f),
       pair: (label: string, onFile: any) => p.pair(label, onFile), qr: (t: string) => p.qr(t),
