@@ -68,6 +68,11 @@ export function mountImportReview(root:HTMLElement,host:ImportReviewHost){
         for(const f of problems.slice(0,100))add("p",f.path+" · "+f.key+" · expected "+f.expected+" · current "+(f.actual??"(absent)"),fs);
         if(problems.length>100)add("p","First 100 findings shown; full evidence retained in reconciliation record.",fs);
       }
+      if(snapshot.current.attachmentStates){
+        const section=add("details","",details);add("summary","Current attachment verification ("+snapshot.current.attachmentStates.length+")",section);
+        for(const a of snapshot.current.attachmentStates.slice(0,200))add("p",a.path+" · "+a.state,section);
+        if(snapshot.current.attachmentStates.length>200)add("p","First 200 attachment results shown.",section);
+      }
       const states=snapshot.current.noteStates;add("p",["before","after","other"].map(s=>s+": "+states.filter(x=>x.state===s).length).join(" · "),details);
       for(const n of states.filter(x=>x.state==="other").slice(0,100))add("p","Unexpected target content: "+n.path,details);
       const filter=add("input","",details) as HTMLInputElement;filter.type="search";filter.placeholder="Filter rows / paths / reasons";
@@ -102,7 +107,7 @@ export function mountImportReview(root:HTMLElement,host:ImportReviewHost){
    if(disposed||id!==epoch)return;
    add("p",pack.sources.map(s=>s.kind+": "+s.name+" · "+s.sha256).join("\n"),body);
    add("p",pack.writes.length+" proposed notes · preparer "+pack.actor+" · "+pack.fingerprint,body);
-   if(pack.rowEvidence)add("p",pack.rowEvidence.rows.length+" audited worksheet rows · "+pack.rowEvidence.decisions.length+" proposal decisions. Coverage will be verified after the decision.",body);else if(pack.eaEvidence){add("p",pack.eaEvidence.records.length+" EA ledger records · "+pack.eaEvidence.attachments.length+" pending binary additions",body);for(const f of pack.eaEvidence.attachments.slice(0,100))add("p",f.path+" · "+f.size+" bytes · "+f.sha256,body);}else add("p","Legacy package: no structured source-row evidence.",body);
+   if(pack.rowEvidence)add("p",pack.rowEvidence.rows.length+" audited worksheet rows · "+pack.rowEvidence.decisions.length+" proposal decisions. Coverage will be verified after the decision.",body);else if(pack.eaEvidence){add("p",pack.eaEvidence.records.length+" EA ledger records · "+pack.eaEvidence.attachments.length+" binary attachment witnesses",body);for(const f of pack.eaEvidence.attachments.slice(0,100))add("p",f.path+" · "+f.size+" bytes · "+f.sha256,body);}else add("p","Legacy package: no structured source-row evidence.",body);
    const proposal=add("details","",body);add("summary","Importer proposal report (not executed)",proposal);add("pre",pack.proposalReport,proposal).style.whiteSpace="pre-wrap";
    const changes=add("div","",body);let shown=0;
    const more=add("button","Show more",body);
