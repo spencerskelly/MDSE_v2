@@ -46,3 +46,7 @@ evidence/
 # Private operational evidence must never enter the public toolset repo.
 /_ops/Databases/
 /_ops/Transactions/
+
+# Local collaboration evidence (never publish these archives).
+/.mdse/sync-journal/
+/.mdse/resolution-plans/
