@@ -755,6 +755,37 @@ class DocumentLinkScanModal extends obsidian.Modal {
   }
 }
 
+/** Bounded read-only inventory and operation review; no cleanup actions. */
+class DocumentInventoryReviewModal extends obsidian.Modal {
+  plugin:any;closed=false;
+  constructor(app:any,plugin:any){super(app);this.plugin=plugin;}
+  onClose(){this.closed=true;this.contentEl.empty();}
+  onOpen(){
+    const el=this.contentEl;el.empty();el.createEl("h3",{text:"Document inventory and recovery review"});
+    el.createEl("p",{text:"Scan vault and configured external roots for identical bytes. Never delete or relocate copies. Narrow large libraries by filename or root (max 10,000 files per scan)."});
+    const root=el.createEl("select");root.createEl("option",{value:"",text:"All configured roots"});root.createEl("option",{value:"vault",text:"Vault"});for(const r of this.plugin.settings.extRoots)if(r.path)root.createEl("option",{value:r.name,text:r.name});
+    const filter=el.createEl("input",{type:"search",placeholder:"Filter path / filename"});
+    const scan=el.createEl("button",{text:"Fingerprint inventory"}),history=el.createEl("button",{text:"Inspect managed document operations"});
+    const status=el.createEl("p"),body=el.createDiv();let busy=false;
+    const run=async(fn:()=>Promise<void>)=>{if(busy)return;busy=true;scan.disabled=history.disabled=true;body.empty();try{await fn();}catch(e:any){if(!this.closed)status.textContent=e?.message??String(e);}finally{busy=false;if(!this.closed)scan.disabled=history.disabled=false;}};
+    scan.onclick=()=>void run(async()=>{
+      const result=await this.plugin.fingerprintDocuments(root.value,filter.value,(s:string)=>{if(!this.closed)status.textContent=s;});
+      if(this.closed)return;const held=result.rows.filter((r:any)=>r.state==="held");
+      status.textContent=result.rows.length+" inspected · "+result.groups.length+" duplicate groups · "+held.length+" held. "+result.warnings.join("; ");
+      for(const group of result.groups.slice(0,200)){
+        const d=body.createEl("details");d.createEl("summary",{text:group.length+" copies · "+group[0].sha256+" · "+group[0].size+" bytes"});
+        for(const r of group)d.createEl("p",{text:r.root+":"+r.file});
+      }
+      for(const r of held.slice(0,100))body.createEl("p",{text:"Held: "+r.root+":"+r.file+" · "+r.reason});
+      if(result.groups.length>200||held.length>100)body.createEl("p",{text:"Display capped; narrow the filter to inspect remaining results."});
+      const save=body.createEl("button",{text:"Export inventory JSON"});save.onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="MDSE-document-inventory.json";a.click();URL.revokeObjectURL(url);};
+    });
+    history.onclick=()=>void run(async()=>{
+      const rows=await this.plugin.reviewManagedDocuments();if(this.closed)return;status.textContent=rows.length+" retained operations; historical outcome is separate from current evidence.";
+      for(const r of rows){const d=body.createEl("details");d.createEl("summary",{text:r.state+" · "+r.id});d.createEl("p",{text:r.file+" · "+r.fileState});d.createEl("p",{text:r.notePath+" · "+r.noteState});d.createEl("p",{text:r.detail});}
+    });
+  }
+}
 /** Explicit managed copy, distinct from linking a PDM-owned external file. */
 class ManagedDocumentModal extends obsidian.Modal {
   plugin:any;notePath:string;closed=false;
@@ -1464,6 +1495,31 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     };
     return {host,policy,resolve,read,exclusive,writeJournal,journal};
   }
+  async reviewManagedDocuments(){
+    return this.withSyncTransaction(async()=>{
+      const {host,resolve,read,journal}=this.managedDocumentService(),fs=require("fs");
+      return WB.inspectDocumentOperations({list:async()=>{const dir=await resolve(journal);if(!dir)return [];try{return await fs.promises.readdir(dir);}catch(e:any){if(e?.code==="ENOENT")return [];throw e;}},record:async(name:string)=>{const bytes=await read(journal+"/"+name);return bytes?JSON.parse(new TextDecoder().decode(bytes)):null;},note:host.note,read});
+    });
+  }
+  async fingerprintDocuments(rootName:string,contains:string,progress:(s:string)=>void){
+    const inventory=await this.documentInventory(true,progress),entries=inventory.entries.filter(e=>(!rootName||e.root===rootName)&&(!contains||e.file.toLowerCase().includes(contains.toLowerCase())));
+    const fs=require("fs"),path=require("path"),crypto=require("crypto");
+    const rows=await WB.fingerprintDocumentInventory(entries,{fingerprint:async(e:any)=>{
+      const root=this.extRootOf(e);if(!root?.path)throw Error("Root unavailable");
+      const base=fs.realpathSync(root.path);let at=base;
+      for(const part of e.file.split("/")){at=path.join(at,part);const st=await fs.promises.lstat(at);if(st.isSymbolicLink())throw Error("Symlink held for review");}
+      const fd=await fs.promises.open(at,"r");try{
+        const before=await fd.stat();if(!before.isFile()||before.size>250*1024*1024)throw Error("Not a regular file or exceeds 250 MiB scan limit");
+        const hash=crypto.createHash("sha256");let size=0;
+        const stream=fd.createReadStream({autoClose:false});
+        for await(const chunk of stream){size+=chunk.length;if(size>250*1024*1024)throw Error("File grew beyond scan limit");hash.update(chunk);}
+        const after=await fd.stat(),live=await fs.promises.lstat(at);
+        if(before.size!==size||before.size!==after.size||before.mtimeMs!==after.mtimeMs||before.ctimeMs!==after.ctimeMs||after.ino!==live.ino||after.dev!==live.dev||live.isSymbolicLink())throw Error("File changed during scan");
+        return {sha256:hash.digest("hex"),size};
+      }finally{await fd.close();}
+    }},(n:number,total:number)=>progress("Fingerprinted "+n+" / "+total));
+    return {rows,groups:WB.documentDuplicateGroups(rows),warnings:inventory.warnings};
+  }
   async previewManagedDocument(notePath:string,source:any){
     return this.withSyncTransaction(async()=>{const {host,policy}=this.managedDocumentService();return WB.prepareManagedDocument(host,notePath,source,policy,this.settings.dbOwner,new Date().toISOString());});
   }
@@ -2122,6 +2178,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     this.addCommand({ id: "scan-documents-vault", name: "Scan drawings and documents — entire vault", callback: () => new DocumentLinkScanModal(this.app, this, "vault").open() });
     this.addCommand({ id: "scan-documents-part", name: "Scan drawings and documents — current part", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => new DocumentLinkScanModal(this.app, this, "part", f.path).open()) });
     this.addCommand({ id: "scan-documents-eco", name: "Scan drawings and documents — parts in current ECO", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => new DocumentLinkScanModal(this.app, this, "eco", f.path).open()) });
+    this.addCommand({id:"document-inventory-review",name:"Review document fingerprints and duplicates",callback:()=>new DocumentInventoryReviewModal(this.app,this).open()});
     this.addCommand({id:"import-managed-document",name:"Import a managed document and link to current note",checkCallback:(chk:boolean)=>noteOpen(chk,(f:any)=>new ManagedDocumentModal(this.app,this,f.path).open())});
     this.addCommand({ id: "add-drawing", name: "Find and add a drawing to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "drawing"); }) });
     this.addCommand({ id: "add-datasheet", name: "Find and add a datasheet to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "datasheet"); }) });
