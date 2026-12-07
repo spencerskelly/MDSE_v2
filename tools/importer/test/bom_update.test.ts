@@ -1,10 +1,11 @@
+import {reconcileImportEvidence} from "../../core/src/import_reconciliation.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import MDSE from "../../core/src/mdse_core.js";
 import { buildBom, parseDelimited } from "../src/bom.ts";
 import { bomOwnedHash } from "../../core/src/bom_own.ts";
-import { scanBomUpdate, applyBomUpdate, closeApproval } from "../src/bom_update.ts";
+import { scanBomUpdate, applyBomUpdate, closeApproval, bomPackageRowEvidence } from "../src/bom_update.ts";
 import { ROOT } from "./harness.ts";
 
 const classes = JSON.parse(readFileSync(ROOT + "tools/core/src/classes.json", "utf8"));
@@ -221,4 +222,20 @@ test("explicit denial blocks approval of a dependent new part without writing", 
   assert.equal(r.writes.length, 1, "only the decision report is written");
   assert.match(r.report, /Denied \| NEW_PART/);
   assert.match(r.report, /Pending \| LINE_ADDED/);
+});
+
+test("exported BOM row evidence matches actual planner output without assuming every row applied",()=>{
+ const v=vaultFrom(bom(V1)),rows=V1.map(r=>r.line==="1"?{...r,q:"3"}:r);
+ const s=scanBomUpdate(parseDelimited(bom(rows)),opts(v,{revisionNotes:true,sourceName:"changed.tsv",runDate:"2026-11-01T09:00:00"}));
+ assert.equal(s.result.status,"WRITE_READY");
+ const approved=new Set(s.items.map(i=>i.id)),denied=new Set<string>();
+ const evidence=bomPackageRowEvidence(s,approved,denied);
+ assert.equal(evidence.rows.length,s.result.rowAudit!.length);
+ const r=applyBomUpdate(s,{approved,denied,sourceName:"changed.tsv",runDate:"2026-11-01T09:00:00"}),next=new Map(v);
+ for(const w of r.writes)next.set(w.path,w.content);
+ const actual=reconcileImportEvidence(evidence,next);
+ assert.equal(actual.length,evidence.rows.length);
+ assert.deepEqual(actual.map(x=>x.row),evidence.rows.map(x=>x.row));
+ assert.ok(actual.some(x=>x.status==="by-rule"));
+ assert.deepEqual(evidence.decisions.map(x=>x.id).sort(),[...approved].sort());
 });
