@@ -1,4 +1,5 @@
 name: Synchronize approved alignment candidate
+# Candidate 0.20.28 transaction-wide verification and durable desktop evidence.
 # Candidate 0.20.27 incremental index and synthetic performance benchmark.
 # Candidate 0.20.26 bulk document inventory, attachment transport and evidence verification.
 # Candidate 0.20.25 managed documents and guarded copy association.
