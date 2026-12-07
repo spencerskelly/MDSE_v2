@@ -3,7 +3,7 @@
 import MDSE from "./mdse_core.js";
 import {importPackageHash,importSnapshotPath} from "./import_package.ts";
 export interface EaImportWitness {table:"t_object"|"t_connector"|"t_package";pk:string;guid:string;disposition:string;target:string;reason:string;ownGuid:string|null;expectedHash:string|null}
-export interface ImportAttachmentWitness {path:string;size:number;sha256:string}
+export interface ImportAttachmentWitness {path:string;size:number;sha256:string;data?:string}
 export interface EaImportEvidence {records:EaImportWitness[];attachments:ImportAttachmentWitness[]}
 export interface EaImportResult {table:string;pk:string;target:string;status:"present"|"missing"|"differs"|"held"|"by-rule";reason:string}
 export function eaSourceGuid(text:string):string|null{
@@ -17,7 +17,7 @@ export function validateEaEvidence(e:EaImportEvidence){
   if(!r||!["t_object","t_connector","t_package"].includes(r.table)||typeof r.pk!=="string"||!r.pk||typeof r.guid!=="string"||typeof r.disposition!=="string"||typeof r.reason!=="string"||typeof r.target!=="string"||(r.target&&!safe(r.target))||(r.ownGuid!==null&&typeof r.ownGuid!=="string")||(r.expectedHash!==null&&(typeof r.expectedHash!=="string"||!/^[a-f0-9]{64}$/.test(r.expectedHash)))||keys.has(r.table+":"+r.pk))throw Error("Invalid EA ledger record");
   keys.add(r.table+":"+r.pk);
  }
- for(const f of e.attachments){if(!f||typeof f.path!=="string"||!safe(f.path)||!Number.isSafeInteger(f.size)||f.size<0||f.size>25*1024*1024||typeof f.sha256!=="string"||!/^[a-f0-9]{64}$/.test(f.sha256)||paths.has(f.path.normalize("NFKC").toLowerCase()))throw Error("Invalid attachment witness");paths.add(f.path.normalize("NFKC").toLowerCase());}
+ for(const f of e.attachments){if(!f||typeof f.path!=="string"||!safe(f.path)||!Number.isSafeInteger(f.size)||f.size<0||f.size>25*1024*1024||(f.data!==undefined&&typeof f.data!=="string")||typeof f.sha256!=="string"||!/^[a-f0-9]{64}$/.test(f.sha256)||paths.has(f.path.normalize("NFKC").toLowerCase()))throw Error("Invalid attachment witness");paths.add(f.path.normalize("NFKC").toLowerCase());}
 }
 export async function reconcileEaEvidence(e:EaImportEvidence,files:ReadonlyMap<string,string>):Promise<EaImportResult[]>{
  validateEaEvidence(e);
