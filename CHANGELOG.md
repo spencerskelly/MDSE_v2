@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.13 — Desktop Git collaboration monitor
+
+- Explicit remote/branch, bounded read-only Git checks, periodic and manual Workbench status, transaction gate for planned note edits, Undo and shared observations. Automatic Git mutations remain disabled. Fix Node strip-only syntax in synchronization controller.
+
 ### Candidate 0.20.12 — Model-guided verification reuse
 
 - Explicit requirement candidates, setup/state grouping, case source snapshot and submitted report preservation.
