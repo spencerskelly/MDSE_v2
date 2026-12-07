@@ -523,13 +523,15 @@ class MdseSettingTab extends obsidian.PluginSettingTab {
     new obsidian.Setting(this.containerEl).setName("Personal database owner code").setDesc("Use a unique personal lowercase code. Stored in local plugin settings; not authenticated. Never share a code with another engineer.")
       .addText((t:any)=>t.setPlaceholder("engineer-code").setValue(this.plugin.settings.dbOwner).onChange(async(v:string)=>{this.plugin.settings.dbOwner=v.trim();await this.plugin.saveSettings();}));
     new obsidian.Setting(this.containerEl).setName("Git collaboration monitor").setHeading();
-    let remote=this.plugin.settings.syncRemote, branch=this.plugin.settings.syncBranch, seconds=String(this.plugin.settings.syncSeconds), enabled=this.plugin.settings.syncEnabled;
+    let remote=this.plugin.settings.syncRemote, branch=this.plugin.settings.syncBranch, seconds=String(this.plugin.settings.syncSeconds), enabled=this.plugin.settings.syncEnabled, roots=this.plugin.settings.syncRoots, extensions=this.plugin.settings.syncExtensions;
     new obsidian.Setting(this.containerEl).setName("Git remote name").setDesc("Use a trusted configured remote, not a URL.").addText((t:any)=>t.setValue(remote).onChange((v:string)=>{remote=v.trim();}));
     new obsidian.Setting(this.containerEl).setName("Shared Git branch").setDesc("Exact branch name; never inferred.").addText((t:any)=>t.setValue(branch).onChange((v:string)=>{branch=v.trim();}));
     new obsidian.Setting(this.containerEl).setName("Check interval (seconds)").addText((t:any)=>t.setValue(seconds).onChange((v:string)=>{seconds=v;}));
     new obsidian.Setting(this.containerEl).setName("Periodic read-only checks").setDesc("Opt in to remote observation; no automatic commit, pull or push.").addToggle((t:any)=>t.setValue(enabled).onChange((v:boolean)=>{enabled=v;}));
+    new obsidian.Setting(this.containerEl).setName("Review publication roots").setDesc("Explicit vault-relative folders, separated by semicolons. No roots are assumed.").addText((t:any)=>t.setValue(roots).onChange((v:string)=>{roots=v;}));
+    new obsidian.Setting(this.containerEl).setName("Review publication extensions").setDesc("Explicit extensions separated by commas, for example .md,.pdf. Scope checks do not scan file contents.").addText((t:any)=>t.setValue(extensions).onChange((v:string)=>{extensions=v;}));
     new obsidian.Setting(this.containerEl).setName("Apply collaboration settings").addButton((b:any)=>b.setButtonText("Apply").onClick(async()=>{
-      try{await this.plugin.setSyncSettings(remote,branch,Number(seconds),enabled);new obsidian.Notice("MDSE: collaboration settings saved.");}catch(e:any){new obsidian.Notice("MDSE: "+String(e?.message??e),8000);}
+      try{await this.plugin.setSyncSettings(remote,branch,Number(seconds),enabled,roots,extensions);new obsidian.Notice("MDSE: collaboration settings saved.");}catch(e:any){new obsidian.Notice("MDSE: "+String(e?.message??e),8000);}
     }));
     // D-0173: the folders on this computer where drawings and datasheets are kept. Kept in this plugin's settings, which Git ignores.
     new obsidian.Setting(this.containerEl).setName("External file folders").setHeading();
@@ -806,7 +808,7 @@ function hostFor(plugin: any): any {
 }
 
 class PanelView extends obsidian.ItemView {
-  plugin: any; app_: any = null; syncLabel: HTMLElement | null = null; syncListener: (()=>void)|null=null;
+  plugin: any; app_: any = null; syncLabel: HTMLElement | null = null; syncListener: (()=>void)|null=null; collaboration_: {destroy():void}|null=null;
   constructor(leaf: any, plugin: any) { super(leaf); this.plugin = plugin; }
   getViewType() { return PANEL; }
   getDisplayText() { return "MDSE Workbench"; }
@@ -821,10 +823,21 @@ class PanelView extends obsidian.ItemView {
     this.syncListener=update;this.plugin.syncListeners.add(update);update();
     const body=this.contentEl.createDiv();body.style.flex="1";body.style.minHeight="0";body.style.overflow="hidden";
     this.app_ = WB.mountPanel(body, hostFor(this.plugin), { mode: "panel" });
+    const review=this.contentEl.createDiv();review.style.flex="1";review.style.minHeight="0";review.style.overflow="auto";review.style.padding="8px";review.style.display="none";
+    const reviewButton=bar.createEl("button",{text:"Collaboration"});reviewButton.setAttribute("aria-expanded","false");
+    reviewButton.onclick=()=>{
+      if(this.collaboration_){this.collaboration_.destroy();this.collaboration_=null;review.style.display="none";body.style.display="";reviewButton.textContent="Collaboration";reviewButton.setAttribute("aria-expanded","false");return;}
+      body.style.display="none";review.style.display="";reviewButton.textContent="Back";reviewButton.setAttribute("aria-expanded","true");
+      this.collaboration_=WB.mountCollaborationPanel(review,{review:(remote:boolean)=>this.plugin.reviewCollaboration(remote),openExisting:(path:string)=>{
+        const file=this.plugin.app.vault.getAbstractFileByPath(path);
+        if(file?.extension==="md")void openArtifact(this.plugin.app,file);
+        else new obsidian.Notice("MDSE: no existing Markdown note at that path");
+      }});
+    };
     this.plugin.apps.add(this.app_);
     await this.plugin.attachIndex(this.app_);
   }
-  async onClose() { if(this.syncListener)this.plugin.syncListeners.delete(this.syncListener);this.syncLabel=null;this.syncListener=null;this.plugin.apps.delete(this.app_); this.app_?.destroy(); }
+  async onClose() { this.collaboration_?.destroy();this.collaboration_=null;if(this.syncListener)this.plugin.syncListeners.delete(this.syncListener);this.syncLabel=null;this.syncListener=null;this.plugin.apps.delete(this.app_); this.app_?.destroy(); }
 }
 
 class TableView extends obsidian.ItemView {
@@ -846,7 +859,7 @@ class TableView extends obsidian.ItemView {
 
 module.exports = class MdseWorkbench extends obsidian.Plugin {
   files: Map<string, string> = new Map(); ix: any = null; building: Promise<void> | null = null; apps: Set<any> = new Set(); selected = ""; rebuildTimer: any = null;
-  preview: { path: string; fileName: string; edgeIds: Set<string>; saveFolder?: string; discovery?: { workflow: "document" | "define" | "structure" | "verify"; all: boolean } } | null = null; previews: Map<string, { path: string; fileName: string; edgeIds: Set<string>; saveFolder?: string; discovery?: { workflow: "document" | "define" | "structure" | "verify"; all: boolean } }> = new Map(); previewSeq = 0; settings: { defaultFolder: string; lastFolder: string; popout: boolean; extRoots: any[]; dbOwner:string; syncRemote:string; syncBranch:string; syncSeconds:number; syncEnabled:boolean } = { defaultFolder: "", lastFolder: "", popout: false, extRoots: [],dbOwner:"",syncRemote:"origin",syncBranch:"",syncSeconds:60,syncEnabled:false };
+  preview: { path: string; fileName: string; edgeIds: Set<string>; saveFolder?: string; discovery?: { workflow: "document" | "define" | "structure" | "verify"; all: boolean } } | null = null; previews: Map<string, { path: string; fileName: string; edgeIds: Set<string>; saveFolder?: string; discovery?: { workflow: "document" | "define" | "structure" | "verify"; all: boolean } }> = new Map(); previewSeq = 0; settings: { defaultFolder: string; lastFolder: string; popout: boolean; extRoots: any[]; dbOwner:string; syncRemote:string; syncBranch:string; syncSeconds:number; syncEnabled:boolean; syncRoots:string; syncExtensions:string } = { defaultFolder: "", lastFolder: "", popout: false, extRoots: [],dbOwner:"",syncRemote:"origin",syncBranch:"",syncSeconds:60,syncEnabled:false,syncRoots:"",syncExtensions:"" };
   flowDb: any = null; flowDbTimer: any = null; rebuilding = false;
   author = ""; drawTimer: any = null; drawBusy: Set<string> = new Set(); drawQueue: Promise<void> = Promise.resolve();
 
@@ -857,7 +870,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   syncStatus:{phase:string;detail:string;checkedAt:string|null}={phase:"idle",detail:"Configure the Git collaboration target in Workbench settings",checkedAt:null};
   syncEpoch=0;
   syncPublish(s:{phase:string;detail:string;checkedAt:string|null}){this.syncStatus=s;for(const fn of this.syncListeners){try{fn();}catch{/* view closed */}}}
-  makeSyncController(remote:string,branch:string,seconds:number,epoch:number){
+  makeGitRunner(){
     const a=this.app.vault.adapter;
     if(typeof a.getBasePath!=="function")throw Error("Git monitoring requires a desktop file-system vault");
     const fs=require("fs"), cp=require("child_process"), root=fs.realpathSync(a.getBasePath());
@@ -865,14 +878,18 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const env={...processEnv,GIT_TERMINAL_PROMPT:"0",GCM_INTERACTIVE:"Never"};
     for(const key of Object.keys(env))if(/^(GIT_DIR|GIT_WORK_TREE|GIT_COMMON_DIR|GIT_INDEX_FILE|GIT_OBJECT_DIRECTORY|GIT_ALTERNATE_OBJECT_DIRECTORIES|GIT_CONFIG(?:_.*)?)$/.test(key))delete env[key];
     const runner={run:(args:readonly string[])=>new Promise<{code:number;stdout:string}>((resolve,reject)=>{
-      const network=args.includes("ls-remote");
-      cp.execFile("git",[...args],{cwd:root,env,encoding:"utf8",timeout:network?15000:5000,killSignal:"SIGKILL",maxBuffer:8*1024*1024,windowsHide:true},(err:any,stdout:string)=>{
+      const network=args.includes("ls-remote")||args.includes("fetch");
+      cp.execFile("git",[...args],{cwd:root,env,encoding:"utf8",timeout:args.includes("fetch")?60000:network?15000:5000,killSignal:"SIGKILL",maxBuffer:8*1024*1024,windowsHide:true},(err:any,stdout:string)=>{
         if(!err){resolve({code:0,stdout});return;}
         if(typeof err.code==="number"){resolve({code:err.code,stdout});return;}
         if(network&&err.killed){resolve({code:124,stdout:""});return;}
         reject(Error(err.code==="ENOENT"?"Git executable not found":"Git command failed or timed out"));
       });
     }),sameRoot:async(p:string)=>fs.realpathSync(p)===root,exists:async(p:string)=>{try{await fs.promises.access(p);return true;}catch(e:any){if(e?.code==="ENOENT")return false;throw Error("Cannot inspect Git operation state");}}};
+    return {runner,root,fs};
+  }
+  makeSyncController(remote:string,branch:string,seconds:number,epoch:number){
+    const {runner}=this.makeGitRunner();
     const adapter=WB.gitReadAdapter(runner,{remote,branch});
     return new WB.SyncController({...adapter,now:()=>new Date(),schedule:(cb:()=>void,ms:number)=>{const id=window.setTimeout(cb,ms);return()=>window.clearTimeout(id);},changed:(s:any)=>{if(epoch===this.syncEpoch)this.syncPublish(s);}},this.syncGate,seconds*1000);
   }
@@ -882,11 +899,36 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     try{this.syncController=this.makeSyncController(this.settings.syncRemote,this.settings.syncBranch,this.settings.syncSeconds,this.syncEpoch);this.syncPublish(this.syncController.status);if(this.settings.syncEnabled)this.syncController.start();}
     catch(e:any){this.syncPublish({phase:"error",detail:String(e?.message??e),checkedAt:null});}
   }
-  async setSyncSettings(remote:string,branch:string,seconds:number,enabled:boolean){
+  async setSyncSettings(remote:string,branch:string,seconds:number,enabled:boolean,roots:string,extensions:string){
+    WB.parseCollaborationPolicy(roots,extensions);
     if(!Number.isSafeInteger(seconds)||seconds<5||seconds>3600)throw Error("Interval must be 5–3600 seconds");
     if(branch)this.makeSyncController(remote,branch,seconds,this.syncEpoch);
     else if(enabled)throw Error("Configure the shared branch before enabling monitoring");
-    Object.assign(this.settings,{syncRemote:remote,syncBranch:branch,syncSeconds:seconds,syncEnabled:enabled});await this.saveSettings();this.resetSync();
+    Object.assign(this.settings,{syncRemote:remote,syncBranch:branch,syncSeconds:seconds,syncEnabled:enabled,syncRoots:roots,syncExtensions:extensions});await this.saveSettings();this.resetSync();
+  }
+  async reviewCollaboration(observe:boolean){
+    const {runner,root,fs}=this.makeGitRunner(), path=require("path"), epoch=this.syncEpoch;
+    const policy=WB.parseCollaborationPolicy(this.settings.syncRoots,this.settings.syncExtensions);
+    const folder=".mdse/sync-journal";
+    const journalPath=async(p:string)=>{
+      if(p!==folder&&!/^\.mdse\/sync-journal\/[A-Za-z0-9_-]{12,100}\.(intent|outcome)\.json$/.test(p))throw Error("Invalid journal path");
+      let at=root;
+      for(const part of p.split("/")){
+        at=path.join(at,part);
+        try{
+          const st=await fs.promises.lstat(at);
+          if(st.isSymbolicLink())throw Error("Journal symlink not permitted");
+          if(at===path.join(root,p)){if(p===folder?!st.isDirectory():!st.isFile()||st.size>2*1024*1024)throw Error("Invalid journal entry");}
+          else if(!st.isDirectory())throw Error("Invalid journal folder");
+        }catch(e:any){if(e?.code==="ENOENT")return null;throw e;}
+      }
+      return at;
+    };
+    const store={create:async()=>{throw Error("Read-only journal review");},read:async(p:string)=>{const f=await journalPath(p);return f===null?null:fs.promises.readFile(f,"utf8");},
+      list:async(p:string)=>{const f=await journalPath(p);if(f===null)return [];const names:string[]=await fs.promises.readdir(f);if(names.length>2000)throw Error("Journal review limit exceeded");return names;}};
+    const result=await WB.collaborationReview(runner,{remote:this.settings.syncRemote,branch:this.settings.syncBranch},this.syncGate,policy,store,observe);
+    if(epoch!==this.syncEpoch)throw Error("Collaboration settings changed; refresh review");
+    return result;
   }
   async checkSync(){if(!this.syncController){new obsidian.Notice("MDSE: "+this.syncStatus.detail,8000);return;}const s=await this.syncController.checkNow();new obsidian.Notice("MDSE Git: "+s.detail,8000);}
   async withSyncTransaction<T>(fn:()=>Promise<T>):Promise<T>{
@@ -1785,7 +1827,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const saved = (await this.loadData()) ?? {};
     this.loadFlowDb();
     this.settings = { defaultFolder: String(saved.defaultFolder || WB.SAVED_DIR), lastFolder: String(saved.lastFolder || ""), popout: !!saved.popout,
-      extRoots: extRootsFrom(saved.extRoots), dbOwner: String(saved.dbOwner??""),syncRemote:String(saved.syncRemote??"origin"),syncBranch:String(saved.syncBranch??""),syncSeconds:Number(saved.syncSeconds??60),syncEnabled:saved.syncEnabled===true };
+      extRoots: extRootsFrom(saved.extRoots), dbOwner: String(saved.dbOwner??""),syncRemote:String(saved.syncRemote??"origin"),syncBranch:String(saved.syncBranch??""),syncSeconds:Number(saved.syncSeconds??60),syncEnabled:saved.syncEnabled===true,syncRoots:String(saved.syncRoots??""),syncExtensions:String(saved.syncExtensions??"") };
     this.resetSync();
     this.addCommand({id:"git-collaboration-check",name:"Check Git collaboration status (read-only)",callback:()=>void this.checkSync()});
     this.addSettingTab(new MdseSettingTab(this.app, this));
