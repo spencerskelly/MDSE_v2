@@ -66,10 +66,10 @@ export function nameMatchesPn(fileName: string, pn: string): boolean {
 /** A normalized CL1 target accepts its own CL2 labels; a legacy joined target stays exact. */
 export function drawingRevisionMatches(want:string, actual:string):boolean {
   const w=want.trim().toUpperCase(), a=actual.trim().toUpperCase();
-  return !!w && !!a && (w===a || (/^-?[A-Z]$|^#$/.test(w) && a.startsWith(w) && /^\\d{1,3}$/.test(a.slice(w.length))));
+  return !!w && !!a && (w===a || (/^-?[A-Z]$|^#$/.test(w) && a.startsWith(w) && /^\d{1,3}$/.test(a.slice(w.length))));
 }
 /** Redlines are change evidence, not released drawings. Never auto-associate them. */
-export const isRedlineName = (file:string):boolean => /(?:^|[\\s_.-])(?:red[ -]?line|markup|marked[ -]?up)(?=[\\s_.-]|$)/i.test(file.slice(file.lastIndexOf("/")+1));
+export const isRedlineName = (file:string):boolean => /(?:^|[\s_.-])(?:red[ -]?line|markup|marked[ -]?up)(?=[\s_.-]|$)/i.test(file.slice(file.lastIndexOf("/")+1));
 const EXT_REV = /^(?:rev\.?\s*)?(-?[a-z]{1,2}\d{0,3}|#\d{1,3}|z\d{2})$/i;
 /** The revision written in a file name after the part number (`3445547 B02.pdf` → `B02`), or "" when none is readable. */
 export function revFromName(fileName: string, pn: string): string {
@@ -156,7 +156,7 @@ export function planAddExtRef(files: Map<string, string>, notePath: string, ref:
   if (before!==undefined && ref.kind==="drawing" && ref.drawingRole!=="redline" && isRedlineName(ref.file)) problems.push("A redline must be associated with an explicit baseline revision.");
   if (before!==undefined && ref.drawingRole==="redline" && (!ref.baseline || extTargetOf(notePath,before).rev!==ref.baseline || !ref.rev || !drawingRevisionMatches(ref.baseline,ref.rev))) problems.push("Redline baseline must match the selected historical revision and filename revision.");
   if (before!==undefined && ref.kind==="drawing" && ref.drawingRole!=="redline") { const t=extTargetOf(notePath,before); if (t.rev && !drawingRevisionMatches(t.rev,ref.rev)) problems.push("Drawing revision does not match the selected part revision."); }
-  const after = before === undefined || problems.length ? before ?? "" : same && same.sha256 === ref.sha256 && same.size === ref.size && same.mtime === ref.mtime ? before : withExtRef(before, ref);
+  const after = before === undefined || problems.length ? before ?? "" : same && same.sha256 === ref.sha256 && same.size === ref.size && same.mtime === ref.mtime && (!ref.drawingRole || (same.drawingRole===ref.drawingRole && same.baseline===ref.baseline)) ? before : withExtRef(before, ref);
   const what = ref.kind === "drawing" ? "drawing" : "datasheet";
   return { summary: `Added the ${what} ${ref.file} to ${notePath.slice(notePath.lastIndexOf("/") + 1).replace(/\.md$/, "")}.`, writes: before === undefined || after === before ? [] : [{ path: notePath, before, after }], problems } as EditPlan;
 }
