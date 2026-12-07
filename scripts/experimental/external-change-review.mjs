@@ -76,7 +76,10 @@ export function classifyChanges(input){
   }
   // Reject source claims for paths absent from a supposedly complete inventory.
   for(const k of sources.keys())if(!before.has(k)||!after.has(k))fail("Source outside complete inventory");
-  const data={schema:1,vaultId:input.vaultId,lineageHead:input.lineageHead,baselineId:input.baselineId,recovery:input.recovery,policy,rows};
+  const canonical=m=>[...m.values()].sort((a,b)=>cmp(a.path,b.path));
+  const sourceInventory=[...sources.values()].flat().sort((a,b)=>cmp(a.path+":"+a.kind+":"+a.id,b.path+":"+b.kind+":"+b.id));
+  const inventoryFingerprint=recoveryHash(JSON.stringify([canonical(before),canonical(after),sourceInventory]));
+  const data={schema:1,vaultId:input.vaultId,lineageHead:input.lineageHead,baselineId:input.baselineId,recovery:input.recovery,policy,inventoryFingerprint,rows};
   return {...data,fingerprint:recoveryHash(JSON.stringify(data)),state:input.recovery!=="clear"||rows.some(r=>r.state==="held")?"blocked":rows.some(r=>r.state==="review")?"review":"no-governed-change"};
  }catch(e){return {state:"blocked",issues:[String(e.message??e)],rows:[],fingerprint:null};}
 }

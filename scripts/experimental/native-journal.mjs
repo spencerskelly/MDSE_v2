@@ -7,13 +7,15 @@ import {mkdtempSync,writeFileSync,readFileSync,lstatSync,realpathSync,openSync,c
 import {tmpdir} from "node:os";
 import {join,dirname,basename} from "node:path";
 import {inspectRecoveryLedger,recoveryIntentHash,recoveryHash} from "./recovery-ledger.mjs";
+import {classifyChanges,proposeReconciliation} from "./external-change-review.mjs";
 const marker="MDSE native journal fixture v1";
 const schema=[
  "CREATE TABLE enrollment (vault TEXT PRIMARY KEY, schema INTEGER NOT NULL CHECK(schema=1), lineage TEXT NOT NULL UNIQUE) STRICT",
  "CREATE TABLE intents (seq INTEGER PRIMARY KEY CHECK(seq>0), id TEXT NOT NULL UNIQUE, payload TEXT NOT NULL, digest TEXT NOT NULL, owner TEXT NOT NULL, actor TEXT NOT NULL, context TEXT NOT NULL, at TEXT NOT NULL) STRICT",
  "CREATE TABLE images (seq INTEGER NOT NULL REFERENCES intents(seq), ordinal INTEGER NOT NULL, path TEXT NOT NULL, before BLOB, after BLOB, PRIMARY KEY(seq,ordinal)) STRICT",
  "CREATE TABLE receipts (seq INTEGER PRIMARY KEY REFERENCES intents(seq), payload TEXT NOT NULL, digest TEXT NOT NULL) STRICT",
- ...["enrollment","intents","images","receipts"].flatMap(table=>["UPDATE","DELETE"].map(action=>"CREATE TRIGGER "+table+"_"+action.toLowerCase()+" BEFORE "+action+" ON "+table+" BEGIN SELECT RAISE(ABORT,'immutable journal'); END"))
+ "CREATE TABLE reconciliations (seq INTEGER PRIMARY KEY REFERENCES receipts(seq), payload TEXT NOT NULL, digest TEXT NOT NULL) STRICT",
+ ...["enrollment","intents","images","receipts","reconciliations"].flatMap(table=>["UPDATE","DELETE"].map(action=>"CREATE TRIGGER "+table+"_"+action.toLowerCase()+" BEFORE "+action+" ON "+table+" BEGIN SELECT RAISE(ABORT,'immutable journal'); END"))
 ];
 const maxBytes=64*1024*1024, maxTargets=25000, maxEntries=10000;
 const bytes=v=>v===null?null:v instanceof Uint8Array?Buffer.from(v):(()=>{throw Error("Expected binary image or absence");})();
@@ -78,6 +80,11 @@ export function openSyntheticJournal(root,vaultId){
    const imgs=db.prepare("SELECT ordinal,path,before,after FROM images WHERE seq=? ORDER BY ordinal").all(r.seq);
    if(imgs.length!==i.targets.length||imgs.some((v,n)=>v.ordinal!==n||v.path!==i.targets[n].path||hash(v.before)!==i.targets[n].before||hash(v.after)!==i.targets[n].after))throw Error("Persisted image mismatch");
    if(r.receipt!==null&&recoveryHash(r.receipt)!==r.receiptDigest)throw Error("Persisted receipt mismatch");
+   const reconciliation=db.prepare("SELECT payload,digest FROM reconciliations WHERE seq=?").get(r.seq);
+   if(reconciliation){
+    const e=JSON.parse(reconciliation.payload);
+    if(recoveryHash(reconciliation.payload)!==reconciliation.digest||e.schema!==1||e.operationId!==i.id||e.intentHash!==r.digest||!r.receipt||e.proposal?.vaultId!==vaultId||e.proposal?.authorizesWrite!==false||e.proposal?.state!=="proposal-only"||e.proposal?.decisions?.length!==i.targets.length||e.proposal.decisions.some((x,n)=>x.path!==i.targets[n].path||x.choice!=="propose-accept")||JSON.parse(r.receipt).reconciliationHash!==reconciliation.digest)throw Error("Persisted reconciliation mismatch");
+   }else if(r.receipt&&JSON.parse(r.receipt).reconciliationHash!==undefined)throw Error("Missing reconciliation evidence");
    return {intent:i,receipt:r.receipt===null?null:JSON.parse(r.receipt)};
   });
  }
@@ -136,6 +143,51 @@ export function openSyntheticJournal(root,vaultId){
   });
   return receipt;
  }
+ /* Synthetic adoption only: no target mutation. The prior baseline must be
+  * witnessed by the journal, rather than asserted by the proposal. */
+ async function reconcile({id,proposal,fresh,images,attestation},readBytes,expectedHead){
+  if(!validId(id)||!Array.isArray(images)||!images.length||images.length>maxTargets||fresh?.lineageHead!==expectedHead||fresh?.vaultId!==vaultId)throw Error("Invalid reconciliation request");
+  const input=structuredClone(fresh),p=structuredClone(proposal),proof=structuredClone(attestation);
+  const classified=classifyChanges(input),rebuilt=proposeReconciliation(classified,input,p);
+  if(JSON.stringify(rebuilt)!==JSON.stringify(p)||p.decisions.some(x=>x.choice!=="propose-accept"))throw Error("Every governed change must be explicitly proposed for acceptance");
+  // Synthetic attestation contract, NOT real identity/authorization verification.
+  if(proof?.scope!=="synthetic-reconciliation"||proof.proposalHash!==p.fingerprint||proof.validationFingerprint!==p.validationFingerprint||typeof proof.reviewer!=="string"||!proof.reviewer.trim()||typeof proof.sourceEvidenceHash!=="string"||!/^[a-f0-9]{64}$/.test(proof.sourceEvidenceHash))throw Error("Explicit bound synthetic attestation required");
+  const rows=classified.rows.filter(x=>x.state==="review");
+  let total=0;
+  const retained=images.map(t=>{const before=bytes(t.before),after=bytes(t.after);total+=(before?.length??0)+(after?.length??0);if(total>maxBytes)throw Error("Image limit exceeded");return {path:t.path,before,after};});
+  if(retained.length!==rows.length||retained.some((t,n)=>t.path!==rows[n].path||hash(t.before)!==rows[n].before||hash(t.after)!==rows[n].after))throw Error("Full images do not match reviewed change");
+  return transaction("IMMEDIATE",async()=>{
+   const entries=snapshot();
+   if(entries.some(x=>x.receipt===null))throw Error("Unresolved intent blocks reconciliation");
+   const latest=new Map();
+   for(const row of entries)for(const v of row.receipt.verified)latest.set(v.path,v.hash);
+   // All governed observations must be anchored already. Initial enrollment
+   // of untracked paths is a separate workflow, not implicit adoption.
+   const baseline=new Map(input.baseline.map(x=>[x.path,x.hash]));
+   if(retained.some(t=>!latest.has(t.path)||latest.get(t.path)!==hash(t.before)))throw Error("Unwitnessed or mismatched prior baseline");
+   for(const [path,value] of latest)if(!baseline.has(path)||baseline.get(path)!==value)throw Error("Incomplete or mismatched journal baseline");
+   // Verify the entire supplied current inventory against real callback bytes,
+   // including unchanged paths; any inaccessible or unlisted witnessed path holds.
+   for(const row of input.current)if(await observe(readBytes)(row.path)!==row.hash)throw Error("Current inventory changed: "+row.path);
+   const intent={schema:1,vaultId,seq:entries.length+1,id,targets:retained.map(t=>({path:t.path,before:hash(t.before),after:hash(t.after)}))};
+   const digest=recoveryIntentHash(intent);
+   const pending=await inspectRecoveryLedger({vaultId,entries:[...entries,{intent,receipt:null}],readHash:observe(readBytes)});
+   if(pending.pending?.state!=="after"||pending.issues.length!==1)throw Error("Current targets or prior history cannot be reconciled");
+   const evidence={schema:1,operationId:id,intentHash:digest,proposal:p,classification:classified,attestation:proof};
+   const payload=JSON.stringify(evidence),evidenceHash=recoveryHash(payload);
+   const receipt={schema:1,id,intentHash:digest,state:"completed",verified:intent.targets.map(t=>({path:t.path,hash:t.after})),reconciliationHash:evidenceHash};
+   db.prepare("INSERT INTO intents VALUES(?,?,?,?,?,?,?,?)").run(intent.seq,id,JSON.stringify(intent),digest,recoveryHash(randomBytes(32)),p.actor,"External reconciliation; no target mutation",new Date().toISOString());
+   const insert=db.prepare("INSERT INTO images VALUES(?,?,?,?,?)");
+   for(const [index,t] of retained.entries())insert.run(intent.seq,index,t.path,t.before,t.after);
+   const encoded=JSON.stringify(receipt);
+   db.prepare("INSERT INTO receipts VALUES(?,?,?)").run(intent.seq,encoded,recoveryHash(encoded));
+   db.prepare("INSERT INTO reconciliations VALUES(?,?,?)").run(intent.seq,payload,evidenceHash);
+   const saved=snapshot();
+   const result=await inspectRecoveryLedger({vaultId,entries:saved,readHash:observe(readBytes)});
+   if(result.state!=="consistent")throw Error("Reconciliation readback failed");
+   return {state:"reconciled-synthetic",seq:intent.seq,id,evidenceHash,authorizesWrite:false,releasesProduct:false};
+  });
+ }
  async function lineageSnapshot(){
   return transaction("DEFERRED",async()=>{
    snapshot(); // validate full images, schema, stored hashes and enrollment
@@ -149,5 +201,5 @@ export function openSyntheticJournal(root,vaultId){
    return {vaultId,lineage,events};
   });
  }
- return {inspect,prepare,finish,lineageSnapshot,close(){if(active)throw Error("Journal connection busy");if(!closed){db.close();closed=true;}}};
+ return {inspect,prepare,finish,reconcile,lineageSnapshot,close(){if(active)throw Error("Journal connection busy");if(!closed){db.close();closed=true;}}};
 }

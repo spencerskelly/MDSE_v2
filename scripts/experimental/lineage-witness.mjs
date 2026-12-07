@@ -85,14 +85,14 @@ export function openLineageFixture({root,witness,vaultId}){
    return r;
   });}catch(e){return {state:"blocked",issues:[String(e.message??e)],pending:null,targets:[]};}
  }
- async function advance(fn,interrupt){
+ async function advance(fn,interrupt,events=1){
   const result=await transaction("IMMEDIATE",async()=>{
-   const before=await compare(),value=await fn();
+   const before=await compare(),value=await fn(before.heads.at(-1));
    // Deliberately model a crash after journal commit, before witness commit.
    interrupt?.("journal-committed");
    const s=await j.lineageSnapshot(),heads=chain(s,identity);
-   if(s.lineage!==before.s.lineage||heads.length!==before.heads.length+1||before.heads.some((h,i)=>h!==heads[i]))throw Error("Unexpected lineage advance");
-   db.prepare("INSERT INTO checkpoints VALUES(?,?)").run(heads.length-1,heads.at(-1));
+   if(s.lineage!==before.s.lineage||heads.length!==before.heads.length+events||before.heads.some((h,i)=>h!==heads[i]))throw Error("Unexpected lineage advance");
+   for(let i=before.heads.length;i<heads.length;i++)db.prepare("INSERT INTO checkpoints VALUES(?,?)").run(i,heads[i]);
    await compare();
    return value;
   });
@@ -100,7 +100,8 @@ export function openLineageFixture({root,witness,vaultId}){
   await transaction("DEFERRED",compare);
   return result;
  }
- return {inspect,prepare:(plan,read,interrupt)=>advance(()=>j.prepare(plan,read),interrupt),finish:(grant,read,interrupt)=>advance(()=>j.finish(grant,read),interrupt),close(){
+ async function head(){return transaction("DEFERRED",async()=>(await compare()).heads.at(-1));}
+ return {inspect,head,reconcile:(request,read,interrupt)=>advance(h=>j.reconcile(request,read,h),interrupt,2),prepare:(plan,read,interrupt)=>advance(()=>j.prepare(plan,read),interrupt),finish:(grant,read,interrupt)=>advance(()=>j.finish(grant,read),interrupt),close(){
   if(active)throw Error("Witness busy");
   if(!closed){closed=true;try{j.close();}finally{db.close();}}
  }};
