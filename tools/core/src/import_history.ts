@@ -14,7 +14,7 @@ export interface ImportIntent {
  rowEvidence:ImportRowEvidence|null;eaEvidence?:EaImportEvidence;
 }
 export interface ImportReconciliationRecord {
- schema:2;packageFingerprint:string;txId:string;at:string;
+ schema:2;packageFingerprint:string;txId:string;at:string;recovery?:{actor:string;reason:string;kind:"reconstructed-current-evidence"};
  noteStates:{path:string;state:"before"|"after"|"other"}[];
  rows:ImportRowResult[]|null;eaRows?:EaImportResult[];counts:Record<ImportRowStatus,number>|null;
 }
@@ -75,7 +75,9 @@ export async function inspectImportHistory(store:ImportHistoryStore):Promise<Imp
      if(i.rowEvidence){if(!Array.isArray(rr.rows)||rr.rows.length!==i.rowEvidence.rows.length||rr.rows.some((row,j)=>row.row!==j+1||!["present","missing","differs","held","by-rule"].includes(row.status))||JSON.stringify(importRowCounts(rr.rows))!==JSON.stringify(rr.counts))throw Error("Source-row reconciliation incomplete or inconsistent");}
      else if(i.eaEvidence){if(rr.rows!==null||!Array.isArray(rr.eaRows)||rr.eaRows.length!==i.eaEvidence.records.length||rr.eaRows.some((r,j)=>r.table!==i.eaEvidence!.records[j]?.table||r.pk!==i.eaEvidence!.records[j]?.pk||!["present","missing","differs","held","by-rule"].includes(r.status)))throw Error("EA ledger reconciliation incomplete or inconsistent");const counts=importRowCounts(rr.eaRows.map((r,j)=>({row:j+1,status:r.status,reason:r.reason,target:r.target,relatedDecisions:[],changedTargets:[]})));if(JSON.stringify(counts)!==JSON.stringify(rr.counts))throw Error("EA reconciliation counts differ");}
      else if(rr.rows!==null||rr.counts!==null||rr.eaRows!==undefined)throw Error("Unexpected row reconciliation");
+     if(rr.recovery!==undefined&&(rr.recovery.kind!=="reconstructed-current-evidence"||typeof rr.recovery.actor!=="string"||typeof rr.recovery.reason!=="string"||!rr.recovery.reason.trim()))throw Error("Invalid recovery disposition");
      entry.state=i.decision==="approved"?"applied":"denied";entry.counts=rr.counts;entry.detail=i.rowEvidence?"Transaction verified; historical row results are limited to generated relationship and identity evidence":i.eaEvidence?"Transaction verified; EA ledger target-note matches only, not semantic or attachment certification":"Transaction verified; no structured row evidence";
+     if(rr.recovery)entry.detail+="; reconciliation reconstructed from current evidence by "+rr.recovery.actor+" at "+rr.at;
     }
    }
   }catch(e){entry.state="unresolved";entry.detail=e instanceof Error?e.message:"Import evidence unreadable";}
@@ -94,4 +96,22 @@ export async function reviewImportHistory(store:ImportHistoryStore,fingerprint:s
  const historicalRaw=await store.read(IMPORT_HISTORY_ROOT+"/"+fingerprint+".reconciliation.json");
  const historical=historicalRaw===null?null:JSON.parse(historicalRaw) as ImportReconciliationRecord;
  return {intent,current,historical};
+}
+
+/** Only close missing reconciliation after a verified terminal transaction.
+ * Reconstruct CURRENT evidence explicitly; no inference of historic row coverage. */
+export async function prepareImportRecovery(store:ImportHistoryStore,fingerprint:string,files:ReadonlyMap<string,string>,actor:string,reason:string,at:string):Promise<ImportReconciliationRecord>{
+ if(!historyHash(fingerprint)||!/^[A-Za-z0-9_-]{3,80}$/.test(actor)||!reason.trim()||reason.length>1000||/[\x00-\x1f\x7f]/.test(reason))throw Error("Explicit recovery actor and reason required");
+ const base=IMPORT_HISTORY_ROOT+"/"+fingerprint,path=base+".reconciliation.json";
+ if(await store.read(path)!==null)throw Error("Reconciliation already exists; preserve original evidence");
+ const raw=await store.read(base+".intent.json");if(raw===null)throw Error("Import intent unavailable");
+ const intent=historyIntent(raw,fingerprint);
+ const record=await reconcileImportIntent(intent,files,at);
+ if(record.noteStates.some(n=>n.state!==(intent.decision==="approved"?"after":"before")))throw Error("Current note states do not match the decision");
+ record.recovery={actor,reason:reason.trim(),kind:"reconstructed-current-evidence"};
+ // Run the same history verifier with the proposed append-only record.
+ const candidateStore={list:async()=>[...await store.list(),fingerprint+".reconciliation.json"],read:async(p:string)=>p===path?JSON.stringify(record):store.read(p)};
+ const history=await inspectImportHistory(candidateStore),entry=history.find(h=>h.fingerprint===fingerprint);
+ if(!entry||entry.state!==(intent.decision==="approved"?"applied":"denied"))throw Error("Recovery cannot establish completed transaction: "+(entry?.detail??"missing"));
+ return record;
 }
