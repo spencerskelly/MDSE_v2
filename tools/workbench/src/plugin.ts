@@ -129,7 +129,7 @@ async function savePreview(plugin: any, folder: string): Promise<string> {
   catch { throw new Error("Cannot save an invalid Canvas preview."); }
   // Never publish discovery candidates: retain kept card positions and other Canvas metadata.
   const cleaned = WB.clearDiscovery(doc);
-  const saved = await app.vault.create(path, JSON.stringify({ ...doc, nodes: cleaned.nodes, edges: cleaned.edges }, null, 2));
+  const saved = await plugin.coordinateWorkspace("save-canvas",()=>app.vault.create(path, JSON.stringify({ ...doc, nodes: cleaned.nodes, edges: cleaned.edges }, null, 2)));
   plugin.settings.lastFolder = folder; await plugin.saveSettings();
   await openArtifact(app, saved);
   return `Saved to ${path}`;
@@ -891,7 +891,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   makeSyncController(remote:string,branch:string,seconds:number,epoch:number){
     const {runner}=this.makeGitRunner();
     const adapter=WB.gitReadAdapter(runner,{remote,branch});
-    return new WB.SyncController({...adapter,now:()=>new Date(),schedule:(cb:()=>void,ms:number)=>{const id=window.setTimeout(cb,ms);return()=>window.clearTimeout(id);},changed:(s:any)=>{if(epoch===this.syncEpoch)this.syncPublish(s);}},this.syncGate,seconds*1000);
+    return new WB.SyncController({...adapter,coordinate:(fn:()=>Promise<any>)=>this.coordinateWorkspace("sync-observation",fn),now:()=>new Date(),schedule:(cb:()=>void,ms:number)=>{const id=window.setTimeout(cb,ms);return()=>window.clearTimeout(id);},changed:(s:any)=>{if(epoch===this.syncEpoch)this.syncPublish(s);}},this.syncGate,seconds*1000);
   }
   resetSync(){
     this.syncEpoch++;this.syncController?.stop();this.syncController=null;
@@ -951,13 +951,13 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   async reviewCollaboration(observe:boolean){
     const {runner,root,fs}=this.makeGitRunner(), epoch=this.syncEpoch;
     const policy=WB.parseCollaborationPolicy(this.settings.syncRoots,this.settings.syncExtensions),store=this.gitJournalStore(runner,root,fs);
-    const result=await WB.collaborationReview(runner,{remote:this.settings.syncRemote,branch:this.settings.syncBranch},this.syncGate,policy,store,observe);
+    const result=await this.coordinateWorkspace("collaboration-review",()=>WB.collaborationReview(runner,{remote:this.settings.syncRemote,branch:this.settings.syncBranch},this.syncGate,policy,store,observe));
     if(epoch!==this.syncEpoch)throw Error("Collaboration settings changed; refresh review");
     return result;
   }
   async compareCollaboration(path:string,kind:"index"|"history",heads?:{local:string;comparison:string}){
     const {runner}=this.makeGitRunner(),epoch=this.syncEpoch;
-    const result=await WB.compareConflict(runner,{remote:this.settings.syncRemote,branch:this.settings.syncBranch},this.syncGate,path,kind,heads);
+    const result=await this.coordinateWorkspace("conflict-review",()=>WB.compareConflict(runner,{remote:this.settings.syncRemote,branch:this.settings.syncBranch},this.syncGate,path,kind,heads));
     if(epoch!==this.syncEpoch)throw Error("Collaboration settings changed; refresh");
     return result;
   }
@@ -972,7 +972,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   }
   async recordRecovery(plan:any){
     if(plan.epoch!==this.syncEpoch)throw Error("Collaboration settings changed; refresh");
-    return this.recoveryService().resolve(plan.preview,this.settings.dbOwner);
+    return this.coordinateWorkspace("record-recovery",()=>this.recoveryService().resolve(plan.preview,this.settings.dbOwner));
   }
   engineeringResolutionService(){
     const {runner,root,fs}=this.makeGitRunner(),epoch=this.syncEpoch;
@@ -1004,12 +1004,17 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   }
   async recordEngineeringResolution(review:any){
     if(review.epoch!==this.syncEpoch||review.plan.actor!==this.settings.dbOwner)throw Error("Collaboration settings or actor changed; refresh");
-    return this.engineeringResolutionService().confirm(review.plan,false);
+    return this.coordinateWorkspace("record-resolution",()=>this.engineeringResolutionService().confirm(review.plan,false));
   }
   async checkSync(){if(!this.syncController){new obsidian.Notice("MDSE: "+this.syncStatus.detail,8000);return;}const s=await this.syncController.checkNow();new obsidian.Notice("MDSE Git: "+s.detail,8000);}
+  async coordinateWorkspace<T>(operation:string,fn:()=>Promise<T>):Promise<T>{
+    const a=this.app.vault.adapter;
+    if(typeof a.getBasePath!=="function"){if(await a.exists(".mdse/workspace-coordination.json")||await a.exists(".mdse/workspace-lease.json"))throw Error("Managed workspace requires desktop coordination");return fn();}
+    return WB.workspaceCoordination(require("fs"),require("path"),a.getBasePath()).run("workbench-local",operation,fn);
+  }
   async withSyncTransaction<T>(fn:()=>Promise<T>):Promise<T>{
     const release=this.syncGate.tryAcquire("transaction");if(!release)throw Error("Git check in progress; no changes written. Retry when the check finishes.");
-    try{return await fn();}finally{release();}
+    try{return await this.coordinateWorkspace("engineering-transaction",fn);}finally{release();}
   }
 
   /* ---- draw a line, get a relationship (D-0043) ---- */
@@ -1143,16 +1148,18 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const db = this.flowDb; if (!db || !db.dirty) return;
     const a = this.app.vault.adapter, p = WB.WB_DB_PATH, dir = p.slice(0, p.lastIndexOf("/"));
     // ADP-004: the database counts as saved only after the write succeeds; saves run one at a time
-    await WB.saveDbFile(db, async (b: Uint8Array) => { if (!(await a.exists(dir))) await a.mkdir(dir); await a.writeBinary(p, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); });
+    await WB.saveDbFile(db, async (b: Uint8Array) => this.coordinateWorkspace("flow-db-save",async()=>{ if (!(await a.exists(dir))) await a.mkdir(dir); await a.writeBinary(p, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }));
   }
   /** D-0171: write the flow's guide note if it is missing or an out-of-date generated copy, then open it in its own tab. */
   async openFlowGuide(def: any, heading?: string) {
     const path = WB.guidePath(def), wanted = WB.renderGuide(def), f = this.app.vault.getAbstractFileByPath(path);
     const cur = f ? await this.app.vault.read(f) : undefined;
-    if (WB.guideNeedsWrite(cur, wanted)) {
-      if (f) await this.app.vault.modify(f, wanted);
-      else { await ensureFolder(this.app, path.slice(0, path.lastIndexOf("/"))); await this.app.vault.create(path, wanted); }
-    }
+    if (WB.guideNeedsWrite(cur, wanted)) await this.coordinateWorkspace("guide-write",async()=>{
+      const latest=this.app.vault.getAbstractFileByPath(path),now=latest?await this.app.vault.read(latest):undefined;
+      if(!WB.guideNeedsWrite(now,wanted))return;
+      if(latest)await this.app.vault.process(latest,(text:string)=>{if(text!==now)throw Error("Guide changed during review");return wanted;});
+      else { await ensureFolder(this.app,path.slice(0,path.lastIndexOf("/"))); await this.app.vault.create(path,wanted); }
+    });
     await this.app.workspace.openLinkText(path + (heading ? "#" + heading : ""), "", "tab");
   }
   /* ---- D-0173: external files ---- */
@@ -1556,7 +1563,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   async editTarget(t: { path: string; leaf: any }, fn: (text: string) => string | null): Promise<void> {
     try { await t.leaf?.view?.save?.(); } catch { /* an older canvas view without save */ }
     const f = this.app.vault.getAbstractFileByPath(t.path);
-    if (f) await this.app.vault.process(f, (x: string) => fn(x) ?? x);
+    if (f) await this.coordinateWorkspace("canvas-edit",()=>this.app.vault.process(f, (x: string) => fn(x) ?? x));
     this.apps.forEach((app: any) => app.reloadCanvasIncluded?.());
   }
   /** D-0091: re-read the vault, then bring the open canvas's note cards and Workbench lines up to date with it. */
