@@ -15,6 +15,16 @@ export interface CollaborationReview {
   journal:ReviewJournalRow[]; pending:string[]; issues:string[]; source:"cached"|"observed"|"unavailable";
   comparisonHead:string|null; checkedAt:string; policyConfigured:boolean; complete:boolean;
 }
+export function parseCollaborationPolicy(roots:string,extensions:string):PublicationPolicy|null{
+  const policy={roots:[...new Set(roots.split(";").map(s=>s.trim()).filter(Boolean))],extensions:[...new Set(extensions.split(",").map(s=>s.trim().toLowerCase()).filter(Boolean))]};
+  if(!policy.roots.length&&!policy.extensions.length)return null;
+  if(!policy.roots.length||!policy.extensions.length||policy.extensions.some(x=>!/^\.[a-z0-9]+$/.test(x)))throw Error("Enter explicit vault-relative roots (semicolon separated) and extensions such as .md (comma separated)");
+  for(const root of policy.roots){
+    if(publicationPathProblems(root+"/example"+policy.extensions[0]!,{roots:[root],extensions:policy.extensions}).length)
+      throw Error("Invalid or local-only publication root: "+root);
+  }
+  return policy;
+}
 export function parseReviewStatus(raw:string,policy:PublicationPolicy|null):ReviewChange[]{
   if(!raw)return [];
   if(!raw.endsWith("\0"))throw Error("Incomplete Git status");
@@ -65,6 +75,7 @@ export async function collaborationReview(host:GitReadHost,target:GitTarget,gate
     const issues=[...local.blockers];
     if(local.unmerged||local.operations.length)issues.push("Unmerged entries or Git operation in progress");
     if(!policy)issues.push("Configure explicit publication roots and extensions to review eligibility");
+    else if(changes.some(c=>c.problems.length))issues.push("Local changes contain paths or states requiring review");
     let journal:ReviewJournalRow[]=[],pending:string[]=[];
     try{const j=await collaborationJournalReview(store);journal=j.rows;pending=j.pending;if(pending.length)issues.push("Unresolved operation journal; do not retry mutations");}
     catch{issues.push("Operation journal unreadable or inconsistent; inspect local records");}
@@ -90,9 +101,9 @@ export async function collaborationReview(host:GitReadHost,target:GitTarget,gate
         const base=(await out("merge-base","--all",a,b)).trim().split(/\s+/);
         if(base.length!==1||!publicationOid(base[0]!))throw Error("No unique common ancestor");
         const common=base[0]!;
-        if(common!==a)localHistory=await scope.history(common,a);
-        if(common!==b)remoteHistory=await scope.history(common,b);
         if(common!==a&&common!==b)issues.push("Divergent history; both sides require review");
+        localHistory=await scope.history(common,a);
+        remoteHistory=await scope.history(common,b);
         if(localHistory?.problems.length||remoteHistory?.problems.length)issues.push("Committed history contains excluded paths or modes");
       }catch(e){issues.push(e instanceof Error?e.message:"History unavailable");}
     }
