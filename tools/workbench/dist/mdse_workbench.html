@@ -829,6 +829,7 @@ function publicationPathProblems(path       , policy                  )         
   if(!policy.extensions.some(ext=>/^\.[a-z0-9]+$/.test(ext)&&file.endsWith(ext)))return ["File type outside approved publication scope"];
   return [];
 }
+const publicationPathAllowed=(path       ,policy                  )=>publicationPathProblems(path,policy).length===0;
 function parsePublicationRaw(raw       ,policy                  )                    {
   if(raw==="")return [];
   if(!raw.endsWith("\0"))throw Error("Incomplete raw Git diff");
@@ -1484,13 +1485,80 @@ function reconcileImportFacts(e                  ,files                         
  });
 }
 
+/* ../../core/src/document_identity.ts */
+/* Shared byte identity and bounded readback. No content deletion or aliasing. */
+async function documentContentHash(bytes           )                {
+ return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(bytes))),v=>v.toString(16).padStart(2,"0")).join("");
+}
+function documentSafeRelative(path       )        {
+ return !!path&&!path.startsWith("/")&&!path.includes("\\")&&!/[<>:"|?*\x00-\x1f\x7f]/.test(path)&&path.split("/").every(p=>!!p&&!p.startsWith(".")&&!p.endsWith(".")&&!p.endsWith(" ")&&!/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(p));
+}
+                                                      
+async function verifyDocumentBytes(bytes                ,expected                 )                 {
+ return bytes!==null&&bytes.length===expected.size&&await documentContentHash(bytes)===expected.sha256;
+}
+                                                                                       
+                                                                                                                               
+                                                                                                         
+async function fingerprintDocumentInventory(entries                                      ,host                      ,progress                                  ,limit=10000)                                   {
+ if(!Number.isSafeInteger(limit)||limit<1||limit>10000||entries.length>limit)throw Error("Inventory exceeds selected scan limit; narrow the scope");
+ const result                          =[],seen=new Set        ();
+ for(const entry of entries){
+  const key=entry.root.toLowerCase()+":"+entry.file.normalize("NFKC").toLowerCase();
+  if(!entry.root||!documentSafeRelative(entry.file)||seen.has(key)){result.push({...entry,sha256:null,state:"held",reason:"Unsafe or colliding inventory path"});continue;}
+  seen.add(key);
+  try{const identity=await host.fingerprint(entry);if(!/^[a-f0-9]{64}$/.test(identity.sha256)||!Number.isSafeInteger(identity.size)||identity.size<0)throw Error("Invalid content identity");result.push({...entry,size:identity.size,sha256:identity.sha256,state:"verified",reason:"Content read and fingerprinted"});}
+  catch(e){result.push({...entry,sha256:null,state:"held",reason:e instanceof Error?e.message:String(e)});}
+  progress?.(result.length,entries.length);
+ }
+ return result;
+}
+function documentDuplicateGroups(rows                                   ){
+ const groups=new Map                                  ();
+ for(const row of rows)if(row.state==="verified"&&row.sha256){const key=row.sha256+":"+row.size;const group=groups.get(key)??[];group.push(row);groups.set(key,group);}
+ return [...groups.values()].filter(g=>g.length>1).sort((a,b)=>b.length-a.length||a[0] .file.localeCompare(b[0] .file));
+}
+
+                                                                               
+                                                                                                                            
+function attachmentPathAllowed(path       )        {
+ return documentSafeRelative(path)&&path.startsWith("Attachments/")&&/\.(pdf|png|jpe?g|tiff?|docx|xlsx|txt|csv)$/i.test(path);
+}
+async function decodeAttachmentPayload(f                  )                    {
+ if(!attachmentPathAllowed(f.path)||!Number.isSafeInteger(f.size)||f.size<1||f.size>25*1024*1024||typeof f.data!=="string"||f.data.length!==4*Math.ceil(f.size/3)||!/^[A-Za-z0-9+/]*={0,2}$/.test(f.data))throw Error("Unsupported or missing attachment payload: "+f.path);
+ const raw=atob(f.data),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+ if(!await verifyDocumentBytes(bytes,f))throw Error("Attachment payload hash or size mismatch: "+f.path);
+ return bytes;
+}
+async function inspectAttachmentPayloads(host                   ,files                             ,allow                       ){
+ const rows                                                        =[];
+ for(const f of files){
+  if(!allow(f.path))throw Error("Attachment outside configured scope: "+f.path);
+  const bytes=await decodeAttachmentPayload(f),old=await host.read(f.path);
+  if(old!==null&&!await verifyDocumentBytes(old,f))throw Error("Existing attachment differs; preserve it: "+f.path);
+  rows.push({path:f.path,state:old===null?"create":"reuse",bytes});
+ }
+ return rows;
+}
+/** Intent must already be durable. No rollback of binary files; preserve
+ * partial results and let the enclosing import history identify interruption. */
+async function createAttachmentPayloads(host                   ,files                             ,allow                       ){
+ const rows=await inspectAttachmentPayloads(host,files,allow);
+ for(const row of rows){
+  const witness=files.find(f=>f.path===row.path) ;
+  if(row.state==="create")await host.create(row.path,row.bytes);
+  if(!await verifyDocumentBytes(await host.read(row.path),witness))throw Error("Attachment readback failed: "+row.path);
+ }
+ return rows.map(r=>({path:r.path,state:r.state}));
+}
+
 /* ../../core/src/ea_import_evidence.ts */
 /* EA ledger evidence: target-note existence, exact content and own source GUID.
  * Connector target matches are NOT verification of SysML relationship semantics. */
 
 
                                                                                                                                                                                         
-                                                                         
+                                                                                      
                                                                                             
                                                                                                                                    
 function eaSourceGuid(text       )            {
@@ -1504,7 +1572,7 @@ function validateEaEvidence(e                 ){
   if(!r||!["t_object","t_connector","t_package"].includes(r.table)||typeof r.pk!=="string"||!r.pk||typeof r.guid!=="string"||typeof r.disposition!=="string"||typeof r.reason!=="string"||typeof r.target!=="string"||(r.target&&!safe(r.target))||(r.ownGuid!==null&&typeof r.ownGuid!=="string")||(r.expectedHash!==null&&(typeof r.expectedHash!=="string"||!/^[a-f0-9]{64}$/.test(r.expectedHash)))||keys.has(r.table+":"+r.pk))throw Error("Invalid EA ledger record");
   keys.add(r.table+":"+r.pk);
  }
- for(const f of e.attachments){if(!f||typeof f.path!=="string"||!safe(f.path)||!Number.isSafeInteger(f.size)||f.size<0||f.size>25*1024*1024||typeof f.sha256!=="string"||!/^[a-f0-9]{64}$/.test(f.sha256)||paths.has(f.path.normalize("NFKC").toLowerCase()))throw Error("Invalid attachment witness");paths.add(f.path.normalize("NFKC").toLowerCase());}
+ for(const f of e.attachments){if(!f||typeof f.path!=="string"||!safe(f.path)||!Number.isSafeInteger(f.size)||f.size<0||f.size>25*1024*1024||(f.data!==undefined&&typeof f.data!=="string")||typeof f.sha256!=="string"||!/^[a-f0-9]{64}$/.test(f.sha256)||paths.has(f.path.normalize("NFKC").toLowerCase()))throw Error("Invalid attachment witness");paths.add(f.path.normalize("NFKC").toLowerCase());}
 }
 async function reconcileEaEvidence(e                 ,files                           )                          {
  validateEaEvidence(e);
@@ -1528,6 +1596,7 @@ async function reconcileEaEvidence(e                 ,files                     
 /* Versioned BOM import handoff. Hashes identify content, not authorization.
  * Approved BOM planner output is one dependency-closed group; never split it
  * into arbitrary file selections after planning. No executable or binary payload. */
+
 
 
 
@@ -1583,7 +1652,7 @@ async function parseImportPackage(raw       )                       {
  if((p.kind==="ea-model"&&(p.sources.length!==1||!p.eaEvidence||p.rowEvidence!==undefined))||(p.kind==="bom-update"&&(p.eaEvidence!==undefined||(p.sources.length===2&&p.sources[1]?.kind!=="sales"))))throw Error("Invalid source sequence");
  const {fingerprint,...data}=p;
  if(await importPackageHash(JSON.stringify(data))!==fingerprint)throw Error("Import package fingerprint mismatch");
- importValidateWrites(p.writes,p.kind);if(p.rowEvidence!==undefined)validateImportRowEvidence(p.rowEvidence);if(p.eaEvidence!==undefined)validateEaEvidence(p.eaEvidence);return p;
+ importValidateWrites(p.writes,p.kind);if(p.rowEvidence!==undefined)validateImportRowEvidence(p.rowEvidence);if(p.eaEvidence!==undefined){validateEaEvidence(p.eaEvidence);for(const f of p.eaEvidence.attachments)if(f.data!==undefined)await decodeAttachmentPayload(f);}return p;
 }
 async function verifyImportTarget(pack              ,vaultMarker       ,files                           )              {
  if(await importPackageHash(vaultMarker)!==pack.vaultFingerprint)throw Error("Target vault marker differs from package");
@@ -1612,9 +1681,11 @@ const IMPORT_HISTORY_ROOT="_ops/ImportReceipts";
                                                                  
                                                                  
  
+                                                                                        
                                       
                                                                                                                                        
                                                            
+                                           
                                                                                                                            
  
                               
@@ -1636,13 +1707,13 @@ function historyIntent(raw       ,key       )             {
  if(i.rowEvidence!==null)validateImportRowEvidence(i.rowEvidence);if(i.eaEvidence!==undefined){if(i.rowEvidence!==null)throw Error("Mixed import evidence");validateEaEvidence(i.eaEvidence);}
  return i;
 }
-async function reconcileImportIntent(i             ,files                           ,at       )                                    {
+async function reconcileImportIntent(i             ,files                           ,at       ,attachmentStates                         )                                    {
  const noteStates                                         =[];
  for(const t of i.targets){const text=files.get(t.path);const hash=text===undefined?null:await importPackageHash(text);noteStates.push({path:t.path,state:hash===t.afterHash?"after":hash===t.beforeHash?"before":"other"});}
  const written=new Set(i.decision==="approved"?noteStates.filter(n=>n.state==="after").map(n=>n.path):[]);
  const rows=i.rowEvidence?reconcileImportEvidence(i.rowEvidence,files,written):null;
  const eaRows=i.eaEvidence?await reconcileEaEvidence(i.eaEvidence,files):undefined;
- return {schema:2,packageFingerprint:i.packageFingerprint,txId:i.txId,at,noteStates,rows,...(eaRows?{eaRows}:{}),...(i.rowEvidence?.facts?{facts:reconcileImportFacts(i.rowEvidence,files)}:{}),counts:rows?importRowCounts(rows):eaRows?importRowCounts(eaRows.map((r,j)=>({row:j+1,status:r.status,reason:r.reason,target:r.target,relatedDecisions:[],changedTargets:[]}))):null};
+ return {schema:2,packageFingerprint:i.packageFingerprint,txId:i.txId,at,noteStates,...(attachmentStates?{attachmentStates}:{}),rows,...(eaRows?{eaRows}:{}),...(i.rowEvidence?.facts?{facts:reconcileImportFacts(i.rowEvidence,files)}:{}),counts:rows?importRowCounts(rows):eaRows?importRowCounts(eaRows.map((r,j)=>({row:j+1,status:r.status,reason:r.reason,target:r.target,relatedDecisions:[],changedTargets:[]}))):null};
 }
 async function inspectImportHistory(store                   )                              {
  const names=await store.list(),keys=new Set        ();
@@ -1663,7 +1734,7 @@ async function inspectImportHistory(store                   )                   
     const tx=JSON.parse(r)             ;
     if(tx.id!==i.txId||!["completed","recovered","conflict"].includes(tx.state)||!Array.isArray(tx.verified)||!Array.isArray(tx.conflicts))throw Error("Invalid linked transaction receipt");
     if(tx.state==="conflict")throw Error("Transaction has unresolved conflicts");
-    if(tx.state==="recovered"){if(d!==null||rec!==null)throw Error("Recovered transaction has contradictory decision evidence");entry.state="recovered";entry.detail="Transaction reported rollback; inspect current targets before re-exporting";}
+    if(tx.state==="recovered"){if(i.decision==="approved"&&i.eaEvidence?.attachments.length)throw Error("Note rollback does not verify binary recovery; inspect retained attachments");if(d!==null||rec!==null)throw Error("Recovered transaction has contradictory decision evidence");entry.state="recovered";entry.detail="Transaction reported rollback; inspect current targets before re-exporting";}
     else{
      if(d===null)throw Error("Completed transaction has no decision record");
      const decision=JSON.parse(d);
@@ -1671,6 +1742,7 @@ async function inspectImportHistory(store                   )                   
      if(rec===null)throw Error("Transaction completed but post-import reconciliation missing; inspect current state, do not replay");
      const rr=JSON.parse(rec)                              ;
      if(rr.schema!==2||rr.txId!==i.txId||rr.packageFingerprint!==key||!Array.isArray(rr.noteStates)||rr.noteStates.length!==i.targets.length||rr.noteStates.some((n,j)=>n.path!==i.targets[j]?.path||n.state!==(i.decision==="approved"?"after":"before")))throw Error("Post-import target verification incomplete or mismatched");
+     if(i.eaEvidence?.attachments.length&&i.decision==="approved"){if(!Array.isArray(rr.attachmentStates)||rr.attachmentStates.length!==i.eaEvidence.attachments.length||rr.attachmentStates.some((s,j)=>s.path!==i.eaEvidence .attachments[j]?.path||s.state!=="present"))throw Error("Attachment readback evidence missing or incomplete");}
      if(i.rowEvidence){if(!Array.isArray(rr.rows)||rr.rows.length!==i.rowEvidence.rows.length||rr.rows.some((row,j)=>row.row!==j+1||!["present","missing","differs","held","by-rule"].includes(row.status))||JSON.stringify(importRowCounts(rr.rows))!==JSON.stringify(rr.counts))throw Error("Source-row reconciliation incomplete or inconsistent");}
      else if(i.eaEvidence){if(rr.rows!==null||!Array.isArray(rr.eaRows)||rr.eaRows.length!==i.eaEvidence.records.length||rr.eaRows.some((r,j)=>r.table!==i.eaEvidence .records[j]?.table||r.pk!==i.eaEvidence .records[j]?.pk||!["present","missing","differs","held","by-rule"].includes(r.status)))throw Error("EA ledger reconciliation incomplete or inconsistent");const counts=importRowCounts(rr.eaRows.map((r,j)=>({row:j+1,status:r.status,reason:r.reason,target:r.target,relatedDecisions:[],changedTargets:[]})));if(JSON.stringify(counts)!==JSON.stringify(rr.counts))throw Error("EA reconciliation counts differ");}
      else if(rr.rows!==null||rr.counts!==null||rr.eaRows!==undefined)throw Error("Unexpected row reconciliation");
@@ -1700,13 +1772,13 @@ async function reviewImportHistory(store                   ,fingerprint       ,f
 
 /** Only close missing reconciliation after a verified terminal transaction.
  * Reconstruct CURRENT evidence explicitly; no inference of historic row coverage. */
-async function prepareImportRecovery(store                   ,fingerprint       ,files                           ,actor       ,reason       ,at       )                                    {
+async function prepareImportRecovery(store                   ,fingerprint       ,files                           ,actor       ,reason       ,at       ,attachmentStates                         )                                    {
  if(!historyHash(fingerprint)||!/^[A-Za-z0-9_-]{3,80}$/.test(actor)||!reason.trim()||reason.length>1000||/[\x00-\x1f\x7f]/.test(reason))throw Error("Explicit recovery actor and reason required");
  const base=IMPORT_HISTORY_ROOT+"/"+fingerprint,path=base+".reconciliation.json";
  if(await store.read(path)!==null)throw Error("Reconciliation already exists; preserve original evidence");
  const raw=await store.read(base+".intent.json");if(raw===null)throw Error("Import intent unavailable");
  const intent=historyIntent(raw,fingerprint);
- const record=await reconcileImportIntent(intent,files,at);
+ const record=await reconcileImportIntent(intent,files,at,attachmentStates);
  if(record.noteStates.some(n=>n.state!==(intent.decision==="approved"?"after":"before")))throw Error("Current note states do not match the decision");
  record.recovery={actor,reason:reason.trim(),kind:"reconstructed-current-evidence"};
  // Run the same history verifier with the proposed append-only record.
@@ -2587,10 +2659,10 @@ async function validateResolutionWorkspace(files                   ,path       ,
 
 
 
-async function validateImportReview(pack              ,marker       ,files                   ,policy                  ,options             ={})                  {
+async function validateImportReview(pack              ,marker       ,files                   ,policy                  ,options             ={},verifiedAttachments=false)                  {
  await verifyImportTarget(pack,marker,files);
  const issues         =[],next=new Map(files),changed=new Set(pack.writes.map(w=>w.path));
- if(pack.eaEvidence?.attachments.length)issues.push(pack.eaEvidence.attachments.length+" binary additions require a separate coordinated attachment workflow; do not apply incomplete references");
+ if(pack.eaEvidence?.attachments.length&&!verifiedAttachments)issues.push(pack.eaEvidence.attachments.length+" binary additions require a separate coordinated attachment workflow; do not apply incomplete references");
  for(const w of pack.writes){if(publicationPathProblems(w.path,policy).length)issues.push("Outside configured scope: "+w.path);next.set(w.path,w.after);}
  const before=buildIndex(files,options),after=buildIndex(next,options);
  const identifiers=new Map               ();
@@ -2649,6 +2721,11 @@ function mountImportReview(root            ,host                 ){
         for(const f of problems.slice(0,100))add("p",f.path+" · "+f.key+" · expected "+f.expected+" · current "+(f.actual??"(absent)"),fs);
         if(problems.length>100)add("p","First 100 findings shown; full evidence retained in reconciliation record.",fs);
       }
+      if(snapshot.current.attachmentStates){
+        const section=add("details","",details);add("summary","Current attachment verification ("+snapshot.current.attachmentStates.length+")",section);
+        for(const a of snapshot.current.attachmentStates.slice(0,200))add("p",a.path+" · "+a.state,section);
+        if(snapshot.current.attachmentStates.length>200)add("p","First 200 attachment results shown.",section);
+      }
       const states=snapshot.current.noteStates;add("p",["before","after","other"].map(s=>s+": "+states.filter(x=>x.state===s).length).join(" · "),details);
       for(const n of states.filter(x=>x.state==="other").slice(0,100))add("p","Unexpected target content: "+n.path,details);
       const filter=add("input","",details)                    ;filter.type="search";filter.placeholder="Filter rows / paths / reasons";
@@ -2683,7 +2760,7 @@ function mountImportReview(root            ,host                 ){
    if(disposed||id!==epoch)return;
    add("p",pack.sources.map(s=>s.kind+": "+s.name+" · "+s.sha256).join("\n"),body);
    add("p",pack.writes.length+" proposed notes · preparer "+pack.actor+" · "+pack.fingerprint,body);
-   if(pack.rowEvidence)add("p",pack.rowEvidence.rows.length+" audited worksheet rows · "+pack.rowEvidence.decisions.length+" proposal decisions. Coverage will be verified after the decision.",body);else if(pack.eaEvidence){add("p",pack.eaEvidence.records.length+" EA ledger records · "+pack.eaEvidence.attachments.length+" pending binary additions",body);for(const f of pack.eaEvidence.attachments.slice(0,100))add("p",f.path+" · "+f.size+" bytes · "+f.sha256,body);}else add("p","Legacy package: no structured source-row evidence.",body);
+   if(pack.rowEvidence)add("p",pack.rowEvidence.rows.length+" audited worksheet rows · "+pack.rowEvidence.decisions.length+" proposal decisions. Coverage will be verified after the decision.",body);else if(pack.eaEvidence){add("p",pack.eaEvidence.records.length+" EA ledger records · "+pack.eaEvidence.attachments.length+" binary attachment witnesses",body);for(const f of pack.eaEvidence.attachments.slice(0,100))add("p",f.path+" · "+f.size+" bytes · "+f.sha256,body);}else add("p","Legacy package: no structured source-row evidence.",body);
    const proposal=add("details","",body);add("summary","Importer proposal report (not executed)",proposal);add("pre",pack.proposalReport,proposal).style.whiteSpace="pre-wrap";
    const changes=add("div","",body);let shown=0;
    const more=add("button","Show more",body);
@@ -8813,6 +8890,7 @@ function planCurrentDrawing(files                   ,path       ,ref            
 
 
 
+
 const MANAGED_DOCUMENT_ROOT="Documents/Managed";
 const MANAGED_DOCUMENT_LIMIT=25*1024*1024;
                                                                            
@@ -8827,7 +8905,7 @@ const MANAGED_DOCUMENT_LIMIT=25*1024*1024;
                                               
  
 async function managedDocumentHash(bytes           )                {
- return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(bytes))),v=>v.toString(16).padStart(2,"0")).join("");
+ return documentContentHash(bytes);
 }
 function managedDocFilename(name       ){
  if(!name||name.length>160||name.startsWith(".")||name.endsWith(".")||name.endsWith(" ")||/[\\/<>:"|?*\x00-\x1f\x7f]/.test(name)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)||!(/\.(pdf|png|jpe?g|tiff?|docx|xlsx|txt|csv)$/i.test(name)))throw Error("Unsupported or unsafe document filename");
@@ -8884,6 +8962,34 @@ async function applyManagedDocument(host                    ,approved           
   await host.outcome(id,{state:"verified",detail:"Document and association verified"});
   return {id,action:fresh.action,file:fresh.ref.file};
  }catch(e){try{await host.outcome(id,{state:"review",detail:"Preserve existing file and inspect association: "+(e instanceof Error?e.message:String(e))});}catch{/* original intent retained */}throw Error("Document operation "+id+" requires review; no automatic document deletion");}
+}
+
+                                                                                                                                                                                        
+                                                                                                                                                   
+async function inspectDocumentOperations(host                        )                                   {
+ const names=await host.list(),ids=new Set        ();
+ for(const name of names){const m=/^([A-Za-z0-9_-]{12,100})\.(intent|outcome)\.json$/.exec(name);if(!m)throw Error("Unexpected document operation record");ids.add(m[1] );}
+ if(ids.size>1000)throw Error("Document history exceeds inspection limit");
+ const result                          =[];
+ for(const id of ids){
+  const row                        ={id,file:"",notePath:"",state:"review",fileState:"unknown",noteState:"unknown",detail:""};
+  try{
+   const p=await host.record(id+".intent.json")                            ;
+   const outcome=await host.record(id+".outcome.json")                                     ;
+   if(!p||p.schema!==1||!p.ref||p.ref.root!=="vault"||!/^[a-f0-9]{64}$/.test(p.sha256)||!p.ref.file.startsWith(MANAGED_DOCUMENT_ROOT+"/"+p.sha256+"/")||p.ref.sha256!==p.sha256||typeof p.before!=="string"||typeof p.after!=="string")throw Error("Invalid document intent");
+   managedDocFilename(p.ref.file.slice((MANAGED_DOCUMENT_ROOT+"/"+p.sha256+"/").length));
+   if(publicationPathProblems(p.notePath,{roots:[p.notePath.split("/")[0] ],extensions:[".md"]}).length)throw Error("Unsafe note target");
+   const {fingerprint,...data}=p;if(await gitScopeFingerprint(data)!==fingerprint)throw Error("Intent fingerprint mismatch");
+   row.file=p.ref.file;row.notePath=p.notePath;
+   const bytes=await host.read(row.file),note=await host.note(row.notePath);
+   row.fileState=bytes===null?"missing":bytes.length===p.ref.size&&await managedDocumentHash(bytes)===p.sha256?"matches":"differs";
+   row.noteState=note===p.after?"after":note===p.before?"before":note===null?"missing":"changed";
+   row.state=outcome?.state==="verified"?"verified":"review";
+   row.detail=(outcome?.detail??"No terminal outcome")+"; current inspection only. No retry or deletion.";
+  }catch(e){row.detail=e instanceof Error?e.message:String(e);}
+  result.push(row);
+ }
+ return result;
 }
 
 /* flow_defs.ts */
@@ -15988,7 +16094,7 @@ function mountPanel(root             , host           , opt                     
   };
 }
 
-return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, prepareManagedDocument, applyManagedDocument, MANAGED_DOCUMENT_ROOT, MANAGED_DOCUMENT_LIMIT, txExecute, SyncGate, SyncController, workspaceCoordination, gitReadAdapter, collaborationReview, parseCollaborationPolicy, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, importSnapshotPath, validateImportReview, mountImportReview, mountCollaborationPanel, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbQuery, extCheck, skippedName };
+return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, prepareManagedDocument, applyManagedDocument, inspectDocumentOperations, fingerprintDocumentInventory, documentDuplicateGroups, documentSafeRelative, inspectAttachmentPayloads, createAttachmentPayloads, verifyDocumentBytes, MANAGED_DOCUMENT_ROOT, MANAGED_DOCUMENT_LIMIT, txExecute, SyncGate, SyncController, workspaceCoordination, gitReadAdapter, collaborationReview, parseCollaborationPolicy, publicationPathAllowed, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, importSnapshotPath, validateImportReview, mountImportReview, mountCollaborationPanel, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbQuery, extCheck, skippedName };
 })();
 </script>
 <script>
