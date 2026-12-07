@@ -65,3 +65,34 @@ export function userDbQuery(SQL:SqlStatic,type:UserDbType,sources:readonly UserD
  rows.sort((a,b)=>b.at.localeCompare(a.at)||a.source.localeCompare(b.source)||a.id.localeCompare(b.id));
  return {rows,issues,sources:count};
 }
+
+/** Three-way comparison of the known append-only shard schema. No binary merge,
+ * no deletion/replacement of existing records and no implicit publication. */
+export interface UserDbConflictRow {id:string;base:UserDbRecord|null;first:UserDbRecord|null;second:UserDbRecord|null;state:"first-addition"|"second-addition"|"same-addition"|"review"}
+export function userDbCompare(SQL:SqlStatic,type:UserDbType,owner:string,base:Uint8Array|null,first:Uint8Array|null,second:Uint8Array|null):{rows:UserDbConflictRow[];issues:string[];candidateRecords:UserDbRecord[]|null}{
+ const issues:string[]=[],rows:UserDbConflictRow[]=[];
+ try{
+  const load=(bytes:Uint8Array|null)=>{
+   if(bytes===null)return new Map<string,UserDbRecord>();
+   const db=userDbOpen(SQL,type,owner,bytes);
+   try{return new Map(userDbRows(db,owner).map(r=>[r.id,r]));}finally{db.close();}
+  };
+  userDbPath(type,owner);
+  const b=load(base),l=load(first),r=load(second),combined=new Map(b);
+  if(base!==null&&(first===null||second===null))issues.push("Shard deletion requires review");
+  const same=(x:UserDbRecord|null,y:UserDbRecord|null)=>JSON.stringify(x)===JSON.stringify(y);
+  for(const id of [...new Set([...b.keys(),...l.keys(),...r.keys()])].sort()){
+   const a=b.get(id)??null,x=l.get(id)??null,y=r.get(id)??null;
+   if(same(a,x)&&same(a,y))continue;
+   let state:UserDbConflictRow["state"]="review";
+   if(a===null){
+    if(x&&y&&same(x,y)){state="same-addition";combined.set(id,x);}
+    else if(x&&!y){state="first-addition";combined.set(id,x);}
+    else if(y&&!x){state="second-addition";combined.set(id,y);}
+   }
+   if(state==="review")issues.push("Record "+id+": existing record changed/deleted or competing values for the same ID");
+   rows.push({id,base:a,first:x,second:y,state});
+  }
+  return {rows,issues,candidateRecords:issues.length?null:[...combined.values()].sort((a,b)=>a.id.localeCompare(b.id))};
+ }catch(e){return {rows,issues:[...issues,e instanceof Error?e.message:"Shard comparison failed"],candidateRecords:null};}
+}
