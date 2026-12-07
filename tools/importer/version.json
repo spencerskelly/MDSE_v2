@@ -1,6 +1,12 @@
 {
-  "version": "0.20.17",
+  "version": "0.20.18",
   "history": [
+    {
+      "version": "0.20.18",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "Engineering-aware conflict review for YAML properties, SysML projections and append-only database records"
+    },
     {
       "version": "0.20.17",
       "date": "2026-12-06",
