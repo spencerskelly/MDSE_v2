@@ -1,4 +1,5 @@
 name: Synchronize approved alignment candidate
+# Candidate 0.20.15 controlled commits, publication scope and operation journal.
 # Candidate 0.20.14 guarded committed sync — synthetic two-clone regression.
 # Candidate 0.20.13 desktop Git monitor and controller runtime correction.
 # Shared synchronization controller — core regression and type checks.
