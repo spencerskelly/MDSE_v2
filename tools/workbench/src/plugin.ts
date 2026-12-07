@@ -762,8 +762,10 @@ class TransactionEvidenceModal extends obsidian.Modal {
   onClose(){this.closed=true;this.contentEl.empty();}
   onOpen(){
     const el=this.contentEl;el.empty();el.createEl("h3",{text:"Engineering transaction recovery review"});
-    el.createEl("p",{text:"Read-only. Inspect retained intent and actual target content; no rollback, replay, receipt repair or journal deletion. Close other writers before inspection."});
+    el.createEl("p",{text:"Inspect retained intent and actual target content. Record an explicit recovery observation without clearing the transaction block. No rollback, replay, receipt repair or journal deletion. Close other writers before inspection."});
     const refresh=el.createEl("button",{text:"Inspect retained transactions"}),filter=el.createEl("input",{type:"search",placeholder:"Filter transaction ID"});
+    const lease=el.createEl("p",{text:"Workspace lease not yet inspected"}),leaseButton=el.createEl("button",{text:"Inspect workspace lease"});
+    leaseButton.onclick=async()=>{try{const d=await this.plugin.inspectWorkspaceLease();if(!this.closed)lease.textContent=d.state+" · "+(d.record?d.record.actor+" · "+d.record.operation+" · "+d.record.at+" · ":"")+d.detail;}catch(e:any){if(!this.closed)lease.textContent=String(e?.message??e);}};
     const status=el.createEl("p"),body=el.createDiv();let busy=false,rows:any[]=[];
     const draw=()=>{
       body.empty();const selected=rows.filter(r=>r.id.includes(filter.value.trim())).sort((a,b)=>Number(b.state==="review")-Number(a.state==="review")||b.id.localeCompare(a.id));
@@ -776,6 +778,17 @@ class TransactionEvidenceModal extends obsidian.Modal {
             detail.createEl("p",{text:["before","after","both","other","held"].map(s=>s+": "+r.targets.filter((t:any)=>t.state===s).length).join(" · ")});
             for(const t of r.targets.slice(0,250))detail.createEl("p",{text:t.state+" · "+t.path+" · "+t.detail});
             if(r.targets.length>250)detail.createEl("p",{text:"First 250 targets shown; retained intent remains available locally."});
+            if(r.dispositionPresent){detail.createEl("p",{text:r.disposition?"Recorded observation: "+r.disposition.disposition+" · "+r.disposition.actor+" · "+r.disposition.at+" · "+r.disposition.reason:"Retained review evidence differs from current journal; preserve for investigation."});}
+            else if(r.historical.state==="review"){
+              const reason=detail.createEl("input",{type:"text",placeholder:"Reason for recovery disposition"});
+              reason.maxLength=1000;
+              const record=detail.createEl("button",{text:"Record observation (does not unblock)"});
+              record.onclick=async()=>{if(busy)return;busy=true;record.disabled=true;refresh.disabled=true;
+                try{const result=await this.plugin.recordTransactionReview(row.id,{preparedHash:r.preparedHash,receiptHash:r.receiptHash,targets:r.targets},reason.value);if(!this.closed)detail.createEl("p",{text:"Recorded "+result.disposition+"; transaction remains blocked."});}
+                catch(e:any){if(!this.closed){detail.createEl("p",{text:String(e?.message??e)});record.disabled=false;}}
+                finally{busy=false;if(!this.closed)refresh.disabled=false;}
+              };
+            }
           }catch(e:any){if(!this.closed)detail.createEl("p",{text:String(e?.message??e)});}finally{busy=false;if(!this.closed){inspect.disabled=false;refresh.disabled=false;}}
         };
       }
@@ -2154,6 +2167,21 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const {runner}=this.makeGitRunner(),ignored=await runner.run(["--no-optional-locks","check-ignore","--no-index","--","_ops/Transactions/probe/prepared.json"]),tracked=await runner.run(["--no-optional-locks","ls-files","--","_ops/Transactions"]);
     if(ignored.code!==0||tracked.code!==0||tracked.stdout.length)throw Error("Transaction evidence must be ignored and untracked");
     const store=WB.transactionEvidenceStore(fs,path,root);if(requireClear)store.assertClear();return store;
+  }
+  async inspectWorkspaceLease(){
+    const a=this.app.vault.adapter;
+    if(typeof a.getBasePath!=="function")throw Error("Desktop filesystem workspace required");
+    return WB.workspaceCoordination(require("fs"),require("path"),a.getBasePath()).diagnose();
+  }
+  async recordTransactionReview(id:string,expected:any,reason:string){
+    const actor=this.settings.dbOwner;
+    const guarded=()=>this.withSyncTransaction(async()=>{
+      if(actor!==this.settings.dbOwner)throw Error("Selected user changed; inspect again");
+      const store=await this.managedTransactionEvidence(false);
+      if(!store)throw Error("Managed desktop workspace required");
+      return store.recordReview(id,expected,actor,reason);
+    });
+    const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});return run;
   }
   async inspectTransactionEvidence(id?:string){
     return this.withSyncTransaction(async()=>{
