@@ -38,6 +38,8 @@ jobs:
         run: node --experimental-sqlite --test scripts/experimental/native-journal.test.mjs
       - name: Persistent journal filesystem crash regression (synthetic only)
         run: node --experimental-sqlite --test scripts/experimental/filesystem-transaction.test.mjs
+      - name: Staged replacement crash regression (synthetic only)
+        run: node --experimental-sqlite --test scripts/experimental/staged-replacement.test.mjs
       - name: Synthetic native journal process-crash experiment (not a write qualification)
         run: node --experimental-sqlite scripts/durable-journal-probe.mjs
       - name: Test importer and Workbench on host filesystem

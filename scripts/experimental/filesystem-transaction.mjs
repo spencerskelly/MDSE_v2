@@ -7,6 +7,7 @@ import {realpathSync,lstatSync,readFileSync,writeFileSync,openSync,closeSync,fsy
 import {join,dirname,basename} from "node:path";
 import {tmpdir} from "node:os";
 import {openSyntheticJournal,provisionSyntheticJournal} from "./native-journal.mjs";
+import {replaceSyntheticFile,stageName} from "./staged-replacement.mjs";
 const marker="MDSE native journal fixture v1",vaultId="synthetic-vault";
 const paths=["create.md","modify.md","delete.md"];
 const b=s=>Buffer.from(s,"utf8");
@@ -55,7 +56,7 @@ export function readFixtureTarget(root,path){
   return data;
  }finally{closeSync(fd);}
 }
-function apply(root,t,interrupt){
+function apply(root,t,interrupt,strategy){
  const p=checkedPath(root,t.path);
  if(!equal(readFixtureTarget(root,t.path),t.before))throw Error("Stale target before mutation: "+t.path);
  if(t.before===null){
@@ -64,6 +65,8 @@ function apply(root,t,interrupt){
   // Guarded unlink is not a cross-process atomic compare-and-delete.
   if(!equal(readFixtureTarget(root,t.path),t.before))throw Error("Stale delete");
   unlinkSync(p);
+ }else if(strategy==="staged"){
+  replaceSyntheticFile(p,t.before,t.after,interrupt);
  }else{
   const s=lstatSync(p);safeStat(s);const fd=openSync(p,"r+");
   try{
@@ -79,16 +82,23 @@ function apply(root,t,interrupt){
  }
  if(!equal(readFixtureTarget(root,t.path),t.after))throw Error("Target readback failed: "+t.path);
 }
-export function openFilesystemFixture(root){
+export function openFilesystemFixture(root,{strategy="torn-test"}={}){
+ if(!["staged","torn-test"].includes(strategy))throw Error("Unknown synthetic strategy");
  fixtureDir(root);
  const journal=openSyntheticJournal(root,vaultId),read=async p=>readFixtureTarget(root,p);
- return {journal,read,inspect:()=>journal.inspect(read),
+ return {journal,read,async inspect(){
+  const result=await journal.inspect(read);
+  const stage=statOrAbsent(join(fixtureDir(root),stageName));
+  if(stage)return {...result,state:"blocked",issues:[...result.issues,"Retained replacement stage; preserve for review"]};
+  return result;
+ },
   async execute(interrupt=()=>{}){
+   if(statOrAbsent(join(fixtureDir(root),stageName)))throw Error("Retained replacement stage; preserve for review");
    const plan=fixturePlan();
    interrupt("before-prepare");
    const grant=await journal.prepare(plan,read);
    interrupt("after-prepare");
-   for(const t of plan.targets){apply(root,t,interrupt);interrupt("after-"+t.path.split(".")[0]);}
+   for(const t of plan.targets){apply(root,t,interrupt,strategy);interrupt("after-"+t.path.split(".")[0]);}
    interrupt("before-receipt");
    const receipt=await journal.finish(grant,read);
    interrupt("after-receipt");
