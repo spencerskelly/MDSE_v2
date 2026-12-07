@@ -1,6 +1,12 @@
 {
-  "version": "0.20.21",
+  "version": "0.20.22",
   "history": [
+    {
+      "version": "0.20.22",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "Fingerprint-bound BOM change packages and contextual Workbench coordinated group review, approval/denial, transaction and receipt"
+    },
     {
       "version": "0.20.21",
       "date": "2026-12-06",
