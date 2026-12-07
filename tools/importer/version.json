@@ -1,6 +1,12 @@
 {
-  "version": "0.20.22",
+  "version": "0.20.23",
   "history": [
+    {
+      "version": "0.20.23",
+      "date": "2026-12-06",
+      "status": "candidate",
+      "summary": "Structured BOM source-row witnesses, proposal decisions, post-transaction reconciliation and import history/recovery inspection"
+    },
     {
       "version": "0.20.22",
       "date": "2026-12-06",
