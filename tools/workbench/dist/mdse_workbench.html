@@ -519,6 +519,8 @@ async function txExecute   (adapter             ,meta       ,operations         
    if(!txEqual(await adapter.read(w.path),w.after,adapter.equal))throw Error("Readback failed: "+w.path);
    verified.push(w.path);await adapter.progress?.(verified.length,writes.length);
   }
+  // An earlier target can change while later targets are being written.
+  for(const w of writes)if(!txEqual(await adapter.read(w.path),w.after,adapter.equal))throw Error("Final transaction readback changed: "+w.path);
  }catch(e){
   const conflicts=await txRecover(adapter,attempted), receipt          ={id:meta.id,state:conflicts.length?"conflict":"recovered",attempted:attempted.map(w=>w.path),verified,conflicts,error:txError(e)};
   try{await adapter.finish(receipt);}catch(j){throw Error("Transaction "+meta.id+" failed; recovery receipt unavailable: "+txError(j)+"; "+txError(e)+"; "+conflicts.join("; "));}
@@ -529,6 +531,69 @@ async function txExecute   (adapter             ,meta       ,operations         
  // the prepared journal; never silently replay or roll back a verified commit.
  try{await adapter.finish(receipt);}catch(e){throw Error("Transaction "+meta.id+" source verified; completion receipt unavailable, review prepared journal: "+txError(e));}
  return receipt;
+}
+
+/* ../../core/src/transaction_evidence.ts */
+/* Desktop-only durable evidence store; inject Node fs/path for browser bundles.
+ * No journal cleanup or replay. A missing, malformed or conflict receipt blocks
+ * another managed mutation. Trusted filesystem; no guarantee against external writers. */
+                                         
+                                             
+const evidenceId=/^TX-\d+-[a-f0-9]{16}(?:[a-f0-9]{16})?$/;
+function transactionEvidenceStore(fs           ,path             ,vaultRoot       ){
+ const root=fs.realpathSync(vaultRoot),base="_ops/Transactions",max=64*1024*1024;
+ const stat=(p       )=>{try{return fs.lstatSync(p);}catch(e){if((e                         ).code==="ENOENT")return null;throw e;}};
+ const syncDir=(p       )=>{const fd=fs.openSync(p,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}};
+ const resolve=(rel       ,createParents=false)=>{
+  if(!rel.startsWith(base+"/")&&rel!==base)throw Error("Outside evidence store");
+  const parts=rel.split("/");if(parts.some(p=>!p||p==="."||p===".."||p.includes("\\")||/[\x00-\x1f]/.test(p)))throw Error("Unsafe evidence path");
+  let at=root;
+  for(const [i,part] of parts.entries()){
+   if(fs.readdirSync(at).some(n=>n!==part&&n.normalize("NFKC").toLowerCase()===part.normalize("NFKC").toLowerCase()))throw Error("Evidence path alias");
+   const parent=at;at=path.join(at,part);
+   let s=stat(at);if(!s&&i<parts.length-1){if(!createParents)return null;fs.mkdirSync(at,{mode:0o700});syncDir(parent);s=stat(at);}
+   if(s&&(s.isSymbolicLink()||(i<parts.length-1&&!s.isDirectory())))throw Error("Unsafe evidence path");
+  }
+  return at;
+ };
+ const read=(rel       )=>{
+  const p=resolve(rel);if(!p)return null;const s=stat(p);
+  if(!s)return null;if(!s.isFile()||s.isSymbolicLink()||s.size>max)throw Error("Invalid evidence file");
+  return new Uint8Array(fs.readFileSync(p));
+ };
+ const json=(rel       )=>{const b=read(rel);return b===null?null:JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(b));};
+ const list=()=>{
+  const p=resolve(base);if(!p)return [];const s=stat(p);if(!s)return [];
+  if(!s.isDirectory()||s.isSymbolicLink())throw Error("Unsafe evidence root");
+  const names=fs.readdirSync(p);if(names.length>5000)throw Error("Transaction journal inspection limit exceeded");
+  return names;
+ };
+ function inspect(){
+  return list().map(id=>{
+   try{
+    if(!evidenceId.test(id))throw Error("Unrecognized transaction directory");
+    const prepared=json(base+"/"+id+"/prepared.json"),receipt=json(base+"/"+id+"/receipt.json");
+    if(!prepared||prepared.meta?.id!==id)throw Error("Prepared intent missing or invalid");
+    if(!receipt||receipt.id!==id||!["completed","recovered","conflict"].includes(receipt.state)||!Array.isArray(receipt.attempted)||!Array.isArray(receipt.verified)||!Array.isArray(receipt.conflicts))throw Error("Terminal receipt missing or invalid");
+    if(receipt.state==="conflict"||receipt.conflicts.length)throw Error("Unresolved transaction conflict");
+    const operations=Array.isArray(prepared.operations)?prepared.operations.map((w              )=>w.path):typeof prepared.path==="string"?[prepared.path]:null;
+    if(!operations||operations.some((p        )=>typeof p!=="string")||new Set(operations).size!==operations.length)throw Error("Prepared targets invalid");
+    if(receipt.attempted.some((p        )=>!operations.includes(p))||receipt.verified.some((p        )=>!receipt.attempted.includes(p)))throw Error("Receipt targets differ from intent");
+    if(receipt.state==="completed"&&(JSON.stringify(receipt.verified)!==JSON.stringify(operations)||JSON.stringify(receipt.attempted)!==JSON.stringify(operations)))throw Error("Incomplete completion evidence");
+    return {id,state:receipt.state                           ,detail:"Terminal evidence present"};
+   }catch(e){return {id,state:"review"         ,detail:e instanceof Error?e.message:String(e)};}
+  });
+ }
+ function assertClear(){const pending=inspect().filter(r=>r.state==="review");if(pending.length)throw Error("Unresolved transaction evidence: "+pending.map(r=>r.id).slice(0,5).join(", "));}
+ function create(rel       ,bytes           ){
+  if(!/^_ops\/Transactions\/TX-\d+-[a-f0-9]{16}(?:[a-f0-9]{16})?\/(prepared\.json|receipt\.json|before\.db)$/.test(rel)||bytes.length>max)throw Error("Invalid evidence destination or size");
+  const dest=resolve(rel,true);if(!dest)throw Error("Evidence destination unavailable");
+  syncDir(path.dirname(dest));const fd=fs.openSync(dest,"wx",0o600);
+  try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+  syncDir(path.dirname(dest));const actual=read(rel);
+  if(!actual||actual.length!==bytes.length||!actual.every((v,i)=>v===bytes[i]))throw Error("Evidence readback failed");
+ }
+ return {create,inspect,assertClear};
 }
 
 /* ../../core/src/workspace_lease.ts */
@@ -16165,7 +16230,7 @@ function mountPanel(root             , host           , opt                     
   };
 }
 
-return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, createIndexRebuilder, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, prepareManagedDocument, applyManagedDocument, inspectDocumentOperations, fingerprintDocumentInventory, documentDuplicateGroups, documentSafeRelative, inspectAttachmentPayloads, createAttachmentPayloads, verifyDocumentBytes, MANAGED_DOCUMENT_ROOT, MANAGED_DOCUMENT_LIMIT, txExecute, SyncGate, SyncController, workspaceCoordination, gitReadAdapter, collaborationReview, parseCollaborationPolicy, publicationPathAllowed, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, importSnapshotPath, validateImportReview, mountImportReview, mountCollaborationPanel, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbQuery, extCheck, skippedName };
+return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, createIndexRebuilder, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, prepareManagedDocument, applyManagedDocument, inspectDocumentOperations, fingerprintDocumentInventory, documentDuplicateGroups, documentSafeRelative, inspectAttachmentPayloads, createAttachmentPayloads, verifyDocumentBytes, MANAGED_DOCUMENT_ROOT, MANAGED_DOCUMENT_LIMIT, transactionEvidenceStore, txExecute, SyncGate, SyncController, workspaceCoordination, gitReadAdapter, collaborationReview, parseCollaborationPolicy, publicationPathAllowed, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, importSnapshotPath, validateImportReview, mountImportReview, mountCollaborationPanel, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbQuery, extCheck, skippedName };
 })();
 </script>
 <script>
