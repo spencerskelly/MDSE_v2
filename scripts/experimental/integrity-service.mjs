@@ -5,6 +5,7 @@ import {openLineageFixture,provisionLineageFixture} from "./lineage-witness.mjs"
 import {recoveryHash as H,pathKey} from "./recovery-ledger.mjs";
 import {publicationPathProblems} from "../../tools/core/src/publication_scope.ts";
 import {classifyChanges,proposeReconciliation} from "./external-change-review.mjs";
+import {openDisposableHost} from "./integrity-filesystem-host.mjs";
 const clients=new Set(["Importer","Workbench","Testbench","Git"]);
 const hash=v=>v===null?null:H(v);
 const binary=v=>v===null?null:v instanceof Uint8Array?Buffer.from(v):(()=>{throw Error("Invalid binary content");})();
@@ -17,12 +18,23 @@ export class IntegrityError extends Error{
 const hold=(code,message)=>{throw new IntegrityError(code,message);};
 export const provisionIntegrityFixture=vaultId=>provisionLineageFixture(vaultId,{withContent:true,serviceRequired:true});
 export function openIntegrityFixture(fixture,data){
- if(!(data instanceof Map)||!fixture.content)hold("INVALID_HOST","Synthetic content-bound workspace required");
+ if(!(data instanceof Map))hold("INVALID_HOST","Synthetic Map workspace required");
+ return openService(fixture,{
+  read:p=>data.has(p)?binary(data.get(p)):null,
+  entries:()=>data.entries(),
+  apply:t=>{if(t.after===null)data.delete(t.path);else data.set(t.path,binary(t.after));}
+ });
+}
+export function openFilesystemIntegrityFixture(fixture){
+ return openService(fixture,openDisposableHost(fixture));
+}
+function openService(fixture,host){
+ if(!fixture.content)hold("INVALID_HOST","Synthetic content-bound workspace required");
  const ledger=openLineageFixture(fixture);let active=false,closed=false;
- const read=async p=>data.has(p)?binary(data.get(p)):null;
+ const read=async p=>host.read(p);
  function inventory(scope){
   const rows=[],seen=new Set();
-  for(const [path,value] of data){
+  for(const [path,value] of host.entries()){
    const key=pathKey(path);if(seen.has(key)||publicationPathProblems(path,scope).length||!(value instanceof Uint8Array))hold("UNSAFE_SCOPE","Unexpected, aliased or unsafe synthetic path: "+path);
    seen.add(key);rows.push({path,hash:H(value)});
   }
@@ -63,7 +75,7 @@ export function openIntegrityFixture(fixture,data){
   const s=await state();if(s.baseline||s.latest.length||s.pending)hold("ENROLLMENT_EXISTS","Existing baseline or history");
   const scope={roots:[...policy.roots].sort(),extensions:[...policy.extensions].sort()};
   const rows=inventory(scope);
-  const images=rows.map(t=>({path:t.path,content:binary(data.get(t.path))}));
+  const images=rows.map(t=>({path:t.path,content:binary(host.read(t.path))}));
   const request={id,actor,reason,sourceFingerprint,policy:scope,expectedLineageHead:s.head,images};
   const proposal={schema:1,kind:"initial-observation",id,vaultId:s.vaultId,actor,reason:reason.trim(),sourceFingerprint,lineageHead:s.head,scope,targets:rows};
   return {request,proposalHash:H(JSON.stringify(proposal)),authorizesWrite:false};
@@ -89,16 +101,16 @@ export function openIntegrityFixture(fixture,data){
     t.before=before;t.after=after;expected.set(t.path,hash(after));
    }
    p.context=application+": "+p.context;
-   const grant=await ledger.prepare(p,read,undefined,s.head);
+   const grant=await ledger.prepare(p,read,undefined,s.head,point=>interrupt("prepare-"+point));
    interrupt("intent-committed");
    assertCurrent(s);
    for(const t of p.targets){
     if(hash(await read(t.path))!==hash(t.before))hold("DIVERGENCE","Target changed after intent");
-    if(t.after===null)data.delete(t.path);else data.set(t.path,binary(t.after));
+    host.apply(t,interrupt);
     interrupt("target-applied");
    }
    assertCurrent(s,[...expected].map(([path,hash])=>({path,hash})));
-   await ledger.finish(grant,read);
+   await ledger.finish(grant,read,undefined,point=>interrupt("finish-"+point));
    const after=await state();assertCurrent(after);
    return {state:"completed-synthetic",application,id:p.id,authorizesWrite:false,releasesProduct:false};
   });

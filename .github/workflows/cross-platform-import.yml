@@ -56,6 +56,8 @@ jobs:
         run: node --experimental-sqlite --test scripts/experimental/content-lineage.test.mjs
       - name: Consolidated integrity service regression (synthetic only)
         run: node --experimental-sqlite --test scripts/experimental/integrity-service.test.mjs
+      - name: Integrated filesystem termination regression (synthetic only)
+        run: node --experimental-sqlite --test scripts/experimental/integrity-filesystem.test.mjs
       - name: Synthetic native journal process-crash experiment (not a write qualification)
         run: node --experimental-sqlite scripts/durable-journal-probe.mjs
       - name: Test importer and Workbench on host filesystem

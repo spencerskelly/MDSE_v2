@@ -89,13 +89,13 @@ export function openLineageFixture({root,witness,vaultId,content=null}){
    for(const ref of s.refs)if(store.inspect(ref).state!=="verified")throw Error("Missing or corrupt retained content: "+ref.hash);
   });
  }
- function retain(s,images){
+ function retain(s,images,trace){
   withStore(s,store=>{
    for(const value of images){
     if(value===null)continue;
     if(!(value instanceof Uint8Array))throw Error("Invalid retained image");
     const b=Buffer.from(value),ref={hash:recoveryHash(b),size:b.length};
-    store.put(ref,[b]);
+    store.put(ref,[b],point=>trace?.("content-"+point));
    }
   });
  }
@@ -114,22 +114,26 @@ export function openLineageFixture({root,witness,vaultId,content=null}){
    return r;
   });}catch(e){return {state:"blocked",issues:[String(e.message??e)],pending:null,targets:[]};}
  }
- async function advance(fn,interrupt,events=1,images=[],expectedHead=null){
+ async function advance(fn,interrupt,events=1,images=[],expectedHead=null,trace){
   const result=await transaction("IMMEDIATE",async()=>{
    const before=await compare();
    if(expectedHead!==null&&before.heads.at(-1)!==expectedHead)throw Error("Reviewed lineage changed");
    // Commit immutable images first. An interruption can leave unreferenced
    // content, never a journal reference to an uncommitted image.
-   retain(before.s,images);
+   retain(before.s,images,trace);
+   trace?.("content-retained");
    const value=await fn(before.heads.at(-1));
+   trace?.("journal-committed");
    // Deliberately model a crash after journal commit, before witness commit.
    interrupt?.("journal-committed");
    const s=await j.lineageSnapshot(),heads=chain(s,identity);
    if(s.lineage!==before.s.lineage||heads.length!==before.heads.length+events||before.heads.some((h,i)=>h!==heads[i]))throw Error("Unexpected lineage advance");
    for(let i=before.heads.length;i<heads.length;i++)db.prepare("INSERT INTO checkpoints VALUES(?,?)").run(i,heads[i]);
    await compare();
+   trace?.("witness-before-commit");
    return value;
   });
+  trace?.("witness-committed");
   // Grant or receipt is returned only after both commits and readback.
   await transaction("DEFERRED",compare);
   return result;
@@ -143,9 +147,9 @@ export function openLineageFixture({root,witness,vaultId,content=null}){
   const r=structuredClone(request);return advance(h=>j.enrollBaseline(r,read,scan,h),interrupt,1,r.images.map(t=>t.content));
  },reconcile:(request,read,interrupt)=>{
   const r=structuredClone(request);return advance(h=>j.reconcile(r,read,h),interrupt,2,r.images.flatMap(t=>[t.before,t.after]));
- },prepare:(plan,read,interrupt,expectedHead=null)=>{
-  const p=structuredClone(plan);return advance(()=>j.prepare(p,read),interrupt,1,p.targets.flatMap(t=>[t.before,t.after]),expectedHead);
- },finish:(grant,read,interrupt)=>advance(()=>j.finish(grant,read),interrupt),close(){
+ },prepare:(plan,read,interrupt,expectedHead=null,trace)=>{
+  const p=structuredClone(plan);return advance(()=>j.prepare(p,read),interrupt,1,p.targets.flatMap(t=>[t.before,t.after]),expectedHead,trace);
+ },finish:(grant,read,interrupt,trace)=>advance(()=>j.finish(grant,read),interrupt,1,[],null,trace),close(){
   if(active)throw Error("Witness busy");
   if(!closed){closed=true;try{j.close();}finally{db.close();}}
  }};
