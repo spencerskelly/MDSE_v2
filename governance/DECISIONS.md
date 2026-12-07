@@ -2146,6 +2146,6 @@ Rules: +GOV-035.
 
 2026-12-06 · Implementation slice
 
-Separate explicit operational publication from local drafts. First type review-observation, keyed by record ID and target UID. Use `_ops/Databases/<data-type>/<owner>.db` in private vaults; personal owner code not authenticated. Discover compatible shards; preserve duplicate records, report incompatible and unreadable shards, no automatic reset/migration. Append-only, guarded binary persistence to be wired in Workbench. No automatic publication of drafts, push, synchronization or authentication. Markdown/SysML retains definition authority. Public repo exclusion is a backstop, not permission to store engineering data.
+Separate explicit operational publication from local drafts. First type review-observation, keyed by record ID and target UID. Use `_ops/Databases/<data-type>/<owner>.db` in private vaults; personal owner code not authenticated. Discover compatible shards; preserve duplicate records, report incompatible and unreadable shards, no automatic reset/migration. Append-only guarded binary persistence through the shared transaction service; Workbench exposes explicit publication for a selected UID and a combined searchable read view. No automatic publication of drafts, push, synchronization or authentication. Markdown/SysML retains definition authority. Public repo exclusion is a backstop, not permission to store engineering data.
 
 Rules: +GOV-036 ~TST-010.

@@ -520,6 +520,8 @@ class MdseSettingTab extends obsidian.PluginSettingTab {
     new obsidian.Setting(this.containerEl).setName("Open Workbench in a pop-out window")
       .setDesc("Use a separate Obsidian window for the Workbench. The regular command follows this preference; the explicit pop-out command always requests a window.")
       .addToggle((t: any) => t.setValue(this.plugin.settings.popout).onChange(async (v: boolean) => { this.plugin.settings.popout = v; await this.plugin.saveSettings(); }));
+    new obsidian.Setting(this.containerEl).setName("Personal database owner code").setDesc("Use a unique personal lowercase code. Stored in local plugin settings; not authenticated. Never share a code with another engineer.")
+      .addText((t:any)=>t.setPlaceholder("engineer-code").setValue(this.plugin.settings.dbOwner).onChange(async(v:string)=>{this.plugin.settings.dbOwner=v.trim();await this.plugin.saveSettings();}));
     // D-0173: the folders on this computer where drawings and datasheets are kept. Kept in this plugin's settings, which Git ignores.
     new obsidian.Setting(this.containerEl).setName("External file folders").setHeading();
     this.containerEl.createEl("p", { cls: "setting-item-description", text: "Drawings and datasheets stay in these folders and are shown in the notes, never copied into the vault. Notes refer to a folder by its name, so give the same folder the same name on every computer. Desktop only." });
@@ -639,6 +641,43 @@ class ExtFileModal extends obsidian.Modal {
   }
 }
 
+
+/** Explicitly shared review records, distinct from private drafts and governed notes. */
+class SharedReviewModal extends obsidian.Modal{
+  plugin:any; path:string; uid:string; result:any=null; busy=false; shown=100;
+  constructor(app:any,plugin:any,path="",uid=""){super(app);this.plugin=plugin;this.path=path;this.uid=uid;}
+  onOpen(){void this.draw();}
+  async draw(){
+    const el=this.contentEl;el.empty();el.createEl("h3",{text:"Shared review observations"});
+    el.createEl("p",{text:"Reads every available personal review database in this private vault. Observations are not approval decisions or changes to engineering definitions."});
+    const status=el.createDiv({text:"Reading available databases…"});
+    if(this.uid){
+      el.createEl("p",{text:"Target: "+this.path+" · "+this.uid});
+      const input=el.createEl("textarea",{placeholder:"Record a review observation"});input.style.width="100%";
+      const publish=el.createEl("button",{text:"Publish to my database"});publish.onclick=async()=>{
+        if(this.busy||!input.value.trim())return;
+        if(!window.confirm("Publish this observation for other users of this private vault?"))return;
+        this.busy=true;publish.disabled=true;
+        try{await this.plugin.publishReviewObservation(this.path,this.uid,input.value.trim());await this.draw();}
+        catch(e:any){status.setText("Publish failed: "+String(e?.message??e));}
+        finally{this.busy=false;publish.disabled=false;}
+      };
+    }
+    const search=el.createEl("input",{type:"text",placeholder:"Filter by target, owner or text"}), refresh=el.createEl("button",{text:"Refresh databases"}), list=el.createDiv();
+    refresh.onclick=()=>{void this.draw();};
+    try{
+      this.result=await this.plugin.sharedDbQuery();
+      status.setText(this.result.sources+" database(s); "+this.result.rows.length+" observations; "+this.result.issues.length+" unreadable or incompatible source(s). Snapshot of files available here, not proof of synchronization.");
+      for(const issue of this.result.issues)el.createDiv({text:issue,cls:"setting-item-description"});
+      const render=()=>{
+        list.empty();const q=search.value.trim().toLowerCase(), matches=this.result.rows.filter((r:any)=>[r.targetUid,r.notePath,r.author,r.text].join(" ").toLowerCase().includes(q));
+        list.createDiv({text:matches.length+" matching observations"});
+        for(const r of matches.slice(0,this.shown)){const row=list.createDiv();row.createEl("strong",{text:r.author+" · "+r.at+" · "+r.notePath});row.createDiv({text:r.text});row.createDiv({cls:"setting-item-description",text:r.targetUid+" · "+r.source+(r.duplicateId?" · duplicate ID: review":"")+(r.duplicateObservation?" · repeated observation: review":"")});}
+        if(matches.length>this.shown){const more=list.createEl("button",{text:"Show next 100"});more.onclick=()=>{this.shown+=100;render();};}
+      };search.oninput=()=>{this.shown=100;render();};render();
+    }catch(e:any){status.setText("Database query failed: "+String(e?.message??e));}
+  }
+}
 
 /** A single preview/apply surface for vault, selected-part and ECO document linking. */
 class DocumentLinkScanModal extends obsidian.Modal {
@@ -789,7 +828,7 @@ class TableView extends obsidian.ItemView {
 
 module.exports = class MdseWorkbench extends obsidian.Plugin {
   files: Map<string, string> = new Map(); ix: any = null; building: Promise<void> | null = null; apps: Set<any> = new Set(); selected = ""; rebuildTimer: any = null;
-  preview: { path: string; fileName: string; edgeIds: Set<string>; saveFolder?: string; discovery?: { workflow: "document" | "define" | "structure" | "verify"; all: boolean } } | null = null; previews: Map<string, { path: string; fileName: string; edgeIds: Set<string>; saveFolder?: string; discovery?: { workflow: "document" | "define" | "structure" | "verify"; all: boolean } }> = new Map(); previewSeq = 0; settings: { defaultFolder: string; lastFolder: string; popout: boolean; extRoots: any[] } = { defaultFolder: "", lastFolder: "", popout: false, extRoots: [] };
+  preview: { path: string; fileName: string; edgeIds: Set<string>; saveFolder?: string; discovery?: { workflow: "document" | "define" | "structure" | "verify"; all: boolean } } | null = null; previews: Map<string, { path: string; fileName: string; edgeIds: Set<string>; saveFolder?: string; discovery?: { workflow: "document" | "define" | "structure" | "verify"; all: boolean } }> = new Map(); previewSeq = 0; settings: { defaultFolder: string; lastFolder: string; popout: boolean; extRoots: any[]; dbOwner:string } = { defaultFolder: "", lastFolder: "", popout: false, extRoots: [],dbOwner:"" };
   flowDb: any = null; flowDbTimer: any = null; rebuilding = false;
   author = ""; drawTimer: any = null; drawBusy: Set<string> = new Set(); drawQueue: Promise<void> = Promise.resolve();
 
@@ -878,6 +917,33 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     this.reindexFlows();
     this.apps.forEach((a: any) => a.setIndex(this.ix));
     this.syncSelection();
+  }
+  /* Shared review observations: explicit publication only; never publish local drafts. */
+  sharedSql:Promise<any>|null=null;
+  sharedDbEngine(){return this.sharedSql??(this.sharedSql=initSqlJs({wasmBinary:WB.base64Bytes(SQLJS_WASM_B64)}).catch((e:any)=>{this.sharedSql=null;throw e;}));}
+  async sharedDbQuery(){
+    const SQL=await this.sharedDbEngine(), a=this.app.vault.adapter, folder=WB.USER_DB_ROOT+"/review-observation", sources:any[]=[], issues:string[]=[];
+    if(await a.exists(folder)){
+      const listing=await a.list(folder);
+      for(const path of listing.files.filter((p:string)=>p.endsWith(".db"))){try{sources.push({path,bytes:new Uint8Array(await a.readBinary(path))});}catch(e:any){issues.push(path+": "+String(e?.message??e));}}
+    }
+    const q=WB.userDbQuery(SQL,"review-observation",sources);q.issues.push(...issues);return q;
+  }
+  async publishReviewObservation(path:string,uid:string,text:string){
+    const owner=WB.userDbOwner(this.settings.dbOwner), SQL=await this.sharedDbEngine(), a=this.app.vault.adapter;
+    const execute=async()=>{
+      const file=WB.userDbPath("review-observation",owner), id="TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join(""), root="_ops/Transactions/"+id;
+      const read=async(p:string):Promise<Uint8Array|null>=>(await a.exists(p))?new Uint8Array(await a.readBinary(p)):null;
+      const equal=(x:Uint8Array,y:Uint8Array)=>x.length===y.length&&x.every((v,i)=>v===y[i]);
+      const before=await read(file), after=WB.userDbAppend(SQL,"review-observation",owner,before,{id,targetUid:uid,notePath:path,text,at:new Date().toISOString(),author:owner}) as Uint8Array;
+      const create=async(p:string,b:Uint8Array)=>{await ensureFolder(this.app,p.slice(0,p.lastIndexOf("/")));if(await a.exists(p))throw Error("Recovery path exists: "+p);await a.writeBinary(p,b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));const got=await read(p);if(!got||!equal(got,b))throw Error("Recovery readback failed: "+p);};
+      const encode=(o:any)=>new TextEncoder().encode(JSON.stringify(o,null,2)), hash=async(b:Uint8Array|null)=>b===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(b))),v=>v.toString(16).padStart(2,"0")).join("");
+      const adapter={read,equal,compareWrite:async(p:string,e:Uint8Array|null,n:Uint8Array|null)=>{await ensureFolder(this.app,p.slice(0,p.lastIndexOf("/")));const got=await read(p);if(e===null?got!==null:got===null||!equal(got,e))throw Error("Database changed since read: "+p);if(n===null)await a.remove(p);else await a.writeBinary(p,n.buffer.slice(n.byteOffset,n.byteOffset+n.byteLength));},
+        prepare:async(meta:any)=>{if(before)await create(root+"/before.db",before);await create(root+"/prepared.json",encode({meta,path:file,beforeHash:await hash(before),afterHash:await hash(after),beforeArchive:before?root+"/before.db":null}));},
+        finish:async(receipt:any)=>create(root+"/receipt.json",encode(receipt))};
+      await WB.txExecute(adapter,{id,actor:owner,context:"Publish review observation",capability:"Guarded binary read/write; no cross-host CAS",at:new Date().toISOString()},[{path:file,before,after}]);
+    };
+    const run=this.txQueue.then(execute,execute);this.txQueue=run.catch(()=>{});await run;
   }
   /* ---- D-0170: this computer's flow database, .mdse/workbench.db (never committed; rebuilt from _ops/Flows) ---- */
   async loadFlowDb() {
@@ -1665,7 +1731,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const saved = (await this.loadData()) ?? {};
     this.loadFlowDb();
     this.settings = { defaultFolder: String(saved.defaultFolder || WB.SAVED_DIR), lastFolder: String(saved.lastFolder || ""), popout: !!saved.popout,
-      extRoots: extRootsFrom(saved.extRoots) };
+      extRoots: extRootsFrom(saved.extRoots), dbOwner: String(saved.dbOwner??"") };
     this.addSettingTab(new MdseSettingTab(this.app, this));
     this.registerView(PANEL, (leaf: any) => new PanelView(leaf, this));
     // Legacy table views are retired: tools navigate inside the Workbench panel.
@@ -1675,6 +1741,8 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const noteOpen = (chk: boolean, fn: (f: any) => void): boolean => { const f = this.app.workspace.getActiveFile(); if (!f || f.extension !== "md") return false; if (!chk) fn(f); return true; };
     const lensPick = (placeholder: string, only: (l: string) => boolean, fn: (l: string) => void) => new PickModal(this.app, placeholder, WB.LENSES.filter(([k]) => only(k)), (x: any) => x[1], (x: any) => fn(x[0])).open();
     this.registerMarkdownCodeBlockProcessor?.(WB.EXT_BLOCK, (src: string, el: any, ctx: any) => { this.renderExtBlock(src, el, ctx).catch((e: any) => el.createDiv({ text: "MDSE: " + String(e?.message ?? e) })); });
+    this.addCommand({id:"shared-review-query",name:"Review shared database observations",callback:()=>new SharedReviewModal(this.app,this).open()});
+    this.addCommand({id:"shared-review-publish",name:"Record shared review observation for current note",checkCallback:(chk:boolean)=>noteOpen(chk,async(f:any)=>{const text=await this.app.vault.read(f), fm=/^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1]??"",uid=/^uid:\s*["']?([^"'\s]+)["']?\s*$/m.exec(fm)?.[1];if(!uid){new obsidian.Notice("MDSE: select a governed note with a UID.");return;}new SharedReviewModal(this.app,this,f.path,uid).open();})});
     this.addCommand({ id: "number-register", name: "Review part-number policy and ECO/part register", callback: async () => { await this.ensureIndex(); new NumberingModal(this).open(); } });
     this.addCommand({ id: "scan-documents-vault", name: "Scan drawings and documents — entire vault", callback: () => new DocumentLinkScanModal(this.app, this, "vault").open() });
     this.addCommand({ id: "scan-documents-part", name: "Scan drawings and documents — current part", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => new DocumentLinkScanModal(this.app, this, "part", f.path).open()) });
