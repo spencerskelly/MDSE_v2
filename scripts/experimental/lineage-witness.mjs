@@ -101,7 +101,7 @@ export function openLineageFixture({root,witness,vaultId}){
   return result;
  }
  async function head(){return transaction("DEFERRED",async()=>(await compare()).heads.at(-1));}
- return {inspect,head,reconcile:(request,read,interrupt)=>advance(h=>j.reconcile(request,read,h),interrupt,2),prepare:(plan,read,interrupt)=>advance(()=>j.prepare(plan,read),interrupt),finish:(grant,read,interrupt)=>advance(()=>j.finish(grant,read),interrupt),close(){
+ return {inspect,head,enrollBaseline:(request,read,scan,interrupt)=>advance(h=>j.enrollBaseline(request,read,scan,h),interrupt),reconcile:(request,read,interrupt)=>advance(h=>j.reconcile(request,read,h),interrupt,2),prepare:(plan,read,interrupt)=>advance(()=>j.prepare(plan,read),interrupt),finish:(grant,read,interrupt)=>advance(()=>j.finish(grant,read),interrupt),close(){
   if(active)throw Error("Witness busy");
   if(!closed){closed=true;try{j.close();}finally{db.close();}}
  }};

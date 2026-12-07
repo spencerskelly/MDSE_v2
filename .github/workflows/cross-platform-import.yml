@@ -46,6 +46,8 @@ jobs:
         run: node --no-warnings --test scripts/experimental/external-change-review.test.mjs
       - name: Persistent reconciliation regression (synthetic only)
         run: node --experimental-sqlite --test scripts/experimental/reconciliation.test.mjs
+      - name: Initial baseline enrollment regression (synthetic only)
+        run: node --experimental-sqlite --test scripts/experimental/baseline-enrollment.test.mjs
       - name: Synthetic native journal process-crash experiment (not a write qualification)
         run: node --experimental-sqlite scripts/durable-journal-probe.mjs
       - name: Test importer and Workbench on host filesystem

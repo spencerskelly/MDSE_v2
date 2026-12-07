@@ -7,7 +7,7 @@ export const recoveryHash=bytes=>createHash("sha256").update(bytes).digest("hex"
 const hashOk=h=>h===null||typeof h==="string"&&/^[a-f0-9]{64}$/.test(h);
 const idOk=id=>typeof id==="string"&&/^[A-Za-z0-9_-]{8,128}$/.test(id);
 const fail=message=>{throw Error(message);};
-function pathKey(path){
+export function pathKey(path){
  if(typeof path!=="string"||!path||path.length>1024||path!==path.normalize("NFC")||/[\\<>:"|?*\x00-\x1f\x7f]/.test(path))fail("Unsafe target path");
  const parts=path.split("/");
  if(parts.some(p=>!p||p==="."||p===".."||/[. ]$/.test(p)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(p)))fail("Unsafe target path");
@@ -37,11 +37,18 @@ function validateReceipt(receipt,intent){
  * postimages may legitimately be superseded by later journaled operations.
  * A missing intent/receipt, discontinuity, alias, read failure or divergence
  * blocks; this function never writes or clears anything. */
-export async function inspectRecoveryLedger({vaultId,entries,readHash}){
+export async function inspectRecoveryLedger({vaultId,entries,readHash,initial=[]}){
  const blocked=detail=>({state:"blocked",issues:[detail],pending:null,targets:[]});
  try{
   if(!idOk(vaultId)||!Array.isArray(entries)||entries.length>100000||typeof readHash!=="function")fail("Invalid recovery snapshot");
   const latest=new Map(),ids=new Set();let pending=null;
+  if(!Array.isArray(initial)||initial.length>100000)fail("Invalid enrolled baseline");
+  for(const t of initial){
+   if(!t||!hashOk(t.hash))fail("Invalid enrolled witness");
+   const key=pathKey(t.path);
+   if(latest.has(key))fail("Duplicate or aliased enrolled target");
+   latest.set(key,{path:t.path,hash:t.hash,seq:0,id:"initial-baseline"});
+  }
   for(const [i,row] of entries.entries()){
    if(pending)fail("Operation follows unresolved intent");
    const intent=validateIntent(row?.intent,vaultId,i+1);

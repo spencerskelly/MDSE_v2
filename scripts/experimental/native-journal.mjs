@@ -6,7 +6,8 @@ import {randomBytes} from "node:crypto";
 import {mkdtempSync,writeFileSync,readFileSync,lstatSync,realpathSync,openSync,closeSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join,dirname,basename} from "node:path";
-import {inspectRecoveryLedger,recoveryIntentHash,recoveryHash} from "./recovery-ledger.mjs";
+import {inspectRecoveryLedger,recoveryIntentHash,recoveryHash,pathKey} from "./recovery-ledger.mjs";
+import {publicationPathProblems} from "../../tools/core/src/publication_scope.ts";
 import {classifyChanges,proposeReconciliation} from "./external-change-review.mjs";
 const marker="MDSE native journal fixture v1";
 const schema=[
@@ -15,7 +16,9 @@ const schema=[
  "CREATE TABLE images (seq INTEGER NOT NULL REFERENCES intents(seq), ordinal INTEGER NOT NULL, path TEXT NOT NULL, before BLOB, after BLOB, PRIMARY KEY(seq,ordinal)) STRICT",
  "CREATE TABLE receipts (seq INTEGER PRIMARY KEY REFERENCES intents(seq), payload TEXT NOT NULL, digest TEXT NOT NULL) STRICT",
  "CREATE TABLE reconciliations (seq INTEGER PRIMARY KEY REFERENCES receipts(seq), payload TEXT NOT NULL, digest TEXT NOT NULL) STRICT",
- ...["enrollment","intents","images","receipts","reconciliations"].flatMap(table=>["UPDATE","DELETE"].map(action=>"CREATE TRIGGER "+table+"_"+action.toLowerCase()+" BEFORE "+action+" ON "+table+" BEGIN SELECT RAISE(ABORT,'immutable journal'); END"))
+ "CREATE TABLE initial_baseline (singleton INTEGER PRIMARY KEY CHECK(singleton=1), payload TEXT NOT NULL, digest TEXT NOT NULL) STRICT",
+ "CREATE TABLE baseline_images (singleton INTEGER NOT NULL REFERENCES initial_baseline(singleton), ordinal INTEGER NOT NULL, path TEXT NOT NULL UNIQUE, content BLOB, PRIMARY KEY(singleton,ordinal)) STRICT",
+ ...["enrollment","intents","images","receipts","reconciliations","initial_baseline","baseline_images"].flatMap(table=>["UPDATE","DELETE"].map(action=>"CREATE TRIGGER "+table+"_"+action.toLowerCase()+" BEFORE "+action+" ON "+table+" BEGIN SELECT RAISE(ABORT,'immutable journal'); END"))
 ];
 const maxBytes=64*1024*1024, maxTargets=25000, maxEntries=10000;
 const bytes=v=>v===null?null:v instanceof Uint8Array?Buffer.from(v):(()=>{throw Error("Expected binary image or absence");})();
@@ -69,8 +72,18 @@ export function openSyntheticJournal(root,vaultId){
   catch(e){if(begun)try{db.exec("ROLLBACK");}catch{/* original failure retained; connection closed below */ try{db.close();}finally{closed=true;}}throw e;}
   finally{active=false;}
  }
+ function enrolled(){
+  const row=db.prepare("SELECT payload,digest FROM initial_baseline WHERE singleton=1").get();
+  if(!row)return null;
+  const e=JSON.parse(row.payload);
+  if(recoveryHash(row.payload)!==row.digest||e.schema!==1||e.vaultId!==vaultId||e.kind!=="initial-observation"||!validId(e.id)||!Array.isArray(e.targets)||!e.targets.length||e.targets.length>maxTargets)throw Error("Invalid initial baseline evidence");
+  const imgs=db.prepare("SELECT ordinal,path,content FROM baseline_images ORDER BY ordinal").all();
+  if(imgs.length!==e.targets.length||imgs.some((v,i)=>v.ordinal!==i||v.path!==e.targets[i].path||hash(v.content)!==e.targets[i].hash))throw Error("Initial baseline image mismatch");
+  return {e,digest:row.digest,targets:e.targets};
+ }
+ const initial=()=>enrolled()?.targets??[];
  function snapshot(){
-  validateDb(db,vaultId);
+  validateDb(db,vaultId);enrolled();
   const count=db.prepare("SELECT count(*) AS n FROM intents").get().n;
   if(count>maxEntries)throw Error("Prototype journal inspection limit exceeded");
   const rows=db.prepare("SELECT i.*,r.payload AS receipt,r.digest AS receiptDigest FROM intents i LEFT JOIN receipts r ON r.seq=i.seq ORDER BY i.seq").all();
@@ -90,7 +103,7 @@ export function openSyntheticJournal(root,vaultId){
  }
  const observe=readBytes=>async path=>hash(bytes(await readBytes(path)));
  async function inspect(readBytes){
-  try{return await transaction("DEFERRED",async()=>inspectRecoveryLedger({vaultId,entries:snapshot(),readHash:observe(readBytes)}));}
+  try{return await transaction("DEFERRED",async()=>inspectRecoveryLedger({vaultId,initial:initial(),entries:snapshot(),readHash:observe(readBytes)}));}
   catch(e){return {state:"blocked",issues:[String(e.message??e)],pending:null,targets:[]};}
  }
  async function prepare({id,actor,context,targets},readBytes){
@@ -103,12 +116,12 @@ export function openSyntheticJournal(root,vaultId){
   const owner=randomBytes(32).toString("hex");
   const prepared=await transaction("IMMEDIATE",async()=>{
    const entries=snapshot();
-   const prior=await inspectRecoveryLedger({vaultId,entries,readHash:observe(readBytes)});
+   const prior=await inspectRecoveryLedger({vaultId,initial:initial(),entries,readHash:observe(readBytes)});
    if(prior.state!=="consistent")throw Error("Prior recovery blocks preparation: "+prior.issues[0]);
    const intent={schema:1,vaultId,seq:entries.length+1,id,targets:images.map(t=>({path:t.path,before:hash(t.before),after:hash(t.after)}))};
    const digest=recoveryIntentHash(intent);
    // Validate continuity, duplicate identities and observed preimages with the shared contract.
-   const review=await inspectRecoveryLedger({vaultId,entries:[...entries,{intent,receipt:null}],readHash:observe(readBytes)});
+   const review=await inspectRecoveryLedger({vaultId,initial:initial(),entries:[...entries,{intent,receipt:null}],readHash:observe(readBytes)});
    if(review.pending?.state!=="before"||review.issues.length!==1)throw Error("Stale or invalid preparation");
    db.prepare("INSERT INTO intents VALUES(?,?,?,?,?,?,?,?)").run(intent.seq,id,JSON.stringify(intent),digest,recoveryHash(owner),actor,context,new Date().toISOString());
    const insert=db.prepare("INSERT INTO images VALUES(?,?,?,?,?)");
@@ -129,7 +142,7 @@ export function openSyntheticJournal(root,vaultId){
    const entries=snapshot(),last=entries.at(-1),i=last?.intent;
    if(!i||last.receipt!==null||i.id!==grant.id||i.seq!==grant.seq||recoveryIntentHash(i)!==grant.digest)throw Error("Grant does not match pending intent");
    if(db.prepare("SELECT owner FROM intents WHERE seq=?").get(i.seq).owner!==recoveryHash(grant.owner))throw Error("Writer grant mismatch");
-   const review=await inspectRecoveryLedger({vaultId,entries,readHash:observe(readBytes)});
+   const review=await inspectRecoveryLedger({vaultId,initial:initial(),entries,readHash:observe(readBytes)});
    if(review.pending?.state!=="after"||review.issues.length!==1)throw Error("Target verification incomplete; preserve intent");
    const receipt={schema:1,id:i.id,intentHash:grant.digest,state:"completed",verified:i.targets.map(t=>({path:t.path,hash:t.after}))};
    const payload=JSON.stringify(receipt);
@@ -159,7 +172,9 @@ export function openSyntheticJournal(root,vaultId){
   return transaction("IMMEDIATE",async()=>{
    const entries=snapshot();
    if(entries.some(x=>x.receipt===null))throw Error("Unresolved intent blocks reconciliation");
-   const latest=new Map();
+   const enrolledBaseline=enrolled();
+   if(enrolledBaseline&&input.baselineId!==enrolledBaseline.digest)throw Error("Initial baseline identity mismatch");
+   const latest=new Map(initial().map(t=>[t.path,t.hash]));
    for(const row of entries)for(const v of row.receipt.verified)latest.set(v.path,v.hash);
    // All governed observations must be anchored already. Initial enrollment
    // of untracked paths is a separate workflow, not implicit adoption.
@@ -171,7 +186,7 @@ export function openSyntheticJournal(root,vaultId){
    for(const row of input.current)if(await observe(readBytes)(row.path)!==row.hash)throw Error("Current inventory changed: "+row.path);
    const intent={schema:1,vaultId,seq:entries.length+1,id,targets:retained.map(t=>({path:t.path,before:hash(t.before),after:hash(t.after)}))};
    const digest=recoveryIntentHash(intent);
-   const pending=await inspectRecoveryLedger({vaultId,entries:[...entries,{intent,receipt:null}],readHash:observe(readBytes)});
+   const pending=await inspectRecoveryLedger({vaultId,initial:initial(),entries:[...entries,{intent,receipt:null}],readHash:observe(readBytes)});
    if(pending.pending?.state!=="after"||pending.issues.length!==1)throw Error("Current targets or prior history cannot be reconciled");
    const evidence={schema:1,operationId:id,intentHash:digest,proposal:p,classification:classified,attestation:proof};
    const payload=JSON.stringify(evidence),evidenceHash=recoveryHash(payload);
@@ -183,9 +198,46 @@ export function openSyntheticJournal(root,vaultId){
    db.prepare("INSERT INTO receipts VALUES(?,?,?)").run(intent.seq,encoded,recoveryHash(encoded));
    db.prepare("INSERT INTO reconciliations VALUES(?,?,?)").run(intent.seq,payload,evidenceHash);
    const saved=snapshot();
-   const result=await inspectRecoveryLedger({vaultId,entries:saved,readHash:observe(readBytes)});
+   const result=await inspectRecoveryLedger({vaultId,initial:initial(),entries:saved,readHash:observe(readBytes)});
    if(result.state!=="consistent")throw Error("Reconciliation readback failed");
    return {state:"reconciled-synthetic",seq:intent.seq,id,evidenceHash,authorizesWrite:false,releasesProduct:false};
+  });
+ }
+ // Capture an observed starting point, not a fabricated create transaction.
+ // Synthetic caller supplies a complete scoped scan and independent byte reads.
+ async function enrollBaseline({id,actor,reason,sourceFingerprint,policy,images,expectedLineageHead,attestation},readBytes,scanPaths,expectedHead){
+  if(!validId(id)||typeof actor!=="string"||!actor.trim()||actor.length>128||typeof reason!=="string"||!reason.trim()||reason.length>1000||typeof sourceFingerprint!=="string"||!/^[a-f0-9]{64}$/.test(sourceFingerprint)||typeof expectedHead!=="string"||!/^[a-f0-9]{64}$/.test(expectedHead)||expectedLineageHead!==expectedHead||!Array.isArray(images)||!images.length||images.length>maxTargets||typeof scanPaths!=="function")throw Error("Invalid baseline enrollment request");
+  if(!policy||!Array.isArray(policy.roots)||!policy.roots.length||!Array.isArray(policy.extensions)||!policy.extensions.length||policy.extensions.some(x=>typeof x!=="string"||!/^\.[a-z0-9]+$/.test(x)))throw Error("Explicit enrollment scope required");
+  const scope={roots:[...policy.roots].sort(),extensions:[...policy.extensions].sort()};
+  scope.roots.forEach(pathKey);
+  let total=0;const seen=new Set();
+  const retained=images.map(t=>{
+   const k=pathKey(t.path);if(seen.has(k)||publicationPathProblems(t.path,scope).length)throw Error("Duplicate, unsafe or out-of-scope baseline path");seen.add(k);
+   const content=bytes(t.content);total+=content?.length??0;if(total>maxBytes)throw Error("Baseline image limit exceeded");
+   return {path:t.path,content};
+  }).sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
+  const data={schema:1,kind:"initial-observation",id,vaultId,actor,reason:reason.trim(),sourceFingerprint,lineageHead:expectedHead,scope,targets:retained.map(t=>({path:t.path,hash:hash(t.content)}))};
+  const proposalHash=recoveryHash(JSON.stringify(data));
+  // Synthetic attestation is explicitly not an authenticated human approval.
+  if(attestation?.scope!=="synthetic-enrollment"||attestation.proposalHash!==proposalHash||typeof attestation.reviewer!=="string"||!attestation.reviewer.trim())throw Error("Bound synthetic enrollment attestation required");
+  const evidence={...data,attestation:{scope:attestation.scope,proposalHash,reviewer:attestation.reviewer}};
+  const payload=JSON.stringify(evidence),digest=recoveryHash(payload);
+  const expectedPresent=retained.filter(t=>t.content!==null).map(t=>t.path);
+  async function verify(){
+   const paths=await scanPaths(scope);
+   if(!Array.isArray(paths)||paths.length!==expectedPresent.length||JSON.stringify([...paths].sort())!==JSON.stringify(expectedPresent))throw Error("Incomplete or changed scoped inventory");
+   for(const t of retained)if(await observe(readBytes)(t.path)!==hash(t.content))throw Error("Baseline content changed: "+t.path);
+  }
+  return transaction("IMMEDIATE",async()=>{
+   const entries=snapshot();
+   if(entries.length||enrolled())throw Error("Initial baseline already exists or journal has history");
+   await verify();
+   db.prepare("INSERT INTO initial_baseline VALUES(1,?,?)").run(payload,digest);
+   const insert=db.prepare("INSERT INTO baseline_images VALUES(1,?,?,?)");
+   for(const [i,t] of retained.entries())insert.run(i,t.path,t.content);
+   if(enrolled()?.digest!==digest)throw Error("Baseline evidence readback failed");
+   await verify();
+   return {state:"enrolled-synthetic",baselineId:digest,targets:retained.length,authorizesWrite:false,releasesProduct:false};
   });
  }
  async function lineageSnapshot(){
@@ -193,6 +245,7 @@ export function openSyntheticJournal(root,vaultId){
    snapshot(); // validate full images, schema, stored hashes and enrollment
    const lineage=db.prepare("SELECT lineage FROM enrollment").get().lineage;
    const events=[];
+   const base=enrolled();if(base)events.push(recoveryHash(JSON.stringify(["initial-baseline",base.digest])));
    for(const r of db.prepare("SELECT * FROM intents ORDER BY seq").all()){
     events.push(recoveryHash(JSON.stringify(["intent",r.seq,r.id,r.payload,r.digest,r.owner,r.actor,r.context,r.at])));
     const receipt=db.prepare("SELECT payload,digest FROM receipts WHERE seq=?").get(r.seq);
@@ -201,5 +254,5 @@ export function openSyntheticJournal(root,vaultId){
    return {vaultId,lineage,events};
   });
  }
- return {inspect,prepare,finish,reconcile,lineageSnapshot,close(){if(active)throw Error("Journal connection busy");if(!closed){db.close();closed=true;}}};
+ return {inspect,prepare,finish,reconcile,enrollBaseline,lineageSnapshot,close(){if(active)throw Error("Journal connection busy");if(!closed){db.close();closed=true;}}};
 }
