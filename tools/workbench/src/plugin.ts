@@ -1108,7 +1108,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       await this.createImportEvidence(base+".reconciliation.json",reconciliation);
       if(reconciliation.noteStates.some((n:any)=>n.state!==(approve?"after":"before")))throw Error("Transaction completed but current targets differ; inspect import history before retrying");
       const counts=reconciliation.counts;
-      return (approve?"Applied and verified "+pack.writes.length+" note changes.":"Denial recorded; no engineering notes written.")+(counts? " + (pack.kind==="ea-model"?"EA ledger targets: ":"Source rows: ")+counts.present+" matches, "+(counts.missing+counts.differs+counts.held)+" review, "+counts["by-rule"]+" by rule.":" No structured row evidence.")+" See Import history.";
+      return (approve?"Applied and verified "+pack.writes.length+" note changes.":"Denial recorded; no engineering notes written.")+(counts?" "+(pack.kind==="ea-model"?"EA ledger targets: ":"Source rows: ")+counts.present+" matches, "+(counts.missing+counts.differs+counts.held)+" review, "+counts["by-rule"]+" by rule.":" No structured row evidence.")+" See Import history.";
     });
     const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});return run;
   }
