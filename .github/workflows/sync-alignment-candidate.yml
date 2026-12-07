@@ -1,4 +1,5 @@
 name: Synchronize approved alignment candidate
+# Candidate 0.20.27 incremental index and synthetic performance benchmark.
 # Candidate 0.20.26 bulk document inventory, attachment transport and evidence verification.
 # Candidate 0.20.25 managed documents and guarded copy association.
 # Candidate 0.20.24 EA import, document notes, recovery and source-fact checks.
@@ -47,6 +48,7 @@ jobs:
       - run: npm run check:types
       - run: npm run build
       - run: npm run test:core && npm run test:workbench && npm run test:testbench && npm run test:importer && npm run test:bootstrap
+      - run: npm run benchmark:index -- 10000
       - run: npm run check:workbench && npm run check:testbench && npm run check:importer
       - name: Commit generated files on the review branch only
         run: |
