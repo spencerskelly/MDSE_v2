@@ -1,0 +1,140 @@
+/* Experimental native SQLite journal: synthetic fixtures only.
+ * Does not modify targets, authorize production writes, or recover by replay.
+ * All callers must use the same journal; external writers are not excluded. */
+import {DatabaseSync} from "node:sqlite";
+import {randomBytes} from "node:crypto";
+import {mkdtempSync,writeFileSync,readFileSync,lstatSync,realpathSync,openSync,closeSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join,dirname,basename} from "node:path";
+import {inspectRecoveryLedger,recoveryIntentHash,recoveryHash} from "./recovery-ledger.mjs";
+const marker="MDSE native journal fixture v1";
+const schema=[
+ "CREATE TABLE enrollment (vault TEXT PRIMARY KEY, schema INTEGER NOT NULL CHECK(schema=1)) STRICT",
+ "CREATE TABLE intents (seq INTEGER PRIMARY KEY CHECK(seq>0), id TEXT NOT NULL UNIQUE, payload TEXT NOT NULL, digest TEXT NOT NULL, owner TEXT NOT NULL, actor TEXT NOT NULL, context TEXT NOT NULL, at TEXT NOT NULL) STRICT",
+ "CREATE TABLE images (seq INTEGER NOT NULL REFERENCES intents(seq), ordinal INTEGER NOT NULL, path TEXT NOT NULL, before BLOB, after BLOB, PRIMARY KEY(seq,ordinal)) STRICT",
+ "CREATE TABLE receipts (seq INTEGER PRIMARY KEY REFERENCES intents(seq), payload TEXT NOT NULL, digest TEXT NOT NULL) STRICT",
+ ...["enrollment","intents","images","receipts"].flatMap(table=>["UPDATE","DELETE"].map(action=>"CREATE TRIGGER "+table+"_"+action.toLowerCase()+" BEFORE "+action+" ON "+table+" BEGIN SELECT RAISE(ABORT,'immutable journal'); END"))
+];
+const maxBytes=64*1024*1024, maxTargets=25000, maxEntries=10000;
+const bytes=v=>v===null?null:v instanceof Uint8Array?Buffer.from(v):(()=>{throw Error("Expected binary image or absence");})();
+const hash=v=>v===null?null:recoveryHash(v);
+const validId=v=>typeof v==="string"&&/^[A-Za-z0-9_-]{8,128}$/.test(v);
+function checkRoot(root){
+ const dir=realpathSync.native(root),temp=realpathSync.native(tmpdir());
+ if(dirname(dir)!==temp||!basename(dir).startsWith("mdse-native-ledger-")||lstatSync(root).isSymbolicLink())throw Error("Synthetic temporary fixture required");
+ const p=join(dir,"fixture.marker"),st=lstatSync(p);
+ if(!st.isFile()||st.isSymbolicLink()||readFileSync(p,"utf8")!==marker)throw Error("Synthetic marker required");
+ return dir;
+}
+function configure(db){
+ db.exec("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=0; PRAGMA synchronous=EXTRA;");
+ if(db.prepare("PRAGMA journal_mode").get().journal_mode!=="delete"||db.prepare("PRAGMA synchronous").get().synchronous!==3||db.prepare("PRAGMA foreign_keys").get().foreign_keys!==1)throw Error("Unsupported journal configuration");
+}
+export function provisionSyntheticJournal(vaultId){
+ if(!validId(vaultId))throw Error("Invalid vault identity");
+ const root=mkdtempSync(join(tmpdir(),"mdse-native-ledger-"));
+ writeFileSync(join(root,"fixture.marker"),marker,{flag:"wx"});
+ const p=join(root,"journal.sqlite");closeSync(openSync(p,"wx",0o600));
+ const db=new DatabaseSync(p);
+ try{
+  db.exec("PRAGMA journal_mode=DELETE;");configure(db);
+  db.exec("BEGIN IMMEDIATE");
+  for(const sql of schema)db.exec(sql);
+  db.prepare("INSERT INTO enrollment VALUES(?,1)").run(vaultId);
+  db.exec("COMMIT");
+ }finally{db.close();}
+ return root;
+}
+function validateDb(db,vaultId){
+ const actual=db.prepare("SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'").all().map(x=>x.sql).sort();
+ const expected=schema.slice().sort();
+ if(JSON.stringify(actual)!==JSON.stringify(expected))throw Error("Unexpected journal schema");
+ const rows=db.prepare("SELECT vault,schema FROM enrollment").all();
+ if(rows.length!==1||rows[0].vault!==vaultId||rows[0].schema!==1)throw Error("Journal enrollment mismatch");
+ if(db.prepare("PRAGMA integrity_check").all().some(r=>r.integrity_check!=="ok")||db.prepare("PRAGMA foreign_key_check").all().length)throw Error("Journal integrity check failed");
+}
+export function openSyntheticJournal(root,vaultId){
+ if(!validId(vaultId))throw Error("Invalid vault identity");
+ const p=join(checkRoot(root),"journal.sqlite"),st=lstatSync(p);
+ if(!st.isFile()||st.isSymbolicLink())throw Error("Pre-provisioned journal required");
+ const db=new DatabaseSync(p);
+ try{configure(db);validateDb(db,vaultId);}catch(e){db.close();throw e;}
+ let active=false,closed=false;
+ async function transaction(mode,fn){
+  if(closed||active)throw Error("Journal connection busy or closed");
+  active=true;let begun=false;
+  try{db.exec("BEGIN "+mode);begun=true;const result=await fn();db.exec("COMMIT");begun=false;return result;}
+  catch(e){if(begun)try{db.exec("ROLLBACK");}catch{/* original failure retained; connection closed below */ try{db.close();}finally{closed=true;}}throw e;}
+  finally{active=false;}
+ }
+ function snapshot(){
+  validateDb(db,vaultId);
+  const count=db.prepare("SELECT count(*) AS n FROM intents").get().n;
+  if(count>maxEntries)throw Error("Prototype journal inspection limit exceeded");
+  const rows=db.prepare("SELECT i.*,r.payload AS receipt,r.digest AS receiptDigest FROM intents i LEFT JOIN receipts r ON r.seq=i.seq ORDER BY i.seq").all();
+  return rows.map(r=>{
+   const i=JSON.parse(r.payload);
+   if(i.seq!==r.seq||i.id!==r.id||i.vaultId!==vaultId||recoveryIntentHash(i)!==r.digest||!/^[a-f0-9]{64}$/.test(r.owner)||typeof r.actor!=="string"||!r.actor||typeof r.context!=="string"||!r.context||!Number.isFinite(Date.parse(r.at)))throw Error("Invalid persisted intent");
+   const imgs=db.prepare("SELECT ordinal,path,before,after FROM images WHERE seq=? ORDER BY ordinal").all(r.seq);
+   if(imgs.length!==i.targets.length||imgs.some((v,n)=>v.ordinal!==n||v.path!==i.targets[n].path||hash(v.before)!==i.targets[n].before||hash(v.after)!==i.targets[n].after))throw Error("Persisted image mismatch");
+   if(r.receipt!==null&&recoveryHash(r.receipt)!==r.receiptDigest)throw Error("Persisted receipt mismatch");
+   return {intent:i,receipt:r.receipt===null?null:JSON.parse(r.receipt)};
+  });
+ }
+ const observe=readBytes=>async path=>hash(bytes(await readBytes(path)));
+ async function inspect(readBytes){
+  try{return await transaction("DEFERRED",async()=>inspectRecoveryLedger({vaultId,entries:snapshot(),readHash:observe(readBytes)}));}
+  catch(e){return {state:"blocked",issues:[String(e.message??e)],pending:null,targets:[]};}
+ }
+ async function prepare({id,actor,context,targets},readBytes){
+  if(!validId(id)||typeof actor!=="string"||!actor.trim()||actor.length>128||typeof context!=="string"||!context.trim()||context.length>2048||!Array.isArray(targets)||!targets.length||targets.length>maxTargets)throw Error("Invalid operation metadata");
+  let total=0;const images=targets.map(t=>{
+   const before=bytes(t.before),after=bytes(t.after);total+=(before?.length??0)+(after?.length??0);
+   if(total>maxBytes)throw Error("Prototype image limit exceeded");
+   return {path:t.path,before,after};
+  });
+  const owner=randomBytes(32).toString("hex");
+  const prepared=await transaction("IMMEDIATE",async()=>{
+   const entries=snapshot();
+   const prior=await inspectRecoveryLedger({vaultId,entries,readHash:observe(readBytes)});
+   if(prior.state!=="consistent")throw Error("Prior recovery blocks preparation: "+prior.issues[0]);
+   const intent={schema:1,vaultId,seq:entries.length+1,id,targets:images.map(t=>({path:t.path,before:hash(t.before),after:hash(t.after)}))};
+   const digest=recoveryIntentHash(intent);
+   // Validate continuity, duplicate identities and observed preimages with the shared contract.
+   const review=await inspectRecoveryLedger({vaultId,entries:[...entries,{intent,receipt:null}],readHash:observe(readBytes)});
+   if(review.pending?.state!=="before"||review.issues.length!==1)throw Error("Stale or invalid preparation");
+   db.prepare("INSERT INTO intents VALUES(?,?,?,?,?,?,?,?)").run(intent.seq,id,JSON.stringify(intent),digest,recoveryHash(owner),actor,context,new Date().toISOString());
+   const insert=db.prepare("INSERT INTO images VALUES(?,?,?,?,?)");
+   for(const [n,t] of images.entries())insert.run(intent.seq,n,t.path,t.before,t.after);
+   const saved=snapshot().at(-1);if(!saved||recoveryIntentHash(saved.intent)!==digest||saved.receipt!==null)throw Error("Intent readback failed");
+   return {id,seq:intent.seq,digest};
+  });
+  // No grant until SQLite COMMIT returned. Re-open a read transaction to verify persistence.
+  await transaction("DEFERRED",async()=>{
+   const saved=snapshot().at(-1);
+   if(!saved||saved.intent.id!==prepared.id||recoveryIntentHash(saved.intent)!==prepared.digest||saved.receipt!==null)throw Error("Committed intent cannot be verified");
+  });
+  return {...prepared,owner};
+ }
+ async function finish(grant,readBytes){
+  if(!grant||typeof grant.owner!=="string"||!/^[a-f0-9]{64}$/.test(grant.owner))throw Error("Explicit original writer grant required");
+  const receipt=await transaction("IMMEDIATE",async()=>{
+   const entries=snapshot(),last=entries.at(-1),i=last?.intent;
+   if(!i||last.receipt!==null||i.id!==grant.id||i.seq!==grant.seq||recoveryIntentHash(i)!==grant.digest)throw Error("Grant does not match pending intent");
+   if(db.prepare("SELECT owner FROM intents WHERE seq=?").get(i.seq).owner!==recoveryHash(grant.owner))throw Error("Writer grant mismatch");
+   const review=await inspectRecoveryLedger({vaultId,entries,readHash:observe(readBytes)});
+   if(review.pending?.state!=="after"||review.issues.length!==1)throw Error("Target verification incomplete; preserve intent");
+   const receipt={schema:1,id:i.id,intentHash:grant.digest,state:"completed",verified:i.targets.map(t=>({path:t.path,hash:t.after}))};
+   const payload=JSON.stringify(receipt);
+   db.prepare("INSERT INTO receipts VALUES(?,?,?)").run(i.seq,payload,recoveryHash(payload));
+   if(JSON.stringify(snapshot().at(-1)?.receipt)!==payload)throw Error("Receipt readback failed");
+   return receipt;
+  });
+  await transaction("DEFERRED",async()=>{
+   const saved=snapshot().find(r=>r.intent.seq===grant.seq);
+   if(JSON.stringify(saved?.receipt)!==JSON.stringify(receipt))throw Error("Committed receipt cannot be verified");
+  });
+  return receipt;
+ }
+ return {inspect,prepare,finish,close(){if(active)throw Error("Journal connection busy");if(!closed){db.close();closed=true;}}};
+}

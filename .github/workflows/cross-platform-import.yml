@@ -34,6 +34,8 @@ jobs:
           node-version-file: .nvmrc
       - name: Read-only recovery contract regression
         run: node --test scripts/experimental/recovery-ledger.test.mjs
+      - name: Persistent native journal prototype (synthetic only)
+        run: node --experimental-sqlite --test scripts/experimental/native-journal.test.mjs
       - name: Synthetic native journal process-crash experiment (not a write qualification)
         run: node --experimental-sqlite scripts/durable-journal-probe.mjs
       - name: Test importer and Workbench on host filesystem
