@@ -6,6 +6,7 @@ Select **Workspace** at the top of the existing Workbench sidebar/pop-out. The o
 - **Integrity findings:** filter by operation type or ID. Open transaction, import, document or Git investigation directly in the existing Workbench. Enrollment, deployment, private staging and legacy browser import findings show the administrative handoff; no fabricated recovery action.
 - **Local drafts:** list all personal flow drafts, including edits to previously submitted flows; filter, inspect, explicitly save and resume eligible drafts. From a verified retained checkpoint restore only a missing, eligible row into a healthy local database. Existing local rows, stale shared baselines, incompatible authors and unreadable databases are held for review. Full checkpoint JSON remains available. No automatic restore, database replacement or engineering publication.
 - **Engineering work:** open My work from the header or Workspace overview for active flows, assignments, related elements, overlapping claims and handoff candidates. See [engineering work queue](ENGINEERING_WORK_QUEUE.md).
+- **Handoff:** prepare a review-only engineering manifest from the work queue or Workspace → Handoff. See [engineering handoff](ENGINEERING_HANDOFF.md).
 - **Collaboration:** review local Git state and explicit shared-branch observation; neither commits nor pushes. Existing recovery checks remain enforced.
 - **Installed versions:** manifest observations only; not artifact attestation or compatibility approval.
 

@@ -1,6 +1,12 @@
 {
-  "version": "0.20.58",
+  "version": "0.20.59",
   "history": [
+    {
+      "version": "0.20.59",
+      "date": "2026-12-08",
+      "status": "candidate",
+      "summary": "Reviewable engineering handoff manifest with explicit flow/ECO scope, documents/test reports, Git scope and source fingerprints."
+    },
     {
       "version": "0.20.58",
       "date": "2026-12-08",

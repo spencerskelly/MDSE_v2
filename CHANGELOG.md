@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.59 — Engineering handoff manifest
+
+- Workbench 0.17.50 prepares a review-only flow/ECO-scoped manifest of engineering records, elements, documents, verification reports, source fingerprints, approval references, integrity findings and Git scope. Re-inspection before export, no stage/commit/push/release action. Policy-excluded paths and external document locations withheld.
+
 ### Candidate 0.20.58 — Engineering work queue
 
 - Workbench 0.17.49 adds My work: active personal flows, pending approval assignments (recorded versus proposed), related work, overlapping exact claims, next sections, deferred fields and handoff candidates. Uses existing records without new authority. Correct malformed panel navigation tail.

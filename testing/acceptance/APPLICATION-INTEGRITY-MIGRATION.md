@@ -260,3 +260,8 @@ Add Local runs with private and saved in-progress inventory, progress/filter, ex
 ## Candidate 0.20.58 — Engineering work queue and collaboration handoff
 
 My work in existing Workbench: personal open flows, recorded/proposed pending assignments, direct related work, overlapping exact claims, next sections and deferred fields, completion handoff candidates and Git review navigation. Derived from current working-tree records/model only; no new authority/store. Exact author code or unique person name; exact PN/revision impact parent claims. Advisory, not full AOE or publication clearance. Correct malformed duplicated PanelView tail introduced during workspace panel refactor. Runtime and generated artifacts pending; main/live data unchanged. Next: controlled handoff package and deployment.
+
+
+## Candidate 0.20.59 — Controlled handoff review manifest
+
+Workbench flow/ECO scope metadata: claims, directly traced requirements/verification, related reports, document/binary evidence references and source SHA-256, external approval reference, local Git status/staged OIDs/commit scope, unclassified changes, excluded path counts, workspace hold counts. Explicit remote observation optional; cached comparison otherwise. Recheck working model/Git state after inspection and fingerprint before JSON export. No automatic release or Git mutation, no private draft export or external locations. No authenticated approval, full AOE, atomic snapshot or Jira/ERP integration. Runtime/generated artifacts pending; main/live data unchanged. Next: deployment/update workflow and import consolidation.

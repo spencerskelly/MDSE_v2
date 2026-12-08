@@ -1026,7 +1026,8 @@ class PanelView extends obsidian.ItemView {
       }
       const area=review.createDiv();
       if(section==="overview")this.workspaceMounted=WB.mountWorkspacePanel(area,{inspect:()=>this.plugin.workspaceOverview(),open:(next:string,target?:string)=>this.showWorkspace(next,target)});
-      else if(section==="work")this.workspaceMounted=WB.mountEngineeringWorkQueue(area,{inspect:async()=>{await this.plugin.ensureIndex();return WB.engineeringWorkQueue(this.plugin.files,this.plugin.ix,this.plugin.author,this.app_.selected()||this.plugin.selected||"");},openFlow:(path:string)=>{const error=this.app_.openSavedFlow(path);if(error){new obsidian.Notice(error,8000);return;}this.showWorkspace("engineering");},openNote:(path:string)=>{const file=this.plugin.app.vault.getAbstractFileByPath(path);if(file?.extension==="md")void openArtifact(this.plugin.app,file);else new obsidian.Notice("Record unavailable; refresh work queue");},openCollaboration:()=>this.showWorkspace("collaboration"),openDrafts:()=>this.showWorkspace("drafts")});
+      else if(section==="work")this.workspaceMounted=WB.mountEngineeringWorkQueue(area,{inspect:async()=>{await this.plugin.ensureIndex();return WB.engineeringWorkQueue(this.plugin.files,this.plugin.ix,this.plugin.author,this.app_.selected()||this.plugin.selected||"");},openFlow:(path:string)=>{const error=this.app_.openSavedFlow(path);if(error){new obsidian.Notice(error,8000);return;}this.showWorkspace("engineering");},openNote:(path:string)=>{const file=this.plugin.app.vault.getAbstractFileByPath(path);if(file?.extension==="md")void openArtifact(this.plugin.app,file);else new obsidian.Notice("Record unavailable; refresh work queue");},openCollaboration:()=>this.showWorkspace("collaboration"),openDrafts:()=>this.showWorkspace("drafts"),openHandoff:(path:string)=>this.showWorkspace("handoff",path)});
+      else if(section==="handoff")this.workspaceMounted=WB.mountEngineeringHandoff(area,{preview:(request:any,observe:boolean)=>this.plugin.previewEngineeringHandoff(request,observe),openGit:()=>this.showWorkspace("collaboration"),openWork:()=>this.showWorkspace("work")},id);
       else if(section==="transactions")this.workspaceMounted=mountTransactionEvidence(area,this.plugin,id);
       else if(section==="documents")this.workspaceMounted=mountWorkspaceDocuments(area,this.plugin,id);
       else if(section==="drafts")this.workspaceMounted=mountWorkspaceDrafts(area,this.plugin,(guid:string)=>{const error=this.app_.resumeDraft(guid);if(error)throw Error(error);this.showWorkspace("engineering");});
@@ -1168,6 +1169,45 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     };
     return {create,read:async(p:string)=>{const f=await journalPath(p);return f===null?null:fs.promises.readFile(f,"utf8");},
       list:async(p:string)=>{const f=await journalPath(p);if(f===null)return [];const names:string[]=await fs.promises.readdir(f);if(names.length>2000)throw Error("Journal review limit exceeded");return names;}};
+  }
+  async previewEngineeringHandoff(request:any,observe:boolean){
+    await this.ensureIndex();if(!this.ix)throw Error("Model unavailable");
+    if(this.rebuilding||this.indexRebuilder.busy())throw Error("Model index updating; refresh when complete");
+    const policy=WB.parseCollaborationPolicy(this.settings.syncRoots,this.settings.syncExtensions);
+    if(!policy)throw Error("Configure explicit Git publication roots and extensions first");
+    const epoch=this.syncEpoch,author=this.author,files=new Map(this.files),ix=this.ix,{runner,root,fs}=this.makeGitRunner(),path=require("path");
+    const read=async(rel:string)=>{
+      if(!WB.publicationPathAllowed(rel,policy))throw Error("Path outside publication scope");
+      let at=root;const parts=rel.split("/");
+      for(const [i,part] of parts.entries()){
+        const names=await fs.promises.readdir(at);
+        if(names.some((n:string)=>n!==part&&n.normalize("NFKC").toLowerCase()===part.normalize("NFKC").toLowerCase()))throw Error("Aliased source path");
+        at=path.join(at,part);let st;
+        try{st=await fs.promises.lstat(at);}catch(e:any){if(e?.code==="ENOENT")return null;throw e;}
+        if(st.isSymbolicLink()||(i<parts.length-1?!st.isDirectory():!st.isFile()||st.nlink!==1))throw Error("Unsafe source path");
+      }
+      const before=await fs.promises.lstat(at);
+      if(before.size>64*1024*1024)throw Error("Source exceeds handoff inspection limit");
+      const handle=await fs.promises.open(at,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW??0));
+      try{
+        const opened=await handle.stat();
+        if(opened.dev!==before.dev||opened.ino!==before.ino||opened.size!==before.size||opened.nlink!==1)throw Error("Source changed before read");
+        const bytes=await handle.readFile(),after=await handle.stat(),current=await fs.promises.lstat(at);
+        if(bytes.length!==before.size||after.size!==before.size||after.mtimeMs!==before.mtimeMs||after.ctimeMs!==before.ctimeMs||current.dev!==before.dev||current.ino!==before.ino||current.mtimeMs!==after.mtimeMs||current.ctimeMs!==after.ctimeMs)throw Error("Source changed during read");
+        return {sha256:new WB.Sha256().update(new Uint8Array(bytes)).hex(),bytes:bytes.length};
+      }finally{await handle.close();}
+    };
+    const uid=WB.workspaceVaultUid(await this.app.vault.adapter.read(".vault.yaml"));
+    const git=await this.reviewCollaboration(observe);
+    const staged=git.local.head?await WB.publicationReader(runner,policy).staged(git.local.head):[];
+    const overview=await this.workspaceOverview();
+    if(!overview.journal)throw Error("Workspace integrity inspection unavailable");
+    const result=await WB.buildEngineeringHandoff({files,ix,actor:author,vaultUid:uid,request,policy,git,staged,holds:overview.journal.holds,coordination:overview.lease.state},{read});
+    const finalGit=await this.reviewCollaboration(false);
+    const finalStaged=finalGit.local.head?await WB.publicationReader(runner,policy).staged(finalGit.local.head):[];
+    if(epoch!==this.syncEpoch||author!==this.author||ix!==this.ix||this.indexRebuilder.busy()||JSON.stringify(git.local)!==JSON.stringify(finalGit.local)||JSON.stringify(git.changes)!==JSON.stringify(finalGit.changes)||JSON.stringify(staged)!==JSON.stringify(finalStaged))throw Error("Workspace or Git state changed during handoff; prepare again");
+    if([...files].some(([p,t])=>this.files.get(p)!==t)||this.files.size!==files.size)throw Error("Working model changed during handoff; refresh");
+    return result;
   }
   async reviewCollaboration(observe:boolean){
     const {runner,root,fs}=this.makeGitRunner(), epoch=this.syncEpoch;
@@ -2511,6 +2551,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     this.addCommand({id:"document-inventory-review",name:"Review document fingerprints and duplicates",callback:()=>new DocumentInventoryReviewModal(this.app,this).open()});
     this.addCommand({id:"review-transaction-evidence",name:"Review interrupted engineering transactions",callback:()=>void this.openWorkspaceManagement("transactions").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
     this.addCommand({id:"local-db-recovery",name:"Inspect local database recovery checkpoints",callback:()=>void this.openWorkspaceManagement("drafts").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
+    this.addCommand({id:"engineering-handoff",name:"Prepare engineering handoff manifest",callback:()=>void this.openWorkspaceManagement("handoff").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
     this.addCommand({id:"engineering-work-queue",name:"My engineering work and approval assignments",callback:()=>void this.openWorkspaceManagement("work").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
     this.addCommand({id:"workspace-integrity-holds",name:"Open workspace management and integrity review",callback:()=>void this.openWorkspaceManagement().catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
     this.addCommand({id:"import-managed-document",name:"Import a managed document and link to current note",checkCallback:(chk:boolean)=>noteOpen(chk,(f:any)=>new ManagedDocumentModal(this.app,this,f.path).open())});

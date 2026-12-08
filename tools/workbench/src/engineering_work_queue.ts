@@ -103,7 +103,7 @@ export function engineeringQueueRows(q:EngineeringQueue,v:EngineeringQueueView){
  if(v==="handoff")return q.items.filter(i=>i.handoff);
  return q.items;
 }
-export interface EngineeringQueueHost{inspect():Promise<EngineeringQueue>;openFlow(path:string):void;openNote(path:string):void;openCollaboration():void;openDrafts():void}
+export interface EngineeringQueueHost{inspect():Promise<EngineeringQueue>;openFlow(path:string):void;openNote(path:string):void;openCollaboration():void;openDrafts():void;openHandoff(path:string):void}
 export function mountEngineeringWorkQueue(root:HTMLElement,host:EngineeringQueueHost){
  const doc=root.ownerDocument,make=(tag:string,text="",parent=root)=>{const e=doc.createElement(tag);e.textContent=text;parent.appendChild(e);return e;};
  const btn=(parent:HTMLElement,label:string,fn:()=>void)=>{const b=make("button",label,parent) as HTMLButtonElement;b.onclick=fn;return b;};
@@ -137,7 +137,7 @@ export function mountEngineeringWorkQueue(root:HTMLElement,host:EngineeringQueue
    if(i.overlap.length){const o=make("details","",d);make("summary",i.overlap.length+" overlapping active flows",o);for(const x of i.overlap.slice(0,30)){make("p",x.flowId+" · "+x.reason,o);btn(o,"Open "+x.flowId,()=>host.openNote(x.path));}}
    if(i.claims.length){const c=make("details","",d);make("summary","Claimed elements ("+i.claims.length+")",c);for(const x of i.claims.slice(0,50))make("p",x.reason+": "+x.path,c);}
    btn(d,"Open flow record",()=>host.openNote(i.path));if(!i.issues.length)btn(d,"Open in engineering workflow",()=>host.openFlow(i.path));
-   if(i.pick)btn(d,"Open selected element",()=>host.openNote(i.pick));if(i.handoff)btn(d,"Review Git handoff",()=>host.openCollaboration());
+   if(i.pick)btn(d,"Open selected element",()=>host.openNote(i.pick));if(!i.issues.length)btn(d,"Prepare handoff",()=>host.openHandoff(i.path));if(i.handoff)btn(d,"Review Git handoff",()=>host.openCollaboration());
   }
   if(rows.length>limit)btn(body,"Show more",()=>{limit+=50;draw();});
  }
