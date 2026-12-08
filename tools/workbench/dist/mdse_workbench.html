@@ -2027,6 +2027,120 @@ async function prepareImportRecovery(store                   ,fingerprint       
  return record;
 }
 
+/* ../../core/src/deployment_journal.ts */
+/* Local deployment records. No automatic rollback, retry or repair.
+ * Browser record creation is guarded/readback only, not exclusive or durable.
+ * This module is intentionally host-independent. */
+
+
+const DEPLOYMENT_JOURNAL_ROOT=".mdse/deployment-journal";
+const DEPLOYMENT_RECORD_LIMIT=64*1024*1024;
+                                  
+                                   
+                                        
+ 
+                                                                                                          
+const deploymentId=/^TX-\d+-[a-f0-9]{16}$/;
+function deploymentJournalPath(id       ,kind                   ){
+ if(!deploymentId.test(id))throw Error("Invalid deployment operation ID");
+ return DEPLOYMENT_JOURNAL_ROOT+"/"+id+"."+kind+".json";
+}
+async function inspectDeploymentJournal(store                        ){
+ const names=await store.list(),ids=new Set        (),holds                            =[];
+ if(names.length>2000)throw Error("Deployment journal listing limit exceeded");
+ for(const name of names){
+  const m=/^(TX-\d+-[a-f0-9]{16})\.(intent|receipt)\.json$/.exec(name);
+  if(!m)throw Error("Unexpected deployment journal entry: "+name);
+  ids.add(m[1] );
+ }
+ for(const id of [...ids].sort()){
+  try{
+   const raw=await store.read(deploymentJournalPath(id,"intent")),terminal=await store.read(deploymentJournalPath(id,"receipt"));
+   if(raw===null||raw.length>DEPLOYMENT_RECORD_LIMIT)throw Error("Missing or oversized deployment intent");
+   const p=JSON.parse(raw)                    ;
+   if(p.schema!==1||p.kind!=="vault-update"||p.meta?.id!==id||!p.meta.actor||!Array.isArray(p.operations)||!p.operations.length||p.operations.length>2000)throw Error("Invalid deployment intent");
+   txValidate(p.operations);
+   if(p.operations.some(w=>!(w.before===null||typeof w.before==="string")||typeof w.after!=="string"||w.before===w.after||w.path.normalize("NFKC").toLowerCase().startsWith(".mdse/")))throw Error("Invalid deployment target or retained image");
+   if(terminal===null)throw Error("Deployment has no verified completion receipt");
+   const r=JSON.parse(terminal)             ,targets=p.operations.map(w=>w.path);
+   if(r.id!==id||r.state!=="completed"||JSON.stringify(r.attempted)!==JSON.stringify(targets)||JSON.stringify(r.verified)!==JSON.stringify(targets)||!Array.isArray(r.conflicts)||r.conflicts.length)throw Error("Invalid deployment completion receipt");
+  }catch(e){holds.push({id,detail:e instanceof Error?e.message:String(e)});}
+ }
+ return holds;
+}
+
+/* ../../core/src/workspace_journal_holds.ts */
+/* Cross-application read-only readiness check of specialized journals.
+ * Run at the OUTER operation boundary under existing workspace coordination,
+ * never between a parent intent and its nested binary/note transactions.
+ * No recovery, replay, authorization, or proof of current target state. */
+
+
+
+
+
+                                     
+                                         
+                                                                                                                  
+const documentJournalRoot=".mdse/document-operations";
+async function inspectWorkspaceJournalHolds(fs       ,path         ,vaultRoot       ){
+ const root=fs.realpathSync(vaultRoot),holds                       =[],legacyImports         =[];
+ const stat=(p       )=>{try{return fs.lstatSync(p);}catch(e){if((e                         ).code==="ENOENT")return null;throw e;}};
+ function locate(rel       ,folder        ){
+  if(!/^(?:_ops\/(?:ImportReceipts|Transactions)|\.mdse\/(?:document-operations|sync-journal|deployment-journal))(?:\/[A-Za-z0-9_.-]+){0,2}$/.test(rel)||rel.split("/").some(x=>x==="."||x===".."))throw Error("Unsafe journal path");
+  let at=root;
+  for(const [i,part] of rel.split("/").entries()){
+   if(fs.readdirSync(at).some(n=>n!==part&&n.normalize("NFKC").toLowerCase()===part.normalize("NFKC").toLowerCase()))throw Error("Journal path alias: "+rel);
+   at=path.join(at,part);const s=stat(at);if(!s)return null;
+   if(s.isSymbolicLink()||(i<rel.split("/").length-1||folder?!s.isDirectory():!s.isFile()))throw Error("Unsafe journal entry: "+rel);
+  }
+  return at;
+ }
+ const list=async(rel       )=>{const p=locate(rel,true);if(p===null)return [];const names=fs.readdirSync(p);if(names.length>2000)throw Error("Specialized journal listing limit exceeded");return names;};
+ const read=async(rel       )=>{const p=locate(rel,false);if(p===null)return null;const s=stat(p);if(!s||s.size>(rel.startsWith(GIT_JOURNAL_ROOT+"/")?2:64)*1024*1024)throw Error("Journal record oversized");return new TextDecoder("utf-8",{fatal:true}).decode(fs.readFileSync(p));};
+ const error=(kind                             ,e        )=>holds.push({kind,id:"inventory",detail:e instanceof Error?e.message:String(e)});
+ try{
+  for(const row of transactionEvidenceStore(fs,path,root).inspect())if(row.state==="review")holds.push({kind:"transaction",id:row.id,detail:row.detail});
+ }catch(e){error("transaction",e);}
+ try{
+  for(const row of await inspectImportHistory({list:()=>list(IMPORT_HISTORY_ROOT),read})){
+   if(row.state==="unresolved")holds.push({kind:"import",id:row.fingerprint,detail:row.detail});
+   if(row.state==="legacy")legacyImports.push(row.fingerprint);
+  }
+ }catch(e){error("import",e);}
+ try{
+  const ids=new Set        ();
+  for(const name of await list(documentJournalRoot)){
+   const m=/^([A-Za-z0-9_-]{12,100})\.(intent|outcome)\.json$/.exec(name);
+   if(!m)throw Error("Unexpected document journal entry");ids.add(m[1] );
+  }
+  if(ids.size>1000)throw Error("Document history exceeds inspection limit");
+  for(const id of [...ids].sort()){
+   try{
+    const raw=await read(documentJournalRoot+"/"+id+".intent.json"),out=await read(documentJournalRoot+"/"+id+".outcome.json");
+    if(raw===null)throw Error("Document intent missing");
+    const p=JSON.parse(raw),{fingerprint,...data}=p;
+    if(p.schema!==1||!documentSafeRelative(p.notePath??"")||!p.notePath.endsWith(".md")||!p.ref||p.ref.root!=="vault"||!documentSafeRelative(p.ref.file??"")||!/^[a-f0-9]{64}$/.test(p.sha256??"")||p.ref.sha256!==p.sha256||!p.ref.file.startsWith("Documents/Managed/"+p.sha256+"/")||typeof p.before!=="string"||typeof p.after!=="string"||!["create","reuse"].includes(p.action)||await gitScopeFingerprint(data)!==fingerprint)throw Error("Invalid document intent or fingerprint");
+    const outcome=out===null?null:JSON.parse(out);
+    if(outcome?.state!=="verified"||typeof outcome.detail!=="string"||!outcome.detail)throw Error("Document association lacks verified outcome");
+   }catch(e){holds.push({kind:"document",id,detail:e instanceof Error?e.message:String(e)});}
+  }
+ }catch(e){error("document",e);}
+ try{
+  const pending=await gitOperationJournal({list,read,create:async()=>{throw Error("Read-only journal inspection");}}).pending();
+  for(const id of pending)holds.push({kind:"git",id,detail:"Git operation outcome unresolved"});
+ }catch(e){error("git",e);}
+ try{
+  for(const h of await inspectDeploymentJournal({list:()=>list(DEPLOYMENT_JOURNAL_ROOT),read}))holds.push({kind:"deployment",...h});
+ }catch(e){error("deployment",e);}
+ return {state:holds.length?"held"         :"clear"         ,holds,legacyImports,authorizesWrite:false         };
+}
+async function assertWorkspaceJournalReady(fs       ,path         ,root       ){
+ const report=await inspectWorkspaceJournalHolds(fs,path,root);
+ if(report.holds.length)throw Error("Workspace integrity held: "+report.holds.slice(0,5).map(h=>h.kind+" "+h.id+" — "+h.detail).join("; "));
+ return report;
+}
+
 /* ../../importer/src/bom_category.ts */
 /* BOM part classification (D-0072, D-0122): a level from `bomRole` and a category (the BOM file's `category` column, else the words of the description).
  * The two decide the folder `BOM/Parts/<Product|Assembly|Part>/<category>` (BOM-041); `bomCategory`, `bomRole`, `level` and `makeBuy` are the properties a person or a tool queries.
@@ -16604,7 +16718,7 @@ function mountPanel(root             , host           , opt                     
   };
 }
 
-return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, createIndexRebuilder, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, localDbRecoveryRoot, localDbSnapshots, renderLocalDbRecovery, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, prepareManagedDocument, applyManagedDocument, inspectDocumentOperations, fingerprintDocumentInventory, documentDuplicateGroups, documentSafeRelative, inspectAttachmentPayloads, createAttachmentPayloads, verifyDocumentBytes, MANAGED_DOCUMENT_ROOT, MANAGED_DOCUMENT_LIMIT, transactionEvidenceStore, assertApplicationWriteReady, retainedBinaryCreate, txExecute, SyncGate, SyncController, workspaceCoordination, assertDirectoryDurability, sameGitDirectory, gitReadAdapter, collaborationReview, parseCollaborationPolicy, publicationPathAllowed, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, importSnapshotPath, validateImportReview, mountImportReview, mountCollaborationPanel, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbAppendTransaction, userDbQuery, extCheck, skippedName };
+return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, createIndexRebuilder, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, localDbRecoveryRoot, localDbSnapshots, renderLocalDbRecovery, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, prepareManagedDocument, applyManagedDocument, inspectDocumentOperations, fingerprintDocumentInventory, documentDuplicateGroups, documentSafeRelative, inspectAttachmentPayloads, createAttachmentPayloads, verifyDocumentBytes, MANAGED_DOCUMENT_ROOT, MANAGED_DOCUMENT_LIMIT, transactionEvidenceStore, assertApplicationWriteReady, inspectWorkspaceJournalHolds, assertWorkspaceJournalReady, retainedBinaryCreate, txExecute, SyncGate, SyncController, workspaceCoordination, assertDirectoryDurability, sameGitDirectory, gitReadAdapter, collaborationReview, parseCollaborationPolicy, publicationPathAllowed, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, importSnapshotPath, validateImportReview, mountImportReview, mountCollaborationPanel, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbAppendTransaction, userDbQuery, extCheck, skippedName };
 })();
 </script>
 <script>
