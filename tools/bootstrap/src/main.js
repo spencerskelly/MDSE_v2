@@ -93,7 +93,7 @@ async function inspectBootstrapDeployment(a){
 }
 
 async function assertBootstrapWritable(a){
-  for(const p of [".mdse-workspace.json",".git",".mdse/workspace-coordination.json",".mdse/workspace-lease.json"])
+  for(const p of [".mdse-workspace.json",".git",".mdse/workspace-coordination.json",".mdse/workspace-lease.json",".mdse/enrollment-journal"])
     if(await a.exists(p))throw Error("Managed or occupied workspace: Bootstrap repair blocked; read-only release verification remains available");
   const result=await inspectBootstrapDeployment(a);
   if(result.holds.length)throw Error("Unresolved deployment evidence: "+result.holds.slice(0,5).map(h=>h.id+" "+h.detail).join("; "));

@@ -51,7 +51,7 @@ async function browserGuardFolder(root:BrowserGuardDirectory,parts:string[]):Pro
  * marker is missing. Browser cannot validate native binary/Git evidence.
  * Empty native directories are permitted; a linked Git marker is held. */
 export async function browserNativeJournalReady(root:BrowserGuardDirectory):Promise<void>{
- for(const parts of [["_ops","Transactions"],["_ops","ImportReceipts"],[".mdse","document-operations"],[".mdse","sync-journal"],[".git","mdse-private-stage"]]){
+ for(const parts of [["_ops","Transactions"],["_ops","ImportReceipts"],[".mdse","enrollment-journal"],[".mdse","document-operations"],[".mdse","sync-journal"],[".git","mdse-private-stage"]]){
   const dir=await browserGuardFolder(root,parts);
   if(!dir)continue;
   for await(const _entry of (dir as unknown as {entries():AsyncIterable<[string,FileSystemHandle]>}).entries())throw Error("Desktop journal evidence present: "+parts.join("/")+". Direct browser writes disabled; preview/export and use desktop review.");

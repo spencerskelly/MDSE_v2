@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.54 — Administrative workspace enrollment
+
+- New `npm run workspace:enroll -- ...` administrative command provisions a missing local schema-2 marker or migrates schema-1 from an already committed shared enrollment policy. Exact approved preview, shared lease, retained intent, durable readback and terminal receipt; reviewed reconciliation only for an intact already-applied marker. Shared coordination and desktop journal gate hold interrupted or contradictory enrollment evidence. Browser/Bootstrap refuse enrollment evidence. Workbench 0.17.46; Testbench 0.2.25; Bootstrap 0.1.4. No policy publication or release authority.
+
 ### Candidate 0.20.53 — Workspace enrollment and downgrade protection
 
 - Git-backed desktop workspaces require a local managed coordination marker. Optional shared enrollment policy binds schema-2 marker to stable vault UID; missing/conflicting witnesses hold. Browser/Bootstrap cannot mutate Git-backed or policy-managed vaults; non-Git legacy compatibility remains. Desktop local draft checkpoint route stays separate and honors the shared lease; import and document history use read-only inspection. Workbench 0.17.45; Testbench 0.2.24; Bootstrap 0.1.3. No production authorization.

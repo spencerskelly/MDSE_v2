@@ -1,6 +1,12 @@
 {
-  "version": "0.20.53",
+  "version": "0.20.54",
   "history": [
+    {
+      "version": "0.20.54",
+      "date": "2026-12-08",
+      "status": "candidate",
+      "summary": "Administrative enrollment preview, local provisioning/migration, retained intent and reviewed completion; shared integrity gate recognizes enrollment holds."
+    },
     {
       "version": "0.20.53",
       "date": "2026-12-07",

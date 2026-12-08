@@ -1,7 +1,7 @@
 {
   "name": "mdse",
   "private": true,
-  "version": "0.20.53",
+  "version": "0.20.54",
   "description": "Markdown Systems Engineering: rules, schemas and tools for an Obsidian vault backed by SysML v2 text.",
   "engines": {
     "node": ">=22"
@@ -14,6 +14,7 @@
     "rules:write": "node scripts/check-rules.mjs --write",
     "test:core": "node --no-warnings --test tools/core/test/*.test.mjs",
     "test:importer": "node --no-warnings --test tools/importer/test/*.test.ts",
+    "workspace:enroll": "node scripts/workspace-enrollment.mjs",
     "build:importer": "node tools/importer/build.mjs",
     "check:importer": "node tools/importer/build.mjs --check",
     "test:oracles": "python3 -m pytest -q testing/oracles",

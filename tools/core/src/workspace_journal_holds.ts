@@ -11,9 +11,10 @@ import {inspectDeploymentJournal,DEPLOYMENT_JOURNAL_ROOT} from "./deployment_jou
 import {inspectPrivateStageHistory} from "./private_stage_history.ts";
 import type {PrivateStageNative} from "./private_stage_history.ts";
 import {inspectLegacyBrowserImports,LEGACY_BROWSER_IMPORT_ROOT,LEGACY_BROWSER_RECORD_LIMIT} from "./legacy_import_journal.ts";
+import {inspectWorkspaceEnrollmentJournal} from "./workspace_coordination.ts";
 type HoldFs=typeof import("node:fs");
 type HoldPath=typeof import("node:path");
-export interface WorkspaceJournalHold {kind:"transaction"|"import"|"document"|"git"|"deployment"|"private-stage"|"browser-import";id:string;detail:string}
+export interface WorkspaceJournalHold {kind:"transaction"|"import"|"document"|"git"|"deployment"|"private-stage"|"browser-import"|"enrollment";id:string;detail:string}
 const documentJournalRoot=".mdse/document-operations";
 export async function inspectWorkspaceJournalHolds(fs:HoldFs,path:HoldPath,vaultRoot:string,native?:PrivateStageNative){
  const root=fs.realpathSync(vaultRoot),holds:WorkspaceJournalHold[]=[],legacyImports:string[]=[];
@@ -102,6 +103,8 @@ export async function inspectWorkspaceJournalHolds(fs:HoldFs,path:HoldPath,vault
    for(const hold of report.holds)holds.push({kind:"browser-import",...hold});
   }
  }catch(e){error("browser-import",e);}
+ const enrollment=inspectWorkspaceEnrollmentJournal(fs,path,root);
+ if(enrollment.state==="held")holds.push({kind:"enrollment",id:"local",detail:enrollment.detail});
  return {state:holds.length?"held" as const:"clear" as const,holds,legacyImports,authorizesWrite:false as const};
 }
 export async function assertWorkspaceJournalReady(fs:HoldFs,path:HoldPath,root:string,native?:PrivateStageNative){

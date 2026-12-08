@@ -1,10 +1,12 @@
 /* Shared desktop/Node lease store. Inject Node fs/path so browser bundles never
  * resolve Node modules. A managed workspace marker is explicit opt-in.
  * This is cooperative, not a guarantee against arbitrary filesystem writers. */
+import {Sha256} from "../../importer/src/sha256.ts";
 import {withWorkspaceLease} from "./workspace_lease.ts";
 import type {WorkspaceLeaseRecord,WorkspaceLeaseStore} from "./workspace_lease.ts";
 export const WORKSPACE_COORDINATION_MARKER=".mdse/workspace-coordination.json";
 export const WORKSPACE_ENROLLMENT_POLICY=".mdse-workspace.json";
+export const WORKSPACE_ENROLLMENT_JOURNAL=".mdse/enrollment-journal";
 export const WORKSPACE_LEASE_PATH=".mdse/workspace-lease.json";
 type WorkspaceFs=typeof import("node:fs");
 type WorkspacePath=typeof import("node:path");
@@ -27,6 +29,46 @@ function coordinationRead(fs:WorkspaceFs,p:string):string|null{
  if(st.isSymbolicLink()||!st.isFile()||st.size>16384)throw Error("Unsafe workspace coordination record");
  return fs.readFileSync(p,"utf8");
 }
+export function workspaceVaultUid(yaml:string|null):string|null{
+ const candidates=yaml===null?[]:yaml.split(/\r?\n/).filter(line=>/^\s*(?:vault_uid|["']vault_uid["'])\s*:/.test(line));
+ return candidates.length===1?/^vault_uid:\s*(\d{17}[a-z-]{13})\s*$/.exec(candidates[0]!)?.[1]??null:null;
+}
+export function workspaceEnrollmentHash(raw:string):string{return new Sha256().update(new TextEncoder().encode(raw)).hex();}
+export function inspectWorkspaceEnrollmentJournal(fs:WorkspaceFs,path:WorkspacePath,root:string){
+ const held=(detail:string)=>({state:"held" as const,detail,intent:null});
+ try{
+  const canonical=fs.realpathSync(root);
+  let dir=canonical;
+  for(const name of WORKSPACE_ENROLLMENT_JOURNAL.split("/")){
+   if(fs.readdirSync(dir).some(n=>n!==name&&n.normalize("NFKC").toLowerCase()===name.toLowerCase()))return held("Enrollment journal path alias");
+   dir=path.join(dir,name);const s=coordinationStat(fs,dir);
+   if(!s)return {state:"none" as const,detail:"No enrollment journal",intent:null};
+   if(!s.isDirectory()||s.isSymbolicLink())return held("Unsafe enrollment journal folder");
+  }
+  const names=fs.readdirSync(dir).sort();
+  if(names.some(n=>!["intent.json","receipt.json","marker-next.json"].includes(n)))return held("Unexpected enrollment journal entry");
+  function read(name:string){
+   const p=path.join(dir,name),s=coordinationStat(fs,p);if(!s)return null;
+   if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size>128*1024)throw Error("Unsafe enrollment journal record");
+   return new TextDecoder("utf-8",{fatal:true}).decode(fs.readFileSync(p));
+  }
+  const raw=read("intent.json");if(raw===null)return held("Enrollment intent missing");
+  const i=JSON.parse(raw),p=i?.plan;
+  const hex=(v:unknown)=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
+  const actor=(v:unknown)=>typeof v==="string"&&/^[A-Za-z0-9_-]{3,80}$/.test(v);
+  const approval=(v:unknown)=>typeof v==="string"&&/^[A-Za-z0-9_.:/-]{3,160}$/.test(v);
+  const date=(v:unknown)=>typeof v==="string"&&Number.isFinite(Date.parse(v));
+  if(i?.schema!==1||!date(i.at)||p?.schema!==1||!actor(p.actor)||!approval(p.approvalRef)||typeof p.root!=="string"||!p.root||typeof p.rootIdentity!=="string"||!p.rootIdentity||typeof p.head!=="string"||!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(p.head)||!hex(p.vaultHash)||typeof p.policy!=="string"||typeof p.after!=="string"||!(p.before===null||typeof p.before==="string")||!hex(i.planHash)||workspaceEnrollmentHash(JSON.stringify(p))!==i.planHash)throw Error("Invalid enrollment intent");
+  const policy=JSON.parse(p.policy),after=JSON.parse(p.after),before=p.before===null?null:JSON.parse(p.before);
+  if(policy?.schema!==1||policy.mode!=="managed"||!(/^\d{17}[a-z-]{13}$/.test(policy.vaultUid??""))||!(/^[A-Za-z0-9_-]{12,100}$/.test(policy.enrollmentId??""))||after?.schema!==2||after.mode!=="managed"||after.vaultUid!==policy.vaultUid||after.enrollmentId!==policy.enrollmentId||(before!==null&&(before?.schema!==1||before.mode!=="managed")))throw Error("Invalid retained enrollment marker plan");
+  const receipt=read("receipt.json");
+  if(receipt===null)return {state:"held" as const,detail:"Enrollment intent has no terminal receipt; use administrative inspection",intent:i};
+  const r=JSON.parse(receipt);
+  if(names.includes("marker-next.json")||r?.schema!==1||!["applied","reviewed-applied"].includes(r.state)||!date(r.at)||!actor(r.actor)||!approval(r.approvalRef)||r.intentHash!==workspaceEnrollmentHash(raw)||r.markerHash!==workspaceEnrollmentHash(p.after)||r.policyHash!==workspaceEnrollmentHash(p.policy)||r.authorizesRelease!==false||(r.state==="applied"&&(r.actor!==p.actor||r.approvalRef!==p.approvalRef)))return held("Invalid or contradictory enrollment receipt");
+  if(read("intent.json")!==raw||read("receipt.json")!==receipt||JSON.stringify(fs.readdirSync(dir).sort())!==JSON.stringify(names))return held("Enrollment evidence changed during inspection");
+  return {state:"complete" as const,detail:"Enrollment terminal evidence verified; not release approval",intent:i};
+ }catch(e){return held(e instanceof Error?e.message:String(e));}
+}
 export function workspaceCoordination(fs:WorkspaceFs,path:WorkspacePath,root:string){
  const canonical=fs.realpathSync(root),folder=path.join(canonical,".mdse"),marker=path.join(canonical,WORKSPACE_COORDINATION_MARKER),lock=path.join(canonical,WORKSPACE_LEASE_PATH),policy=path.join(canonical,WORKSPACE_ENROLLMENT_POLICY);
  function exactName(parent:string,name:string){
@@ -45,10 +87,13 @@ export function workspaceCoordination(fs:WorkspaceFs,path:WorkspacePath,root:str
  }
  function enrollmentSnapshot(){
   checkFolder();exactName(canonical,WORKSPACE_ENROLLMENT_POLICY);exactName(canonical,".git");
+  const history=inspectWorkspaceEnrollmentJournal(fs,path,canonical);
+  if(history.state==="held")throw Error("Workspace enrollment held: "+history.detail);
   if(coordinationStat(fs,folder))exactName(folder,"workspace-coordination.json");
   const raw=coordinationRead(fs,marker),shared=coordinationRead(fs,policy),git=coordinationStat(fs,path.join(canonical,".git"));
   if(git&&(git.isSymbolicLink()||(!git.isDirectory()&&!git.isFile())))throw Error("Unsafe Git workspace marker");
   const rootPath=rootIdentity();
+  if(history.state==="complete"&&(raw!==history.intent.plan.after||shared!==history.intent.plan.policy))throw Error("Workspace enrollment differs from retained terminal evidence");
   if(raw===null){
    if(shared!==null||git)throw Error("Workspace enrollment required: local managed marker missing. No legacy fallback.");
    return {managed:false,rootPath,marker:null,policy:null,uid:null};
@@ -65,8 +110,7 @@ export function workspaceCoordination(fs:WorkspaceFs,path:WorkspacePath,root:str
   if(p?.schema!==1||p.mode!=="managed"||!validUid(p.vaultUid)||!validEnrollment(p.enrollmentId)||m.schema!==2||m.vaultUid!==p.vaultUid||m.enrollmentId!==p.enrollmentId)throw Error("Workspace enrollment policy and local marker disagree");
   exactName(canonical,".vault.yaml");
   const yaml=coordinationRead(fs,path.join(canonical,".vault.yaml"));
-  const candidates=yaml===null?[]:yaml.split(/\r?\n/).filter(line=>/^\s*(?:vault_uid|["']vault_uid["'])\s*:/.test(line));
-  const uid=candidates.length===1?/^vault_uid:\s*(\d{17}[a-z-]{13})\s*$/.exec(candidates[0]!)?.[1]:undefined;
+  const uid=workspaceVaultUid(yaml);
   if(uid!==p.vaultUid)throw Error("Workspace vault UID differs from enrollment policy");
   return {managed:true,rootPath,marker:raw,policy:shared,uid};
  }
@@ -76,7 +120,7 @@ export function workspaceCoordination(fs:WorkspaceFs,path:WorkspacePath,root:str
  function requiresCoordination(){
   checkFolder();exactName(canonical,WORKSPACE_ENROLLMENT_POLICY);exactName(canonical,".git");
   if(coordinationStat(fs,folder))exactName(folder,"workspace-coordination.json");
-  return !!(coordinationStat(fs,marker)||coordinationStat(fs,policy)||coordinationStat(fs,path.join(canonical,".git")));
+  return !!(coordinationStat(fs,marker)||coordinationStat(fs,policy)||coordinationStat(fs,path.join(canonical,".git"))||coordinationStat(fs,path.join(canonical,WORKSPACE_ENROLLMENT_JOURNAL)));
  }
  const read=async():Promise<WorkspaceLeaseRecord|null>=>{
   checkFolder();if(coordinationStat(fs,folder))exactName(folder,"workspace-lease.json");const raw=coordinationRead(fs,lock);if(raw===null)return null;
