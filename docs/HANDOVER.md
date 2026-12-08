@@ -134,6 +134,12 @@ At exact review head f6e77215e3c06cd01349e15fdc161cfc6db12943, [Node CI job 1479
 
 Added seven cases exercising the actual Core journal writer through a native-backed fixture-only filesystem port. Includes explicit registration and genuine replacement refusal; no production source changes or deployment. Pending CI. See [packaging evaluation](WINDOWS_PROVIDER_PACKAGING.md).
 
+### Actual Core writer verified; explicit provider candidate
+
+At exact review head f018a3bf90f8af3319b16d54b4cc42829f4171dd, [Node CI job 147917575425](https://github.com/spencerskelly/MDSE_v2/actions/runs/48190742752/job/147917575425) passed seven native-backed actual Core evidence writer cases with 20 successful directory flushes. Binary SHA-256 a00cd7fbffff9f16468a5da3857f17683c634c98a61f1721e9990670490b2434. Tests verified unavailable provider refusal, exclusive intent, authority refusal, terminal evidence, actual directory replacement refusal and restored-identity receipt. Subsequent check snapshot: 16 passed, one skipped, native Windows regression in progress. No production qualification.
+
+Added an isolated source candidate for explicit directory provider dependency injection in Core and a CI runner that verifies the actual writer, type check and regenerated paired artifacts in a detached worktree. No committed shipped source/artifact change or production loading authority. See [packaging evaluation](WINDOWS_PROVIDER_PACKAGING.md). New tests pending.
+
 ### Pending classification proposal — not a governing decision
 
 Distinguish observed BOM position from object type. Product requires positive commercial system/kit evidence, not root status or spare sales; Assembly requires a controlled physical BOM unless Product; Part is an individual item; incomplete/conflicting evidence goes to Review. Use existing part-master and revision identity, existing vault evidence, optional source classification, a Workbench-managed product view and retained review decisions. Keep approved classifications until explicit change. Separate document/administrative links from physical composition. Resolve overlapping level/objectType and category fields through governance before implementation. Relocation must preserve UID, revision pins, links and recoverability, and require reviewed changes. No mass moves or source BOM edits before representative private-data audit.
