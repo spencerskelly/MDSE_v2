@@ -1,4 +1,4 @@
-/* MDSE Bootstrap 0.1.2. Runs when the vault opens, after the person has chosen "Trust author and enable plugins".
+/* MDSE Bootstrap 0.1.5. Runs when the vault opens, after the person has chosen "Trust author and enable plugins".
  * It cannot grant that trust (Obsidian keeps it outside the vault). What it does once it runs:
  *   1. read .obsidian/plugin-lock.yaml and check each shipped plugin's files against the recorded SHA-256;
  *   2. enable every locked plugin that passes (a plugin that fails stays off and is reported);
@@ -161,15 +161,49 @@ if (obsidian) {
     onClose() { this.contentEl.empty(); }
   }
 
+  class ToolsetStatusModal extends Modal {
+    constructor(app,plugin){super(app);this.plugin=plugin;this.closed=false;}
+    async onOpen(){
+      this.closed=false;const el=this.contentEl;el.empty();el.createEl("h2",{text:"MDSE toolset status"});
+      el.createEl("p",{text:"Installed files, locked versions and activation status. A running plugin is not attested by its manifest. No update or restart is performed here."});
+      const refresh=el.createEl("button",{text:"Refresh installed toolset"}),body=el.createDiv();
+      const load=async()=>{refresh.disabled=true;body.empty();body.createEl("p",{text:"Inspecting locked release…"});
+        try{const s=await this.plugin.inspectToolset();if(this.closed)return;body.empty();
+          body.createEl("p",{text:"Vault release: "+s.release+" · Obsidian minimum "+s.minimum+" · "+(s.compatible?"minimum met":"version review required")});
+          const table=body.createEl("table"),header=table.createEl("thead").createEl("tr");
+          for(const t of ["Plugin","Locked","Disk","Enabled / loaded","Files"])header.createEl("th",{text:t});
+          const rows=table.createEl("tbody");for(const r of s.rows){const tr=rows.createEl("tr");for(const t of [r.id,r.locked,r.installed,r.enabled+" / "+r.loaded,r.bad.length?r.bad.join("; "):"matches lock"])tr.createEl("td",{text:t});}
+          body.createEl("p",{text:s.deployment});body.createEl("p",{text:s.core});
+          body.createEl("p",{text:"For updates, obtain the approved complete build, save local drafts/runs, close Obsidian, then use the offline deployment preview and apply command. Activation is a second explicit preview/apply. Reopen and inspect the installed set. See docs/TOOLSET_DEPLOYMENT.md."});
+          body.createEl("p",{text:"Available release versions are compared against an explicitly supplied approved build, not a remote latest-version feed."});
+        }catch(e){if(!this.closed){body.empty();body.createEl("p",{text:"Inspection held: "+(e instanceof Error?e.message:String(e))});}}
+        finally{if(!this.closed)refresh.disabled=false;}};
+      refresh.onclick=load;await load();
+    }
+    onClose(){this.closed=true;this.contentEl.empty();}
+  }
   module.exports = class MdseBootstrap extends Plugin {
     async onload() {
       this.unloaded = false; this.running = false;
+      this.addCommand({id:"toolset-status",name:"Toolset versions and activation status",callback:()=>new ToolsetStatusModal(this.app,this).open()});
       this.addCommand({ id: "check-vault", name: "Check and repair this vault", callback: () => this.run(true) });
       this.addCommand({ id: "inspect-release", name: "Inspect locked release (read-only)", callback: () => this.run(true,true) });
-      this.app.workspace.onLayoutReady(() => { setTimeout(() => { if (!this.unloaded) this.run(false); }, 1500); });
+      this.app.workspace.onLayoutReady(() => { setTimeout(() => { if (!this.unloaded) this.run(false,true); }, 1500); });
     }
     onunload() { this.unloaded = true; }
     async readText(p) { const a = this.app.vault.adapter; return (await a.exists(p)) ? a.read(p) : null; }
+    async inspectToolset(){
+      const a=this.app.vault.adapter,raw=await this.readText(".obsidian/plugin-lock.yaml");if(raw===null)throw Error("Plugin lock missing");
+      const lock=parseLock(raw),yaml=await this.readText(".vault.yaml"),release=/^mdse_release:\\s*(\\S+)\\s*$/m.exec(yaml??"")?.[1]??"unknown";
+      const rows=[];for(const [id,entry] of Object.entries(lock.plugins)){
+        let installed="missing";try{const raw=await this.readText(".obsidian/plugins/"+id+"/manifest.json");if(raw!==null){const m=JSON.parse(raw);installed=m.id===id?String(m.version):"identity differs";}}catch{installed="unreadable";}
+        rows.push({id,locked:entry.version,installed,enabled:this.app.plugins.enabledPlugins.has(id)?"enabled":"disabled",loaded:String(this.app.plugins.plugins?.[id]?.manifest?.version??"not observed"),bad:await verifyPlugin(p=>this.readText(p),id,entry)});
+      }
+      let deployment;try{const e=await inspectBootstrapDeployment(a);deployment=e.holds.length?e.holds.length+" deployment holds; do not activate":e.reviewed.length+" reviewed deployments; no unresolved deployment journal observed";}catch(e){deployment="Deployment inspection held: "+(e instanceof Error?e.message:String(e));}
+      const core=this.app.internalPlugins,needed=lock.requiredCorePlugins.filter(id=>!core?.getEnabledPluginById?.(id)),prohibited=lock.disabledCorePlugins.filter(id=>core?.getEnabledPluginById?.(id));
+      if(await this.readText(".obsidian/plugin-lock.yaml")!==raw)throw Error("Lock changed during inspection");
+      return {release,minimum:lock.obsidianMinVersion,compatible:!!obsidian.requireApiVersion?.(lock.obsidianMinVersion),rows,deployment,core:"Required core plugins not observed: "+(needed.join(", ")||"none")+"; prohibited core plugins enabled: "+(prohibited.join(", ")||"none")};
+    }
     async run(manual,readOnly=false) {
       if(this.running)return;this.running=true;
       const report=[];

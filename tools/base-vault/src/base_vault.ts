@@ -33,6 +33,7 @@ export function workbenchPayload(root: string): PluginPayload {
     try { files[n] = readFileSync(join(dir, n), "utf8"); } catch { throw new Error(`Workbench plugin not built (${dir}/${n}). Run: npm run build:workbench`); }
   }
   const m = JSON.parse(files["manifest.json"]!);
+  if(m.id!=="mdse-workbench"||m.version!==JSON.parse(readFileSync(join(root,"tools/workbench/manifest.json"),"utf8")).version)throw Error("Workbench artifact version differs; build the complete toolset");
   return { id: m.id, version: m.version, files, source: "this repository (tools/workbench)", license: "MDSE project" };
 }
 /** Deterministic private closure of the SAME deployment reader used by
@@ -80,7 +81,14 @@ export function vendoredPayloads(root: string): PluginPayload[] {
   });
 }
 /** Every plugin the base vault ships, in activation order: Bootstrap first. */
-export function allPayloads(root: string): PluginPayload[] { return [bootstrapPayload(root), workbenchPayload(root), ...vendoredPayloads(root)]; }
+export function testbenchPayload(root:string):PluginPayload {
+  const dir=join(root,"tools/testbench/dist/plugin"),files:Record<string,string>={};
+  for(const n of ["main.js","manifest.json","styles.css"])files[n]=readFileSync(join(dir,n),"utf8");
+  const m=JSON.parse(files["manifest.json"]!);
+  if(m.id!=="mdse-testbench"||m.version!==JSON.parse(readFileSync(join(root,"tools/testbench/manifest.json"),"utf8")).version)throw Error("Testbench artifact version differs; build the complete toolset");
+  return {id:m.id,version:m.version,files,source:"this repository (tools/testbench)",license:"MDSE project"};
+}
+export function allPayloads(root: string): PluginPayload[] { return [bootstrapPayload(root), workbenchPayload(root), testbenchPayload(root), ...vendoredPayloads(root)]; }
 export const CORE_PLUGINS = ["file-explorer", "global-search", "switcher", "graph", "backlink", "outgoing-link", "tag-pane", "command-palette", "outline", "file-recovery", "canvas", "properties", "bookmarks", "bases"];
 export const REQUIRED_CORE = ["bases", "canvas", "properties", "file-explorer", "command-palette"];
 export const PROHIBITED_CORE = ["templates"];     // Templater replaces it; both would act on the same folder

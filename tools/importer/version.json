@@ -1,6 +1,12 @@
 {
-  "version": "0.20.59",
+  "version": "0.20.60",
   "history": [
+    {
+      "version": "0.20.60",
+      "date": "2026-12-08",
+      "status": "candidate",
+      "summary": "Offline toolset update and activation previews, full locked Testbench payload, Bootstrap installed versions and activation status."
+    },
     {
       "version": "0.20.59",
       "date": "2026-12-08",

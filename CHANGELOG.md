@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.60 — Offline toolset deployment
+
+- Bootstrap 0.1.5 provides installed/locked/loaded version and activation inspection; startup is read-only. Base Vault includes Testbench alongside Workbench and Bootstrap. New administrative `toolset:deploy` command reuses the existing deployment planner/journal for approved offline updates and separate activation-list changes, preserving user settings, engineering notes and databases. No downgrade, automatic activation/restart or remote version polling.
+
 ### Candidate 0.20.59 — Engineering handoff manifest
 
 - Workbench 0.17.50 prepares a review-only flow/ECO-scoped manifest of engineering records, elements, documents, verification reports, source fingerprints, approval references, integrity findings and Git scope. Re-inspection before export, no stage/commit/push/release action. Policy-excluded paths and external document locations withheld.
