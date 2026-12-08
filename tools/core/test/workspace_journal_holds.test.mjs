@@ -73,3 +73,8 @@ test("shared gate accepts only parent resolution bound to real retained complete
  fs.writeFileSync(path.join(f.root,b,"after.bin"),new Uint8Array([9]));
  assert.deepEqual((await f.inspect()).holds.map(h=>h.kind),["transaction","document"]);
 });
+
+test("document parent hashes are exact SHA-256 digests rather than format predicates",()=>{
+ assert.equal(documentParentHash("abc"),"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+ assert.equal(documentParentHash(""),"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+});

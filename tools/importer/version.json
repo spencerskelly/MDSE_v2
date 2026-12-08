@@ -1,6 +1,12 @@
 {
-  "version": "0.20.48",
+  "version": "0.20.49",
   "history": [
+    {
+      "version": "0.20.49",
+      "date": "2026-12-07",
+      "status": "candidate",
+      "summary": "Correct document parent digest/format predicate name collision; targeted regression, no new recovery capability."
+    },
     {
       "version": "0.20.48",
       "date": "2026-12-07",

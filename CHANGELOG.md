@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.49 — Recovery build correction
+
+- Separate documentParentHash (exact UTF-8 SHA-256) from documentParentIsHash (format validation). Correct three predicate call sites while preserving content digest call sites. Add known-vector regression. No new recovery scope, Bootstrap changes or production authorization. Workbench 0.17.42; Testbench 0.2.21.
+
 ### Candidate 0.20.48 — Pinned deployment recovery
 
 - Correct document parent helper names for flattened bundle scope. New deployment intents pin every bundled configuration path and exact before/after hashes, including unchanged files. Candidate-only terminal recovery accepts only all-after and independently verified pinned release, retains separate resolution and does not activate plugins. Legacy and prior-state cancellation stay held. Bootstrap remains conservative on reviewed deployments. Workbench 0.17.41; Testbench 0.2.20. No production authorization.
