@@ -32,7 +32,8 @@ function stageRead(p,max=32*1024*1024){
 function stageRecord(p){
  const b=stageRead(p);if(b===null)return {value:null,hash:null};
  const text=new TextDecoder("utf-8",{fatal:true}).decode(b);
- return {value:JSON.parse(text),hash:stageHash(b)};
+ const value=JSON.parse(text);if(!value||typeof value!=="object"||Array.isArray(value))throw Error("Invalid private stage record");
+ return {value,hash:stageHash(b)};
 }
 function syncDir(p){const fd=openSync(p,"r");try{fsyncSync(fd);}finally{closeSync(fd);}}
 function safeDir(p){
@@ -181,7 +182,7 @@ export function isolatedStageHost(root,{planPath,validate}){
   previewRecovery,recordRecovery,
   inspectRecovery:async id=>{
    try{
-    const intent=readJson(record(id,"intent")),outcome=readJson(record(id,"outcome")),plan=readJson(planPath);
+    const intent=stageRecord(record(id,"intent")).value,outcome=stageRecord(record(id,"outcome")).value,plan=stageRecord(planPath).value;
     if(stageRecord(record(id,"resolution")).value!==null){if(!await stageHistory(id))throw Error("Reviewed private stage remains held");return {id,state:"reviewed-private-index",liveSnapshotMatches:null,terminalOutcome:outcome?.state??null,detail:"Historical reviewed evidence only; no installation authority"};}
     if(!intent||!plan||intent.planFingerprint!==plan.fingerprint||intent.id!==id||intent.path!==plan.path)throw Error("Intent or archived plan missing or mismatched");
     const privateIndex=join(opDir(id),"index"),st=lstatSync(privateIndex);
@@ -189,7 +190,7 @@ export function isolatedStageHost(root,{planPath,validate}){
     const entries=git(["ls-files","--stage","-z"],{index:privateIndex});
     verifyPreparedIndex(intent.before.index,entries,plan.path,plan.expectedOids,intent.candidateOid);
     const fp=await gitScopeFingerprint(entries);
-    if(outcome?.state==="prepared-index"&&outcome.indexFingerprint!==fp)throw Error("Prepared index fingerprint mismatch");
+    if(outcome?.state==="prepared-index"&&(outcome.indexFingerprint!==fp||!await stageHistory(id)))throw Error("Prepared index fingerprint mismatch");
     const unchanged=JSON.stringify(await snapshot(intent.path))===JSON.stringify(intent.before);
     return {id,state:"verified-private-index",liveSnapshotMatches:unchanged,terminalOutcome:outcome?.state??null,detail:"Inspection only; no record or live index changed"};
    }catch(e){return {id,state:"needs-review",liveSnapshotMatches:null,detail:e.message};}
