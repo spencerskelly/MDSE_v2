@@ -98,3 +98,9 @@ Native addon now has bounded synthetic crash-boundary creation and actual Core i
 At exact review head 10be4a339f696d3c007be3f574ca6d3ebd3cf6d8, [Node CI job 147910333243](https://github.com/spencerskelly/MDSE_v2/actions/runs/48188649183/job/147910333243) passed all six native worker termination/Core recovery cases and nine load/identity groups. [Electron CI job 147911258425](https://github.com/spencerskelly/MDSE_v2/actions/runs/48188649183/job/147911258425) passed all nine load/identity groups. Both used binary SHA-256 1d0506f2ebfbc15f91cd5d36bb0196ac107adb5ccfc149fbb0358901956c2a60. Overall 16/18 checks passed; existing Windows production-path job failed and independent parser skipped.
 
 [Packaging evaluation](WINDOWS_PROVIDER_PACKAGING.md) records the signed synthetic load-gate interface and its remaining production trust/installation requirements. No runtime integration, no production authorization. Next slice is host-owned root binding and actual shared Core transaction writer integration in disposable fixtures.
+
+## Increment 20 — signed loading verified; actual evidence writer experiment
+
+At exact review head f6e77215e3c06cd01349e15fdc161cfc6db12943, [Node CI job 147915376727](https://github.com/spencerskelly/MDSE_v2/actions/runs/48190103191/job/147915376727) passed all sixteen signed synthetic loader cases, binary SHA-256 da878fb8851fb60f6b74667469ae87e28fc6d56101ca3e248167d07f0b30ecb4. The same job also completed earlier native and combined interruption tests. At inspection, dependent Electron and native Windows regression were still running; 15 checks succeeded, one skipped, two in progress. No production trust or release qualification.
+
+[Packaging evaluation](WINDOWS_PROVIDER_PACKAGING.md) describes the new test-only native-backed filesystem port for the existing Core evidence writer. Scoped registered directory chain; actual exclusive records and actual native flushing. Pending CI; no production port or authorization.

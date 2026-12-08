@@ -8,6 +8,8 @@
 #include <cstring>
 #include <stdexcept>
 #include <vector>
+#include <memory>
+#include <map>
 
 namespace {
 constexpr uint32_t kContract = 1;
@@ -308,6 +310,83 @@ std::wstring crashFixture(unsigned phase) {
     return root;
 }
 
+
+// Test-only host-owned binding: one native-created root per process and
+// fixed Core journal directories. No caller-selected root or arbitrary path.
+// New directories are registered explicitly after exclusive creation; an
+// existing registration can never be silently rebound.
+class CoreFixtureBinding {
+    std::wstring root, canonical;
+    std::map<std::wstring,FILE_ID_INFO> bindings;
+    using Held=std::vector<std::unique_ptr<Handle>>;
+    static std::vector<std::wstring> chain(const std::wstring& relative) {
+        if(relative==L".")return {L"."};
+        if(relative==L"_ops")return {L".",L"_ops"};
+        if(relative==L"_ops/Transactions")return {L".",L"_ops",L"_ops/Transactions"};
+        if(relative==L"_ops/Transactions/TX-123-0123456789abcdef"||
+           relative==L"_ops/Transactions/TX-124-1111111111111111")
+            return {L".",L"_ops",L"_ops/Transactions",relative};
+        throw std::runtime_error("unsupported synthetic directory");
+    }
+    std::wstring diskPath(const std::wstring& relative) const {
+        if(relative==L".")return root;
+        auto suffix=relative;for(auto& c:suffix)if(c==L'/')c=L'\\';
+        return root+L"\\"+suffix;
+    }
+    std::wstring expectedPath(const std::wstring& relative)const {
+        if(relative==L".")return canonical;
+        auto suffix=relative;for(auto& c:suffix)if(c==L'/')c=L'\\';
+        return canonical+L"\\"+suffix;
+    }
+    FILE_ID_INFO check(HANDLE h,const std::wstring& relative)const {
+        auto observed=identity(h);
+        require(finalPath(h)==expectedPath(relative),"synthetic canonical path changed");
+        require(observed.VolumeSerialNumber==bindings.at(L".").VolumeSerialNumber,"synthetic volume changed");
+        return observed;
+    }
+    Held hold(const std::vector<std::wstring>& paths,bool writeLast)const {
+        ordinaryAncestors(root);
+        Held handles;
+        for(size_t i=0;i<paths.size();++i){
+            const auto& p=paths[i];
+            auto expected=bindings.find(p);
+            require(expected!=bindings.end(),"directory not registered");
+            auto h=std::make_unique<Handle>(openDir(diskPath(p),writeLast&&i+1==paths.size()));
+            require(same(check(h->h,p),expected->second),"synthetic directory identity changed");
+            handles.push_back(std::move(h));
+        }
+        return handles;
+    }
+public:
+    CoreFixtureBinding():root(newFixtureRoot()){
+        Handle h(openDir(root,false));
+        canonical=finalPath(h.h);
+        require(canonical.rfind(L"\\\\?\\",0)==0&&canonical.rfind(L"\\\\?\\UNC\\",0)!=0,"not a local DOS path");
+        bindings.emplace(L".",identity(h.h));
+    }
+    const std::wstring& location()const{return root;}
+    void registerNew(const std::wstring& relative){
+        auto paths=chain(relative);
+        require(relative!=L"."&&bindings.count(relative)==0,"directory already registered");
+        paths.pop_back();
+        auto parents=hold(paths,false);
+        Handle child(openDir(diskPath(relative),false));
+        auto id=check(child.h,relative);
+        bindings.emplace(relative,id);
+    }
+    void flush(const std::wstring& relative){
+        auto paths=chain(relative);
+        auto handles=hold(paths,true);
+        win(FlushFileBuffers(handles.back()->h)!=0,"native Core directory flush");
+        auto live=hold(paths,false);
+        for(size_t i=0;i<paths.size();++i)
+            require(same(check(handles[i]->h,paths[i]),bindings.at(paths[i]))&&
+                    same(check(live[i]->h,paths[i]),bindings.at(paths[i])),"post-flush identity changed");
+    }
+};
+// CI runs this experiment in a dedicated, single Node process; no worker API.
+std::unique_ptr<CoreFixtureBinding> coreFixture;
+
 void checked(napi_status s) { require(s==napi_ok,"Node-API operation failed"); }
 void noArgs(napi_env env,napi_callback_info info) {
     size_t count=1; napi_value argv[1];
@@ -378,14 +457,52 @@ napi_value crashBoundary(napi_env env,napi_callback_info cb) {
         return result;
     } catch(const std::exception& e){napi_throw_error(env,nullptr,e.what());return nullptr;}
 }
+std::wstring relativeArgument(napi_env env,napi_callback_info cb){
+    size_t count=2;napi_value argv[2];
+    checked(napi_get_cb_info(env,cb,&count,argv,nullptr,nullptr));
+    require(count==1,"one relative directory required");
+    napi_valuetype type;checked(napi_typeof(env,argv[0],&type));
+    require(type==napi_string,"relative directory must be a string");
+    size_t n=0;checked(napi_get_value_string_utf16(env,argv[0],nullptr,0,&n));
+    require(n>0&&n<=100,"invalid relative directory length");
+    std::vector<char16_t> buffer(n+1);
+    checked(napi_get_value_string_utf16(env,argv[0],buffer.data(),buffer.size(),&n));
+    return std::wstring(buffer.begin(),buffer.begin()+n);
+}
+napi_value createCoreFixture(napi_env env,napi_callback_info cb){
+    try{
+        noArgs(env,cb);require(!coreFixture,"fixture already created");
+        coreFixture=std::make_unique<CoreFixtureBinding>();
+        const auto& root=coreFixture->location();
+        napi_value result;checked(napi_create_string_utf16(env,reinterpret_cast<const char16_t*>(root.c_str()),root.size(),&result));
+        return result;
+    }catch(const std::exception& e){napi_throw_error(env,nullptr,e.what());return nullptr;}
+}
+napi_value registerCoreDirectory(napi_env env,napi_callback_info cb){
+    try{
+        require(coreFixture!=nullptr,"fixture unavailable");
+        coreFixture->registerNew(relativeArgument(env,cb));
+        napi_value result;checked(napi_get_undefined(env,&result));return result;
+    }catch(const std::exception& e){napi_throw_error(env,nullptr,e.what());return nullptr;}
+}
+napi_value flushCoreDirectory(napi_env env,napi_callback_info cb){
+    try{
+        require(coreFixture!=nullptr,"fixture unavailable");
+        coreFixture->flush(relativeArgument(env,cb));
+        napi_value result;checked(napi_get_undefined(env,&result));return result;
+    }catch(const std::exception& e){napi_throw_error(env,nullptr,e.what());return nullptr;}
+}
 napi_value init(napi_env env,napi_value exports) {
     napi_property_descriptor methods[]={
         {"info",nullptr,info,nullptr,nullptr,nullptr,napi_default,nullptr},
         {"probe",nullptr,probe,nullptr,nullptr,nullptr,napi_default,nullptr},
         {"identityMatrix",nullptr,identityMatrix,nullptr,nullptr,nullptr,napi_default,nullptr},
-        {"crashBoundary",nullptr,crashBoundary,nullptr,nullptr,nullptr,napi_default,nullptr}
+        {"crashBoundary",nullptr,crashBoundary,nullptr,nullptr,nullptr,napi_default,nullptr},
+        {"createCoreFixture",nullptr,createCoreFixture,nullptr,nullptr,nullptr,napi_default,nullptr},
+        {"registerCoreDirectory",nullptr,registerCoreDirectory,nullptr,nullptr,nullptr,napi_default,nullptr},
+        {"flushCoreDirectory",nullptr,flushCoreDirectory,nullptr,nullptr,nullptr,napi_default,nullptr}
     };
-    if (napi_define_properties(env,exports,4,methods)!=napi_ok) {
+    if (napi_define_properties(env,exports,7,methods)!=napi_ok) {
         napi_throw_error(env,nullptr,"addon initialization failed"); return nullptr;
     }
     return exports;

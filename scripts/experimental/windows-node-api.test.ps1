@@ -47,6 +47,8 @@ try {
         $env:TEMP = $savedTemp
         $env:TMP = $savedTmp
     }
+    & $node --no-warnings (Join-Path $src 'core-writer.test.mjs') $binary $hash
+    if ($LASTEXITCODE -ne 0) { throw "Native-backed Core evidence writer failed: $LASTEXITCODE" }
     # Retain only the tested binary for the dependent same-run CI job.
     # Not a release artifact. Local invocations keep no binary.
     if ($env:GITHUB_ACTIONS -eq 'true') {
