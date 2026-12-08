@@ -47,7 +47,7 @@ test("actual proposed resolution ignore rule and tracked evidence checked before
 });
 test("missing managed marker cannot downgrade into uncoordinated recovery",async t=>{
  const f=fixture(t),token=await grant(f);fs.unlinkSync(path.join(f.root,".mdse","workspace-coordination.json"));
- await assert.rejects(f.execute(token),/marker missing or changed/);assert(!fs.existsSync(resolution(f)));assert(!fs.existsSync(lease(f)));
+ const before=readTarget(f);await assert.rejects(f.execute(token),/Workspace enrollment required: local managed marker missing\. No legacy fallback\./);assert(!fs.existsSync(resolution(f)));assert(!fs.existsSync(lease(f)));assert.equal(readTarget(f),before);
 });
 test("occupied workspace lease preserved; no terminal record written",async t=>{
  const f=fixture(t),token=await grant(f),existing=JSON.stringify({schema:1,id:"fixture-existing-lease",actor:"other-user",operation:"other",at:"2026-12-07T00:00:00Z"});

@@ -166,10 +166,12 @@ class TestbenchPlugin(unittest.TestCase):
             pg.wait_for_selector(".mdtb >> text=Pass · ")
             # The read-only command verifies a retained checkpoint and exposes kept rows only.
             pg.evaluate("window.__cmds['local-db-recovery'].callback()")
-            pg.wait_for_selector("select[aria-label='Retained database checkpoint']")
-            pg.get_by_role("button", name="Inspect selected checkpoint").click()
-            pg.wait_for_selector("textarea[aria-label='Verified draft recovery JSON']", state="visible")
-            export = pg.locator("textarea[aria-label='Verified draft recovery JSON']").input_value()
+            pg.wait_for_selector(".fake-modal select")
+            pg.get_by_role("button", name="Inspect checkpoint", exact=True).click()
+            checkpoint = pg.locator(".fake-modal details").filter(has=pg.locator("summary", has_text="Full verified checkpoint JSON"))
+            checkpoint.locator("summary").click()
+            export = checkpoint.locator("textarea").input_value()
+            self.assertEqual(pg.get_by_role("button", name="Restore this missing run").count(), 0, "submitted run is not restored over its report")
             import json
             recovered = json.loads(export)
             self.assertEqual(recovered["database"], ".mdse/testbench.db")

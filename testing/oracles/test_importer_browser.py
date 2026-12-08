@@ -77,8 +77,11 @@ class ImporterBrowser(unittest.TestCase):
                 self.assertIn("1 with issues", out)
                 self.assertIn("Broken.md", out); self.assertIn("ID_PREFIX", out)
                 self.assertNotIn("Charger.md\t", out)
-                self.assertFalse(pg.is_disabled("#genNew"))   # source chosen
-                self.assertTrue(pg.is_disabled("#genAdd"))   # needs a writable folder (read-only check does not count)
+                self.assertTrue(pg.is_disabled("#genNew"), "folder inventory is not ZIP mode")
+                self.assertTrue(pg.is_disabled("#genAdd"), "folder inventory grants no write permission")
+                pg.click("#clearVault")
+                pg.wait_for_function("!document.querySelector('main').inert && !document.getElementById('genNew').disabled")
+                self.assertTrue(pg.is_disabled("#genAdd"), "ZIP mode grants no live write permission")
                 b.close()
             self.assertEqual(errors, [])
             self.assertEqual([r for r in requests if not r.startswith("file:")], [], "the page must make no network requests")
@@ -123,6 +126,7 @@ class VaultUpdateBrowser(unittest.TestCase):
             pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")
             self.assertFalse(pg.is_disabled("#updPreview"))
             self.assertTrue(pg.is_disabled("#genAdd"), "no source chosen, so no import")
+            pg.click("#taskMaintenance")
             pg.click("#updPreview")
             pg.wait_for_function("document.getElementById('updStatus').textContent.includes('Ready')")
             out = pg.inner_text("#updOut")
@@ -142,6 +146,7 @@ class VaultUpdateBrowser(unittest.TestCase):
             self.assertIn("vault_uid: 20250101000000000", pg.evaluate("window.__read('.vault.yaml')"))
             # a second preview finds nothing left to do
             pg.click("#pick"); pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")
+            pg.click("#taskMaintenance")
             pg.click("#updPreview")
             pg.wait_for_function("document.getElementById('updStatus').textContent.includes('already current')")
             self.assertTrue(pg.is_disabled("#updApply"))
@@ -164,10 +169,15 @@ class VaultUpdateBrowser(unittest.TestCase):
               await root.removeEntry('.vault.yaml'); await root.removeEntry('.obsidian', {recursive: true});
             }""")
             pg.click("#pick")
-            pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('no vault yet')")
-            pg.click("#updPreview")
-            pg.wait_for_function("document.getElementById('updStatus').textContent.includes('Preview blocked')")
-            self.assertIn("existing files but no vault marker", pg.inner_text("#updStatus"))
+            pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('empty / uninitialized folder')")
+            pg.wait_for_function("!document.querySelector('main').inert")
+            self.assertTrue(pg.is_disabled("#taskMaintenance"), "unrelated folder cannot enter maintenance")
+            self.assertFalse(pg.is_visible("#updPreview"))
+            with tempfile.TemporaryDirectory() as srcdir:
+                src = pathlib.Path(srcdir) / "bom.tsv"; src.write_text(BOM_TSV)
+                pg.set_input_files("#bomFile", str(src))
+                pg.wait_for_function("!document.querySelector('main').inert && document.getElementById('bomStatus').textContent.includes('bom.tsv')")
+                self.assertTrue(pg.is_disabled("#genAdd"), "nonempty folder without a vault marker cannot be initialized")
             self.assertIsNone(pg.evaluate("window.__read('.vault.yaml')"))
             self.assertEqual(pg.evaluate("window.__read('10_Model/Charger.md')"), "my note\n")
             b.close()
@@ -185,6 +195,7 @@ class VaultUpdateBrowser(unittest.TestCase):
             pg.evaluate(SEED)
             pg.click("#pick")
             pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")
+            pg.click("#taskMaintenance")
             pg.click("#updPreview")
             pg.wait_for_function("document.getElementById('updStatus').textContent.includes('Ready')")
             pg.evaluate("async () => { await window.__write('.obsidian/app.json', '{\"vimMode\": false, \"changedInObsidian\": true}'); }")
@@ -213,6 +224,7 @@ class VaultUpdateBrowser(unittest.TestCase):
             pg.evaluate(SEED)
             pg.click("#pick")
             pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")
+            pg.click("#taskMaintenance")
             pg.click("#updPreview")
             pg.wait_for_function("document.getElementById('updStatus').textContent.includes('Ready')")
             pg.evaluate("""() => {
@@ -241,6 +253,7 @@ class VaultUpdateBrowser(unittest.TestCase):
               const p=JSON.parse(await (await (await d.getFileHandle(names[0])).getFile()).text());
               return p.operations.some(w=>w.path==='.obsidian/app.json' && w.before==='{"vimMode": true}' && w.after.includes('newLinkFormat'));
             }"""))
+            pg.click("#taskMaintenance")
             pg.click("#updPreview")
             pg.wait_for_function("document.getElementById('updStatus').textContent.includes('Ready')")
             pg.click("#updApply")
@@ -286,7 +299,7 @@ class FullVaultBuild(unittest.TestCase):
             z = zipfile.ZipFile(dl.value.path()); names = set(z.namelist())
             self.assertIn("flat", pg.inner_text("#genOut"))
             self.assertEqual(pg.get_attribute("#pbar", "aria-valuenow"), "100")
-            for plug in ("mdse-bootstrap", "mdse-workbench", "templater-obsidian", "advanced-canvas", "obsidian-git"):
+            for plug in ("mdse-bootstrap", "mdse-workbench", "mdse-testbench", "templater-obsidian", "advanced-canvas", "obsidian-git"):
                 for fn in ("main.js", "manifest.json"):
                     self.assertIn(".obsidian/plugins/%s/%s" % (plug, fn), names)
             y = z.read(".vault.yaml").decode()
@@ -472,7 +485,7 @@ class BomUpdateBrowser(unittest.TestCase):
             pg.goto("https://mdse.test/importer.html")
             pg.fill("#whoName", "Pat Example"); pg.click("#whoSave")
             pg.evaluate(SEED.replace("await put('.vault.yaml'", "if (false) await put('.vault.yaml'").replace("await put('.obsidian/app.json'", "if (false) await put('.obsidian/app.json'").replace("await put('.obsidian/community-plugins.json'", "if (false) await put('.obsidian/community-plugins.json'").replace("await put('99_System/05_Templates", "if (false) await put('99_System/05_Templates").replace("await put('README.md'", "if (false) await put('README.md'").replace("await put('10_Model/Charger.md'", "if (false) await put('10_Model/Charger.md'"))
-            pg.click("#pick"); pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('no vault yet')")
+            pg.click("#pick"); pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('empty / uninitialized folder')")
             pg.set_input_files("#bomFile", str(v1)); pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom1.tsv')")
             pg.click("#genAdd"); pg.wait_for_function("document.getElementById('genStatus').textContent.includes('Wrote')")
             first = pg.evaluate("window.__readPart('81076-002')"); vy = pg.evaluate("window.__read('.vault.yaml')")
