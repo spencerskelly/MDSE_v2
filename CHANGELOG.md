@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.39 — Unified workspace journal holds
+
+- Workbench and Testbench inspect transaction, import, managed document and Git journals before outer coordinated engineering operations; separate recovery and read-only commands remain available. New read-only integrity-hold command reports unresolved records. Workbench 0.17.33; Testbench 0.2.13. No production authorization.
+
 ### Candidate 0.20.38 — Shared per-user database evidence
 
 - Shared observation append transactions retain complete before and after shard images, preserve explicit absence for creation, and verify both archives in the common desktop gate. Existing owner/type paths and append-only query/conflict behavior remain. Existing unreadable/empty shards are not reset. Workbench 0.17.32; Testbench 0.2.12. No production authorization.

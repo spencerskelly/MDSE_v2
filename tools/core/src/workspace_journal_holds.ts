@@ -1,0 +1,66 @@
+/* Cross-application read-only readiness check of specialized journals.
+ * Run at the OUTER operation boundary under existing workspace coordination,
+ * never between a parent intent and its nested binary/note transactions.
+ * No recovery, replay, authorization, or proof of current target state. */
+import {transactionEvidenceStore} from "./transaction_evidence.ts";
+import {inspectImportHistory,IMPORT_HISTORY_ROOT} from "./import_history.ts";
+import {gitOperationJournal,gitScopeFingerprint,GIT_JOURNAL_ROOT} from "./git_operation_journal.ts";
+import {documentSafeRelative} from "./document_identity.ts";
+type HoldFs=typeof import("node:fs");
+type HoldPath=typeof import("node:path");
+export interface WorkspaceJournalHold {kind:"transaction"|"import"|"document"|"git";id:string;detail:string}
+const documentJournalRoot=".mdse/document-operations";
+export async function inspectWorkspaceJournalHolds(fs:HoldFs,path:HoldPath,vaultRoot:string){
+ const root=fs.realpathSync(vaultRoot),holds:WorkspaceJournalHold[]=[],legacyImports:string[]=[];
+ const stat=(p:string)=>{try{return fs.lstatSync(p);}catch(e){if((e as NodeJS.ErrnoException).code==="ENOENT")return null;throw e;}};
+ function locate(rel:string,folder:boolean){
+  if(!/^(?:_ops\/(?:ImportReceipts|Transactions)|\.mdse\/(?:document-operations|sync-journal))(?:\/[A-Za-z0-9_.-]+){0,2}$/.test(rel)||rel.split("/").some(x=>x==="."||x===".."))throw Error("Unsafe journal path");
+  let at=root;
+  for(const [i,part] of rel.split("/").entries()){
+   if(fs.readdirSync(at).some(n=>n!==part&&n.normalize("NFKC").toLowerCase()===part.normalize("NFKC").toLowerCase()))throw Error("Journal path alias: "+rel);
+   at=path.join(at,part);const s=stat(at);if(!s)return null;
+   if(s.isSymbolicLink()||(i<rel.split("/").length-1||folder?!s.isDirectory():!s.isFile()))throw Error("Unsafe journal entry: "+rel);
+  }
+  return at;
+ }
+ const list=async(rel:string)=>{const p=locate(rel,true);if(p===null)return [];const names=fs.readdirSync(p);if(names.length>2000)throw Error("Specialized journal listing limit exceeded");return names;};
+ const read=async(rel:string)=>{const p=locate(rel,false);if(p===null)return null;const s=stat(p);if(!s||s.size>(rel.startsWith(GIT_JOURNAL_ROOT+"/")?2:64)*1024*1024)throw Error("Journal record oversized");return new TextDecoder("utf-8",{fatal:true}).decode(fs.readFileSync(p));};
+ const error=(kind:WorkspaceJournalHold["kind"],e:unknown)=>holds.push({kind,id:"inventory",detail:e instanceof Error?e.message:String(e)});
+ try{
+  for(const row of transactionEvidenceStore(fs,path,root).inspect())if(row.state==="review")holds.push({kind:"transaction",id:row.id,detail:row.detail});
+ }catch(e){error("transaction",e);}
+ try{
+  for(const row of await inspectImportHistory({list:()=>list(IMPORT_HISTORY_ROOT),read})){
+   if(row.state==="unresolved")holds.push({kind:"import",id:row.fingerprint,detail:row.detail});
+   if(row.state==="legacy")legacyImports.push(row.fingerprint);
+  }
+ }catch(e){error("import",e);}
+ try{
+  const ids=new Set<string>();
+  for(const name of await list(documentJournalRoot)){
+   const m=/^([A-Za-z0-9_-]{12,100})\.(intent|outcome)\.json$/.exec(name);
+   if(!m)throw Error("Unexpected document journal entry");ids.add(m[1]!);
+  }
+  if(ids.size>1000)throw Error("Document history exceeds inspection limit");
+  for(const id of [...ids].sort()){
+   try{
+    const raw=await read(documentJournalRoot+"/"+id+".intent.json"),out=await read(documentJournalRoot+"/"+id+".outcome.json");
+    if(raw===null)throw Error("Document intent missing");
+    const p=JSON.parse(raw),{fingerprint,...data}=p;
+    if(p.schema!==1||!documentSafeRelative(p.notePath??"")||!p.notePath.endsWith(".md")||!p.ref||p.ref.root!=="vault"||!documentSafeRelative(p.ref.file??"")||!/^[a-f0-9]{64}$/.test(p.sha256??"")||p.ref.sha256!==p.sha256||!p.ref.file.startsWith("Documents/Managed/"+p.sha256+"/")||typeof p.before!=="string"||typeof p.after!=="string"||!["create","reuse"].includes(p.action)||await gitScopeFingerprint(data)!==fingerprint)throw Error("Invalid document intent or fingerprint");
+    const outcome=out===null?null:JSON.parse(out);
+    if(outcome?.state!=="verified"||typeof outcome.detail!=="string"||!outcome.detail)throw Error("Document association lacks verified outcome");
+   }catch(e){holds.push({kind:"document",id,detail:e instanceof Error?e.message:String(e)});}
+  }
+ }catch(e){error("document",e);}
+ try{
+  const pending=await gitOperationJournal({list,read,create:async()=>{throw Error("Read-only journal inspection");}}).pending();
+  for(const id of pending)holds.push({kind:"git",id,detail:"Git operation outcome unresolved"});
+ }catch(e){error("git",e);}
+ return {state:holds.length?"held" as const:"clear" as const,holds,legacyImports,authorizesWrite:false as const};
+}
+export async function assertWorkspaceJournalReady(fs:HoldFs,path:HoldPath,root:string){
+ const report=await inspectWorkspaceJournalHolds(fs,path,root);
+ if(report.holds.length)throw Error("Workspace integrity held: "+report.holds.slice(0,5).map(h=>h.kind+" "+h.id+" — "+h.detail).join("; "));
+ return report;
+}

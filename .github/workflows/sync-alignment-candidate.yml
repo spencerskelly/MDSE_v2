@@ -1,4 +1,5 @@
 name: Synchronize approved alignment candidate
+# Candidate 0.20.39: unified workspace journal holds.
 # Candidate 0.20.38: shared per-user database before/after evidence.
 # Candidate 0.20.37: portable local checkpoint hashes and recovery inspection.
 # Candidate 0.20.36: protect local draft-bearing database snapshots.

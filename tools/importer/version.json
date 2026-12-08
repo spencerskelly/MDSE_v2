@@ -1,6 +1,12 @@
 {
-  "version": "0.20.38",
+  "version": "0.20.39",
   "history": [
+    {
+      "version": "0.20.39",
+      "date": "2026-12-07",
+      "status": "candidate",
+      "summary": "Unify desktop write readiness across transaction, import, managed document and Git journals."
+    },
     {
       "version": "0.20.38",
       "date": "2026-12-07",

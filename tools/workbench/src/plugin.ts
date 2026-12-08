@@ -1208,7 +1208,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   async decideImportPackage(value:any,approve:boolean){
     const pack=await WB.parseImportPackage(JSON.stringify(value)),actor=this.settings.dbOwner;
     if(!/^[A-Za-z0-9_-]{3,80}$/.test(actor))throw Error("Configure your explicit shared database owner code before import decisions");
-    const guarded=()=>this.withSyncTransaction(async()=>{
+    const guarded=()=>this.withEngineeringMutation(async()=>{
       await this.managedTransactionEvidence();
       const {files,issues}=await this.importPackageSnapshot(pack);
       if(approve&&issues.length)throw Error("Import validation blocked: "+issues.slice(0,10).join("; "));
@@ -1246,13 +1246,29 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     if(typeof a.getBasePath!=="function"){if(await a.exists(".mdse/workspace-coordination.json")||await a.exists(".mdse/workspace-lease.json"))throw Error("Managed workspace requires desktop coordination");return fn();}
     const fs=require("fs"),path=require("path"),root=a.getBasePath(),coord=WB.workspaceCoordination(fs,path,root);
     return coord.run("workbench-local",operation,async()=>{
-      if(["save-canvas","canvas-edit","guide-write"].includes(operation))WB.assertApplicationWriteReady(fs,path,root,coord.managed());
+      if(["save-canvas","canvas-edit","guide-write"].includes(operation)){
+        await WB.assertWorkspaceJournalReady(fs,path,root);
+        WB.assertApplicationWriteReady(fs,path,root,coord.managed());
+      }
       return fn();
     });
   }
   async withSyncTransaction<T>(fn:()=>Promise<T>):Promise<T>{
     const release=this.syncGate.tryAcquire("transaction");if(!release)throw Error("Git check in progress; no changes written. Retry when the check finishes.");
     try{return await this.coordinateWorkspace("engineering-transaction",fn);}finally{release();}
+  }
+
+  async withEngineeringMutation<T>(fn:()=>Promise<T>):Promise<T>{
+    return this.withSyncTransaction(async()=>{
+      const a=this.app.vault.adapter;
+      if(typeof a.getBasePath==="function")await WB.assertWorkspaceJournalReady(require("fs"),require("path"),a.getBasePath());
+      return fn();
+    });
+  }
+  async reviewWorkspaceHolds(){
+    const a=this.app.vault.adapter;
+    if(typeof a.getBasePath!=="function")throw Error("Desktop workspace required for journal review");
+    return WB.inspectWorkspaceJournalHolds(require("fs"),require("path"),a.getBasePath());
   }
 
   /* ---- draw a line, get a relationship (D-0043) ---- */
@@ -1376,7 +1392,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       const at=new Date().toISOString();
       await WB.userDbAppendTransaction(SQL,{read,retain,record:async(p:string,value:unknown)=>retain(p,new TextEncoder().encode(JSON.stringify(value,null,2))),compareWrite},"review-observation",owner,{id,actor:owner,context:"Publish review observation",capability:evidence?"Managed retained shard images; guarded binary write; no cross-host CAS":"Legacy readback-only evidence; no durability guarantee",at},{id,targetUid:uid,notePath:path,text,at,author:owner});
     };
-    const guarded=()=>this.withSyncTransaction(execute);const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});await run;
+    const guarded=()=>this.withEngineeringMutation(execute);const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});await run;
   }
   /* ---- D-0170: this computer's flow database, .mdse/workbench.db (never committed; rebuilt from _ops/Flows) ---- */
   localDbCheckpoint:any=null;
@@ -1646,7 +1662,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     return this.withSyncTransaction(async()=>{const {host,policy}=this.managedDocumentService();return WB.prepareManagedDocument(host,notePath,source,policy,this.settings.dbOwner,new Date().toISOString());});
   }
   async confirmManagedDocument(plan:any,source:any){
-    const guarded=()=>this.withSyncTransaction(async()=>{
+    const guarded=()=>this.withEngineeringMutation(async()=>{
       if(plan.actor!==this.settings.dbOwner)throw Error("Responsible user changed; review again");
       await this.managedTransactionEvidence();
       const {host,policy}=this.managedDocumentService();
@@ -2307,7 +2323,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   txQueue:Promise<unknown>=Promise.resolve();
   async applyPlan(plan: { summary: string; writes: Array<{ path: string; before: string | null; after: string; remove?: boolean }>; problems: string[] }): Promise<{ message: string; undo: () => Promise<string> }> {
     if (plan.problems.length || !plan.writes.length) throw new Error(plan.problems[0] ?? "Nothing to write.");
-    const enqueue=<T>(fn:()=>Promise<T>):Promise<T>=>{const guarded=()=>this.withSyncTransaction(fn);const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});return run;};
+    const enqueue=<T>(fn:()=>Promise<T>):Promise<T>=>{const guarded=()=>this.withEngineeringMutation(fn);const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});return run;};
     return enqueue(async()=>{
       const numberedWrites=WB.withNumberRegister(this.files,plan.writes,this.author||"unknown",new Date()) as Array<{path:string;before:string|null;after:string;remove?:boolean}>;
       const numberedPaths=new Set(plan.writes.filter(w=>WB.newNumberIdentity(w.after)&&!(w.before!==null&&WB.newNumberIdentity(w.before))).map(w=>w.path));
@@ -2348,6 +2364,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     this.addCommand({id:"document-inventory-review",name:"Review document fingerprints and duplicates",callback:()=>new DocumentInventoryReviewModal(this.app,this).open()});
     this.addCommand({id:"review-transaction-evidence",name:"Review interrupted engineering transactions",callback:()=>new TransactionEvidenceModal(this.app,this).open()});
     this.addCommand({id:"local-db-recovery",name:"Inspect local database recovery checkpoints",callback:()=>new WorkbenchLocalRecoveryModal(this.app).open()});
+    this.addCommand({id:"workspace-integrity-holds",name:"Review workspace integrity holds (read-only)",callback:async()=>{try{const r=await this.reviewWorkspaceHolds();new obsidian.Notice(r.holds.length?r.holds.map((h:any)=>h.kind+" "+h.id+": "+h.detail).slice(0,8).join("\n"):"No unresolved journal records observed; "+r.legacyImports.length+" legacy import decisions. Not write authorization.",15000);}catch(e){new obsidian.Notice("Integrity inspection held: "+(e instanceof Error?e.message:String(e)),15000);}}});
     this.addCommand({id:"import-managed-document",name:"Import a managed document and link to current note",checkCallback:(chk:boolean)=>noteOpen(chk,(f:any)=>new ManagedDocumentModal(this.app,this,f.path).open())});
     this.addCommand({ id: "add-drawing", name: "Find and add a drawing to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "drawing"); }) });
     this.addCommand({ id: "add-datasheet", name: "Find and add a datasheet to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "datasheet"); }) });

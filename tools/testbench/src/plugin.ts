@@ -74,6 +74,7 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
     this.addRibbonIcon("flask-conical", "Open MDSE Testbench", () => this.open());
     this.addCommand({ id: "open", name: "Open Testbench", callback: () => this.open() });
     this.addCommand({id:"local-db-recovery",name:"Inspect local database recovery checkpoints",callback:()=>new TestbenchLocalRecoveryModal(this.app).open()});
+    this.addCommand({id:"workspace-integrity-holds",name:"Review workspace integrity holds (read-only)",callback:async()=>{try{const r=await this.reviewWorkspaceHolds();new obsidian.Notice(r.holds.length?r.holds.map((h:any)=>h.kind+" "+h.id+": "+h.detail).slice(0,8).join("\n"):"No unresolved journal records observed; "+r.legacyImports.length+" legacy import decisions. Not write authorization.",15000);}catch(e){new obsidian.Notice("Integrity inspection held: "+(e instanceof Error?e.message:String(e)),15000);}}});
     this.addCommand({ id: "open-report", name: "Open this test report in Testbench", checkCallback: (chk: boolean) => {
       const f = this.app.workspace.getActiveFile?.(); const ok = !!f && /\.md$/.test(f.path) && String(this.files.get(f.path) ?? "").includes("```mdse-run");
       if (ok && !chk) this.open().then((v: any) => { const err = v?.ui?.openRun(f.path); if (err) new obsidian.Notice("MDSE: " + err); });
@@ -165,9 +166,17 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
     const fs=require("fs"),root=a.getBasePath(),coord=TB.workspaceCoordination(fs,require("path"),root);
     if(coord.managed())TB.assertDirectoryDurability(fs,root);
     return coord.run("testbench-local",operation,async()=>{
-      if(["test-report-transaction","test-report-undo","test-evidence-write","test-guide-write"].includes(operation))TB.assertApplicationWriteReady(fs,require("path"),root,coord.managed());
+      if(["test-report-transaction","test-report-undo","test-evidence-write","test-guide-write"].includes(operation)){
+        await TB.assertWorkspaceJournalReady(fs,require("path"),root);
+        TB.assertApplicationWriteReady(fs,require("path"),root,coord.managed());
+      }
       return fn();
     });
+  }
+  async reviewWorkspaceHolds(){
+    const a=this.app.vault.adapter;
+    if(typeof a.getBasePath!=="function")throw Error("Desktop workspace required for journal review");
+    return TB.inspectWorkspaceJournalHolds(require("fs"),require("path"),a.getBasePath());
   }
   async saveDb() {
     const db = this.db; if (!db || !db.dirty) return;
