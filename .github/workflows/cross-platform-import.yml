@@ -42,6 +42,10 @@ jobs:
         if: matrix.os == 'windows-2025'
         shell: pwsh
         run: ./scripts/experimental/windows-directory-provider.test.ps1
+      - name: Synthetic Windows provider process termination matrix
+        if: matrix.os == 'windows-2025'
+        shell: pwsh
+        run: ./scripts/experimental/windows-directory-crash.test.ps1
       - name: Reviewed application mutation route anchors
         run: node scripts/check-application-write-paths.mjs
       - name: Controlled recovery execution host (synthetic only)

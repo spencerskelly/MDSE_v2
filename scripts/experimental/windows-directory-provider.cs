@@ -214,4 +214,151 @@ public static class MdseSyntheticDirectoryProvider {
             Directory.Delete(root, false);
         }
     }
+
+    // Process-termination experiment. All paths are derived from a random
+    // fixture token; no caller-supplied vault path or file content is accepted.
+    const string BeforeImage = "synthetic original\n", AfterImage = "synthetic intended\n";
+    const string Intent = "{\"before\":\"synthetic original\\n\",\"after\":\"synthetic intended\\n\"}";
+    const string Receipt = "{\"state\":\"completed\"}";
+    static readonly string[] CrashPhases = { "before-intent", "intent-flushed", "stage-flushed",
+        "target-replaced", "target-flushed", "receipt-flushed" };
+    static string CrashRoot(string token) {
+        Require(token != null && token.Length == 32 && token.All(c => c >= '0' && c <= '9' || c >= 'a' && c <= 'f'),
+            "invalid synthetic token");
+        string temp = Path.GetFullPath(Path.GetTempPath());
+        CheckAncestors(temp);
+        var drive = new DriveInfo(Path.GetPathRoot(temp));
+        Require(drive.DriveType == DriveType.Fixed && drive.DriveFormat == "NTFS", "fixed NTFS required");
+        return Path.Combine(temp, "mdse-provider-crash-" + token);
+    }
+    static string IdText(FileIdInfo id) {
+        return id.Volume.ToString("X16") + id.Low.ToString("X16") + id.High.ToString("X16");
+    }
+    static void WriteNew(string path, string content) {
+        byte[] bytes = new UTF8Encoding(false).GetBytes(content);
+        using (var f = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None)) {
+            f.Write(bytes, 0, bytes.Length);
+            f.Flush(true);
+        }
+    }
+    static string ReadExact(string path) {
+        var attrs = File.GetAttributes(path);
+        Require((attrs & (FileAttributes.Directory | FileAttributes.ReparsePoint)) == 0, "unsafe synthetic file");
+        return File.ReadAllText(path, new UTF8Encoding(false, true));
+    }
+    static void PauseAt(string chosen, string current) {
+        if (chosen != current) return;
+        Console.WriteLine("MDSE-BOUNDARY:" + current);
+        Console.Out.Flush();
+        System.Threading.Thread.Sleep(System.Threading.Timeout.Infinite);
+        throw new InvalidOperationException("boundary unexpectedly resumed");
+    }
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, ExactSpelling=true, SetLastError=true)]
+    static extern bool MoveFileExW(string source, string destination, uint flags);
+
+    // Used only by the companion test child process. The parent creates and
+    // binds the random fixture; all files and operations are predetermined.
+    public static void CrashChild(string token, string phase, string expectedRoot, string expectedJournal) {
+        Require(CrashPhases.Contains(phase), "unknown boundary");
+        string root = CrashRoot(token), journal = Path.Combine(root, "journal");
+        var p = new Provider(root);
+        var rootId = p.RootIdentity;
+        var journalId = p.Observe("journal");
+        Require(IdText(rootId) == expectedRoot && IdText(journalId) == expectedJournal, "fixture binding changed");
+        Require(ReadExact(Path.Combine(root, "fixture.txt")) == token, "fixture marker mismatch");
+        string target = Path.Combine(journal, "target.txt"), stage = Path.Combine(journal, "stage.txt");
+        string intent = Path.Combine(journal, "intent.json"), receipt = Path.Combine(journal, "receipt.json");
+        Require(Directory.EnumerateFileSystemEntries(journal).Count() == 1 &&
+                ReadExact(target) == BeforeImage, "fixture is not fresh");
+        FlushBound(p, "journal", rootId, journalId);
+        PauseAt(phase, "before-intent");
+        WriteNew(intent, Intent);
+        FlushBound(p, "journal", rootId, journalId);
+        PauseAt(phase, "intent-flushed");
+        WriteNew(stage, AfterImage);
+        FlushBound(p, "journal", rootId, journalId);
+        PauseAt(phase, "stage-flushed");
+        Require(ReadExact(target) == BeforeImage && ReadExact(stage) == AfterImage, "baseline changed");
+        // Same-directory, no cross-volume fallback. REPLACE_EXISTING | WRITE_THROUGH.
+        if (!MoveFileExW(stage, target, 9)) throw Native("synthetic staged replacement");
+        PauseAt(phase, "target-replaced");
+        FlushBound(p, "journal", rootId, journalId);
+        Require(ReadExact(target) == AfterImage && !File.Exists(stage), "target readback failed");
+        PauseAt(phase, "target-flushed");
+        WriteNew(receipt, Receipt);
+        FlushBound(p, "journal", rootId, journalId);
+        PauseAt(phase, "receipt-flushed");
+        throw new InvalidOperationException("no termination boundary reached");
+    }
+    public static string[] RunCrashMatrix(string trustedScript, string pwsh) {
+        var results = new List<string>();
+        foreach (string phase in CrashPhases) {
+            string token = Guid.NewGuid().ToString("N");
+            string root = CrashRoot(token), journal = Path.Combine(root, "journal");
+            CreateExclusive(root);
+            try {
+                CreateExclusive(journal);
+                WriteNew(Path.Combine(root, "fixture.txt"), token);
+                WriteNew(Path.Combine(journal, "target.txt"), BeforeImage);
+                var provider = new Provider(root);
+                var rootId = provider.RootIdentity;
+                var journalId = provider.Observe("journal");
+                FlushBound(provider, ".", rootId, rootId);
+                FlushBound(provider, "journal", rootId, journalId);
+                var start = new System.Diagnostics.ProcessStartInfo(pwsh) {
+                    UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+                    CreateNoWindow = true
+                };
+                foreach (string arg in new[]{ "-NoLogo", "-NoProfile", "-NonInteractive", "-File", trustedScript,
+                    "-ChildToken", token, "-Phase", phase, "-RootId", IdText(rootId), "-JournalId", IdText(journalId) })
+                    start.ArgumentList.Add(arg);
+                using (var child = System.Diagnostics.Process.Start(start)) {
+                    Require(child != null, "child not started");
+                    var stderr = child.StandardError.ReadToEndAsync();
+                    try {
+                        var line = child.StandardOutput.ReadLineAsync();
+                        Require(line.Wait(TimeSpan.FromSeconds(60)), "child boundary timeout");
+                        Require(line.Result == "MDSE-BOUNDARY:" + phase,
+                            "wrong or missing boundary: " + line.Result + (child.HasExited ? " " + stderr.Result : ""));
+                        Require(!child.HasExited, "child exited before termination");
+                        child.Kill();
+                        Require(child.WaitForExit(10000), "child did not terminate");
+                        Require(child.ExitCode != 0, "child unexpectedly completed normally");
+                    } finally {
+                        if (!child.HasExited) { child.Kill(); child.WaitForExit(); }
+                    }
+                }
+                // Fresh provider observation after the actual process exit.
+                var reopened = new Provider(root);
+                Require(Same(reopened.RootIdentity, rootId) && Same(reopened.Observe("journal"), journalId),
+                    "fixture identity changed after termination");
+                int idx = Array.IndexOf(CrashPhases, phase);
+                string target = Path.Combine(journal, "target.txt");
+                string stage = Path.Combine(journal, "stage.txt"), intent = Path.Combine(journal, "intent.json");
+                string receipt = Path.Combine(journal, "receipt.json");
+                Require(ReadExact(target) == (idx >= 3 ? AfterImage : BeforeImage), "wrong target after termination");
+                Require(File.Exists(intent) == (idx >= 1), "wrong intent presence");
+                if (idx >= 1) Require(ReadExact(intent) == Intent, "intent bytes changed");
+                Require(File.Exists(stage) == (idx == 2), "wrong stage presence");
+                if (idx == 2) Require(ReadExact(stage) == AfterImage, "stage bytes changed");
+                Require(File.Exists(receipt) == (idx == 5), "premature or missing receipt");
+                if (idx == 5) Require(ReadExact(receipt) == Receipt, "receipt bytes changed");
+                int expectedCount = 1 + (idx >= 1 ? 1 : 0) + (idx == 2 ? 1 : 0) + (idx == 5 ? 1 : 0);
+                Require(Directory.EnumerateFileSystemEntries(journal).Count() == expectedCount, "unexpected artifact");
+                string state = idx == 0 ? "untouched" : idx < 3 ? "held-before" : idx < 5 ? "held-after" : "receipt-and-after-observed";
+                results.Add(phase + ": " + state);
+            } finally {
+                // No recursive removal; unexpected artifacts make the test fail.
+                foreach (string name in new[]{"target.txt","stage.txt","intent.json","receipt.json"}) {
+                    string path = Path.Combine(journal, name);
+                    if (File.Exists(path)) File.Delete(path);
+                }
+                if (Directory.Exists(journal)) Directory.Delete(journal, false);
+                string marker = Path.Combine(root, "fixture.txt");
+                if (File.Exists(marker)) File.Delete(marker);
+                Directory.Delete(root, false);
+            }
+        }
+        return results.ToArray();
+    }
 }

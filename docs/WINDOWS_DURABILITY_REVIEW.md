@@ -73,3 +73,9 @@ Targeted source audit of 15 selected modules identifies 13 route groups, includi
 ## Increment 10 — prototype implementation
 
 At inspected head 4c8f20b5809e4ccbdaaa11cf790ac1b64498191f, 14/16 check runs passed, Windows native failed and independent parser was skipped. New synthetic provider source and test runner are integrated into Windows CI; see [provider contract and experiment](WINDOWS_DURABILITY_PROVIDER.md). Scope deliberately excludes real vaults and production adapter selection. No new native results available when authored.
+
+## Increment 11 — native prototype result
+
+At exact source head ad1dc269aff90133f2e4012f07294b450080955c, [Windows CI job 147794705701](https://github.com/spencerskelly/MDSE_v2/actions/runs/48155811295/job/147794705701) compiled and ran the native prototype. All 14 cases passed (including 10 refusals), source SHA-256 23ffb256ddf724d6e6a00ecabefca4006f961070770faf580a25fa583058ef4f. Windows Server 2025 10.0.26100.0, Node 22.23.5, PowerShell 7.6.10, administrative token. Overall 14/16 checks passed; independent SysML parser skipped and native Windows production-path job failed. No qualification inferred.
+
+Added a synthetic process-termination matrix; details and pending verification in [provider contract](WINDOWS_DURABILITY_PROVIDER.md). No runtime or acceptance changes.

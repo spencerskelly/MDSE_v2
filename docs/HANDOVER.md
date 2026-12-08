@@ -74,6 +74,12 @@ At 93bf17197de57398b946e9c9ba1b9828c2683e38, restricted token with Administrator
 
 A bounded C# provider and PowerShell test now exercise native handle identity, root binding, exact paths, actual directory substitution, reparse rejection, missing-provider refusal and native directory flush. See [provider contract](WINDOWS_DURABILITY_PROVIDER.md). Added to Windows CI; new code has not yet been compiled or run on Windows at this increment. This is not a production adapter, and no write permissions, release status or acceptance gates changed.
 
+### Native provider verified; transaction interruption experiment
+
+At exact source head ad1dc269aff90133f2e4012f07294b450080955c, [Windows CI job 147794705701](https://github.com/spencerskelly/MDSE_v2/actions/runs/48155811295/job/147794705701) compiled and ran the native prototype. All 14 cases passed (including 10 refusals), source SHA-256 23ffb256ddf724d6e6a00ecabefca4006f961070770faf580a25fa583058ef4f. Windows Server 2025 10.0.26100.0, Node 22.23.5, PowerShell 7.6.10, administrative token. Overall 14/16 checks passed; independent SysML parser skipped and native Windows production-path job failed. No qualification inferred.
+
+Six new process-termination boundaries are wired into Windows CI. Fresh post-exit inspection asserts source/intent/stage/receipt state; no actual recovery or power-loss guarantee. New code remains untested on Windows at this increment. See [provider contract](WINDOWS_DURABILITY_PROVIDER.md). All production gates remain held.
+
 ### Pending classification proposal — not a governing decision
 
 Distinguish observed BOM position from object type. Product requires positive commercial system/kit evidence, not root status or spare sales; Assembly requires a controlled physical BOM unless Product; Part is an individual item; incomplete/conflicting evidence goes to Review. Use existing part-master and revision identity, existing vault evidence, optional source classification, a Workbench-managed product view and retained review decisions. Keep approved classifications until explicit change. Separate document/administrative links from physical composition. Resolve overlapping level/objectType and category fields through governance before implementation. Relocation must preserve UID, revision pins, links and recoverability, and require reviewed changes. No mass moves or source BOM edits before representative private-data audit.
