@@ -169,3 +169,17 @@ Owner direction: standard names and values understandable by people and AI. [Nom
 ## Pass 27 — implementation readiness
 
 [Readiness plan](IMPLEMENTATION_READINESS.md) and [implementation backlog](implementation-backlog.json) define 37 proposed tasks under existing packages A–H with dependency and acceptance references. All blocked pending scoped owner approval; no runtime/schema changes or test execution.
+
+## Pass 28 — candidate source reconciliation (2026-12-08)
+
+Targeted audit at 7c10700b0633f75ea2817930ca435df967edbe17; earlier master dictionary remains a draft, not an as-built schema. Its 858 fields, 337 unbound fields and 43 category fields without value-set references are historical structural audit counts, not a new extraction. No change to stable field IDs, schema or approved rules.
+
+| Field/contract | Current authority and implementation | Gap / action |
+| --- | --- | --- |
+| objectType | D-0180/BOM-074, properties.json, bomMasterClassification; master-level, currently seeded from BOM role | Missing direct source binding in draft dictionary. Map separately from legacy level; commercial evidence classification is a proposal, not implemented. |
+| partCategory | D-0180/BOM-074, properties.json; controlled broad category, Review fallback | Missing direct binding; do not conflate with source bomCategory (MDSE-FIELD-0136). |
+| controlMethod | D-0180/0181 and BOM-074/075, master-only specification/revision/review | Missing direct binding. Preserve historical CL1 pins and transition semantics. |
+| level / bomRole | MOD-178, BOM-041/042, properties.json, bom_category.ts; MDSE-FIELD-0134/0135 | Legacy positional classification remains governing compatibility behavior; BOM role is source-scoped. Owner review needed before change. |
+| Persistent observations | D-0191/BOM-079; [design](../../BOM_OBSERVATION_REGISTER.md) | user_databases.ts only generic review-observation records; import_package.ts rejects zero writes; importer export requires approved changes. Approved requirement not implemented. |
+
+Next: reconcile target domain definitions and regenerate master projections via their existing generation process; preserve IDs, classify source bindings versus proposals, verify coverage. Do not claim a full dictionary audit or invent new authority.
