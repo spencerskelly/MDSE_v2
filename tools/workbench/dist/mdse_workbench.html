@@ -550,6 +550,16 @@ async function txExecute   (adapter             ,meta       ,operations         
                                              
                                                                                                           
 const evidenceId=/^TX-\d+-[a-f0-9]{16}(?:[a-f0-9]{16})?$/;
+                                                        
+                                                          
+                          
+                                                                       
+                                                           
+ 
+const evidenceHash=(bytes                )            =>bytes===null?null:new Sha256().update(bytes).hex();
+const validActor=(actor        )                =>typeof actor==="string"&&/^[A-Za-z0-9_-]{3,80}$/.test(actor);
+const validReason=(reason        )                 =>typeof reason==="string"&&!!reason.trim()&&reason.length<=1000&&!/[\x00-\x1f\x7f]/.test(reason);
+
 function transactionEvidenceStore(fs           ,path             ,vaultRoot       ){
  const root=fs.realpathSync(vaultRoot),base="_ops/Transactions",max=64*1024*1024;
  const stat=(p       )=>{try{return fs.lstatSync(p);}catch(e){if((e                         ).code==="ENOENT")return null;throw e;}};
@@ -582,9 +592,16 @@ function transactionEvidenceStore(fs           ,path             ,vaultRoot     
  function inspectOne(id       ){
    try{
     if(!evidenceId.test(id))throw Error("Unrecognized transaction directory");
-    const prepared=json(base+"/"+id+"/prepared.json"),receipt=json(base+"/"+id+"/receipt.json");
+    const preparedBytes=read(base+"/"+id+"/prepared.json"),receiptBytes=read(base+"/"+id+"/receipt.json"),resolutionBytes=read(base+"/"+id+"/resolution.json");
+    const parse=(b                )=>b===null?null:JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(b));
+    const prepared=parse(preparedBytes),receipt=parse(receiptBytes);
     if(!prepared||prepared.meta?.id!==id)throw Error("Prepared intent missing or invalid");
     if(prepared.kind==="binary-create-v1"||prepared.kind==="user-db-append-v1")validateBinaryArchive(id,prepared);
+    if(resolutionBytes!==null){
+     if(receiptBytes!==null)throw Error("Both receipt and reviewed resolution exist; investigate");
+     const terminal=validateResolution(id,prepared,preparedBytes ,parse(resolutionBytes),read(base+"/"+id+"/review.json"));
+     return {id,state:terminal.disposition==="accept-after"?"completed"         :"recovered"         ,detail:"Reviewed terminal disposition: "+terminal.disposition+"; no replay or historical receipt synthesized"};
+    }
     if(!receipt||receipt.id!==id||!["completed","recovered","conflict"].includes(receipt.state)||!Array.isArray(receipt.attempted)||!Array.isArray(receipt.verified)||!Array.isArray(receipt.conflicts))throw Error("Terminal receipt missing or invalid");
     if(receipt.state==="conflict"||receipt.conflicts.length)throw Error("Unresolved transaction conflict");
     const operations=Array.isArray(prepared.operations)?prepared.operations.map((w              )=>w.path):typeof prepared.path==="string"?[prepared.path]:null;
@@ -615,6 +632,37 @@ function transactionEvidenceStore(fs           ,path             ,vaultRoot     
   }else if(p.beforeHash!==null)throw Error("Invalid retained binary creation baseline");
   verify(expected,p.afterSize,p.afterHash);
  }
+ // Only complete retained formats are eligible. The old hash-only binary
+ // format, unknown schema, control journal paths and no-op plans stay held.
+ function terminalWitnesses(id       ,p    ,disposition                    )                  {
+  if(!p||p.meta?.id!==id||!validActor(p.meta.actor)||typeof p.meta.context!=="string"||!p.meta.context.trim()||typeof p.meta.capability!=="string"||!p.meta.capability.trim()||typeof p.meta.at!=="string"||!Number.isFinite(Date.parse(p.meta.at)))throw Error("Incomplete retained transaction metadata");
+  if(disposition!=="accept-before"&&disposition!=="accept-after")throw Error("Unsupported terminal disposition");
+  const after=disposition==="accept-after";
+  const safe=(rel        ,binary        )=>{
+   if(typeof rel!=="string"||!documentSafeRelative(rel)||rel!==rel.normalize("NFC")||rel.normalize("NFKC").toLowerCase().startsWith("_ops/transactions/")||(!binary&&!/\.(md|json)$/i.test(rel)))throw Error("Unsupported retained recovery target");
+   return rel;
+  };
+  if(p.kind==="binary-create-v1"||p.kind==="user-db-append-v1"){
+   if(p.operations!==undefined)throw Error("Ambiguous retained intent format");
+   validateBinaryArchive(id,p);
+   return [{path:safe(p.path,true),sha256:after?p.afterHash:p.beforeHash}];
+  }
+  if(p.kind!==undefined||p.path!==undefined||!Array.isArray(p.operations)||!p.operations.length||p.operations.length>25000)throw Error("Unsupported or empty retained intent");
+  const seen=new Set        ();
+  return p.operations.map((w    )=>{
+   if(!w||!(w.before===null||typeof w.before==="string")||!(w.after===null||typeof w.after==="string")||w.before===w.after)throw Error("Invalid retained text images");
+   const rel=safe(w.path,false),key=rel.normalize("NFKC").toLowerCase();
+   if(seen.has(key))throw Error("Ambiguous retained target");seen.add(key);
+   const value=after?w.after:w.before;
+   return {path:rel,sha256:evidenceHash(value===null?null:new TextEncoder().encode(value))};
+  });
+ }
+ function validateResolution(id       ,p    ,preparedBytes           ,r    ,reviewBytes                )               {
+  if(!r||r.schema!==1||r.kind!=="reviewed-terminal-v1"||r.id!==id||r.preparedHash!==evidenceHash(preparedBytes)||r.receiptHash!==null||r.reviewHash!==evidenceHash(reviewBytes)||!validActor(r.actor)||!validReason(r.reason)||typeof r.at!=="string"||!Number.isFinite(Date.parse(r.at))||r.sourceWrites!==false)throw Error("Invalid or changed reviewed terminal evidence");
+  const targets=terminalWitnesses(id,p,r.disposition);
+  if(JSON.stringify(r.targets)!==JSON.stringify(targets))throw Error("Reviewed terminal witnesses differ from retained intent");
+  return {id,preparedHash:r.preparedHash,receiptHash:null,reviewHash:r.reviewHash,disposition:r.disposition,targets};
+ }
  function inspect(){return list().map(inspectOne);}
  // Read-only inspection of a retained plan. Never synthesize a terminal receipt.
  async function review(id       ){
@@ -627,7 +675,7 @@ function transactionEvidenceStore(fs           ,path             ,vaultRoot     
   const current= (rel       ,binary=false)                =>{
    if(!rel||rel.startsWith("/")||rel.includes("\\")||/[<>:"|?*\x00-\x1f\x7f]/.test(rel)||rel.split("/").some(p=>!p||p.startsWith(".")||p.endsWith(".")||p.endsWith(" "))||rel.toLowerCase().startsWith("_ops/transactions/"))throw Error("Unsafe target path");
    if(!binary&&!/\.(md|json|db)$/i.test(rel))throw Error("Unsupported target type");
-   if(binary&&!documentSafeRelative(rel))throw Error("Unsafe binary target");
+   if(!documentSafeRelative(rel)||rel.normalize("NFKC").toLowerCase().startsWith("_ops/transactions/"))throw Error("Unsafe target path");
    let at=root;
    for(const [i,part] of rel.split("/").entries()){
     if(fs.readdirSync(at).some(n=>n!==part&&n.normalize("NFKC").toLowerCase()===part.normalize("NFKC").toLowerCase()))throw Error("Target path alias");
@@ -648,15 +696,15 @@ function transactionEvidenceStore(fs           ,path             ,vaultRoot     
     catch(e){targets.push({path:w.path,state:"held",detail:e instanceof Error?e.message:String(e)});}
    }
   }else if(typeof prepared.path==="string"&&/^[a-f0-9]{64}$/.test(prepared.afterHash??"")&&(prepared.beforeHash===null||/^[a-f0-9]{64}$/.test(prepared.beforeHash??""))){
-   try{if(prepared.kind==="binary-create-v1"||prepared.kind==="user-db-append-v1")validateBinaryArchive(id,prepared);const bytes=current(prepared.path,prepared.kind==="binary-create-v1"),hash=bytes===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(bytes))),b=>b.toString(16).padStart(2,"0")).join("");targets.push(result(prepared.path,hash===prepared.beforeHash,hash===prepared.afterHash));}
+   try{if(prepared.kind==="binary-create-v1"||prepared.kind==="user-db-append-v1")validateBinaryArchive(id,prepared);const bytes=current(prepared.path,prepared.kind==="binary-create-v1"),hash=evidenceHash(bytes);targets.push(result(prepared.path,hash===prepared.beforeHash,hash===prepared.afterHash));}
    catch(e){targets.push({path:prepared.path,state:"held",detail:e instanceof Error?e.message:String(e)});}
   }else throw Error("Unsupported prepared intent format");
-  const hash=async(b                )=>b===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(b))),v=>v.toString(16).padStart(2,"0")).join("");
-  const preparedHash=await hash(preparedBytes),receiptHash=await hash(receiptBytes);
-  if(preparedHash!==await hash(read(base+"/"+id+"/prepared.json"))||receiptHash!==await hash(read(base+"/"+id+"/receipt.json")))throw Error("Journal changed during inspection");
-  const disposition=json(base+"/"+id+"/review.json");
+  const preparedHash=evidenceHash(preparedBytes),receiptHash=evidenceHash(receiptBytes);
+  if(preparedHash!==evidenceHash(read(base+"/"+id+"/prepared.json"))||receiptHash!==evidenceHash(read(base+"/"+id+"/receipt.json")))throw Error("Journal changed during inspection");
+  const reviewBytes=read(base+"/"+id+"/review.json"),reviewHash=evidenceHash(reviewBytes);
+  const disposition=reviewBytes===null?null:JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(reviewBytes));
   const reviewed=disposition!==null&&disposition.schema===1&&disposition.id===id&&disposition.preparedHash===preparedHash&&disposition.receiptHash===receiptHash&&["escalated","observed-before","observed-after"].includes(disposition.disposition)?disposition:null;
-  return {id,historical,preparedHash,receiptHash,disposition:reviewed,dispositionPresent:disposition!==null,actor:typeof prepared.meta.actor==="string"?prepared.meta.actor:"unknown",at:typeof prepared.meta.at==="string"?prepared.meta.at:"",targets,checkedAt:new Date().toISOString()};
+  return {id,historical,preparedHash,receiptHash,reviewHash,disposition:reviewed,dispositionPresent:disposition!==null,actor:typeof prepared.meta.actor==="string"?prepared.meta.actor:"unknown",at:typeof prepared.meta.at==="string"?prepared.meta.at:"",targets,checkedAt:new Date().toISOString()};
  }
  /** An explicit, immutable observation, not permission to replay or clear a
   * blocked transaction. Actor codes are local assertions, not authentication. */
@@ -672,9 +720,52 @@ function transactionEvidenceStore(fs           ,path             ,vaultRoot     
   create(base+"/"+id+"/review.json",new TextEncoder().encode(JSON.stringify(record)));
   return record;
  }
+ /** Candidate-only review contract. No write authority implied by preview.
+  * Existing observation remains immutable; only a separate terminal record
+  * can settle a missing receipt. Later edits need their own normal checks.
+  * This is historical evidence, not a lineage audit of the live filesystem. */
+ async function previewTerminal(id       )                        {
+  const fresh=await review(id);
+  if(fresh.historical.state!=="review"||fresh.receiptHash!==null||read(base+"/"+id+"/resolution.json")!==null)throw Error("Only a missing-receipt transaction without a terminal record is eligible");
+  if(fresh.dispositionPresent&&!fresh.disposition)throw Error("Invalid retained review observation");
+  const allBefore=fresh.targets.length>0&&fresh.targets.every(t=>t.state==="before");
+  const allAfter=fresh.targets.length>0&&fresh.targets.every(t=>t.state==="after");
+  if(allBefore===allAfter)throw Error("Mixed, ambiguous or unexpected current state; preserve hold");
+  const disposition                    =allBefore?"accept-before":"accept-after";
+  const bytes=read(base+"/"+id+"/prepared.json");
+  if(bytes===null||!fresh.preparedHash||evidenceHash(bytes)!==fresh.preparedHash||fresh.reviewHash!==evidenceHash(read(base+"/"+id+"/review.json"))||read(base+"/"+id+"/receipt.json")!==null)throw Error("Recovery evidence changed; inspect again");
+  const p=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes)),targets=terminalWitnesses(id,p,disposition);
+  if(JSON.stringify(targets.map(t=>t.path))!==JSON.stringify(fresh.targets.map(t=>t.path)))throw Error("Retained target list changed");
+  return {id,preparedHash:fresh.preparedHash,receiptHash:null,reviewHash:fresh.reviewHash,disposition,targets};
+ }
+ /** Caller must supply independently checked actor/authority and a held
+  * workspace lease. The port is required, not authentication by itself.
+  * No UI or production host is authorized to call this in this candidate. */
+ async function recordTerminal(id       ,approved               ,actor       ,reason       ,assertRecoveryAuthority                  ){
+  if(!validActor(actor)||!validReason(reason)||typeof assertRecoveryAuthority!=="function")throw Error("Explicit recovery authority, actor and single-line reason required");
+  await assertRecoveryAuthority();
+  const first=await previewTerminal(id);
+  if(JSON.stringify(first)!==JSON.stringify(approved))throw Error("Recovery preview changed; inspect again");
+  // Do not settle an overlapping or unidentified pending intent from a
+  // different transaction. Non-overlapping holds remain independently held.
+  const wanted=new Set(first.targets.map(t=>t.path.normalize("NFKC").toLowerCase()));
+  for(const row of inspect().filter(r=>r.id!==id&&r.state==="review")){
+   const p=json(base+"/"+row.id+"/prepared.json");
+   const paths=Array.isArray(p?.operations)?p.operations.map((w    )=>w?.path):typeof p?.path==="string"?[p.path]:null;
+   if(!paths||!paths.length||paths.some((s        )=>typeof s!=="string"||!documentSafeRelative(s)||wanted.has(s.normalize("NFKC").toLowerCase())))throw Error("Overlapping or unidentified held transaction: "+row.id);
+  }
+  await assertRecoveryAuthority();
+  const last=await previewTerminal(id);
+  if(JSON.stringify(last)!==JSON.stringify(first))throw Error("Recovery preview changed; inspect again");
+  const record={schema:1,kind:"reviewed-terminal-v1",...last,actor,reason:reason.trim(),at:new Date().toISOString(),sourceWrites:false};
+  create(base+"/"+id+"/resolution.json",new TextEncoder().encode(JSON.stringify(record)));
+  const observed=inspectOne(id);
+  if(observed.state!==(last.disposition==="accept-after"?"completed":"recovered"))throw Error("Terminal evidence held after recording; investigate");
+  return record;
+ }
  function assertClear(){const pending=inspect().filter(r=>r.state==="review");if(pending.length)throw Error("Unresolved transaction evidence: "+pending.map(r=>r.id).slice(0,5).join(", "));}
  function create(rel       ,bytes           ){
-  if(!/^_ops\/Transactions\/TX-\d+-[a-f0-9]{16}(?:[a-f0-9]{16})?\/(prepared\.json|receipt\.json|review\.json|before\.db|after\.bin)$/.test(rel)||bytes.length>max)throw Error("Invalid evidence destination or size");
+  if(!/^_ops\/Transactions\/TX-\d+-[a-f0-9]{16}(?:[a-f0-9]{16})?\/(prepared\.json|receipt\.json|review\.json|resolution\.json|before\.db|after\.bin)$/.test(rel)||bytes.length>max)throw Error("Invalid evidence destination or size");
   assertWritable(); // fail before creating any transaction folder or record
   const dest=resolve(rel,true);if(!dest)throw Error("Evidence destination unavailable");
   syncDir(path.dirname(dest));const fd=fs.openSync(dest,"wx",0o600);
@@ -682,7 +773,7 @@ function transactionEvidenceStore(fs           ,path             ,vaultRoot     
   syncDir(path.dirname(dest));const actual=read(rel);
   if(!actual||actual.length!==bytes.length||!actual.every((v,i)=>v===bytes[i]))throw Error("Evidence readback failed");
  }
- return {create,inspect,review,recordReview,assertClear,assertWritable};
+ return {create,inspect,review,recordReview,previewTerminal,recordTerminal,assertClear,assertWritable};
 }
 
 /** Shared desktop application mutation gate. Invoke under existing workspace
