@@ -761,7 +761,7 @@ class TransactionEvidenceModal extends obsidian.Modal {
   onClose(){this.closed=true;this.contentEl.empty();}
   onOpen(){
     const el=this.contentEl;el.empty();el.createEl("h3",{text:"Engineering transaction recovery review"});
-    el.createEl("p",{text:"Inspect retained intent and actual target content. Record an explicit recovery observation without clearing the transaction block. No rollback, replay, receipt repair or journal deletion. Close other writers before inspection."});
+    el.createEl("p",{text:"Inspect retained intent and current target content. Eligibility is a read-only diagnostic, not recovery approval. Terminal execution is disabled. A managed review observation does not clear the transaction block. Close other writers before inspection; independent writers are not excluded."});
     const refresh=el.createEl("button",{text:"Inspect retained transactions"}),filter=el.createEl("input",{type:"search",placeholder:"Filter transaction ID"});
     const lease=el.createEl("p",{text:"Workspace lease not yet inspected"}),leaseButton=el.createEl("button",{text:"Inspect workspace lease"});
     leaseButton.onclick=async()=>{try{const d=await this.plugin.inspectWorkspaceLease();if(!this.closed)lease.textContent=d.state+" · "+(d.record?d.record.actor+" · "+d.record.operation+" · "+d.record.at+" · ":"")+d.detail;}catch(e:any){if(!this.closed)lease.textContent=String(e?.message??e);}};
@@ -774,6 +774,13 @@ class TransactionEvidenceModal extends obsidian.Modal {
         inspect.onclick=async()=>{if(busy)return;busy=true;inspect.disabled=true;refresh.disabled=true;detail.empty();
           try{const r=await this.plugin.inspectTransactionEvidence(row.id);if(this.closed)return;
             detail.createEl("p",{text:"Actor: "+r.actor+" · prepared: "+r.at+" · checked: "+r.checkedAt});
+            const eligibility=r.eligibility;
+            if(eligibility){
+              const headline=eligibility.state==="eligible"?(eligibility.disposition==="accept-before"?"Recovery eligibility: original state matches":"Recovery eligibility: intended state matches"):eligibility.state==="terminal"?"Recovery eligibility: historical terminal record":"Recovery eligibility: held";
+              detail.createEl("h4",{text:headline});
+              detail.createEl("p",{text:eligibility.detail});
+              detail.createEl("p",{text:"Read-only inspection. Terminal recovery execution disabled; no authority or release approval implied. Other workspace holds are independent."});
+            }
             detail.createEl("p",{text:["before","after","both","other","held"].map(s=>s+": "+r.targets.filter((t:any)=>t.state===s).length).join(" · ")});
             for(const t of r.targets.slice(0,250))detail.createEl("p",{text:t.state+" · "+t.path+" · "+t.detail});
             if(r.targets.length>250)detail.createEl("p",{text:"First 250 targets shown; retained intent remains available locally."});
@@ -2277,11 +2284,15 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});return run;
   }
   async inspectTransactionEvidence(id?:string){
-    return this.withSyncTransaction(async()=>{
-      const store=await this.managedTransactionEvidence(false);
-      if(!store)throw Error("Managed desktop workspace required");
-      return id?store.review(id):store.inspect();
-    });
+    // Inspection is not a managed mutation. Do not acquire/create a filesystem
+    // lease or require ignored/untracked evidence just to diagnose a hold.
+    const a=this.app.vault.adapter;
+    if(typeof a.getBasePath!=="function")throw Error("Desktop filesystem workspace required for transaction inspection");
+    const release=this.syncGate.tryAcquire("transaction");if(!release)throw Error("Another operation is active; retry inspection");
+    try{
+      const store=WB.transactionEvidenceStore(require("fs"),require("path"),a.getBasePath());
+      return id?await store.reviewWithEligibility(id):store.inspect();
+    }finally{release();}
   }
   async runNoteTransaction(summary:string, writes:Array<{path:string;before:string|null;after:string|null}>,identity?:{id:string;actor:string}):Promise<void>{
     const id=identity?.id??"TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join("");

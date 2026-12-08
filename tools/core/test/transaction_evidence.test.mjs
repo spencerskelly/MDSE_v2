@@ -229,3 +229,37 @@ test("unsupported directory durability prevents terminal record even with exact 
  await assert.rejects(store.recordTerminal(id,p,"reviewer-a","Review",terminalAuthority),/directory durability unavailable/);
  assert(!fs.existsSync(path.join(f.dir,"resolution.json")));assert.throws(()=>store.assertClear(),/Unresolved/);
 });
+
+
+test("read-only eligibility distinguishes exact, mixed and historical terminal state without writing a journal",async t=>{
+ const f=terminalFixture(t);
+ const original=fs.readFileSync(path.join(f.dir,"prepared.json"));
+ const p=await f.store.reviewWithEligibility(id);
+ assert.equal(p.eligibility.state,"eligible");assert.equal(p.eligibility.disposition,"accept-after");assert.equal(p.eligibility.authorizesWrite,false);
+ assert.deepEqual(fs.readdirSync(f.dir),["prepared.json"]);
+ fs.writeFileSync(path.join(f.root,"Parts/A.md"),"external");
+ const q=await f.store.reviewWithEligibility(id);
+ assert.equal(q.eligibility.state,"held");assert.match(q.eligibility.detail,/Mixed/);
+ fs.writeFileSync(path.join(f.dir,"receipt.json"),encode({id,state:"completed",attempted:["Parts/A.md"],verified:["Parts/A.md"],conflicts:[]}));
+ const r=await f.store.reviewWithEligibility(id);
+ assert.equal(r.eligibility.state,"terminal");assert.equal(r.eligibility.authorizesWrite,false);
+ assert.deepEqual(fs.readFileSync(path.join(f.dir,"prepared.json")),original);
+ assert(!fs.existsSync(path.join(f.dir,"resolution.json")));
+});
+test("overlapping or unidentified held intent prevents eligibility before any authority request",async t=>{
+ const f=terminalFixture(t),other="TX-124-1111111111111111",dir=path.join(f.root,"_ops/Transactions",other);
+ fs.mkdirSync(dir);
+ fs.writeFileSync(path.join(dir,"prepared.json"),encode({meta:{...terminalMeta,id:other},operations:[{path:"Parts/A.md",before:"after",after:"new"}]}));
+ let p=await f.store.reviewWithEligibility(id);assert.equal(p.eligibility.state,"held");assert.match(p.eligibility.detail,/Overlapping/);
+ fs.writeFileSync(path.join(dir,"prepared.json"),encode({meta:{...terminalMeta,id:other},operations:[{path:"Parts/B.md",before:"x",after:"y"}]}));
+ p=await f.store.reviewWithEligibility(id);assert.equal(p.eligibility.state,"eligible");assert.throws(()=>f.store.assertClear(),/Unresolved/);
+ fs.unlinkSync(path.join(dir,"prepared.json"));
+ p=await f.store.reviewWithEligibility(id);assert.equal(p.eligibility.state,"held");assert.match(p.eligibility.detail,/unidentified/);
+ assert(!fs.existsSync(path.join(f.dir,"resolution.json")));
+});
+test("eligibility is available without native directory flush but does not authorize recovery",async t=>{
+ const f=terminalFixture(t),incapable={...fs,fsyncSync:()=>{throw Error("must not flush during inspection");}};
+ const store=transactionEvidenceStore(incapable,path,f.root),r=await store.reviewWithEligibility(id);
+ assert.equal(r.eligibility.state,"eligible");assert.equal(r.eligibility.authorizesWrite,false);
+ assert.deepEqual(fs.readdirSync(f.dir),["prepared.json"]);
+});

@@ -1,4 +1,5 @@
 name: Synchronize approved alignment candidate
+# Candidate 0.20.44: read-only terminal eligibility in Workbench.
 # Candidate 0.20.43: exact-state reviewed terminal recovery contract.
 # Candidate 0.20.42: controlled Git mutation readiness.
 # Candidate 0.20.41: Bootstrap repair readiness and strict release preflight.

@@ -182,6 +182,16 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
   * Existing observation remains immutable; only a separate terminal record
   * can settle a missing receipt. Later edits need their own normal checks.
   * This is historical evidence, not a lineage audit of the live filesystem. */
+ function assertNoOverlappingHold(id:string,targets:TerminalWitness[]){
+  // Do not settle an overlapping or unidentified pending intent from a
+  // different transaction. Non-overlapping holds remain independently held.
+  const wanted=new Set(targets.map(t=>t.path.normalize("NFKC").toLowerCase()));
+  for(const row of inspect().filter(r=>r.id!==id&&r.state==="review")){
+   const p=json(base+"/"+row.id+"/prepared.json");
+   const paths=Array.isArray(p?.operations)?p.operations.map((w:any)=>w?.path):typeof p?.path==="string"?[p.path]:null;
+   if(!paths||!paths.length||paths.some((s:unknown)=>typeof s!=="string"||!documentSafeRelative(s)||wanted.has(s.normalize("NFKC").toLowerCase())))throw Error("Overlapping or unidentified held transaction: "+row.id);
+  }
+ }
  async function previewTerminal(id:string):Promise<TerminalReview>{
   const fresh=await review(id);
   if(fresh.historical.state!=="review"||fresh.receiptHash!==null||read(base+"/"+id+"/resolution.json")!==null)throw Error("Only a missing-receipt transaction without a terminal record is eligible");
@@ -194,7 +204,26 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
   if(bytes===null||!fresh.preparedHash||evidenceHash(bytes)!==fresh.preparedHash||fresh.reviewHash!==evidenceHash(read(base+"/"+id+"/review.json"))||read(base+"/"+id+"/receipt.json")!==null)throw Error("Recovery evidence changed; inspect again");
   const p=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes)),targets=terminalWitnesses(id,p,disposition);
   if(JSON.stringify(targets.map(t=>t.path))!==JSON.stringify(fresh.targets.map(t=>t.path)))throw Error("Retained target list changed");
+  assertNoOverlappingHold(id,targets);
   return {id,preparedHash:fresh.preparedHash,receiptHash:null,reviewHash:fresh.reviewHash,disposition,targets};
+ }
+ /** Read-only, diagnostic eligibility; never exposes execution authority.
+  * An exact-state witness is only one prerequisite of an approved recovery. */
+ async function reviewWithEligibility(id:string){
+  const observed=await review(id);
+  type Eligibility={state:"eligible"|"held"|"terminal";disposition:TerminalDisposition|null;detail:string;authorizesWrite:false};
+  let eligibility:Eligibility;
+  if(observed.historical.state!=="review"){
+   eligibility={state:"terminal",disposition:null,detail:"Historical terminal evidence present; not a current-content or release certification.",authorizesWrite:false};
+  }else{
+   try{
+    const p=await previewTerminal(id);
+    const wanted=p.disposition==="accept-before"?"before":"after";
+    if(p.preparedHash!==observed.preparedHash||p.receiptHash!==observed.receiptHash||p.reviewHash!==observed.reviewHash||JSON.stringify(p.targets.map(t=>t.path))!==JSON.stringify(observed.targets.map(t=>t.path))||!observed.targets.every(t=>t.state===wanted))throw Error("Evidence changed during eligibility inspection; refresh");
+    eligibility={state:"eligible",disposition:p.disposition,detail:"All targets match the retained "+wanted+" state; no overlapping held intent observed. Separate recovery authority and host qualification required.",authorizesWrite:false};
+   }catch(e){eligibility={state:"held",disposition:null,detail:e instanceof Error?e.message:String(e),authorizesWrite:false};}
+  }
+  return {...observed,eligibility};
  }
  /** Caller must supply independently checked actor/authority and a held
   * workspace lease. The port is required, not authentication by itself.
@@ -204,14 +233,6 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
   await assertRecoveryAuthority();
   const first=await previewTerminal(id);
   if(JSON.stringify(first)!==JSON.stringify(approved))throw Error("Recovery preview changed; inspect again");
-  // Do not settle an overlapping or unidentified pending intent from a
-  // different transaction. Non-overlapping holds remain independently held.
-  const wanted=new Set(first.targets.map(t=>t.path.normalize("NFKC").toLowerCase()));
-  for(const row of inspect().filter(r=>r.id!==id&&r.state==="review")){
-   const p=json(base+"/"+row.id+"/prepared.json");
-   const paths=Array.isArray(p?.operations)?p.operations.map((w:any)=>w?.path):typeof p?.path==="string"?[p.path]:null;
-   if(!paths||!paths.length||paths.some((s:unknown)=>typeof s!=="string"||!documentSafeRelative(s)||wanted.has(s.normalize("NFKC").toLowerCase())))throw Error("Overlapping or unidentified held transaction: "+row.id);
-  }
   await assertRecoveryAuthority();
   const last=await previewTerminal(id);
   if(JSON.stringify(last)!==JSON.stringify(first))throw Error("Recovery preview changed; inspect again");
@@ -231,7 +252,7 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
   syncDir(path.dirname(dest));const actual=read(rel);
   if(!actual||actual.length!==bytes.length||!actual.every((v,i)=>v===bytes[i]))throw Error("Evidence readback failed");
  }
- return {create,inspect,review,recordReview,previewTerminal,recordTerminal,assertClear,assertWritable};
+ return {create,inspect,review,reviewWithEligibility,recordReview,previewTerminal,recordTerminal,assertClear,assertWritable};
 }
 
 /** Shared desktop application mutation gate. Invoke under existing workspace

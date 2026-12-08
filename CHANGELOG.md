@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.44 — Read-only terminal recovery eligibility
+
+- Workbench transaction review shows exact before/after eligibility, historical terminal state or a specific hold reason, with no terminal execution control. Read-only desktop inspection no longer requires managed enrollment, Git ignore checks or filesystem lease creation; existing review observation writes remain guarded. Shared terminal preview checks overlapping or unidentified pending intents. Workbench 0.17.37; Testbench 0.2.16. No production authorization.
+
 ### Candidate 0.20.43 — Exact-state terminal recovery contract
 
 - Shared transaction evidence store previews and records a separate exclusive reviewed terminal disposition for a missing receipt only when every target matches one retained before/after state. Preserve original intent/observation; bind exact hashes and target witnesses. Gate recognizes valid terminal record, rejects corruption and late receipts. Authority port required; no UI or production host activation. Workbench 0.17.36; Testbench 0.2.15. No production authorization.

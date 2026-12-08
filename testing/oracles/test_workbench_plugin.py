@@ -1217,3 +1217,55 @@ class KeywordsLens(unittest.TestCase):
             pg.wait_for_function("() => !/\\bWIDGET\\b/.test(window.__notes['99_System/06_Config/BOM Categories.md'] || '')", timeout=4000)
             self.assertEqual(errors, [])
             b.close()
+
+
+    def test_transaction_recovery_eligibility_is_read_only_in_desktop_shell(self):
+        errors = []
+        with sync_playwright() as pw:
+            b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium" if pathlib.Path("/opt/pw-browsers/chromium").is_file() else None)
+            pg = b.new_page(viewport={"width": 1300, "height": 850})
+            pg.on("pageerror", lambda e: errors.append(str(e)))
+            pg.set_default_timeout(8000)
+            pg.set_content("<body></body>")
+            pg.evaluate("window.__notes = {}")
+            pg.evaluate(FAKE)
+            pg.evaluate("code => window.__run(code)", MAIN.read_text())
+            # Synthetic read-only desktop host: real bundled evidence parser and
+            # command, no managed marker, no Git runner, no write capability.
+            pg.evaluate("""() => {
+              const id='TX-123-0123456789abcdef',root='/synthetic-vault',dir=root+'/_ops/Transactions/'+id;
+              const files=window.__recoveryFiles={
+                [dir+'/prepared.json']:JSON.stringify({meta:{id,actor:'fixture',context:'Synthetic',capability:'Fixture',at:'2026-12-07T00:00:00Z'},operations:[{path:'Parts/A.md',before:'before',after:'after'}]}),
+                [root+'/Parts/A.md']:'after'
+              };
+              const dirs=()=>new Set([root,...Object.keys(files).flatMap(p=>{const out=[];while(p.lastIndexOf('/')>0){p=p.slice(0,p.lastIndexOf('/'));out.push(p);}return out;})]);
+              const enc=new TextEncoder();
+              const missing=()=>{const e=new Error('missing');e.code='ENOENT';throw e;};
+              window.__hostModules={path:{join:(...p)=>p.join('/')},fs:{
+                realpathSync:p=>p,
+                lstatSync:p=>p in files?{isFile:()=>true,isDirectory:()=>false,isSymbolicLink:()=>false,size:enc.encode(files[p]).length}:dirs().has(p)?{isFile:()=>false,isDirectory:()=>true,isSymbolicLink:()=>false,size:0}:missing(),
+                readdirSync:p=>[...new Set([...dirs(),...Object.keys(files)].filter(x=>x.startsWith(p+'/')).map(x=>x.slice(p.length+1).split('/')[0]))],
+                readFileSync:p=>p in files?enc.encode(files[p]):missing(),
+                openSync:()=>{throw Error('Inspection must not open write handles');},
+                mkdirSync:()=>{throw Error('Inspection must not create folders');},
+                writeFileSync:()=>{throw Error('Inspection must not write');}
+              }};
+              window.__app.vault.adapter.getBasePath=()=>root;
+              window.__initialRecovery=JSON.stringify(files);
+              window.__cmds['review-transaction-evidence'].callback();
+            }""")
+            pg.wait_for_selector("summary:has-text('TX-123-0123456789abcdef')")
+            pg.locator("summary").filter(has_text="TX-123-0123456789abcdef").click()
+            pg.get_by_role("button", name="Compare current targets").click()
+            pg.wait_for_selector("text=Recovery eligibility: intended state matches")
+            self.assertIn("Terminal recovery execution disabled", pg.locator(".fake-modal").inner_text())
+            self.assertEqual(pg.evaluate("JSON.stringify(window.__recoveryFiles)"), pg.evaluate("window.__initialRecovery"))
+            pg.evaluate("window.__recoveryFiles['/synthetic-vault/Parts/A.md']='external'")
+            pg.get_by_role("button", name="Compare current targets").click()
+            pg.wait_for_selector("text=Recovery eligibility: held")
+            self.assertIn("Mixed, ambiguous or unexpected", pg.locator(".fake-modal").inner_text())
+            self.assertEqual(pg.evaluate("Object.keys(window.__recoveryFiles).length"), 2)
+            self.assertEqual(pg.get_by_role("button", name="Record observation (does not unblock)").count(), 1)
+            self.assertEqual(pg.get_by_role("button", name="Accept after-state").count(), 0)
+            b.close()
+        self.assertEqual(errors, [])
