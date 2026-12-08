@@ -13,6 +13,8 @@ export interface PreparedStage {schema:1;id:string;actor:string;at:string;path:s
 export interface StageOutcome {schema:1;id:string;state:"prepared-index"|"uncertain";detail:string;indexFingerprint:string|null}
 export interface IsolatedStageHost {
  lease:WorkspaceLeaseStore;
+ /** Check all workspace journals while the staging lease is held. */
+ assertWorkspaceReady():Promise<void>;
  snapshot(path:string):Promise<StageSnapshot>;
  /** Revalidate engineering plan against the exact current workspace. */
  validate(plan:ResolutionPlan):Promise<string>;
@@ -48,6 +50,7 @@ export function verifyPreparedIndex(before:string,after:string,path:string,oids:
 export async function prepareIsolatedStage(host:IsolatedStageHost,plan:ResolutionPlan,policy:PublicationPolicy,lease:WorkspaceLeaseRecord):Promise<StageOutcome>{
  if(lease.actor!==plan.actor||lease.operation!=="prepare-stage"||publicationPathProblems(plan.path,policy).length||!plan.path.toLowerCase().endsWith(".md"))throw Error("Resolution identity or scope invalid");
  return withWorkspaceLease(host.lease,lease,async assertOwned=>{
+  await host.assertWorkspaceReady();
   const archived=await host.readPlan();
   if(JSON.stringify(archived)!==JSON.stringify(plan))throw Error("Resolution archive missing or modified");
   const {fingerprint,...unsigned}=plan;
@@ -67,6 +70,8 @@ export async function prepareIsolatedStage(host:IsolatedStageHost,plan:Resolutio
   const original=parseStageEntries(before.index).filter(e=>e.path===plan.path).sort((a,b)=>a.stage-b.stage);
   if(original.length!==3||original.some((e,i)=>e.stage!==i+1||e.mode!=="100644"||e.oid!==plan.expectedOids[i]))throw Error("Reviewed index stages changed");
   const intent:PreparedStage={schema:1,id:lease.id,actor:lease.actor,at:lease.at,path:plan.path,planFingerprint:plan.fingerprint,before,candidateOid:oid};
+  await assertOwned();
+  await host.assertWorkspaceReady();
   await host.prepare(intent);
   if(JSON.stringify(await host.readIntent(lease.id))!==JSON.stringify(intent))throw Error("Staging intent readback failed");
   try{

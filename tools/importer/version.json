@@ -1,6 +1,12 @@
 {
-  "version": "0.20.41",
+  "version": "0.20.42",
   "history": [
+    {
+      "version": "0.20.42",
+      "date": "2026-12-07",
+      "status": "candidate",
+      "summary": "Require common workspace journal preflight at controlled Git mutation boundaries and real isolated staging host."
+    },
     {
       "version": "0.20.41",
       "date": "2026-12-07",

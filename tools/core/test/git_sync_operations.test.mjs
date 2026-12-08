@@ -1,5 +1,7 @@
 import test from "node:test";
 import * as fs from "node:fs";
+import * as pathModule from "node:path";
+import {assertWorkspaceJournalReady} from "../src/workspace_journal_holds.ts";
 import {sameGitDirectory} from "../src/git_read_adapter.ts";
 import assert from "node:assert/strict";
 import {mkdtempSync,rmSync,writeFileSync,realpathSync,existsSync} from "node:fs";
@@ -26,7 +28,7 @@ function fixture(t){
  git(a,"switch","-c","shared");git(a,"push","-u","origin","shared");
  git(dir,"clone","-b","shared",bare,b);git(b,"config","user.name","Fixture");git(b,"config","user.email","fixture@example.invalid");git(b,"config","commit.gpgsign","false");
  const f={a,b,bare,git,gate:new SyncGate(),canUpdate:false,commands:[],endpoint,failPush:false,remoteChangeBeforePush:false};
- const host={sameRoot:async p=>sameGitDirectory(fs,p,a),exists:async p=>existsSync(p),canUpdateWorktree:()=>f.canUpdate,run:async args=>{
+ const host={assertWorkspaceReady:async()=>{await assertWorkspaceJournalReady(fs,pathModule,a);},sameRoot:async p=>sameGitDirectory(fs,p,a),exists:async p=>existsSync(p),canUpdateWorktree:()=>f.canUpdate,run:async args=>{
   const cmd=args.find(x=>["rev-parse","symbolic-ref","config","status","ls-files","rev-list","ls-remote","remote","fetch","merge-base","push","merge"].includes(x));
   f.commands.push(cmd);
   if(cmd==="remote")return {code:0,stdout:f.endpoint+"\n"};
@@ -175,4 +177,19 @@ test("replacement history introduced after preview blocks publish",async t=>{
  const f=fixture(t);f.git(f.a,"commit","--allow-empty","-m","local work");const p=await f.ops.preview();assert.equal(p.action,"publish");
  const old=f.git(f.a,"rev-parse","HEAD");f.git(f.a,"update-ref","refs/replace/"+old,old);
  const result=await f.ops.apply(p);assert.equal(result.state,"review");assert.ok(!f.commands.includes("push"));
+});
+
+test("unresolved engineering or deployment evidence blocks approved publication and fast-forward",async t=>{
+ const f=fixture(t);f.git(f.a,"commit","--allow-empty","-m","local work");const p=await f.ops.preview();
+ assert.equal(p.action,"publish");const old=f.git(f.bare,"rev-parse","refs/heads/shared");
+ const dir=join(f.a,".mdse","deployment-journal"),id="TX-123-0123456789abcdef";mkdirSync(dir,{recursive:true});
+ writeFileSync(join(dir,id+".intent.json"),JSON.stringify({schema:1,kind:"vault-update",meta:{id,actor:"fixture"},operations:[{path:".obsidian/app.json",before:"old",after:"new"}]}));
+ const r=await f.ops.apply(p);assert.equal(r.state,"review");assert.match(r.detail,/Workspace integrity held: deployment/);assert.ok(!f.commands.includes("push"));assert.equal(f.git(f.bare,"rev-parse","refs/heads/shared"),old);
+});
+test("fast-forward rechecks workspace holds before Git mutation",async t=>{
+ const f=fixture(t);f.canUpdate=true;f.git(f.b,"commit","--allow-empty","-m","incoming");f.git(f.b,"push","origin","shared");
+ const p=await f.ops.preview(),old=f.git(f.a,"rev-parse","HEAD");assert.equal(p.action,"fast-forward");
+ const dir=join(f.a,"_ops","Transactions","TX-123-0123456789abcdef");mkdirSync(dir,{recursive:true});
+ writeFileSync(join(dir,"prepared.json"),JSON.stringify({meta:{id:"TX-123-0123456789abcdef"},operations:[{path:"Engineering/A.md",before:"old",after:"new"}]}));
+ const r=await f.ops.apply(p);assert.equal(r.state,"review");assert.match(r.detail,/Workspace integrity held: transaction/);assert.ok(!f.commands.includes("merge"));assert.equal(f.git(f.a,"rev-parse","HEAD"),old);
 });

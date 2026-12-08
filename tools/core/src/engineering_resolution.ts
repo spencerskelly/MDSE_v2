@@ -22,6 +22,8 @@ export interface ResolutionHost {
   operationId():string;
   /** Only an independently quiescent workspace may return true. */
   canStage():boolean;
+  /** Only required for live staging, never for read-only proposal archival. */
+  assertWorkspaceReady():Promise<void>;
   /** Adapter must guarantee CAS for index stages AND working text and validate
    * the resulting index and worktree. No fallback to git add or overwrite. */
   compareAndStage(plan:ResolutionPlan):Promise<void>;
@@ -55,6 +57,7 @@ export function engineeringResolution(host:ResolutionHost,gate:SyncGate,policy:P
   const release=gate.tryAcquire("sync");if(!release)throw Error("Another transaction or Git operation is active");
   try{
    if(stage&&!host.canStage())throw Error("Staging requires an independently quiescent workspace and compare-and-stage capability");
+   if(stage)await host.assertWorkspaceReady();
    const fresh=await inspect(approved);
    if(JSON.stringify(fresh)!==JSON.stringify(approved))throw Error("Resolution plan is stale or modified");
    const id=host.operationId();
@@ -63,6 +66,7 @@ export function engineeringResolution(host:ResolutionHost,gate:SyncGate,policy:P
    if(JSON.stringify(await host.readArchive(id))!==JSON.stringify(fresh))throw Error("Resolution archive readback failed");
    if(!stage)return {id,state:"recorded" as const};
    if(!host.canStage()||JSON.stringify(await inspect(approved))!==JSON.stringify(fresh))throw Error("Resolution archived but staging blocked by changed state");
+   await host.assertWorkspaceReady();
    try{await host.compareAndStage(fresh);}catch{throw Error("Resolution "+id+" archived; staging outcome uncertain, inspect before retrying");}
    return {id,state:"staged" as const};
   }finally{release();}

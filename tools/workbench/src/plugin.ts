@@ -1115,6 +1115,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       archive:async(id:string,plan:any)=>{assertEpoch();await store.create(archivePath(id),JSON.stringify(plan,null,2)+"\n");},
       readArchive:async(id:string)=>{const s=await store.read(archivePath(id));return s===null?null:JSON.parse(s);},
       operationId:()=>crypto.randomUUID(),canStage:()=>false,
+      assertWorkspaceReady:async()=>{await WB.assertWorkspaceJournalReady(fs,require("path"),root);},
       compareAndStage:async()=>{throw Error("Desktop staging unavailable");}
     },this.syncGate,policy);
   }

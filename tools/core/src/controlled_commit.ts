@@ -10,6 +10,8 @@ import type {SyncGate} from "./sync_controller.ts";
 export interface CommitActor {code:string;name:string;email:string}
 export interface CommitHost extends GitReadHost {
   canUpdateWorktree():boolean;
+  /** Required host preflight under exclusive/cooperative operation coordination. */
+  assertWorkspaceReady():Promise<void>;
   operationId():string;
   now():Date;
 }
@@ -52,6 +54,7 @@ export function controlledCommit(host:CommitHost,target:GitTarget,gate:SyncGate,
     const release=gate.tryAcquire("sync");if(!release)throw Error("Another operation is active");
     let id="",prepared=false,attempted=false,head:string|null=null;
     try{
+      await host.assertWorkspaceReady();
       const fresh=await inspect(approved.message);
       if(JSON.stringify(fresh)!==JSON.stringify(approved))throw Error("Commit preview is stale or modified");
       const commit=await out("commit-tree",fresh.tree,"-p",fresh.head,"-m",fresh.message,"-m","MDSE-Actor: "+person.code);
@@ -62,6 +65,7 @@ export function controlledCommit(host:CommitHost,target:GitTarget,gate:SyncGate,
       if(author!==ident+"\n"+ident)throw Error("Created commit identity differs from reviewed identity");
       // Object creation alone does not update the branch or index.
       if(JSON.stringify(await inspect(fresh.message))!==JSON.stringify(fresh))throw Error("State changed before commit intent");
+      await host.assertWorkspaceReady();
       id=host.operationId();
       await journal.prepare({schema:1,id,operation:"commit",actor:person.code,at:host.now().toISOString(),branch:expected.branch,localHead:fresh.head,remoteHead:null,intendedHead:commit,scopeFingerprint:fresh.fingerprint,endpointFingerprint:null});
       prepared=true;

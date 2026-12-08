@@ -17,6 +17,8 @@ export interface GitSyncHost extends GitReadHost {
   /** True only in a dedicated, quiescent workspace with independent writers excluded.
    * The Obsidian desktop host cannot yet supply this guarantee. */
   canUpdateWorktree(): boolean;
+  /** Required host preflight for all governed mutations, including push. */
+  assertWorkspaceReady():Promise<void>;
 }
 const gitSyncOid = (s:string|null):s is string=>!!s&&/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(s);
 export interface GitSyncSafety { policy:PublicationPolicy; journal:GitJournal; actor:string; operationId():string; now():Date }
@@ -77,6 +79,7 @@ export function gitSyncOperations(host:GitSyncHost,target:GitTarget,gate:SyncGat
     async function finish(state:"verified"|"uncertain"|"not-applied",detail:string){await safety.journal.finish({schema:1,id,state,at:safety.now().toISOString(),localHead:finalLocal,remoteHead:finalRemote,detail});}
     try{
       if(approved.action!=="publish"&&approved.action!=="fast-forward")return receipt(approved,"review","Only explicitly reviewed publish or fast-forward plans may be applied");
+      await host.assertWorkspaceReady();
       const fresh=await classify();
       if(fresh.action!==approved.action||fresh.branch!==approved.branch||fresh.remote!==approved.remote||fresh.localHead!==approved.localHead||fresh.remoteHead!==approved.remoteHead||fresh.cachedHead!==approved.cachedHead||fresh.endpointFingerprint!==approved.endpointFingerprint||!fresh.scope||fresh.scopeFingerprint!==approved.scopeFingerprint||!approved.scope||await gitScopeFingerprint(approved.scope)!==fresh.scopeFingerprint)
         return receipt(fresh,"review","Preview is stale; review a new plan");
@@ -88,6 +91,7 @@ export function gitSyncOperations(host:GitSyncHost,target:GitTarget,gate:SyncGat
       if(fresh.action==="fast-forward"&&!host.canUpdateWorktree())return receipt(fresh,"review","Worktree update requires an independently quiescent workspace");
       if(!fresh.scopeFingerprint)return receipt(fresh,"review","Publication scope not verified");
       if(!await ancestor(fresh.action==="publish"?r:h,fresh.action==="publish"?h:r))return receipt(fresh,"review","Fast-forward ancestry no longer established");
+      await host.assertWorkspaceReady();
       id=safety.operationId();
       await safety.journal.prepare({schema:1,id,operation:fresh.action,actor,at:safety.now().toISOString(),branch:expected.branch,localHead:h,remoteHead:r,intendedHead:fresh.action==="publish"?h:r,scopeFingerprint:fresh.scopeFingerprint,endpointFingerprint:fresh.endpointFingerprint});
       prepared=true;

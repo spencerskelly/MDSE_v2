@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.42 — Controlled Git mutation readiness
+
+- Controlled commit, publish, fast-forward and isolated/private staging require explicit workspace journal readiness before intent and mutation. Live staging stays disabled in Workbench; conflict proposal archive and recovery inspection remain separate. Real Node isolated-stage host uses common filesystem gate under lease. Workbench 0.17.35. No production authorization.
+
 ### Candidate 0.20.41 — Bootstrap repair protection
 
 - Bootstrap 0.1.1 verifies the complete locked release before mutation, rejects malformed settings, recognizes pending deployment evidence, and blocks managed/occupied repair until a coordinated host exists. Read-only release inspection remains available. Guard settings and author identity baseline/readback; no automatic disable of already enabled plugins. Workbench and Testbench source versions unchanged. No production authorization.

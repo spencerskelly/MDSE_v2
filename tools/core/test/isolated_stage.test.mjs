@@ -60,3 +60,12 @@ test("index verification rejects changes outside reviewed path",()=>{
  const bad="100644 "+d+" 0\t"+path+"\0"+"100644 "+b+" 0\tOther.md\0";
  assert.throws(()=>verifyPreparedIndex(old,bad,path,[a,b,c],d),/outside/);
 });
+
+test("unresolved deployment blocks real isolated stage host under lease without live mutation",async t=>{
+ const f=await fixture(t),idx=readFileSync(join(f.root,".git","index")),working=readFileSync(join(f.root,path));
+ const dir=join(f.root,".mdse","deployment-journal"),id="TX-123-0123456789abcdef";mkdirSync(dir,{recursive:true});
+ writeFileSync(join(dir,id+".intent.json"),JSON.stringify({schema:1,kind:"vault-update",meta:{id,actor:"fixture"},operations:[{path:".obsidian/app.json",before:"old",after:"new"}]}));
+ await assert.rejects(prepareIsolatedStage(f.host,f.plan,policy,f.lease()),/Workspace integrity held: deployment/);
+ assert.equal(f.host.inspect().length,0);assert.equal(await f.host.lease.read(),null);
+ assert.deepEqual(readFileSync(join(f.root,".git","index")),idx);assert.deepEqual(readFileSync(join(f.root,path)),working);
+});

@@ -9,6 +9,7 @@ import {workspaceCoordination,assertDirectoryDurability} from "../tools/core/src
 import {sameGitDirectory} from "../tools/core/src/git_read_adapter.ts";
 import {verifyPreparedIndex} from "../tools/core/src/isolated_stage.ts";
 import {gitScopeFingerprint} from "../tools/core/src/git_operation_journal.ts";
+import {assertWorkspaceJournalReady} from "../tools/core/src/workspace_journal_holds.ts";
 const validId=id=>/^[A-Za-z0-9_-]{12,100}$/.test(id);
 function syncDir(p){const fd=openSync(p,"r");try{fsyncSync(fd);}finally{closeSync(fd);}}
 function safeDir(p){
@@ -56,7 +57,7 @@ export function isolatedStageHost(root,{planPath,validate}){
  };
  const lease=workspaceCoordination(fs,pathModule,root).store;
  return {
-  lease,snapshot,validate:async plan=>validate(plan),readPlan:async()=>readJson(planPath),
+  lease,assertWorkspaceReady:async()=>{await assertWorkspaceJournalReady(fs,pathModule,root);},snapshot,validate:async plan=>validate(plan),readPlan:async()=>readJson(planPath),
   hashBlob:async text=>git(["hash-object","--no-filters","--stdin"],{input:text}).trim(),
   prepare:async intent=>{for(const id of readdirSync(base).filter(validId)){const prior=readJson(record(id,"outcome"));if(!prior||prior.state!=="prepared-index")throw Error("Unresolved private staging operation: "+id);}
    mkdirSync(opDir(intent.id),{mode:0o700});syncDir(base);exclusive(record(intent.id,"intent"),JSON.stringify(intent));},

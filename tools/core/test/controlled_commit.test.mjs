@@ -1,5 +1,7 @@
 import test from "node:test";
 import * as fs from "node:fs";
+import * as pathModule from "node:path";
+import {assertWorkspaceJournalReady} from "../src/workspace_journal_holds.ts";
 import {sameGitDirectory} from "../src/git_read_adapter.ts";
 import assert from "node:assert/strict";
 import {mkdtempSync,rmSync,mkdirSync,writeFileSync,existsSync,realpathSync,readFileSync,readdirSync,openSync,writeSync,fsyncSync,closeSync} from "node:fs";
@@ -27,7 +29,7 @@ function fixture(t){
   const fd=openSync(dest,"wx");try{writeSync(fd,v);fsyncSync(fd);}finally{closeSync(fd);}
  }};
  f.store=store;f.journal=gitOperationJournal(store);
- const host={sameRoot:async p=>sameGitDirectory(fs,p,a),exists:async p=>existsSync(p),canUpdateWorktree:()=>f.canUpdate,operationId:()=>"operation-"+String(++serial).padStart(6,"0"),now:()=>new Date(),run:async args=>{
+ const host={assertWorkspaceReady:async()=>{await assertWorkspaceJournalReady(fs,pathModule,a);},sameRoot:async p=>sameGitDirectory(fs,p,a),exists:async p=>existsSync(p),canUpdateWorktree:()=>f.canUpdate,operationId:()=>"operation-"+String(++serial).padStart(6,"0"),now:()=>new Date(),run:async args=>{
   f.commands.push(args);
   if(args.includes("update-ref")&&f.failRef)return {code:128,stdout:""};
   try{return {code:0,stdout:execFileSync("git",["-C",a,...args],{encoding:"utf8",stdio:["ignore","pipe","pipe"]})};}
@@ -77,4 +79,13 @@ test("hidden index entries and replacement refs block controlled commit",async t
  f.git(f.a,"update-ref","refs/replace/"+old,old);
  await assert.rejects(f.ops.preview("Update"),/Replacement refs/);
  assert.ok(!f.commands.some(x=>x.includes("update-ref")));
+});
+
+test("pending deployment after commit review blocks object creation and branch update",async t=>{
+ const f=fixture(t);f.stage();const p=await f.ops.preview("Update"),old=f.git(f.a,"rev-parse","HEAD"),id="TX-123-0123456789abcdef";
+ const dir=join(f.a,".mdse","deployment-journal");mkdirSync(dir,{recursive:true});
+ writeFileSync(join(dir,id+".intent.json"),JSON.stringify({schema:1,kind:"vault-update",meta:{id,actor:"fixture"},operations:[{path:".obsidian/app.json",before:"old",after:"new"}]}));
+ await assert.rejects(f.ops.apply(p),/Workspace integrity held: deployment/);
+ assert.equal(f.git(f.a,"rev-parse","HEAD"),old);
+ assert.ok(!f.commands.some(x=>x.includes("commit-tree")||x.includes("update-ref")));
 });
