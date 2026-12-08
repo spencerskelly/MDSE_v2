@@ -1,6 +1,12 @@
 {
-  "version": "0.20.49",
+  "version": "0.20.50",
   "history": [
+    {
+      "version": "0.20.50",
+      "date": "2026-12-07",
+      "status": "candidate",
+      "summary": "Bootstrap ships shared deployment reader instead of duplicate validator; reviewed deployment evidence remains separate from repair/activation authority."
+    },
     {
       "version": "0.20.49",
       "date": "2026-12-07",

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import Module, { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { allPayloads } from "../../base-vault/src/base_vault.ts";
+import { inspectDeploymentJournal, deploymentTextHash, deploymentReleaseFingerprint, previewDeploymentTerminal, recordDeploymentTerminal } from "../../core/src/deployment_journal.ts";
+import { bootstrapMain, allPayloads } from "../../base-vault/src/base_vault.ts";
 import { buildBaseVault } from "../../base-vault/src/base_vault.ts";
 import { deriveAuthorCode as importerDerive } from "../../importer/src/identity.ts";
 import fs from "node:fs";
@@ -18,7 +19,13 @@ class Plugin { constructor(app, manifest) { this.app = app; this.manifest = mani
 const origLoad = Module._load;
 Module._load = function (req, ...r) { return req === "obsidian" ? { Plugin, Notice: class { constructor(m) { Notice.log.push(m); } }, Modal: class {}, Setting: class {} } : origLoad.call(this, req, ...r); };
 const Notice = globalThis.__N ??= { log: [] }; Notice.log = [];
-const BS = require("../src/main.js");
+const shipped = base[".obsidian/plugins/mdse-bootstrap/main.js"];
+const loadBootstrap = (loader=require,src=shipped) => {
+  const m={exports:{}};
+  new Function("module","require","crypto","TextEncoder",src)(m,loader,globalThis.crypto,TextEncoder);
+  return m.exports;
+};
+const BS = loadBootstrap();
 
 function fakeApp(files, enabled = []) {
   const f = new Map(Object.entries(files)), en = new Set(enabled), core = new Set(["file-explorer", "templates"]);
@@ -28,7 +35,7 @@ function fakeApp(files, enabled = []) {
     plugins: { enabledPlugins: en, enablePluginAndSave: async (id) => { en.add(id); } },
     internalPlugins: { getPluginById: () => ({}), getEnabledPluginById: (id) => core.has(id), enablePlugin: async (id) => { core.add(id); }, disablePlugin: async (id) => { core.delete(id); } } }, core };
 }
-const H = () => { const m = { exports: {} }; const src = fs.readFileSync(path.join(here, "../src/main.js"), "utf8"); new Function("module", "require", "crypto", "TextEncoder", src)(m, () => { throw new Error("no obsidian"); }, globalThis.crypto, TextEncoder); return m.exports; };
+const H = () => loadBootstrap(()=>{throw Error("no obsidian");});
 
 test("author code matches the importer's rule (MOD-002)", () => {
   const h = H();
@@ -108,9 +115,48 @@ test("strict lock rejects missing hashes, duplicate fields and unsafe author pat
 });
 
 test("run: an author already in .vault.yaml is left alone", async () => {
-  delete require.cache[require.resolve("../src/main.js")];
-  const Mdse = require("../src/main.js"), files = { ...base, ".vault.yaml": "vault_uid: 1\nvault_name: A\nauthor: skellyspencer\n" };
+  const Mdse = loadBootstrap(), files = { ...base, ".vault.yaml": "vault_uid: 1\nvault_name: A\nauthor: skellyspencer\n" };
   const { app, f } = fakeApp(files, ["mdse-bootstrap", "mdse-workbench", "templater-obsidian", "obsidian-git", "advanced-canvas", "inkling"]);
   await new Mdse(app, { id: "mdse-bootstrap" }).ensureAuthor();
   assert.match(f.get(".vault.yaml"), /author: skellyspencer/);
+});
+
+
+test("shipped Bootstrap has deterministic shared reader and unbundled source cannot repair",async()=>{
+ assert.equal(bootstrapMain(ROOT),shipped);
+ assert(!shipped.includes("/* MDSE_SHARED_DEPLOYMENT_READER */ null"));
+ const unbundled=loadBootstrap(()=>{throw Error("no obsidian");},fs.readFileSync(path.join(here,"../src/main.js"),"utf8"));
+ const f=fakeApp(base,["mdse-bootstrap"]);
+ await assert.rejects(unbundled.assertBootstrapWritable(f.app.vault.adapter),/Shared deployment reader missing/);
+});
+async function reviewedFixture(){
+ const id="TX-123-0123456789abcdef",root=".mdse/deployment-journal",path=".obsidian/app.json",after=base[path],before="old";
+ const files=[{path,bundledHash:deploymentTextHash(after),beforeHash:deploymentTextHash(before),afterHash:deploymentTextHash(after)}];
+ const pin={schema:1,fingerprint:deploymentReleaseFingerprint(files),files};
+ const records=new Map([[root+"/"+id+".intent.json",JSON.stringify({schema:1,kind:"vault-update",meta:{id,actor:"fixture"},operations:[{path,before,after}],release:pin})]]);
+ const host={list:async()=>[...records.keys()].map(k=>k.slice(root.length+1)),read:async p=>records.get(p)??null,readTarget:async p=>base[p]??null,verifyPinnedRelease:async fp=>assert.equal(fp,pin.fingerprint),createExclusive:async(p,s)=>{assert(!records.has(p));records.set(p,s);}};
+ const proposal=await previewDeploymentTerminal(host,id);
+ await recordDeploymentTerminal(host,proposal,"reviewer-a","Synthetic recovery",async()=>{});
+ return {id,root,records,host};
+}
+test("shared reviewed disposition has no deployment hold but never authorizes Bootstrap activation",async()=>{
+ const x=await reviewedFixture(),files={...base,...Object.fromEntries(x.records)},f=fakeApp(files,["mdse-bootstrap"]);
+ const h=H(),r=await h.inspectBootstrapDeployment(f.app.vault.adapter);
+ assert.deepEqual(r.holds,await inspectDeploymentJournal(x.host));assert.deepEqual(r.reviewed,[x.id]);assert.equal(r.authorizesWrite,false);
+ Notice.log=[];await new BS(f.app,{id:"mdse-bootstrap"}).run(true,true);
+ assert.match(Notice.log.join("\n"),/Reviewed historical deployments: 1/);
+ await new BS(f.app,{id:"mdse-bootstrap"}).run(true);
+ assert.match(Notice.log.join("\n"),/separate coordinated repair\/activation approval required/);
+ assert.deepEqual([...f.en],["mdse-bootstrap"]);assert.deepEqual(Object.fromEntries(f.f),files);assert.ok(f.core.has("templates"));
+});
+test("Bootstrap and shared reader both hold changed reviewed evidence and contradictory receipt",async()=>{
+ const x=await reviewedFixture(),key=x.root+"/"+x.id+".intent.json",raw=x.records.get(key),h=H();
+ const check=async()=>{
+  const files={...base,...Object.fromEntries(x.records)},f=fakeApp(files,["mdse-bootstrap"]),status=await h.inspectBootstrapDeployment(f.app.vault.adapter);
+  assert.deepEqual(status.holds,await inspectDeploymentJournal(x.host));assert.equal(status.holds.length,1);
+  await new BS(f.app,{id:"mdse-bootstrap"}).run(true);
+  assert.deepEqual(Object.fromEntries(f.f),files);assert.deepEqual([...f.en],["mdse-bootstrap"]);
+ };
+ x.records.set(key,raw+" ");await check();x.records.set(key,raw);
+ x.records.set(x.root+"/"+x.id+".receipt.json",JSON.stringify({id:x.id,state:"completed",attempted:[".obsidian/app.json"],verified:[".obsidian/app.json"],conflicts:[]}));await check();
 });

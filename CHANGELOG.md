@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.50 — Shared Bootstrap deployment inspection
+
+- Bootstrap 0.1.2 bundles the exact shared deployment reader in its locked main.js. Read-only inspection reports deployment holds and reviewed history; reviewed history does not authorize repair or activation. Managed repair remains blocked. Tests exercise actual shipped bytes and shared-reader parity. Component version triggers include shared reader dependencies. Workbench and Testbench versions unchanged. No production authorization.
+
 ### Candidate 0.20.49 — Recovery build correction
 
 - Separate documentParentHash (exact UTF-8 SHA-256) from documentParentIsHash (format validation). Correct three predicate call sites while preserving content digest call sites. Add known-vector regression. No new recovery scope, Bootstrap changes or production authorization. Workbench 0.17.42; Testbench 0.2.21.

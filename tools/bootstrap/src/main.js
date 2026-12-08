@@ -1,4 +1,4 @@
-/* MDSE Bootstrap 0.1.1. Runs when the vault opens, after the person has chosen "Trust author and enable plugins".
+/* MDSE Bootstrap 0.1.2. Runs when the vault opens, after the person has chosen "Trust author and enable plugins".
  * It cannot grant that trust (Obsidian keeps it outside the vault). What it does once it runs:
  *   1. read .obsidian/plugin-lock.yaml and check each shipped plugin's files against the recorded SHA-256;
  *   2. enable every locked plugin that passes (a plugin that fails stays off and is reported);
@@ -58,37 +58,46 @@ function parseLock(text) {
   return out;
 }
 
-/** Bootstrap is a standalone plugin shipped as plain JS. This conservative
- * legacy preflight mirrors deployment-journal v1 terminal checks. Managed
- * repairs require an integrated coordinated host, not this adapter. */
+/** BuildBaseVault injects the exact shared TS deployment reader and its
+ * dependencies as a private JS closure. An unbundled source file cannot
+ * perform repair. Never maintain a second journal interpretation here. */
+const bootstrapDeploymentReader = /* MDSE_SHARED_DEPLOYMENT_READER */ null;
+
+async function inspectBootstrapDeployment(a){
+  if(!bootstrapDeploymentReader)throw Error("Shared deployment reader missing; install a complete locked release");
+  const root=".mdse/deployment-journal";
+  if(!await a.exists(root))return {holds:[],reviewed:[],authorizesWrite:false};
+  const entries=await a.list(root);
+  if(entries.folders.length||entries.files.length>2000)throw Error("Deployment journal inventory held");
+  const paths=new Set(),names=[];
+  for(const p of entries.files){
+    const m=/^\.mdse\/deployment-journal\/(TX-\d+-[a-f0-9]{16})\.(intent|receipt|resolution)\.json$/.exec(p);
+    if(!m||paths.has(p))throw Error("Unexpected deployment journal record");
+    paths.add(p);names.push(p.slice(root.length+1));
+  }
+  const read=async p=>{
+    const exists=await a.exists(p);
+    if(!paths.has(p)){if(exists)throw Error("Deployment journal changed during inspection");return null;}
+    if(!exists)throw Error("Deployment journal changed during inspection");
+    const st=await a.stat(p);
+    if(!st||st.type!=="file"||st.size>bootstrapDeploymentReader.limit)throw Error("Unsafe deployment journal record");
+    const raw=await a.read(p);
+    if(typeof raw!=="string"||new TextEncoder().encode(raw).length>bootstrapDeploymentReader.limit)throw Error("Unsafe deployment journal content");
+    return raw;
+  };
+  const holds=await bootstrapDeploymentReader.inspect({list:async()=>names,read});
+  const again=await a.list(root);
+  if(again.folders.length||JSON.stringify([...again.files].sort())!==JSON.stringify([...paths].sort()))throw Error("Deployment journal changed during inspection");
+  const reviewed=names.filter(n=>n.endsWith(".resolution.json")).map(n=>n.slice(0,-".resolution.json".length)).filter(id=>!holds.some(h=>h.id===id));
+  return {holds,reviewed,authorizesWrite:false};
+}
+
 async function assertBootstrapWritable(a){
   for(const p of [".mdse/workspace-coordination.json",".mdse/workspace-lease.json"])
     if(await a.exists(p))throw Error("Managed or occupied workspace: Bootstrap repair blocked; read-only release verification remains available");
-  const root=".mdse/deployment-journal";
-  if(!await a.exists(root))return;
-  const entries=await a.list(root);
-  if(entries.folders.length||entries.files.length>2000)throw Error("Deployment journal inventory held");
-  const ids=new Set(),paths=new Set();
-  for(const p of entries.files){
-    const m=/^\.mdse\/deployment-journal\/(TX-\d+-[a-f0-9]{16})\.(intent|receipt)\.json$/.exec(p);
-    if(!m||paths.has(p))throw Error("Unexpected deployment journal record");paths.add(p);ids.add(m[1]);
-  }
-  const read=async p=>{
-    if(!paths.has(p)||!await a.exists(p))return null;
-    const st=await a.stat(p);
-    if(!st||st.type!=="file"||st.size>64*1024*1024)throw Error("Unsafe deployment journal record");
-    return JSON.parse(await a.read(p));
-  };
-  for(const id of ids){
-    const p=await read(root+"/"+id+".intent.json"),r=await read(root+"/"+id+".receipt.json");
-    if(!p||p.schema!==1||p.kind!=="vault-update"||p.meta?.id!==id||!p.meta.actor||!Array.isArray(p.operations)||!p.operations.length||p.operations.length>2000)throw Error("Unresolved deployment evidence: "+id);
-    const seen=new Set(),targets=[];
-    for(const w of p.operations){
-      if(!w||typeof w.path!=="string"||!w.path||w.path.startsWith("/")||w.path.includes("\\")||w.path.split("/").some(s=>!s||s==="."||s===".."||/[<>:"|?*\x00-\x1f]/.test(s))||w.path.normalize("NFKC").toLowerCase().startsWith(".mdse/")||!(w.before===null||typeof w.before==="string")||typeof w.after!=="string"||w.before===w.after)throw Error("Invalid deployment intent: "+id);
-      const k=w.path.normalize("NFC").toLowerCase();if(seen.has(k))throw Error("Duplicate deployment target");seen.add(k);targets.push(w.path);
-    }
-    if(!r||r.id!==id||r.state!=="completed"||JSON.stringify(r.attempted)!==JSON.stringify(targets)||JSON.stringify(r.verified)!==JSON.stringify(targets)||!Array.isArray(r.conflicts)||r.conflicts.length)throw Error("Unresolved deployment evidence: "+id);
-  }
+  const result=await inspectBootstrapDeployment(a);
+  if(result.holds.length)throw Error("Unresolved deployment evidence: "+result.holds.slice(0,5).map(h=>h.id+" "+h.detail).join("; "));
+  if(result.reviewed.length)throw Error("Reviewed deployment evidence verified; separate coordinated repair/activation approval required. No automatic activation.");
 }
 
 function bootstrapPersonPath(name){
@@ -129,7 +138,7 @@ function personNote(name, code, tz) {
   return `---\nname: ${JSON.stringify(name)}\nauthorCode: ${code}\ntimezone: ${tz}\npreviousCodes: []\neaNames: []\ntags: [person]\n---\n# ${name}\n`;
 }
 
-if (typeof module !== "undefined") module.exports = { deriveAuthorCode, parseLock, verifyPlugin, mergeGoverned, personNote, sha256Hex, assertBootstrapWritable, bootstrapPersonPath };
+if (typeof module !== "undefined") module.exports = { deriveAuthorCode, parseLock, verifyPlugin, mergeGoverned, personNote, sha256Hex, assertBootstrapWritable, inspectBootstrapDeployment, bootstrapPersonPath };
 
 let obsidian = null; try { obsidian = require("obsidian"); } catch (_) { /* tests run without Obsidian */ }
 if (obsidian) {
@@ -176,7 +185,14 @@ if (obsidian) {
           if(bad.length)report.push(id+": "+bad.join(", "));
         }
         if(report.length)throw Error("Release verification failed; no repair performed. Existing enabled state unchanged.");
-        if(readOnly){report.push("Locked plugin files verified; no repair performed.");return;}
+        if(readOnly){
+          report.push("Locked plugin files verified; no repair performed.");
+          const evidence=await inspectBootstrapDeployment(a);
+          if(evidence.holds.length)report.push("Deployment integrity held: "+evidence.holds.slice(0,5).map(h=>h.id+" "+h.detail).join("; "));
+          else report.push("No unresolved deployment records observed.");
+          if(evidence.reviewed.length)report.push("Reviewed historical deployments: "+evidence.reviewed.length+"; separate coordinated repair/activation approval required.");
+          return;
+        }
         await assertBootstrapWritable(a);
         const settings=[];
         for(const [id,entry] of Object.entries(lock.plugins)){
