@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.48 — Pinned deployment recovery
+
+- Correct document parent helper names for flattened bundle scope. New deployment intents pin every bundled configuration path and exact before/after hashes, including unchanged files. Candidate-only terminal recovery accepts only all-after and independently verified pinned release, retains separate resolution and does not activate plugins. Legacy and prior-state cancellation stay held. Bootstrap remains conservative on reviewed deployments. Workbench 0.17.41; Testbench 0.2.20. No production authorization.
+
 ### Candidate 0.20.47 — Reviewed document parent terminal disposition
 
 - Narrow candidate-only document parent resolution: exact retained intent and review outcome, validated binary/note children, current content/association and original semantic planner recheck. Historical gate validates separate resolution and retained child evidence without asserting future live equality. Legacy, reuse and no-op operations remain outside this terminal contract. Workbench 0.17.40; Testbench 0.2.19. No production authorization.

@@ -1,6 +1,12 @@
 {
-  "version": "0.20.47",
+  "version": "0.20.48",
   "history": [
+    {
+      "version": "0.20.48",
+      "date": "2026-12-07",
+      "status": "candidate",
+      "summary": "IG-01 release-wide deployment witnesses and reviewed intended-state recovery contract; fix document bundle namespace collision."
+    },
     {
       "version": "0.20.47",
       "date": "2026-12-07",

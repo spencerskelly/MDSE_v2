@@ -5,7 +5,8 @@
 import type { OutFile } from "./merge.ts";
 import {txExecute} from "../../core/src/transaction.ts";
 import type {TxMeta,TxReceipt} from "../../core/src/transaction.ts";
-import {deploymentJournalPath,DEPLOYMENT_RECORD_LIMIT} from "../../core/src/deployment_journal.ts";
+import {deploymentJournalPath,DEPLOYMENT_RECORD_LIMIT,deploymentTextHash,deploymentReleaseFingerprint} from "../../core/src/deployment_journal.ts";
+import type {DeploymentReleasePin} from "../../core/src/deployment_journal.ts";
 
 /** How each kind of base file is brought up to date. */
 export type UpdateKind =
@@ -187,6 +188,18 @@ export async function applyVaultDeployment(host:VaultDeploymentHost,base:Record<
  const fresh=await assertCompatibleVaultUpdate({base,read:host.read,runDate});
  if(fresh.status!=="WRITE_READY"||JSON.stringify(fresh)!==JSON.stringify(approved))throw Error("Vault changed since Preview; review again");
  const writes=fresh.files.map(f=>({path:f.path,before:fresh.expected[f.path]!,after:f.content}));
+ const planned=new Map(writes.map(w=>[w.path,w])),files:DeploymentReleasePin["files"]=[];
+ for(const path of Object.keys(base).sort()){
+  const before=await host.read(path),w=planned.get(path);
+  if(w&&before!==w.before)throw Error("Deployment baseline changed: "+path);
+  const after=w?w.after:before;
+  if(after===null)throw Error("Missing release inventory target: "+path);
+  files.push({path,bundledHash:deploymentTextHash(base[path]!)!,beforeHash:deploymentTextHash(before),afterHash:deploymentTextHash(after)!});
+ }
+ const release:DeploymentReleasePin={schema:1,fingerprint:deploymentReleaseFingerprint(files),files};
+ const verifyReleaseState=async(state:"beforeHash"|"afterHash")=>{
+  for(const f of release.files)if(deploymentTextHash(await host.read(f.path))!==f[state])throw Error("Release inventory changed: "+f.path);
+ };
  const record=async(path:string,value:unknown)=>{
   const text=JSON.stringify(value);
   if(new TextEncoder().encode(text).length>DEPLOYMENT_RECORD_LIMIT)throw Error("Deployment evidence exceeds 64 MiB limit");
@@ -197,11 +210,23 @@ export async function applyVaultDeployment(host:VaultDeploymentHost,base:Record<
  return txExecute<string>({
   read:host.read,equal:(a,b)=>a===b,
   compareWrite:async(p,e,n)=>{if(n===null)throw Error("Deployment deletion not permitted");await host.compareWrite(p,e,n);},
-  prepare:(m,operations)=>record(deploymentJournalPath(m.id,"intent"),{schema:1,kind:"vault-update",meta:m,operations}),
+  prepare:async(m,operations)=>{await verifyReleaseState("beforeHash");await record(deploymentJournalPath(m.id,"intent"),{schema:1,kind:"vault-update",meta:m,operations,release});},
   finish:async receipt=>{
    const final=await assertCompatibleVaultUpdate({base,read:host.read,runDate});
    if(final.status!=="NO_CHANGES")throw Error("Bundled configuration not fully verified; do not reload or repair");
+   await verifyReleaseState("afterHash");
    await record(deploymentJournalPath(meta.id,"receipt"),receipt);
   }
  },meta,writes,"hold");
+}
+
+
+/** Candidate recovery verifier: use exact independently supplied release
+ * payload, never whichever importer happens to be open. No recovery writer
+ * is wired to browser UI. Caller is responsible for artifact provenance. */
+export async function verifyPinnedVaultRelease(base:Record<string,string>,read:(path:string)=>Promise<string|null>,fingerprint:string,runDate:string){
+ const files=Object.keys(base).sort().map(path=>({path,bundledHash:deploymentTextHash(base[path]!)!}));
+ if(deploymentReleaseFingerprint(files)!==fingerprint)throw Error("Pinned release payload differs");
+ const plan=await assertCompatibleVaultUpdate({base,read,runDate});
+ if(plan.status!=="NO_CHANGES")throw Error("Complete pinned release not verified");
 }

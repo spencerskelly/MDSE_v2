@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { planVaultUpdate, verifyVaultUpdatePlan, classifyBasePath, assertCompatibleVaultUpdate, applyVaultDeployment } from "../src/vault_update.ts";
+import { planVaultUpdate, verifyVaultUpdatePlan, classifyBasePath, assertCompatibleVaultUpdate, applyVaultDeployment, verifyPinnedVaultRelease } from "../src/vault_update.ts";
 import { buildBaseVault, allPayloads } from "../../base-vault/src/base_vault.ts";
 import { sha256Text } from "../src/sha256.ts";
 import { readFileSync } from "node:fs";
@@ -148,4 +148,18 @@ test("deployment interruption preserves intervening edit and pending intent",asy
  await assert.rejects(applyVaultDeployment(f.host,deploymentBase,when,p,meta),/held/);
  assert.equal(f.files.get(".obsidian/app.json"),"external edit");
  assert.ok(f.files.has(".mdse/deployment-journal/"+meta.id+".intent.json"));assert.ok(!f.files.has(".mdse/deployment-journal/"+meta.id+".receipt.json"));
+});
+
+
+test("new deployment intent pins unchanged configuration as well as changed targets",async()=>{
+ const f=deploymentFixture();f.files.set(".obsidian/plugins/example/manifest.json",deploymentBase[".obsidian/plugins/example/manifest.json"]);
+ await applyVaultDeployment(f.host,deploymentBase,when,await f.plan(),meta);
+ const p=JSON.parse(f.files.get(".mdse/deployment-journal/"+meta.id+".intent.json")!);
+ assert.equal(p.release.files.length,Object.keys(deploymentBase).length);
+ const unchanged=p.release.files.find((w:any)=>w.path.endsWith("manifest.json"));
+ assert.equal(unchanged.beforeHash,unchanged.afterHash);
+ await verifyPinnedVaultRelease(deploymentBase,f.host.read,p.release.fingerprint,when);
+ f.files.set(".obsidian/plugins/example/manifest.json",'{"version":"2.0.0"}');
+ await assert.rejects(verifyPinnedVaultRelease(deploymentBase,f.host.read,p.release.fingerprint,when),/downgrade blocked/);
+ await assert.rejects(verifyPinnedVaultRelease({...deploymentBase,".obsidian/app.json":"{}"},f.host.read,p.release.fingerprint,when),/payload differs/);
 });
