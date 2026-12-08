@@ -448,7 +448,7 @@ public static class MdseSyntheticDirectoryProvider {
                     var stderr = child.StandardError.ReadToEndAsync();
                     try {
                         Require(child.WaitForExit(60000), "observer timeout");
-                        Require(child.ExitCode == 0, "observer failed: " + stderr.Result + stdout.Result);
+                        Require(child.ExitCode == 0, "observer failed [" + scenario + "] after [" + String.Join(", ", results) + "]: " + stderr.Result + stdout.Result);
                         Require(stdout.Result.Trim() == "MDSE-EVIDENCE:" + scenario + ":passed",
                             "unexpected observer result: " + stdout.Result);
                         results.Add(scenario + ": passed");

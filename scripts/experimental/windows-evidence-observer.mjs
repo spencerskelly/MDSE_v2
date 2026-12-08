@@ -50,7 +50,7 @@ if(historical){
 }else{
  assert.throws(()=>store.assertClear(),/Unresolved transaction evidence/);
  assert.throws(()=>assertApplicationWriteReady(ro,path,root,false),/Unresolved transaction evidence/);
- if(["missing-intent","corrupt-intent","corrupt-receipt"].includes(scenario)){
+ if(["missing-intent","corrupt-intent"].includes(scenario)){
   await assert.rejects(store.reviewWithEligibility(id));
   await assert.rejects(store.previewTerminal(id));
  }else{
@@ -66,6 +66,16 @@ if(historical){
   }else{
    assert.equal(r.eligibility.state,"held");
    await assert.rejects(store.previewTerminal(id));
+   if(scenario==="corrupt-receipt"){
+    // A malformed receipt may be inspected diagnostically, but it is still
+    // retained evidence, not a missing receipt or permission to resolve.
+    assert.equal(r.historical.state,"review");
+    assert.match(r.receiptHash,/^[a-f0-9]{64}$/);
+    assert.equal(r.targets[0].state,"after");
+    assert.equal(r.eligibility.disposition,null);
+    assert.match(r.eligibility.detail,/missing-receipt/);
+    assert.throws(()=>store.assertClear(),/Unresolved/);
+   }
    if(scenario==="mixed-targets")assert.deepEqual(r.targets.map(t=>t.state),["before","after"]);
    if(scenario==="external-edit")assert.equal(r.targets[0].state,"other");
    if(scenario==="corrupt-binary-archive")assert.equal(r.targets[0].state,"held");
