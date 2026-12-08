@@ -1,6 +1,12 @@
 {
-  "version": "0.20.39",
+  "version": "0.20.40",
   "history": [
+    {
+      "version": "0.20.40",
+      "date": "2026-12-07",
+      "status": "candidate",
+      "summary": "Guarded legacy browser deployment with retained before/after intent, full bundled configuration verification and no automatic rollback."
+    },
     {
       "version": "0.20.39",
       "date": "2026-12-07",

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { planVaultUpdate, verifyVaultUpdatePlan, classifyBasePath } from "../src/vault_update.ts";
+import { planVaultUpdate, verifyVaultUpdatePlan, classifyBasePath, assertCompatibleVaultUpdate, applyVaultDeployment } from "../src/vault_update.ts";
 import { buildBaseVault, allPayloads } from "../../base-vault/src/base_vault.ts";
 import { sha256Text } from "../src/sha256.ts";
 import { readFileSync } from "node:fs";
@@ -121,4 +121,31 @@ test("storage read or permission errors abort planning and revalidation rather t
   await assert.rejects(planVaultUpdate({ base, read: fail, runDate: when }), /permission revoked/);
   const good = await planVaultUpdate({ base, read: asRead(new Map()), runDate: when });
   await assert.rejects(verifyVaultUpdatePlan(good, fail), /permission revoked/);
+});
+
+const deploymentBase={".vault.yaml":"mdse_release: 1.2.0\nschema: mdse-vault/0.1\n",".obsidian/app.json":'{"newLinkFormat":"shortest"}\n',".obsidian/plugins/example/manifest.json":'{"version":"1.2.0"}\n',".obsidian/plugins/example/main.js":"new build\n"};
+const meta={id:"TX-123-0123456789abcdef",actor:"fixture",context:"configuration",capability:"synthetic",at:"2026-12-07"};
+function deploymentFixture(){
+ const files=new Map([[".vault.yaml","mdse_release: 1.1.0\nschema: mdse-vault/0.1\n"],[".obsidian/app.json",'{"vimMode":true}'],[".obsidian/plugins/example/main.js","old build\n"]]);
+ const read=asRead(files),host={read,record:async(p:string,s:string)=>{assert(!files.has(p));files.set(p,s);},compareWrite:async(p:string,e:string|null,n:string)=>{assert.equal(await read(p),e);files.set(p,n);}};
+ return {files,host,plan:()=>assertCompatibleVaultUpdate({base:deploymentBase,read,runDate:when})};
+}
+test("deployment verifies full bundled configuration and retains complete intent",async()=>{
+ const f=deploymentFixture(),p=await f.plan(),r=await applyVaultDeployment(f.host,deploymentBase,when,p,meta);
+ assert.equal(r.state,"completed");assert.equal((await f.plan()).status,"NO_CHANGES");
+ const intent=JSON.parse(f.files.get(".mdse/deployment-journal/"+meta.id+".intent.json")!);
+ assert.ok(intent.operations.some((w:any)=>w.path===".obsidian/plugins/example/main.js"&&w.before==="old build\n"&&w.after==="new build\n"));
+});
+test("deployment rejects newer component and malformed governed configuration",async()=>{
+ const f=deploymentFixture();f.files.set(".obsidian/plugins/example/manifest.json",'{"version":"2.0.0"}');
+ await assert.rejects(f.plan(),/downgrade blocked/);
+ f.files.delete(".obsidian/plugins/example/manifest.json");f.files.set(".obsidian/app.json","bad");
+ await assert.rejects(f.plan(),/Malformed/);
+});
+test("deployment interruption preserves intervening edit and pending intent",async()=>{
+ const f=deploymentFixture(),p=await f.plan(),write=f.host.compareWrite;
+ f.host.compareWrite=async(path,e,n)=>{if(path===".obsidian/plugins/example/main.js"){f.files.set(".obsidian/app.json","external edit");throw Error("interrupted");}await write(path,e,n);};
+ await assert.rejects(applyVaultDeployment(f.host,deploymentBase,when,p,meta),/held/);
+ assert.equal(f.files.get(".obsidian/app.json"),"external edit");
+ assert.ok(f.files.has(".mdse/deployment-journal/"+meta.id+".intent.json"));assert.ok(!f.files.has(".mdse/deployment-journal/"+meta.id+".receipt.json"));
 });

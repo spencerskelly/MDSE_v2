@@ -3,6 +3,9 @@
  * what happens and why. Never deletes. Notes, attachments, plugin settings (data.json) and anything not in the base are
  * never touched (D-0024). */
 import type { OutFile } from "./merge.ts";
+import {txExecute} from "../../core/src/transaction.ts";
+import type {TxMeta,TxReceipt} from "../../core/src/transaction.ts";
+import {deploymentJournalPath,DEPLOYMENT_RECORD_LIMIT} from "../../core/src/deployment_journal.ts";
 
 /** How each kind of base file is brought up to date. */
 export type UpdateKind =
@@ -164,4 +167,41 @@ export async function toolsetStatus(o: UpdateInput): Promise<ToolsetStatus> {
   rows.push({ name: "Schemas, templates, AI instructions, settings", installed: vaultFound ? `${shared.length - stale} of ${shared.length} current` : null, shipped: `${shared.length} files`, state: !vaultFound ? "missing" : stale ? "update" : "same" });
   const verdict: ToolsetStatus["verdict"] = !vaultFound ? "NEW_VAULT" : plan.status === "NO_CHANGES" ? "CURRENT" : rows.some((r) => r.state === "newer") ? "VAULT_NEWER" : "UPDATE";
   return { vaultFound, verdict, rows, plan };
+}
+
+/** Deployment is a separate operation from engineering imports. All intended
+ * configuration is compared to the bundled release, not just changed files.
+ * The host must be quiescent; browser access cannot exclude other writers. */
+export async function assertCompatibleVaultUpdate(o:UpdateInput){
+ const status=await toolsetStatus(o);
+ if(status.rows.some(r=>r.state==="newer"))throw Error("Newer installed release or plugin; downgrade blocked");
+ if(status.plan.rows.some(r=>r.action==="left"&&r.kind!=="seed"))throw Error("Malformed governed configuration; review before updating");
+ return status.plan;
+}
+export interface VaultDeploymentHost{
+ read(path:string):Promise<string|null>;
+ compareWrite(path:string,before:string|null,after:string):Promise<void>;
+ record(path:string,content:string):Promise<void>;
+}
+export async function applyVaultDeployment(host:VaultDeploymentHost,base:Record<string,string>,runDate:string,approved:UpdateResult,meta:TxMeta):Promise<TxReceipt>{
+ const fresh=await assertCompatibleVaultUpdate({base,read:host.read,runDate});
+ if(fresh.status!=="WRITE_READY"||JSON.stringify(fresh)!==JSON.stringify(approved))throw Error("Vault changed since Preview; review again");
+ const writes=fresh.files.map(f=>({path:f.path,before:fresh.expected[f.path]!,after:f.content}));
+ const record=async(path:string,value:unknown)=>{
+  const text=JSON.stringify(value);
+  if(new TextEncoder().encode(text).length>DEPLOYMENT_RECORD_LIMIT)throw Error("Deployment evidence exceeds 64 MiB limit");
+  if(await host.read(path)!==null)throw Error("Deployment evidence already exists");
+  await host.record(path,text);
+  if(await host.read(path)!==text)throw Error("Deployment evidence readback failed");
+ };
+ return txExecute<string>({
+  read:host.read,equal:(a,b)=>a===b,
+  compareWrite:async(p,e,n)=>{if(n===null)throw Error("Deployment deletion not permitted");await host.compareWrite(p,e,n);},
+  prepare:(m,operations)=>record(deploymentJournalPath(m.id,"intent"),{schema:1,kind:"vault-update",meta:m,operations}),
+  finish:async receipt=>{
+   const final=await assertCompatibleVaultUpdate({base,read:host.read,runDate});
+   if(final.status!=="NO_CHANGES")throw Error("Bundled configuration not fully verified; do not reload or repair");
+   await record(deploymentJournalPath(meta.id,"receipt"),receipt);
+  }
+ },meta,writes,"hold");
 }

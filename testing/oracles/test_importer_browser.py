@@ -201,7 +201,7 @@ class VaultUpdateBrowser(unittest.TestCase):
             b.close()
         self.assertEqual(errors, [])
 
-    def test_failed_mid_update_restores_targets_and_retains_verified_backups(self):
+    def test_failed_mid_update_holds_targets_and_retains_verified_backups(self):
         errors = []
         with sync_playwright() as pw:
             b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium" if pathlib.Path("/opt/pw-browsers/chromium").is_file() else None)
@@ -228,10 +228,23 @@ class VaultUpdateBrowser(unittest.TestCase):
             pg.wait_for_function("document.getElementById('updStatus').textContent.includes('Update stopped')")
             status = pg.inner_text("#updStatus")
             self.assertIn("Simulated interrupted write", status)
-            self.assertNotIn("Rollback incomplete", status)
-            self.assertEqual(pg.evaluate("window.__read('.obsidian/app.json')"), '{"vimMode": true}')
+            self.assertIn("No automatic rollback", status)
+            self.assertIn("vimMode", pg.evaluate("window.__read('.obsidian/app.json')"))
+            self.assertIn("newLinkFormat", pg.evaluate("window.__read('.obsidian/app.json')"))
             self.assertEqual(pg.evaluate("window.__read('.obsidian/community-plugins.json')"), '["templater-obsidian"]')
-            self.assertIsNone(pg.evaluate("window.__read('.gitignore')"), "new config files must be removed in rollback")
+            self.assertIsNotNone(pg.evaluate("window.__read('.gitignore')"), "new config files remain for review")
+            self.assertTrue(pg.evaluate("""async () => {
+              const root = await navigator.storage.getDirectory();
+              const d = await (await root.getDirectoryHandle('.mdse')).getDirectoryHandle('deployment-journal');
+              const names=[]; for await(const [n] of d.entries()) names.push(n);
+              if(names.length!==1 || !names[0].endsWith('.intent.json')) return false;
+              const p=JSON.parse(await (await (await d.getFileHandle(names[0])).getFile()).text());
+              return p.operations.some(w=>w.path==='.obsidian/app.json' && w.before==='{"vimMode": true}' && w.after.includes('newLinkFormat'));
+            }"""))
+            pg.click("#updPreview")
+            pg.wait_for_function("document.getElementById('updStatus').textContent.includes('Ready')")
+            pg.click("#updApply")
+            pg.wait_for_function("document.getElementById('updStatus').textContent.includes('Unresolved deployment evidence')")
             self.assertEqual(pg.evaluate("window.__read('10_Model/Charger.md')"), "my note\n")
             self.assertEqual(pg.evaluate("window.__read('99_System/05_Templates/Template - Requirement.md')"), "stale template\n")
             self.assertTrue(pg.evaluate("""async () => {

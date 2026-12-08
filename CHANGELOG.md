@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.40 — Controlled configuration update
+
+- Replace legacy browser vault update rollback with retained deployment intent and hold-on-failure; replan and reject newer installed components or malformed governed configuration; verify full bundled configuration before completion. Desktop and browser import preflights recognize unresolved deployment journals. Managed browser writes remain disabled. Workbench 0.17.34; Testbench 0.2.14. No production authorization.
+
 ### Candidate 0.20.39 — Unified workspace journal holds
 
 - Workbench and Testbench inspect transaction, import, managed document and Git journals before outer coordinated engineering operations; separate recovery and read-only commands remain available. New read-only integrity-hold command reports unresolved records. Workbench 0.17.33; Testbench 0.2.13. No production authorization.

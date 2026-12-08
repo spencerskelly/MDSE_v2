@@ -6,15 +6,16 @@ import {transactionEvidenceStore} from "./transaction_evidence.ts";
 import {inspectImportHistory,IMPORT_HISTORY_ROOT} from "./import_history.ts";
 import {gitOperationJournal,gitScopeFingerprint,GIT_JOURNAL_ROOT} from "./git_operation_journal.ts";
 import {documentSafeRelative} from "./document_identity.ts";
+import {inspectDeploymentJournal,DEPLOYMENT_JOURNAL_ROOT} from "./deployment_journal.ts";
 type HoldFs=typeof import("node:fs");
 type HoldPath=typeof import("node:path");
-export interface WorkspaceJournalHold {kind:"transaction"|"import"|"document"|"git";id:string;detail:string}
+export interface WorkspaceJournalHold {kind:"transaction"|"import"|"document"|"git"|"deployment";id:string;detail:string}
 const documentJournalRoot=".mdse/document-operations";
 export async function inspectWorkspaceJournalHolds(fs:HoldFs,path:HoldPath,vaultRoot:string){
  const root=fs.realpathSync(vaultRoot),holds:WorkspaceJournalHold[]=[],legacyImports:string[]=[];
  const stat=(p:string)=>{try{return fs.lstatSync(p);}catch(e){if((e as NodeJS.ErrnoException).code==="ENOENT")return null;throw e;}};
  function locate(rel:string,folder:boolean){
-  if(!/^(?:_ops\/(?:ImportReceipts|Transactions)|\.mdse\/(?:document-operations|sync-journal))(?:\/[A-Za-z0-9_.-]+){0,2}$/.test(rel)||rel.split("/").some(x=>x==="."||x===".."))throw Error("Unsafe journal path");
+  if(!/^(?:_ops\/(?:ImportReceipts|Transactions)|\.mdse\/(?:document-operations|sync-journal|deployment-journal))(?:\/[A-Za-z0-9_.-]+){0,2}$/.test(rel)||rel.split("/").some(x=>x==="."||x===".."))throw Error("Unsafe journal path");
   let at=root;
   for(const [i,part] of rel.split("/").entries()){
    if(fs.readdirSync(at).some(n=>n!==part&&n.normalize("NFKC").toLowerCase()===part.normalize("NFKC").toLowerCase()))throw Error("Journal path alias: "+rel);
@@ -57,6 +58,9 @@ export async function inspectWorkspaceJournalHolds(fs:HoldFs,path:HoldPath,vault
   const pending=await gitOperationJournal({list,read,create:async()=>{throw Error("Read-only journal inspection");}}).pending();
   for(const id of pending)holds.push({kind:"git",id,detail:"Git operation outcome unresolved"});
  }catch(e){error("git",e);}
+ try{
+  for(const h of await inspectDeploymentJournal({list:()=>list(DEPLOYMENT_JOURNAL_ROOT),read}))holds.push({kind:"deployment",...h});
+ }catch(e){error("deployment",e);}
  return {state:holds.length?"held" as const:"clear" as const,holds,legacyImports,authorizesWrite:false as const};
 }
 export async function assertWorkspaceJournalReady(fs:HoldFs,path:HoldPath,root:string){
