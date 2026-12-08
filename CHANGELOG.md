@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.43 — Exact-state terminal recovery contract
+
+- Shared transaction evidence store previews and records a separate exclusive reviewed terminal disposition for a missing receipt only when every target matches one retained before/after state. Preserve original intent/observation; bind exact hashes and target witnesses. Gate recognizes valid terminal record, rejects corruption and late receipts. Authority port required; no UI or production host activation. Workbench 0.17.36; Testbench 0.2.15. No production authorization.
+
 ### Candidate 0.20.42 — Controlled Git mutation readiness
 
 - Controlled commit, publish, fast-forward and isolated/private staging require explicit workspace journal readiness before intent and mutation. Live staging stays disabled in Workbench; conflict proposal archive and recovery inspection remain separate. Real Node isolated-stage host uses common filesystem gate under lease. Workbench 0.17.35. No production authorization.

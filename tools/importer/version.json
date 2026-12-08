@@ -1,6 +1,12 @@
 {
-  "version": "0.20.42",
+  "version": "0.20.43",
   "history": [
+    {
+      "version": "0.20.43",
+      "date": "2026-12-07",
+      "status": "candidate",
+      "summary": "IG-01 exact-state missing-receipt terminal disposition contract with immutable source-bound witnesses; no UI activation."
+    },
     {
       "version": "0.20.42",
       "date": "2026-12-07",
