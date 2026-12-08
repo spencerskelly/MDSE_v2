@@ -9,8 +9,9 @@ import * as X from "./ext_files.ts";
 
 /** This computer's flow database (D-0170), when the host has one. Drafts are unsaved edits between submits. */
 export interface FlowStore {
-  saveDraft(rec: F.FlowRecord): void;
-  loadDraft(guid: string): { rec: F.FlowRecord; savedAt: string } | null;
+  saveDraft(rec: F.FlowRecord,baseline?:string|null): void;
+  loadDraft(guid: string): { rec: F.FlowRecord; savedAt: string; baseline?:string|null } | null;
+  draftReview?(guid:string):{state:string;detail:string}|null;
   removeDraft(guid: string): void;
   unsaved(): Array<{ guid: string; label: string; savedAt: string }>;
   openOn(element: string, exceptGuid: string): Array<{ flow_id: string; name: string; pick_title: string; record_path: string; author: string }>;
@@ -37,13 +38,15 @@ export interface FlowCtx {
   done(message: string, undo: (() => Promise<string>) | null): void;
 }
 
-interface Current { def: F.FlowDef; rec: F.FlowRecord }
+interface Current { def: F.FlowDef; rec: F.FlowRecord; baseline:string|null }
+let flowSubmitting=false;
 let CUR: Current | null = null;
 export const currentFlow = (): Current | null => CUR;
-export const closeFlow = (): void => { CUR = null; };
+export const closeFlow = (): void => { if(!flowSubmitting)CUR = null; };
 
 /** Start a new flow on the selected note. Returns an error message, or "" when started. */
 export function beginFlow(defId: string, ix: ModelIndex | null, sel: string, host: FlowHost, now = new Date()): string {
+  if(flowSubmitting)return "A flow submission is active; wait for its result.";
   RESTORED = "";
   const def = F.flowDef(defId); if (!def) return `Unknown flow ${defId}.`;
   const author = host.author();
@@ -51,24 +54,34 @@ export function beginFlow(defId: string, ix: ModelIndex | null, sel: string, hos
   const records = F.listFlows(host.files()).map((x) => x.rec);
   const rec = F.startFlow(def, ix, ix?.notes.has(sel) ? sel : "", author, now, records), who = F.authorName(host.files(), author);
   for (const k of ["rs.by", "u.by"]) if (k in rec.vals && !rec.vals[k]) rec.vals[k] = who;            // Raised by, Tested by
-  CUR = { def, rec };
+  // Include private draft IDs so two local unfinished flows do not claim the same number.
+  const local=(host.store?.unsaved()??[]).map(d=>host.store?.loadDraft(d.guid)?.rec).filter((x):x is F.FlowRecord=>!!x);
+  rec.flowId=F.nextFlowId(def.id,now,[...records,...local]);
+  if(local.some(d=>d.guid===rec.guid))return "Local flow GUID collision; start again.";
+  try{host.store?.saveDraft(rec,null);}catch(e){return "Could not retain new local draft: "+(e instanceof Error?e.message:String(e));}
+  CUR = { def, rec, baseline:null };
   return "";
 }
 /** Reopen a saved flow record; unsaved edits kept on this computer since its last save are restored. Returns an error message, or "". */
 export function openFlowRecord(path: string, host: FlowHost): string {
+  if(flowSubmitting)return "A flow submission is active; wait for its result.";
   const text = host.files().get(path); if (text === undefined) return `${path} is not in the vault.`;
   const rec = F.parseFlowNote(text), def = rec ? F.flowDef(rec.flow) : undefined;
   if (!rec || !def) return `${path} is not a flow record this Workbench can read.`;
-  const last = rec.events[rec.events.length - 1]?.at ?? "", d = host.store?.loadDraft(rec.guid);
-  if (d && d.savedAt > last && d.rec.flowId === rec.flowId) { CUR = { def, rec: d.rec }; RESTORED = d.savedAt; }
-  else { CUR = { def, rec }; RESTORED = ""; if (d) host.store?.removeDraft(rec.guid); }
+  const d=host.store?.loadDraft(rec.guid),baseline=F.flowDraftBaseline(text);
+  if(d){const review=host.store?.draftReview?.(rec.guid);if(d.baseline!==baseline||d.rec.flowId!==rec.flowId||d.rec.author!==host.author()||review?.state==="review")return "Local draft requires review in Workspace → Local drafts. Existing work preserved.";
+    CUR={def,rec:d.rec,baseline};RESTORED=d.savedAt;
+  }else {CUR={def,rec,baseline};RESTORED="";}
   return "";
 }
 /** Reopen a flow that was never submitted, from this computer's drafts. */
 export function openDraft(guid: string, host: FlowHost): string {
+  if(flowSubmitting)return "A flow submission is active; wait for its result.";
   const d = host.store?.loadDraft(guid), def = d ? F.flowDef(d.rec.flow) : undefined;
   if (!d || !def) return "That draft is no longer on this computer.";
-  CUR = { def, rec: d.rec }; RESTORED = d.savedAt; return "";
+  const review=host.store?.draftReview?.(guid),raw=host.files().get(F.flowPath(d.rec.flowId))??null,baseline=F.flowDraftBaseline(raw);
+  if(review?.state==="review"||d.rec.author!==host.author()||(raw!==null?d.baseline!==baseline:d.baseline!==undefined&&d.baseline!==null))return review?.detail??"Draft baseline or author differs; preserve for review.";
+  CUR = { def, rec: d.rec, baseline }; RESTORED = d.savedAt; return "";
 }
 let RESTORED = "";
 /** The entries of the Flow drop-down: flows to start, by group, and saved flows to reopen. */
@@ -130,7 +143,7 @@ export function flowView(ctx: FlowCtx): HTMLElement {
         saved ? h("button", { class: "sm", onclick: () => ctx.open(F.flowPath(rec.flowId)) }, "Open the record note") : null,
         h("button", { class: "sm", onclick: () => { for (const s of secs) open.add(s.key); redraw(); } }, "Expand all"),
         h("button", { class: "sm", onclick: () => { open.clear(); redraw(); } }, "Collapse all"),
-        h("button", { class: "sm", onclick: () => { closeFlow(); ctx.done("Flow closed. Saved sections stay in the record; reopen it from the Flow menu.", null); } }, "Close flow")),
+        h("button", { class: "sm", onclick: () => { if(flowSubmitting)return;closeFlow(); ctx.done("Flow closed. Saved sections stay in the record; reopen it from the Flow menu.", null); } }, "Close flow")),
       RESTORED ? h("div", { class: "cnt" }, `Restored unsaved edits from this computer (${RESTORED.slice(0, 16).replace("T", " ")}).`) : null,
       review.length ? h("div",{class:"err"},"Outstanding review: "+review.map(f=>f.label).join("; ")+". The flow cannot complete until resolved.") : null,
       ...others(rec),
@@ -147,11 +160,10 @@ export function flowView(ctx: FlowCtx): HTMLElement {
       h("a", { href: "#", onclick: (e: Event) => { e.preventDefault(); ctx.open(x.record_path); } }, `${x.flow_id} ${x.name} (${x.author})`)]), ". Changes may collide at merge.")];
   }
   /** Keep unsaved edits on this computer (debounced), so nothing typed between submits is lost. */
-  let draftTimer: ReturnType<typeof setTimeout> | null = null;
   function touched(): void {
-    const st = ctx.host.store; if (!st || !CUR) return;
-    if (draftTimer) clearTimeout(draftTimer);
-    const rec = CUR.rec; draftTimer = setTimeout(() => { draftTimer = null; try { st.saveDraft(rec); } catch (e) { console.error(e); } }, 800);
+    const st=ctx.host.store;if(!st||!CUR||flowSubmitting)return;
+    // Capture each edit in the in-memory SQLite DB immediately; disk saves remain coalesced by the host.
+    try{st.saveDraft(CUR.rec,CUR.baseline);}catch(e){note="Local draft capture failed: "+(e instanceof Error?e.message:String(e));console.error(e);}
   }
   function section(def: F.FlowDef, rec: F.FlowRecord, s: F.FlowSection, i: number, ix: ModelIndex | null): HTMLElement {
     const st = F.sectionState(def, rec, s), can = F.submittable(s), review=F.flowReviewFields(def,rec,s);
@@ -244,28 +256,28 @@ export function flowView(ctx: FlowCtx): HTMLElement {
   }
 
   async function submit(key: string): Promise<void> {
-    if (!CUR || busy) return;
-    const { def } = CUR, before = CUR.rec;
+    if (!CUR || busy || flowSubmitting) return;
+    const { def,baseline } = CUR, before = CUR.rec;
+    if(F.flowDraftBaseline(ctx.host.files().get(F.flowPath(before.flowId))??null)!==baseline){note="Shared flow changed since this editing session began. Local draft retained; review before submitting.";redraw();return;}
     const r = F.submitSection(def, before, key, ctx.host.author() || before.author, new Date());
     if ("error" in r) { note = r.error; redraw(); return; }
     const plan = F.planSaveFlow(def, r.rec, ctx.host.files());
     if (plan.problems.length) { note = plan.problems[0]!; redraw(); return; }
-    busy = true; redraw();
+    busy = true;flowSubmitting=true;redraw();root.inert=true;
     try {
       const res = await ctx.host.applyPlan(plan);
-      CUR = { def, rec: r.rec }; note = ""; RESTORED = "";
-      if (draftTimer) { clearTimeout(draftTimer); draftTimer = null; }
+      CUR = { def, rec: r.rec,baseline:F.flowDraftBaseline(plan.writes[0]!.after) }; note = ""; RESTORED = "";
       ctx.host.store?.removeDraft(r.rec.guid);                                // the record now holds everything
       const flowId = r.rec.flowId;
       ctx.done(`${res.message} Section submitted.`, async () => {
         const m = await res.undo();
         const back = ctx.host.files().get(F.flowPath(flowId));
         const prev = back ? F.parseFlowNote(back) : null;
-        if (CUR && CUR.rec.flowId === flowId) CUR = prev ? { def, rec: prev } : { def, rec: before };
+        if (CUR && CUR.rec.flowId === flowId) CUR = prev ? { def, rec: prev,baseline:F.flowDraftBaseline(back??null) } : { def, rec: before,baseline };
         return m;
       });
     } catch (e) { note = "Could not save: " + String((e as Error)?.message ?? e); }
-    finally { busy = false; redraw(); }
+    finally { busy = false;flowSubmitting=false;root.inert=false;redraw(); }
   }
 
   redraw();

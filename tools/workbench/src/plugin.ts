@@ -937,12 +937,61 @@ function mountWorkspaceDocuments(el:any,plugin:any,initialId=""){
     try{rows=await plugin.reviewManagedDocuments();draw();}catch(e){if(!closed)status.textContent=e instanceof Error?e.message:String(e);}finally{busy=false;if(!closed)refresh.disabled=false;}};
   refresh.click();return {destroy(){closed=true;el.empty();}};
 }
-function mountWorkspaceDrafts(el:any,app:any){
-  let closed=false;el.empty();const area=el.createDiv();
-  void (async()=>{try{const a=app.vault.adapter,SQL=await initSqlJs({wasmBinary:WB.base64Bytes(SQLJS_WASM_B64)});if(closed)return;
-    await WB.renderLocalDbRecovery(area,{list:async(root:string)=>(await a.exists(root))?a.list(root):{files:[],folders:[]},read:async(path:string)=>(await a.exists(path))?new Uint8Array(await a.readBinary(path)):null},WB.WB_DB_PATH,(bytes:Uint8Array)=>WB.openWorkbenchDb(SQL,bytes));
-  }catch(e){if(!closed)area.createEl("p",{text:"Recovery inspection held: "+(e instanceof Error?e.message:String(e))});}})();
-  return {destroy(){closed=true;el.empty();}};
+function mountWorkspaceDrafts(el:any,plugin:any,resume:(guid:string)=>void){
+  let closed=false,busy=false,serial=0;el.empty();el.createEl("h3",{text:"My local drafts"});el.createEl("p",{text:"Private unfinished flows, including edits to previously submitted records. No engineering publication until a section is submitted."});
+  const buttons=el.createDiv(),refresh=buttons.createEl("button",{text:"Refresh drafts"}),save=buttons.createEl("button",{text:"Save local drafts now"}),filter=el.createEl("input",{type:"search",placeholder:"Filter flow, author or state"}),status=el.createEl("p"),list=el.createDiv();
+  let rows:any[]=[],limit=50;
+  const draw=()=>{if(closed)return;list.empty();const q=filter.value.trim().toLowerCase(),matching=rows.filter(r=>[r.label,r.guid,r.author,r.state,r.detail].join(" ").toLowerCase().includes(q));
+    for(const r of matching.slice(0,limit)){
+      const box=list.createEl("details");box.createEl("summary",{text:(r.state==="new"?"Not submitted":r.state==="resume"?"Local changes":"Needs review")+" · "+r.label});box.createEl("p",{text:r.savedAt+" · "+r.author+" · "+r.detail});
+      const inspect=box.createEl("button",{text:"Inspect local draft content"});inspect.onclick=()=>{const out=box.createEl("textarea");out.readOnly=true;out.rows=12;out.style.width="100%";out.value=r.raw;inspect.disabled=true;};
+      if(r.state!=="review"){const go=box.createEl("button",{text:"Resume draft"});go.onclick=()=>{try{resume(r.guid);}catch(e){status.textContent=e instanceof Error?e.message:String(e);}};}
+    }
+    if(matching.length>limit){const more=list.createEl("button",{text:"Show more drafts"});more.onclick=()=>{limit+=50;draw();};}
+    if(!matching.length)list.createEl("p",{text:"No matching drafts."});
+  };
+  const load=()=>{try{if(!plugin.flowDb)throw Error("Local database unavailable; retained checkpoint inspection remains available.");rows=WB.allFlowDrafts(plugin.flowDb,plugin.files,plugin.author);status.textContent=rows.length+" drafts · "+rows.filter(r=>r.state==="review").length+" require review · "+(plugin.localDbSaveError?"Save held: "+plugin.localDbSaveError:plugin.flowDb.dirty?"Unsaved database changes":"No pending database save");draw();}catch(e){status.textContent=e instanceof Error?e.message:String(e);list.empty();}};
+  refresh.onclick=load;filter.oninput=()=>{limit=50;draw();};save.onclick=async()=>{if(busy||closed)return;busy=true;save.disabled=true;try{if(!plugin.flowDb)throw Error("Local database unavailable");await plugin.saveFlowDb();}catch(e){if(!closed)status.textContent=e instanceof Error?e.message:String(e);}finally{busy=false;if(!closed){save.disabled=false;load();}}};
+  const recovery=el.createEl("details");recovery.createEl("summary",{text:"Recover a draft from a retained checkpoint"});const area=recovery.createDiv();
+  void(async()=>{try{
+    const a=plugin.app.vault.adapter,SQL=await initSqlJs({wasmBinary:WB.base64Bytes(SQLJS_WASM_B64)});if(closed)return;
+    const host={list:async(root:string)=>(await a.exists(root))?a.list(root):{files:[],folders:[]},read:async(path:string)=>(await a.exists(path))?new Uint8Array(await a.readBinary(path)):null};
+    const inventory=await WB.listLocalDbCheckpoints(host,WB.WB_DB_PATH);if(closed)return;
+    area.createEl("p",{text:inventory.candidates.length+" checkpoints · "+inventory.held.length+" unexpected entries held. Checkpoint names identify content, not time."});
+    if(inventory.held.length)area.createEl("p",{text:inventory.held.slice(0,50).join("; ")});
+    if(!inventory.candidates.length)return;
+    const select=area.createEl("select");for(const rel of inventory.candidates)select.createEl("option",{value:rel,text:rel.split("/").at(-1)});
+    const inspect=area.createEl("button",{text:"Inspect checkpoint"}),result=area.createDiv();
+    select.onchange=()=>{++serial;result.empty();};
+    const read=async(rel:string)=>WB.inspectLocalDbCheckpoint(host,WB.WB_DB_PATH,rel,(bytes:Uint8Array)=>WB.openWorkbenchDb(SQL,bytes));
+    inspect.onclick=async()=>{if(busy||closed)return;const request=++serial,rel=select.value;busy=true;inspect.disabled=true;result.empty();
+      try{const report=await read(rel);if(closed||request!==serial)return;
+        const retained=report.result.tables.find((t:any)=>t.name==="drafts")?.rows??[];
+        result.createEl("p",{text:retained.length+" verified retained drafts. Selectively copy an eligible missing draft; existing drafts are never replaced."});
+        for(const row of retained){
+          const r=WB.inspectFlowDraft(row,plugin.files,plugin.author),box=result.createEl("details");box.createEl("summary",{text:r.state+" · "+r.label});box.createEl("p",{text:r.savedAt+" · "+r.detail});
+          const preview=box.createEl("textarea");preview.readOnly=true;preview.rows=8;preview.style.width="100%";preview.value=r.raw;
+          const existing=plugin.flowDb?.one("SELECT guid FROM drafts WHERE guid = ?",[r.guid]);
+          if(existing)box.createEl("p",{text:"A current local draft already exists. Compare manually; neither version is replaced."});
+          if(r.state!=="review"&&!existing&&plugin.flowDb&&plugin.localDbCheckpoint){
+            const restore=box.createEl("button",{text:"Restore this missing local draft"});
+            restore.onclick=async()=>{if(closed||busy||request!==serial)return;busy=true;restore.disabled=true;
+              try{const next=await read(rel);if(closed||request!==serial)return;
+                const found=next.result.tables.find((t:any)=>t.name==="drafts")?.rows.filter((x:any)=>x.guid===row.guid)??[];
+                if(found.length!==1||JSON.stringify(found[0])!==JSON.stringify(row))throw Error("Checkpoint draft changed; inspect again");
+                if(WB.currentFlow()?.rec.guid===r.guid)throw Error("Close the currently open flow before restoring its draft");
+                if(!plugin.flowDb||!plugin.localDbCheckpoint)throw Error("Local draft database unavailable");
+                WB.restoreFlowDraft(plugin.flowDb,found[0],plugin.files,plugin.author);
+                await plugin.saveFlowDb();if(!closed)box.createEl("p",{text:"Draft restored and save verified. Resume from My local drafts."});
+              }catch(e){if(!closed)box.createEl("p",{text:"Restore or save held: "+(e instanceof Error?e.message:String(e))+". Inspect the current local draft list before retrying."});}
+              finally{busy=false;if(!closed)load();}
+            };
+          }
+        }
+        const exportBox=result.createEl("details");exportBox.createEl("summary",{text:"Full verified checkpoint JSON"});const output=exportBox.createEl("textarea");output.readOnly=true;output.rows=12;output.style.width="100%";output.value=report.json;
+      }catch(e){if(!closed&&request===serial)result.createEl("p",{text:e instanceof Error?e.message:String(e)});}finally{busy=false;if(!closed)inspect.disabled=false;}};
+  }catch(e){if(!closed)area.createEl("p",{text:"Checkpoint inspection held: "+(e instanceof Error?e.message:String(e))});}})();
+  load();return {destroy(){closed=true;++serial;el.empty();}};
 }
 class PanelView extends obsidian.ItemView {
   plugin:any;app_:any=null;syncLabel:HTMLElement|null=null;syncListener:(()=>void)|null=null;
@@ -979,7 +1028,7 @@ class PanelView extends obsidian.ItemView {
       if(section==="overview")this.workspaceMounted=WB.mountWorkspacePanel(area,{inspect:()=>this.plugin.workspaceOverview(),open:(next:string,target?:string)=>this.showWorkspace(next,target)});
       else if(section==="transactions")this.workspaceMounted=mountTransactionEvidence(area,this.plugin,id);
       else if(section==="documents")this.workspaceMounted=mountWorkspaceDocuments(area,this.plugin,id);
-      else if(section==="drafts")this.workspaceMounted=mountWorkspaceDrafts(area,this.plugin.app);
+      else if(section==="drafts")this.workspaceMounted=mountWorkspaceDrafts(area,this.plugin,(guid:string)=>{const error=this.app_.resumeDraft(guid);if(error)throw Error(error);this.showWorkspace("engineering");});
       else if(section==="imports"){
         this.workspaceMounted=WB.mountImportReview(area,{preview:(pack:any)=>this.plugin.previewImportPackage(pack),apply:(pack:any)=>this.plugin.decideImportPackage(pack,true),deny:(pack:any)=>this.plugin.decideImportPackage(pack,false),history:()=>this.plugin.importHistory(),inspect:(fingerprint:string)=>this.plugin.inspectImport(fingerprint),recover:(fingerprint:string,reason:string)=>this.plugin.recoverImport(fingerprint,reason)},id);
       }else if(section==="collaboration"){
@@ -1832,7 +1881,8 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const plugin = this, db = () => plugin.flowDb;
     if (!db()) return undefined;
     return {
-      saveDraft: (rec: any) => { const d = db(); if (d) { WB.saveDraft(d, rec); plugin.saveFlowDbLater(); } },
+      saveDraft: (rec: any,baseline?:string|null) => { const d=db();if(!d)throw Error("Local draft database unavailable");WB.saveDraft(d,rec,new Date(),baseline);plugin.saveFlowDbLater(); },
+      draftReview:(guid:string)=>{const d=db();if(!d)return null;return WB.allFlowDrafts(d,plugin.files,plugin.author).find((r:any)=>r.guid===guid)??null;},
       loadDraft: (guid: string) => (db() ? WB.loadDraft(db(), guid) : null),
       removeDraft: (guid: string) => { const d = db(); if (d) { WB.removeDraft(d, guid); plugin.saveFlowDbLater(); } },
       unsaved: () => (db() ? WB.unsavedDrafts(db()) : []),

@@ -4,7 +4,7 @@ Select **Workspace** at the top of the existing Workbench sidebar/pop-out. The o
 
 - **Identity / enrollment / coordination:** vault UID, enrollment journal status, current lease owner and operation when readable. Contact an administrator for missing or inconsistent enrollment. See [workspace enrollment](WORKSPACE_ENROLLMENT.md).
 - **Integrity findings:** filter by operation type or ID. Open transaction, import, document or Git investigation directly in the existing Workbench. Enrollment, deployment, private staging and legacy browser import findings show the administrative handoff; no fabricated recovery action.
-- **Local drafts:** see pending or held database saves and inspect retained checkpoint JSON. No automatic restore.
+- **Local drafts:** list all personal flow drafts, including edits to previously submitted flows; filter, inspect, explicitly save and resume eligible drafts. From a verified retained checkpoint restore only a missing, eligible row into a healthy local database. Existing local rows, stale shared baselines, incompatible authors and unreadable databases are held for review. Full checkpoint JSON remains available. No automatic restore, database replacement or engineering publication.
 - **Collaboration:** review local Git state and explicit shared-branch observation; neither commits nor pushes. Existing recovery checks remain enforced.
 - **Installed versions:** manifest observations only; not artifact attestation or compatibility approval.
 

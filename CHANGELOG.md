@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.56 — Personal engineering drafts
+
+- Workbench 0.17.48 lists all private flow drafts, including local edits to submitted flows, supports filtering, explicit save, resume and selective restore of an eligible missing row from verified checkpoints. Exact shared-flow baseline hash guards resume and submission; stale/legacy submitted drafts are preserved instead of silently deleted. Immediate local SQLite capture with coalesced disk saves; no whole-database replacement or engineering publication during recovery.
+
 ### Candidate 0.20.55 — Unified workspace management
 
 - Workbench 0.17.47 provides a Workspace overview in the existing sidebar/pop-out with identity, enrollment, lease, cached Git status, local draft status, installed manifest versions, and searchable integrity findings. Contextual transaction, import, document, collaboration and local checkpoint review stays inside the same panel; Engineering returns to the preserved model context. Local Git review remains available without valid enrollment; remote observation and mutation authority unchanged. No new recovery authorization.

@@ -11,6 +11,7 @@
  *   state the Workbench reads back to reopen the flow.
  * - Flow IDs are PREFIX-yymm-nnnn, numbered from the flow records in this working tree; the GUID is a 30-character
  *   time-and-author token in the model UID format, so it is unique across people and branches. */
+import {Sha256} from "../../importer/src/sha256.ts";
 import type { ModelIndex, Note } from "./index.ts";
 import { incoming, outgoing } from "./index.ts";
 import * as V from "./views.ts";
@@ -200,6 +201,7 @@ export function nextFlowId(prefix: string, now: Date, records: Array<{ flowId: s
   return stem + String(max + 1).padStart(4, "0");
 }
 export const flowPath = (flowId: string): string => `${FLOWS_DIR}/${flowId}.md`;
+export const flowDraftBaseline=(text:string|null):string|null=>text===null?null:new Sha256().update(new TextEncoder().encode(text)).hex();
 
 /** Start a flow on the selected note. `author` is the 13-character author code; a blank code is refused by the caller. */
 export function startFlow(def: FlowDef, ix: ModelIndex | null, pick: string, author: string, now: Date, records: FlowRecord[]): FlowRecord {
@@ -394,7 +396,7 @@ export function listFlows(files: Map<string, string>): Array<{ path: string; rec
 /** The write that saves the record: refused if the note changed since it was read (applyPlan compares `before`). */
 export function planSaveFlow(def: FlowDef, rec: FlowRecord, files: Map<string, string>): EditPlan {
   const path = flowPath(rec.flowId), before = files.get(path) ?? null, after = renderFlowNote(def, rec);
-  if (before !== null) { const cur = parseFlowNote(before); if (cur && cur.guid !== rec.guid) return { summary: "", writes: [], problems: [`${path} belongs to another flow (${cur.guid}). Start the flow again to take the next number.`] }; }
+  if (before !== null) { const cur = parseFlowNote(before); if (!cur) return {summary:"",writes:[],problems:["Existing flow record is unreadable; preserve it for review."]}; if (cur.guid !== rec.guid) return { summary: "", writes: [], problems: [`${path} belongs to another flow (${cur.guid}). Start the flow again to take the next number.`] }; }
   if (before === after) return { summary: "", writes: [], problems: ["Nothing changed since the last save."] };
   return { summary: `Save ${rec.flowId} (${def.name}) to ${path}.`, writes: [{ path, before, after }], problems: [] };
 }

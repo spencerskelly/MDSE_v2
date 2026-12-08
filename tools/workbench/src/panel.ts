@@ -86,6 +86,7 @@ export interface PanelApp {
   /** The note cards chosen on a canvas, in the order chosen (D-0084). Two or more open the Common related lens; one is the same as select. */
   setCanvasSelection(paths: string[]): void;
   setLens(lens: V.Lens): void;
+  resumeDraft(guid:string):string;
   /** Restore a workflow tab's own state, independent of other open Workbench tabs. */
   setWorkflow(area: "document" | "define" | "structure" | "verify", lens: V.Lens, selected: string): void;
   area(): "document" | "define" | "structure" | "verify";
@@ -1049,6 +1050,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
       else if (paths.length >= 2) lens = "common";
       editEl = null; draw();                                                               // not editing here (returned above)
     },
+    resumeDraft(guid) { if(!host.edit)return "Draft editing unavailable";const err=FU.openDraft(guid,host.edit);if(err)return err;flowEl=null;lens="flow";pinned=true;sel=FU.currentFlow()?.rec.pick??sel;msg="";draw();return ""; },
     setLens(l) { lens = l; if (l === "edit") pinned = true; editEl = null; draw(); },
     setWorkflow(area, nextLens, selected) {
       workArea = area; lens = nextLens; if (selected) {sel = selected; pinned=true;}
