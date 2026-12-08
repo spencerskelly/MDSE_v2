@@ -19,3 +19,7 @@ Build run [48045741010](https://github.com/spencerskelly/MDSE_v2/actions/runs/48
 ## PILOT-001 — candidate 0.20.63 withdrawn from installation
 
 The first user pilot showed source code displayed in the Importer and a selected BOM remaining unrecognized. Root cause: a raw closing script tag in the JSON-embedded Testbench phone-capture page. Candidate 0.20.64 fixes HTML-safe JSON serialization without modifying plugin bytes and introduces actual Chrome startup and BOM recognition as an artifact publication gate. Do not reuse the 0.20.63 Importer. Await a successful 0.20.64 artifact; desktop qualification remains pending. No change to live engineering data or main.
+
+## PILOT-007 — persistent cross-import discrepancies
+
+Owner requires deferred/denied BOM observations to be available across imports for later engineering review, without changing authoritative values. See D-0191 / BOM-079 and [design](BOM_OBSERVATION_REGISTER.md). Carry into corrective candidate alongside manufacturer/root/document reconciliation, source-heading and count improvements. Preserve existing source evidence during ongoing pilot; no feature implementation in this documentation increment.

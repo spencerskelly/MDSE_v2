@@ -57,3 +57,7 @@ An observed fail/hold requires an issue record; one record per root symptom, lin
 ## 4. Follow-on qualification
 
 After bounded pilot passes: full IPC BOM and sales enrichment, QEAX coverage and independent SysML parser checks, representative document inventory, 10k–100k note workload, two private enrolled clones with stale/overlapping work, platform qualification including Windows durability. Use current acceptance gate register; preserve evidence without putting real data into the tool repository. Only then consider broader engineering distribution.
+
+## Additional acceptance requirement (PILOT-007; implementation pending)
+
+After several BOM imports, verify the same part with differing description observations, including a no-model-change import. The authoritative note must remain unchanged until approved, and every conflicting observation must remain reviewable with source fingerprint, worksheet/row, exact values and original disposition. Verify cross-import aggregation, repeat-source deduplication and explicit later resolution. See [BOM observation register](BOM_OBSERVATION_REGISTER.md). This is a held acceptance item for 0.20.64, not a claim that the current candidate supports the register.

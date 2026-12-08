@@ -2173,3 +2173,11 @@ Rules: +WKB-083 ~WKB-072 ~WKB-073.
 Candidate selection follows explicit verifies edges for direct affected requirements and ECO drives targets, no inferred transitive coverage or applicability. Retain case UID/path and named body sections Test setup, Initial state, Final state, Equipment and Applicable configurations; flag missing metadata. Candidate inclusion defaults to No; group by setup and initial state, no inferred execution order. New Testbench runs retain case source hash, UID, recorded revision and context. Block overwrite of submitted reports or unrelated files. Legacy document registration, exact configuration binding, linked procedure snapshots, campaign/leg planning, correction workflow and state-transition scheduling remain pending. Existing reports are not converted.
 
 Rules: +TBN-006.
+
+## D-0191 — Retain BOM discrepancies for cross-import review
+
+2026-12-08 · Owner requirement
+
+When importing BOMs, retain differences against existing parts even when the engineer elects not to change the vault during ingestion. Later review must be able to compare differences across all recorded imports, including conflicting descriptions and their sources. The authoritative value remains unchanged until an explicitly approved engineering change. Import-time Pending and Denied decisions do not discard the observation or resolve the discrepancy. Preserve prior evidence and provenance. The read-only preview remains read-only; observation recording is a separate explicit governed operation. This extends D-0179 and D-0184/0185, without changing the existing authority model or authorizing automatic replacement/deletion. Proposed implementation reuses D-0187's review-observation mechanism; detailed schema, transaction integration, visibility and retention require implementation review. See [BOM observation register design](../docs/BOM_OBSERVATION_REGISTER.md). Implementation pending during broader BOM pilot; not claimed shipped.
+
+Rules: +BOM-079.
