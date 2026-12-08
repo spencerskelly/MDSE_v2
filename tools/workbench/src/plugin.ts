@@ -119,7 +119,6 @@ async function writePreview(plugin: any, r: { doc: unknown; fileName: string; no
 async function savePreview(plugin: any, folder: string): Promise<string> {
   const app = plugin.app, rec = plugin.targetPreview(), src = rec ? app.vault.getAbstractFileByPath(rec.path) : null;
   if (!src || !rec) throw new Error("No preview to save. Open a canvas preview first.");
-  await ensureFolder(app, folder);
   const base = rec.fileName.replace(/\.canvas$/, "");
   let path = `${folder}/${base}.canvas`;
   for (let i = 2; app.vault.getAbstractFileByPath(path); i++) path = `${folder}/${base} (${i}).canvas`;
@@ -129,7 +128,7 @@ async function savePreview(plugin: any, folder: string): Promise<string> {
   catch { throw new Error("Cannot save an invalid Canvas preview."); }
   // Never publish discovery candidates: retain kept card positions and other Canvas metadata.
   const cleaned = WB.clearDiscovery(doc);
-  const saved = await plugin.coordinateWorkspace("save-canvas",()=>app.vault.create(path, JSON.stringify({ ...doc, nodes: cleaned.nodes, edges: cleaned.edges }, null, 2)));
+  const saved = await plugin.coordinateWorkspace("save-canvas",async()=>{await ensureFolder(app,folder);if(app.vault.getAbstractFileByPath(path))throw Error("Canvas destination appeared; preview again");return app.vault.create(path, JSON.stringify({ ...doc, nodes: cleaned.nodes, edges: cleaned.edges }, null, 2));});
   plugin.settings.lastFolder = folder; await plugin.saveSettings();
   await openArtifact(app, saved);
   return `Saved to ${path}`;
@@ -1231,7 +1230,11 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   async coordinateWorkspace<T>(operation:string,fn:()=>Promise<T>):Promise<T>{
     const a=this.app.vault.adapter;
     if(typeof a.getBasePath!=="function"){if(await a.exists(".mdse/workspace-coordination.json")||await a.exists(".mdse/workspace-lease.json"))throw Error("Managed workspace requires desktop coordination");return fn();}
-    return WB.workspaceCoordination(require("fs"),require("path"),a.getBasePath()).run("workbench-local",operation,fn);
+    const fs=require("fs"),path=require("path"),root=a.getBasePath(),coord=WB.workspaceCoordination(fs,path,root);
+    return coord.run("workbench-local",operation,async()=>{
+      if(["save-canvas","canvas-edit","guide-write"].includes(operation))WB.assertApplicationWriteReady(fs,path,root,coord.managed());
+      return fn();
+    });
   }
   async withSyncTransaction<T>(fn:()=>Promise<T>):Promise<T>{
     const release=this.syncGate.tryAcquire("transaction");if(!release)throw Error("Git check in progress; no changes written. Retry when the check finishes.");
@@ -1349,7 +1352,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       const adapter={read,equal,compareWrite:async(p:string,e:Uint8Array|null,n:Uint8Array|null)=>{await ensureFolder(this.app,p.slice(0,p.lastIndexOf("/")));const got=await read(p);if(e===null?got!==null:got===null||!equal(got,e))throw Error("Database changed since read: "+p);if(n===null)await a.remove(p);else await a.writeBinary(p,n.buffer.slice(n.byteOffset,n.byteOffset+n.byteLength));},
         prepare:async(meta:any)=>{if(before)await create(root+"/before.db",before);await create(root+"/prepared.json",encode({meta,path:file,beforeHash:await hash(before),afterHash:await hash(after),beforeArchive:before?root+"/before.db":null}));},
         finish:async(receipt:any)=>create(root+"/receipt.json",encode(receipt))};
-      await WB.txExecute(adapter,{id,actor:owner,context:"Publish review observation",capability:"Guarded binary read/write; no cross-host CAS",at:new Date().toISOString()},[{path:file,before,after}]);
+      await WB.txExecute(adapter,{id,actor:owner,context:"Publish review observation",capability:"Guarded binary read/write; no cross-host CAS",at:new Date().toISOString()},[{path:file,before,after}],"hold");
     };
     const guarded=()=>this.withSyncTransaction(execute);const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});await run;
   }
@@ -1721,11 +1724,11 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       });
     } else {
       const file = this.app.vault.getAbstractFileByPath(path);
-      if (file) await this.app.vault.process(file, (raw: string) => {
+      if (file) await this.coordinateWorkspace("canvas-edit",()=>this.app.vault.process(file, (raw: string) => {
         const current = parseDoc(raw), clean = WB.clearDiscovery(current);
         return clean.nodes.length !== current.nodes.length || clean.edges.length !== current.edges.length
           ? JSON.stringify({ ...current, nodes: clean.nodes, edges: clean.edges }, null, 2) : raw;
-      });
+      }));
     }
     return "Discover Related off. Temporary candidates removed; kept cards preserved.";
   }
@@ -1883,9 +1886,11 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   }
   /** Changes a canvas file; an open canvas is saved first so a card the person just moved is not lost. */
   async editTarget(t: { path: string; leaf: any }, fn: (text: string) => string | null): Promise<void> {
-    try { await t.leaf?.view?.save?.(); } catch { /* an older canvas view without save */ }
-    const f = this.app.vault.getAbstractFileByPath(t.path);
-    if (f) await this.coordinateWorkspace("canvas-edit",()=>this.app.vault.process(f, (x: string) => fn(x) ?? x));
+    await this.coordinateWorkspace("canvas-edit",async()=>{
+      try { await t.leaf?.view?.save?.(); } catch { /* an older canvas view without save */ }
+      const f=this.app.vault.getAbstractFileByPath(t.path);
+      if(f)await this.app.vault.process(f,(x:string)=>fn(x)??x);
+    });
     this.apps.forEach((app: any) => app.reloadCanvasIncluded?.());
   }
   /** D-0091: re-read the vault, then bring the open canvas's note cards and Workbench lines up to date with it. */
@@ -2166,10 +2171,11 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   async managedTransactionEvidence(requireClear=true){
     const adapter=this.app.vault.adapter;if(typeof adapter.getBasePath!=="function")return null;
     const fs=require("fs"),path=require("path"),root=adapter.getBasePath();
-    if(!WB.workspaceCoordination(fs,path,root).managed())return null;
+    const managed=WB.workspaceCoordination(fs,path,root).managed();
+    if(!managed){if(requireClear)WB.assertApplicationWriteReady(fs,path,root,false);return null;}
     const {runner}=this.makeGitRunner(),ignored=await runner.run(["--no-optional-locks","check-ignore","--no-index","--","_ops/Transactions/probe/prepared.json"]),tracked=await runner.run(["--no-optional-locks","ls-files","--","_ops/Transactions"]);
     if(ignored.code!==0||tracked.code!==0||tracked.stdout.length)throw Error("Transaction evidence must be ignored and untracked");
-    const store=WB.transactionEvidenceStore(fs,path,root);if(requireClear){store.assertClear();store.assertWritable();}return store;
+    return requireClear?WB.assertApplicationWriteReady(fs,path,root,true):WB.transactionEvidenceStore(fs,path,root);
   }
   async inspectWorkspaceLease(){
     const a=this.app.vault.adapter;
@@ -2224,7 +2230,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       prepare:async(meta:any,operations:any[])=>createVerified(root+"/prepared.json",JSON.stringify({meta,operations},null,2)),
       finish:async(receipt:any)=>createVerified(root+"/receipt.json",JSON.stringify(receipt,null,2))
     };
-    try{await WB.txExecute(adapter,{id,actor:identity?.actor??(this.author||"unknown"),context:summary,capability:"Obsidian process compare for replacement; guarded create/delete; no multi-file atomicity",at:new Date().toISOString()},writes);}
+    try{await WB.txExecute(adapter,{id,actor:identity?.actor??(this.author||"unknown"),context:summary,capability:"Obsidian process compare for replacement; guarded create/delete; no multi-file atomicity",at:new Date().toISOString()},writes,typeof vault.adapter.getBasePath==="function"?"hold":"guarded-compensation");}
     finally{
       // Re-read rather than assuming rollback succeeded or a failed write was untouched.
       for(const w of writes){try{const t=await read(w.path);if(t===null)this.files.delete(w.path);else this.files.set(w.path,t);}catch{/* next rebuild reads disk */}}

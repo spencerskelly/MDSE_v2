@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import {tmpdir} from "node:os";
-import {transactionEvidenceStore} from "../src/transaction_evidence.ts";
+import {transactionEvidenceStore,assertApplicationWriteReady} from "../src/transaction_evidence.ts";
 const id="TX-123-0123456789abcdef",base="_ops/Transactions/"+id,encode=x=>new TextEncoder().encode(JSON.stringify(x));
 const fixture=t=>{const root=fs.mkdtempSync(path.join(tmpdir(),"mdse-evidence-"));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));return {root,store:transactionEvidenceStore(fs,path,root)};};
 test("durable exclusive journal detects incomplete and conflicting records",t=>{
@@ -78,4 +78,30 @@ test("unsupported directory flush blocks before creating any journal entry",t=>{
  assert.throws(()=>store.create(base+"/prepared.json",encode({meta:{id},operations:[]})),/directory durability unavailable/);
  assert.deepEqual(fs.readdirSync(root),[]);
  assert.deepEqual(store.inspect(),[]);
+});
+
+test("both desktop applications encounter the same held intent without requiring directory flush for inspection",t=>{
+ const {root,store}=fixture(t);
+ // Provision a retained fixture directly, including on hosts where the
+ // production directory durability probe deliberately refuses writes.
+ const dir=path.join(root,base);fs.mkdirSync(dir,{recursive:true});
+ fs.writeFileSync(path.join(dir,"prepared.json"),encode({meta:{id},operations:[{path:"Parts/A.md",before:"old",after:"new"}]}));
+ for(const managed of [false,true])assert.throws(()=>assertApplicationWriteReady(fs,path,root,managed),/Unresolved/);
+ assert.equal(store.inspect()[0].state,"review");
+ assert.equal(fs.existsSync(path.join(dir,"receipt.json")),false);
+});
+test("shared gate fails closed for malformed evidence and unsupported durability",t=>{
+ const {root}=fixture(t),dir=path.join(root,base);fs.mkdirSync(dir,{recursive:true});
+ fs.writeFileSync(path.join(dir,"prepared.json"),"{invalid");
+ assert.throws(()=>assertApplicationWriteReady(fs,path,root,false),/Unresolved/);
+ fs.rmSync(path.join(root,"_ops"),{recursive:true});
+ const incapable={...fs,fsyncSync:()=>{const e=Error("unsupported");e.code="EPERM";throw e;}};
+ assert.throws(()=>assertApplicationWriteReady(incapable,path,root,true),/directory durability unavailable/);
+ assert.deepEqual(fs.readdirSync(root),[]);
+});
+test("shared gate permits a consistent prior receipt without claiming legacy durability",t=>{
+ const {root}=fixture(t),dir=path.join(root,base);fs.mkdirSync(dir,{recursive:true});
+ fs.writeFileSync(path.join(dir,"prepared.json"),encode({meta:{id},operations:[{path:"Parts/A.md",before:"old",after:"new"}]}));
+ fs.writeFileSync(path.join(dir,"receipt.json"),encode({id,state:"completed",attempted:["Parts/A.md"],verified:["Parts/A.md"],conflicts:[]}));
+ assert.equal(assertApplicationWriteReady(fs,path,root,false).inspect()[0].state,"completed");
 });

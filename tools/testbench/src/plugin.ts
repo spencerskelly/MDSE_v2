@@ -139,7 +139,10 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
     if(typeof a.getBasePath!=="function"){if(await a.exists(".mdse/workspace-coordination.json")||await a.exists(".mdse/workspace-lease.json"))throw Error("Managed workspace requires desktop coordination");return fn();}
     const fs=require("fs"),root=a.getBasePath(),coord=TB.workspaceCoordination(fs,require("path"),root);
     if(coord.managed())TB.assertDirectoryDurability(fs,root);
-    return coord.run("testbench-local",operation,fn);
+    return coord.run("testbench-local",operation,async()=>{
+      if(["test-report-transaction","test-report-undo","test-evidence-write","test-guide-write"].includes(operation))TB.assertApplicationWriteReady(fs,require("path"),root,coord.managed());
+      return fn();
+    });
   }
   async saveDb() {
     const db = this.db; if (!db || !db.dirty) return;
@@ -168,10 +171,8 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
     const a=this.app.vault.adapter,vault=this.app.vault;
     if(typeof a.getBasePath!=="function")throw Error("Desktop filesystem workspace required for report transactions");
     const fs=require("fs"),path=require("path"),root=fs.realpathSync(a.getBasePath()),coord=TB.workspaceCoordination(fs,path,root),managed=coord.managed();
-    const evidence=TB.transactionEvidenceStore(fs,path,root);
-    evidence.assertClear();
+    const evidence=TB.assertApplicationWriteReady(fs,path,root,managed);
     if(managed){
-      evidence.assertWritable();
       // Private evidence must not enter shared history, matching Workbench.
       const cp=require("child_process"),env={...(globalThis as any).process.env,GIT_TERMINAL_PROMPT:"0",GCM_INTERACTIVE:"Never"};
       for(const key of Object.keys(env))if(/^(GIT_DIR|GIT_WORK_TREE|GIT_COMMON_DIR|GIT_INDEX_FILE|GIT_OBJECT_DIRECTORY|GIT_ALTERNATE_OBJECT_DIRECTORIES|GIT_CONFIG(?:_.*)?)$/.test(key))delete env[key];

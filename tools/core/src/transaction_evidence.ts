@@ -117,3 +117,13 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
  }
  return {create,inspect,review,recordReview,assertClear,assertWritable};
 }
+
+/** Shared desktop application mutation gate. Invoke under existing workspace
+ * coordination before any governed side effect. Inspection and local drafts
+ * are separate calls, not an override of a failed gate. */
+export function assertApplicationWriteReady(fs:EvidenceFs,path:EvidencePath,root:string,managed:boolean){
+ const store=transactionEvidenceStore(fs,path,root);
+ store.assertClear();
+ if(managed)store.assertWritable();
+ return store;
+}

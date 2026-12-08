@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.33 — Shared desktop mutation holds
+
+- Workbench desktop note and shared review database transactions preserve unresolved intent on failure, matching Testbench. Shared evidence gate covers coordinated report, evidence, guide and saved-Canvas changes; legacy desktop checks pending intent without claiming durability. Local drafts and read-only/recovery inspection remain separate. Workbench 0.17.27; Testbench 0.2.8. Existing managed Windows restrictions remain. No production authorization.
+
 ### Candidate 0.20.32 — Shared Testbench report transactions
 
 - Testbench text plans and explicit Undo use common guarded transaction orchestration with hold-on-failure, retained intent and receipt, current-content reread, and managed desktop evidence preflight. Legacy desktop readback evidence is not durability qualification. Existing Workbench/Importer compensation policy unchanged. Workbench 0.17.26; Testbench 0.2.7. No production authorization.

@@ -1,6 +1,12 @@
 {
-  "version": "0.20.32",
+  "version": "0.20.33",
   "history": [
+    {
+      "version": "0.20.33",
+      "date": "2026-12-07",
+      "status": "candidate",
+      "summary": "Desktop Workbench/Testbench shared evidence hold gate and Workbench hold-on-failure transaction alignment."
+    },
     {
       "version": "0.20.32",
       "date": "2026-12-07",
