@@ -38,7 +38,18 @@ The active [product definition and foundation plan](product-definition/README.md
 | H-05 | D-0191/BOM-079 persistent BOM discrepancy register is approved but unimplemented. | Implement and test retention for pending/denied and zero-write imports without changing authoritative data. |
 | H-06 | Classification concern: inspected candidate still maps final BOM role directly to product, even without confirmed commercial evidence; existing note paths stay fixed. | Review proposal below, decide governing change, then implement and test separately; do not silently move existing records. |
 
-H-01 and H-02 have targeted test/inventory corrections in this handoff increment; these are not passed checks until rerun. H-03 through H-06 remain open. Do not promote, merge or distribute as production merely because some jobs pass.
+### Stabilization evidence update — 2026-12-08
+
+At source pin `fd6bf185ea8266889a4d9a329479b252c64ac75d` (0.20.65, test/document increments only):
+
+- H-01: native macOS progressed beyond the corrected route anchor and missing-enrollment test; its next observed failure was the Bootstrap plugin-lock expectation omitting Testbench. This increment corrects the expectation and adds a tampered-Testbench refusal case. Native verification remains open.
+- H-02: [Workbench build/tests](https://github.com/spencerskelly/MDSE_v2/actions/runs/48142581760/job/147748146529) and [four-workflow integration](https://github.com/spencerskelly/MDSE_v2/actions/runs/48142581777/job/147747962781) passed. Earlier 309/309 Workbench tests were observed at `dc3b208abf3d9a062b2e03d7228d39aab84e2096`. Do not extrapolate prior success to an untested new pin.
+- H-03: browser oracles were updated for the explicit vault context, maintenance selection, busy lock, flow navigation and checkpoint review. [Browser job](https://github.com/spencerskelly/MDSE_v2/actions/runs/48142581760/job/147748146808) was still running when inspected. No pass claimed. Preserve full data-integrity assertions; investigate any remaining runtime failure.
+- All six synthetic inventory benchmark jobs passed at `fd6bf185`; rules/core/importer build, TypeScript, version policy and repository data check also passed. These are synthetic/automated results, not pilot qualification.
+- H-04: independent parser job is intentionally skipped for ordinary PR runs. Use the existing CI workflow's manual `parser` input on the exact candidate branch; preserve the parser provenance and results. All 26 acceptance gates remain pending.
+- H-05 and H-06 are unchanged. Do not promote, merge or distribute as production merely because some jobs pass.
+
+Before the next corrective push, inspect the latest browser job's completed results where available. Rapid successive commits can cancel the previous run and leave no complete regression evidence.
 
 ### Pending classification proposal — not a governing decision
 

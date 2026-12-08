@@ -45,7 +45,7 @@ test("author code matches the importer's rule (MOD-002)", () => {
 
 test("the lock written by the base vault parses, and every shipped plugin verifies against it", async () => {
   const h = H(), lock = h.parseLock(base[".obsidian/plugin-lock.yaml"]);
-  assert.deepEqual(Object.keys(lock.plugins), ["mdse-bootstrap", "mdse-workbench", "templater-obsidian", "obsidian-git", "advanced-canvas", "inkling"]);
+  assert.deepEqual(Object.keys(lock.plugins), ["mdse-bootstrap", "mdse-workbench", "mdse-testbench", "templater-obsidian", "obsidian-git", "advanced-canvas", "inkling"]);
   assert.deepEqual(lock.requiredCorePlugins, ["bases", "canvas", "properties", "file-explorer", "command-palette"]);
   assert.deepEqual(lock.disabledCorePlugins, ["templates"]);
   assert.equal(lock.plugins["templater-obsidian"].settings.templates_folder, "99_System/05_Templates");
@@ -76,11 +76,20 @@ test("run: complete release verification blocks repair when any locked plugin di
   assert.deepEqual(Object.fromEntries(f),files);assert.ok(core.has("templates"));
   assert.match(Notice.log.join("\n"),/obsidian-git: main\.js differs/);
 });
+test("run: tampered Testbench is held before any activation or repair", async () => {
+  const files={...base,".obsidian/plugins/mdse-testbench/main.js":"tampered"};
+  const {app,en,f,core}=fakeApp(files,["mdse-bootstrap"]);Notice.log=[];
+  await new BS(app,{id:"mdse-bootstrap"}).run(true);
+  assert.deepEqual([...en],["mdse-bootstrap"]);
+  assert.deepEqual(Object.fromEntries(f),files);
+  assert.ok(core.has("templates"));
+  assert.match(Notice.log.join("\n"),/mdse-testbench: main\.js differs/);
+});
 test("run: verified legacy release repairs governed keys and preserves user settings",async()=>{
  const files={...base,".obsidian/plugins/templater-obsidian/data.json":JSON.stringify({templates_folder:"wrong",mine:5})};
  const {app,en,f,core}=fakeApp(files,["mdse-bootstrap"]);Notice.log=[];
  await new BS(app,{id:"mdse-bootstrap"}).run(true);
- assert.ok(en.has("mdse-workbench")&&en.has("obsidian-git")&&en.has("templater-obsidian"));
+ assert.ok(en.has("mdse-workbench")&&en.has("mdse-testbench")&&en.has("obsidian-git")&&en.has("templater-obsidian"));
  const t=JSON.parse(f.get(".obsidian/plugins/templater-obsidian/data.json"));assert.equal(t.mine,5);assert.equal(t.templates_folder,"99_System/05_Templates");
  assert.ok(!core.has("templates"));
 });
@@ -116,7 +125,7 @@ test("strict lock rejects missing hashes, duplicate fields and unsafe author pat
 
 test("run: an author already in .vault.yaml is left alone", async () => {
   const Mdse = loadBootstrap(), files = { ...base, ".vault.yaml": "vault_uid: 1\nvault_name: A\nauthor: skellyspencer\n" };
-  const { app, f } = fakeApp(files, ["mdse-bootstrap", "mdse-workbench", "templater-obsidian", "obsidian-git", "advanced-canvas", "inkling"]);
+  const { app, f } = fakeApp(files, ["mdse-bootstrap", "mdse-workbench", "mdse-testbench", "templater-obsidian", "obsidian-git", "advanced-canvas", "inkling"]);
   await new Mdse(app, { id: "mdse-bootstrap" }).ensureAuthor();
   assert.match(f.get(".vault.yaml"), /author: skellyspencer/);
 });
