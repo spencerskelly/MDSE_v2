@@ -1,6 +1,12 @@
 {
-  "version": "0.20.44",
+  "version": "0.20.45",
   "history": [
+    {
+      "version": "0.20.45",
+      "date": "2026-12-07",
+      "status": "candidate",
+      "summary": "IG-01 parent import/document recovery diagnosis with validated completed child witnesses and explicit new document child bindings; correct synthetic Git ignore invocation."
+    },
     {
       "version": "0.20.44",
       "date": "2026-12-07",

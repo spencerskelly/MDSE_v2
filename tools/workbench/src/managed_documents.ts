@@ -8,18 +8,25 @@ import type {ExtKind,ExtRef} from "./ext_files.ts";
 import {publicationPathProblems} from "../../core/src/publication_scope.ts";
 import type {PublicationPolicy} from "../../core/src/publication_scope.ts";
 import {gitScopeFingerprint} from "../../core/src/git_operation_journal.ts";
+import type {CompletedChildWitness} from "../../core/src/transaction_evidence.ts";
 export const MANAGED_DOCUMENT_ROOT="Documents/Managed";
 export const MANAGED_DOCUMENT_LIMIT=25*1024*1024;
 export interface ManagedDocumentSource {name:string;bytes:Uint8Array;kind:ExtKind}
 export interface ManagedDocumentPlan {schema:1;notePath:string;before:string;after:string;uid:string;actor:string;at:string;ref:ExtRef;sha256:string;action:"create"|"reuse";fingerprint:string}
+export interface DocumentChildBindings {binary:string|null;note:string|null}
+export type BoundManagedDocumentPlan=ManagedDocumentPlan & {childTransactions?:DocumentChildBindings};
+function validateDocumentChildren(p:ManagedDocumentPlan,b:DocumentChildBindings){
+ const tx=(x:unknown)=>typeof x==="string"&&/^TX-\d+-[a-f0-9]{16}$/.test(x);
+ if(!b||(p.action==="create"?!tx(b.binary):b.binary!==null)||(p.before!==p.after?!tx(b.note):b.note!==null)||(b.binary!==null&&b.binary===b.note))throw Error("Invalid explicit document child transaction bindings");
+}
 export interface ManagedDocumentHost {
  note(path:string):Promise<string|null>;
  bucket(hash:string):Promise<string[]>;
  read(path:string):Promise<Uint8Array|null>;
- create(path:string,bytes:Uint8Array):Promise<void>;
- intent(id:string,plan:ManagedDocumentPlan):Promise<void>;
+ create(path:string,bytes:Uint8Array,txId?:string):Promise<void>;
+ intent(id:string,plan:BoundManagedDocumentPlan):Promise<void>;
  outcome(id:string,value:{state:"verified"|"review";detail:string}):Promise<void>;
- link(plan:ManagedDocumentPlan):Promise<void>;
+ link(plan:ManagedDocumentPlan,txId?:string):Promise<void>;
 }
 export async function managedDocumentHash(bytes:Uint8Array):Promise<string>{
  return documentContentHash(bytes);
@@ -64,20 +71,26 @@ export async function prepareManagedDocument(host:ManagedDocumentHost,notePath:s
  return {...data,fingerprint:await gitScopeFingerprint(data)};
 }
 /** Caller owns common workspace lease. Preserve verified binary on link failure. */
-export async function applyManagedDocument(host:ManagedDocumentHost,approved:ManagedDocumentPlan,source:ManagedDocumentSource,policy:PublicationPolicy,id:string){
+export async function applyManagedDocument(host:ManagedDocumentHost,approved:ManagedDocumentPlan,source:ManagedDocumentSource,policy:PublicationPolicy,id:string,children?:DocumentChildBindings){
  if(!/^[A-Za-z0-9_-]{12,100}$/.test(id))throw Error("Invalid document operation identity");
  // Copy approved source bytes before any asynchronous work, so the
  // reviewed image is not changed by a caller retaining the input buffer.
  const retainedSource={...source,bytes:new Uint8Array(source.bytes)};
  const fresh=await prepareManagedDocument(host,approved.notePath,retainedSource,policy,approved.actor,approved.at);
  if(JSON.stringify(fresh)!==JSON.stringify(approved))throw Error("Document proposal stale; review again");
- await host.intent(id,fresh);
+ let retained:BoundManagedDocumentPlan=fresh;
+ if(children!==undefined){
+  validateDocumentChildren(fresh,children);
+  const {fingerprint,...data}=fresh,bound={...data,childTransactions:{...children}};
+  retained={...bound,fingerprint:await gitScopeFingerprint(bound)};
+ }
+ await host.intent(id,retained);
  try{
-  if(fresh.action==="create")await host.create(fresh.ref.file,retainedSource.bytes);
+  if(fresh.action==="create")await host.create(fresh.ref.file,retainedSource.bytes,retained.childTransactions?.binary??undefined);
   const bytes=await host.read(fresh.ref.file);
   if(bytes===null||bytes.length!==fresh.ref.size||await managedDocumentHash(bytes)!==fresh.sha256)throw Error("Managed document readback failed");
   if(await host.note(fresh.notePath)!==fresh.before)throw Error("Note changed; preserve verified document");
-  if(fresh.after!==fresh.before)await host.link(fresh);
+  if(fresh.after!==fresh.before)await host.link(fresh,retained.childTransactions?.note??undefined);
   if(await host.note(fresh.notePath)!==fresh.after)throw Error("Note link readback failed");
   const finalBytes=await host.read(fresh.ref.file);
   if(finalBytes===null||finalBytes.length!==fresh.ref.size||await managedDocumentHash(finalBytes)!==fresh.sha256)throw Error("Document changed during association; preserve current content");
@@ -86,7 +99,7 @@ export async function applyManagedDocument(host:ManagedDocumentHost,approved:Man
  }catch(e){try{await host.outcome(id,{state:"review",detail:"Preserve existing file and inspect association: "+(e instanceof Error?e.message:String(e))});}catch{/* original intent retained */}throw Error("Document operation "+id+" requires review; no automatic document deletion");}
 }
 
-export interface DocumentOperationReader {list():Promise<string[]>;record(name:string):Promise<unknown|null>;note(path:string):Promise<string|null>;read(path:string):Promise<Uint8Array|null>}
+export interface DocumentOperationReader {list():Promise<string[]>;record(name:string):Promise<unknown|null>;note(path:string):Promise<string|null>;read(path:string):Promise<Uint8Array|null>;inspectChild?(id:string):Promise<CompletedChildWitness>}
 export interface DocumentOperationReview {id:string;file:string;notePath:string;state:"verified"|"review";fileState:string;noteState:string;detail:string}
 export async function inspectDocumentOperations(host:DocumentOperationReader):Promise<DocumentOperationReview[]>{
  const names=await host.list(),ids=new Set<string>();
@@ -96,18 +109,45 @@ export async function inspectDocumentOperations(host:DocumentOperationReader):Pr
  for(const id of ids){
   const row:DocumentOperationReview={id,file:"",notePath:"",state:"review",fileState:"unknown",noteState:"unknown",detail:""};
   try{
-   const p=await host.record(id+".intent.json") as ManagedDocumentPlan|null;
+   const p=await host.record(id+".intent.json") as BoundManagedDocumentPlan|null;
    const outcome=await host.record(id+".outcome.json") as {state:string;detail:string}|null;
    if(!p||p.schema!==1||!p.ref||p.ref.root!=="vault"||!/^[a-f0-9]{64}$/.test(p.sha256)||!p.ref.file.startsWith(MANAGED_DOCUMENT_ROOT+"/"+p.sha256+"/")||p.ref.sha256!==p.sha256||typeof p.before!=="string"||typeof p.after!=="string")throw Error("Invalid document intent");
    managedDocFilename(p.ref.file.slice((MANAGED_DOCUMENT_ROOT+"/"+p.sha256+"/").length));
    if(publicationPathProblems(p.notePath,{roots:[p.notePath.split("/")[0]!],extensions:[".md"]}).length)throw Error("Unsafe note target");
    const {fingerprint,...data}=p;if(await gitScopeFingerprint(data)!==fingerprint)throw Error("Intent fingerprint mismatch");
+   if(p.childTransactions!==undefined)validateDocumentChildren(p,p.childTransactions);
    row.file=p.ref.file;row.notePath=p.notePath;
    const bytes=await host.read(row.file),note=await host.note(row.notePath);
    row.fileState=bytes===null?"missing":bytes.length===p.ref.size&&await managedDocumentHash(bytes)===p.sha256?"matches":"differs";
    row.noteState=note===p.after?"after":note===p.before?"before":note===null?"missing":"changed";
    row.state=outcome?.state==="verified"?"verified":"review";
    row.detail=(outcome?.detail??"No terminal outcome")+"; current inspection only. No retry or deletion.";
+   if(row.state==="review"){
+    if(!p.childTransactions)row.detail+=" Parent recovery held: legacy intent lacks explicit child bindings.";
+    else if(!host.inspectChild)row.detail+=" Parent recovery held: child evidence reader unavailable.";
+    else{
+     try{
+      if(row.fileState!=="matches"||row.noteState!=="after")throw Error("Current file and association must both match the intended state");
+      const ref=extRefsOf(p.after).find(x=>x.ref.root==="vault"&&x.ref.file===p.ref.file&&x.ref.kind===p.ref.kind&&x.ref.sha256===p.sha256&&x.ref.size===p.ref.size);
+      if(!ref||MDSE.parse(p.after).meta.uid!==p.uid)throw Error("Retained association or note identity differs");
+      const inspect=async(txId:string,rel:string,beforeHash:string|null,afterHash:string)=>{
+       const c=await host.inspectChild!(txId);
+       if(c.id!==txId||c.actor!==p.actor||c.targets.length!==1||c.targets[0]?.path!==rel||c.targets[0]?.beforeHash!==beforeHash||c.targets[0]?.afterHash!==afterHash)throw Error("Explicit child witnesses differ: "+txId);
+       return c;
+      };
+      const bindings=p.childTransactions,first:CompletedChildWitness[]=[];
+      const noteBefore=await managedDocumentHash(new TextEncoder().encode(p.before)),noteAfter=await managedDocumentHash(new TextEncoder().encode(p.after));
+      if(bindings.binary)first.push(await inspect(bindings.binary,p.ref.file,null,p.sha256));
+      if(bindings.note)first.push(await inspect(bindings.note,p.notePath,noteBefore,noteAfter));
+      const second:CompletedChildWitness[]=[];
+      if(bindings.binary)second.push(await inspect(bindings.binary,p.ref.file,null,p.sha256));
+      if(bindings.note)second.push(await inspect(bindings.note,p.notePath,noteBefore,noteAfter));
+      const currentBytes=await host.read(p.ref.file);
+      if(JSON.stringify(first)!==JSON.stringify(second)||JSON.stringify(await host.record(id+".intent.json"))!==JSON.stringify(p)||JSON.stringify(await host.record(id+".outcome.json"))!==JSON.stringify(outcome)||await host.note(p.notePath)!==p.after||currentBytes===null||currentBytes.length!==p.ref.size||await managedDocumentHash(currentBytes)!==p.sha256)throw Error("Parent or child evidence changed; inspect again");
+      row.detail+=" Parent recovery eligibility: matching file, association and explicit completed child witnesses. Read-only; parent hold remains; execution disabled.";
+     }catch(e){row.detail+=" Parent recovery held: "+(e instanceof Error?e.message:String(e));}
+    }
+   }
   }catch(e){row.detail=e instanceof Error?e.message:String(e);}
   result.push(row);
  }

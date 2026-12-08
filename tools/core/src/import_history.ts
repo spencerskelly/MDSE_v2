@@ -6,6 +6,7 @@ import type {ImportRowEvidence,ImportRowResult,ImportRowStatus,ImportFactResult}
 import {reconcileEaEvidence,validateEaEvidence} from "./ea_import_evidence.ts";
 import type {EaImportEvidence,EaImportResult} from "./ea_import_evidence.ts";
 import type {TxReceipt} from "./transaction.ts";
+import type {CompletedChildWitness} from "./transaction_evidence.ts";
 export const IMPORT_HISTORY_ROOT="_ops/ImportReceipts";
 export interface ImportIntent {
  schema:2;packageFingerprint:string;txId:string;decision:"approved"|"denied";actor:string;preparer:string;at:string;
@@ -118,4 +119,44 @@ export async function prepareImportRecovery(store:ImportHistoryStore,fingerprint
  const history=await inspectImportHistory(candidateStore),entry=history.find(h=>h.fingerprint===fingerprint);
  if(!entry||entry.state!==(intent.decision==="approved"?"applied":"denied"))throw Error("Recovery cannot establish completed transaction: "+(entry?.detail??"missing"));
  return record;
+}
+
+
+export interface ImportParentEligibility {
+ state:"eligible"|"held"|"historical";detail:string;
+ child:CompletedChildWitness|null;authorizesWrite:false;
+}
+/** Diagnose an interrupted parent import after a verified child completion.
+ * This is not prepareImportRecovery and never substitutes a resolution
+ * record for a receipt in the existing historical reconciliation writer. */
+export async function reviewImportParentRecovery(store:ImportHistoryStore,fingerprint:string,files:ReadonlyMap<string,string>,attachmentStates:ImportAttachmentState[]|undefined,inspectChild:(id:string)=>Promise<CompletedChildWitness>):Promise<ImportParentEligibility>{
+ let child:CompletedChildWitness|null=null;
+ try{
+  if(!historyHash(fingerprint))throw Error("Invalid package identity");
+  const base=IMPORT_HISTORY_ROOT+"/"+fingerprint,raw=await store.read(base+".intent.json");
+  if(raw===null)throw Error("Import intent unavailable");
+  const intent=historyIntent(raw,fingerprint);
+  const rec=await store.read(base+".reconciliation.json");
+  if(rec!==null)throw Error("Existing reconciliation requires historical review; no replacement");
+  const d=await store.read(base+".json");
+  if(d===null)throw Error("Import decision record unavailable");
+  const decision=JSON.parse(d);
+  if(decision.schema!==2||decision.txId!==intent.txId||decision.packageFingerprint!==fingerprint||decision.decision!==intent.decision||decision.actor!==intent.actor||decision.vaultFingerprint!==intent.vaultFingerprint)throw Error("Import decision identity differs");
+  child=await inspectChild(intent.txId);
+  if(child.id!==intent.txId||child.actor!==intent.actor)throw Error("Child transaction identity differs");
+  const required=intent.decision==="approved"?intent.targets:[];
+  for(const t of required){
+   if(!child.targets.some(w=>w.path===t.path&&w.beforeHash===t.beforeHash&&w.afterHash===t.afterHash))throw Error("Child retained note witnesses differ: "+t.path);
+  }
+  const decisionTarget=child.targets.find(w=>w.path===base+".json");
+  if(!decisionTarget||decisionTarget.beforeHash!==null||decisionTarget.afterHash!==await importPackageHash(d))throw Error("Child does not bind the retained decision record");
+  const allowed=new Set([...required.map(t=>t.path),base+".json",...(intent.decision==="approved"?["_ops/Numbering/Number Register.md"]:[])]);
+  if(child.targets.some(w=>!allowed.has(w.path)))throw Error("Unexpected additional child target");
+  const current=await reconcileImportIntent(intent,files,new Date().toISOString(),attachmentStates);
+  if(current.noteStates.some(n=>n.state!==(intent.decision==="approved"?"after":"before")))throw Error("Current note states do not match the import decision");
+  const attachments=intent.decision==="approved"?intent.eaEvidence?.attachments??[]:[];
+  if(attachments.length&&(!attachmentStates||attachmentStates.length!==attachments.length||attachmentStates.some((s,i)=>s.path!==attachments[i]?.path||s.state!=="present")))throw Error("Current attachment verification incomplete");
+  if(await store.read(base+".intent.json")!==raw||await store.read(base+".json")!==d||await store.read(base+".reconciliation.json")!==null||JSON.stringify(await inspectChild(intent.txId))!==JSON.stringify(child))throw Error("Parent or child evidence changed; inspect again");
+  return {state:"eligible",detail:"Decision, completed child and current note/attachment witnesses match. Row/EA reconciliation still requires explicit review; historical coverage not established. Parent hold remains; execution disabled.",child,authorizesWrite:false};
+ }catch(e){return {state:"held",detail:e instanceof Error?e.message:String(e),child,authorizesWrite:false};}
 }

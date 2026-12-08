@@ -85,3 +85,30 @@ test("copying the reviewed source isolates application from later input mutation
  assert.deepEqual(f.files.get(plan.ref.file),original);
  assert.equal(f.outcomes.get("document-000007")?.state,"verified");
 });
+
+
+test("managed document retains explicit child bindings before either child executes",async()=>{
+ const f=fixture(),p=await prepareManagedDocument(f.host,path,source,policy,actor,at),id="document-000008";
+ const children={binary:"TX-123-0123456789abcdef",note:"TX-124-1111111111111111"};
+ const order:string[]=[],create=f.host.create,link=f.host.link;
+ f.host.create=async(rel,b,txId)=>{assert.equal(txId,children.binary);assert.deepEqual((f.intents.get(id) as any).childTransactions,children);order.push("binary");await create(rel,b);};
+ f.host.link=async(plan,txId)=>{assert.equal(txId,children.note);order.push("note");await link(plan);};
+ await applyManagedDocument(f.host,p,source,policy,id,children);assert.deepEqual(order,["binary","note"]);
+ assert.notEqual(f.intents.get(id)?.fingerprint,p.fingerprint);
+ // Simulate a parent outcome lost after both child transactions completed.
+ f.outcomes.delete(id);
+ const hash=(s:string)=>managedDocumentHash(new TextEncoder().encode(s));
+ const reader={list:async()=>[id+".intent.json"],record:async(n:string)=>n.endsWith(".intent.json")?f.intents.get(id)??null:null,note:f.host.note,read:f.host.read,
+  inspectChild:async(txId:string)=>({id:txId,actor,preparedHash:"a".repeat(64),terminalHash:"b".repeat(64),terminalKind:"receipt" as const,authorizesWrite:false as const,targets:txId===children.binary?[{path:p.ref.file,beforeHash:null,afterHash:p.sha256}]:[{path:p.notePath,beforeHash:await hash(p.before),afterHash:await hash(p.after)}]})};
+ const rows=await inspectDocumentOperations(reader);assert.equal(rows[0]?.state,"review");assert.match(rows[0]?.detail??"",/Parent recovery eligibility/);
+ f.files.set(p.ref.file,new Uint8Array([1]));assert.match((await inspectDocumentOperations(reader))[0]?.detail??"",/Parent recovery held/);
+ assert.equal(f.outcomes.has(id),false);
+});
+test("legacy and invalid child bindings cannot authorize parent recovery",async()=>{
+ const f=fixture(),p=await prepareManagedDocument(f.host,path,source,policy,actor,at),id="document-000009";
+ await assert.rejects(applyManagedDocument(f.host,p,source,policy,id,{binary:null,note:null}),/Invalid explicit/);
+ assert.equal(f.intents.size,0);
+ await applyManagedDocument(f.host,p,source,policy,id);f.outcomes.delete(id);
+ const rows=await inspectDocumentOperations({list:async()=>[id+".intent.json"],record:async n=>n.endsWith(".intent.json")?p:null,note:f.host.note,read:f.host.read});
+ assert.match(rows[0]?.detail??"",/legacy intent lacks explicit child bindings/);
+});

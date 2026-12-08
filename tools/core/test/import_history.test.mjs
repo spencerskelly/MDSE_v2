@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {reconcileImportEvidence,validateImportRowEvidence,importRowCounts} from "../src/import_reconciliation.ts";
-import {inspectImportHistory,reconcileImportIntent,reviewImportHistory,prepareImportRecovery,IMPORT_HISTORY_ROOT} from "../src/import_history.ts";
+import {inspectImportHistory,reconcileImportIntent,reviewImportHistory,prepareImportRecovery,reviewImportParentRecovery,IMPORT_HISTORY_ROOT} from "../src/import_history.ts";
 import {importPackageHash} from "../src/import_package.ts";
 const path="BOM/Parent.md",child="BOM/Child.md",uid="20261206120000000abcdefghijklm",uid2="20261206120000001abcdefghijklm";
 const note=(id,u,body)=>"---\ntype: Object\nid: "+id+"\nuid: "+u+"\nstatus: Draft\ntags: []\n---\n## SysML v2\n\x60\x60\x60sysml\npackage P {\n    part def Parent {\n"+body+"\n    }\n}\n\x60\x60\x60\n";
@@ -77,4 +77,30 @@ test("completed EA note import requires attachment readback evidence; note rollb
  f.records.delete(f.prefix+".json");f.records.delete(f.prefix+".reconciliation.json");
  f.records.set(f.receiptPath,JSON.stringify({id:f.txId,state:"recovered",verified:[],conflicts:[]}));
  assert.match((await inspectImportHistory(f.store))[0].detail,/binary recovery/);
+});
+
+
+test("parent import diagnostic requires exact completed child decision and note witnesses",async()=>{
+ const f=await fixture(),d=JSON.stringify({schema:2,packageFingerprint:f.key,txId:f.txId,decision:"approved",actor:f.intent.actor,vaultFingerprint:f.intent.vaultFingerprint});
+ f.records.set(f.prefix+".json",d);
+ const child={id:f.txId,actor:f.intent.actor,preparedHash:"b".repeat(64),terminalHash:"c".repeat(64),terminalKind:"reviewed-resolution",targets:[...f.intent.targets,{path:f.prefix+".json",beforeHash:null,afterHash:await importPackageHash(d)}],authorizesWrite:false};
+ const old=new Map(f.records),inspect=async()=>child;
+ const r=await reviewImportParentRecovery(f.store,f.key,f.files,undefined,inspect);
+ assert.equal(r.state,"eligible");assert.equal(r.authorizesWrite,false);assert.deepEqual(f.records,old);
+ assert.equal((await inspectImportHistory(f.store))[0].state,"unresolved");
+ const bad=structuredClone(child);bad.targets[0].afterHash="0".repeat(64);
+ assert.match((await reviewImportParentRecovery(f.store,f.key,f.files,undefined,async()=>bad)).detail,/witnesses differ/);
+ f.files.set(path,base);assert.match((await reviewImportParentRecovery(f.store,f.key,f.files,undefined,inspect)).detail,/Current note states/);
+});
+test("parent EA import holds without independently verified attachments",async()=>{
+ const f=await fixture(),w={path:"Attachments/Drawing.pdf",size:10,sha256:"d".repeat(64)};
+ f.intent.rowEvidence=null;f.intent.eaEvidence={records:[],attachments:[w]};
+ f.records.set(f.prefix+".intent.json",JSON.stringify(f.intent));
+ const d=JSON.stringify({schema:2,packageFingerprint:f.key,txId:f.txId,decision:"approved",actor:f.intent.actor,vaultFingerprint:f.intent.vaultFingerprint});
+ f.records.set(f.prefix+".json",d);
+ const child={id:f.txId,actor:f.intent.actor,preparedHash:"b".repeat(64),terminalHash:"c".repeat(64),terminalKind:"receipt",targets:[...f.intent.targets,{path:f.prefix+".json",beforeHash:null,afterHash:await importPackageHash(d)}],authorizesWrite:false};
+ const inspect=async()=>child;
+ assert.match((await reviewImportParentRecovery(f.store,f.key,f.files,[{path:w.path,state:"missing"}],inspect)).detail,/attachment verification/);
+ assert.equal((await reviewImportParentRecovery(f.store,f.key,f.files,[{path:w.path,state:"present"}],inspect)).state,"eligible");
+ assert(!f.records.has(f.prefix+".reconciliation.json"));
 });

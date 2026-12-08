@@ -263,3 +263,15 @@ test("eligibility is available without native directory flush but does not autho
  assert.equal(r.eligibility.state,"eligible");assert.equal(r.eligibility.authorizesWrite,false);
  assert.deepEqual(fs.readdirSync(f.dir),["prepared.json"]);
 });
+
+
+test("parent child witness requires validated terminal evidence and fresh exact after state",async t=>{
+ const f=terminalFixture(t),p=await f.store.previewTerminal(id);
+ await assert.rejects(f.store.inspectCompletedChild(id),/terminal evidence/);
+ await f.store.recordTerminal(id,p,"reviewer-a","Review",terminalAuthority);
+ const c=await f.store.inspectCompletedChild(id);
+ assert.equal(c.terminalKind,"reviewed-resolution");assert.equal(c.targets[0].path,"Parts/A.md");
+ assert.equal(c.authorizesWrite,false);assert.match(c.terminalHash,/^[a-f0-9]{64}$/);
+ fs.writeFileSync(path.join(f.root,"Parts/A.md"),"later edit");
+ await assert.rejects(f.store.inspectCompletedChild(id),/current targets/);
+});

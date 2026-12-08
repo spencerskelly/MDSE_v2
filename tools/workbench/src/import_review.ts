@@ -25,8 +25,8 @@ export async function validateImportReview(pack:ImportPackage,marker:string,file
  for(const e of after.edges)if(!e.to&&!existing.has(edgeKey(e)))issues.push("New unresolved relationship: "+e.from+" / "+e.kind+" / "+e.toSymbol);
  return [...new Set(issues)].sort();
 }
-import type {ImportHistoryEntry,ImportIntent,ImportReconciliationRecord} from "../../core/src/import_history.ts";
-interface ImportReviewHost{recover(fingerprint:string,reason:string):Promise<string>;history():Promise<ImportHistoryEntry[]>;inspect(fingerprint:string):Promise<{intent:ImportIntent;current:ImportReconciliationRecord;historical:ImportReconciliationRecord|null}>;preview(pack:ImportPackage):Promise<string[]>;apply(pack:ImportPackage):Promise<string>;deny(pack:ImportPackage):Promise<string>}
+import type {ImportHistoryEntry,ImportIntent,ImportReconciliationRecord,ImportParentEligibility} from "../../core/src/import_history.ts";
+interface ImportReviewHost{recover(fingerprint:string,reason:string):Promise<string>;history():Promise<ImportHistoryEntry[]>;inspect(fingerprint:string):Promise<{intent:ImportIntent;current:ImportReconciliationRecord;historical:ImportReconciliationRecord|null;parentEligibility?:ImportParentEligibility}>;preview(pack:ImportPackage):Promise<string[]>;apply(pack:ImportPackage):Promise<string>;deny(pack:ImportPackage):Promise<string>}
 export function mountImportReview(root:HTMLElement,host:ImportReviewHost){
  const doc=root.ownerDocument;
  const add=(tag:string,text="",parent=root)=>{const e=doc.createElement(tag);e.textContent=text;parent.appendChild(e);return e;};
@@ -51,6 +51,7 @@ export function mountImportReview(root:HTMLElement,host:ImportReviewHost){
      try{
       const snapshot=await host.inspect(r.fingerprint);if(disposed||request!==epoch)return;details.replaceChildren();
       add("p","Transaction "+snapshot.intent.txId+" · Current inspection only; no retry or rollback.",details);
+      if(snapshot.parentEligibility)add("p","Parent recovery eligibility: "+snapshot.parentEligibility.state+" · "+snapshot.parentEligibility.detail,details);
       if(r.state==="unresolved"&&snapshot.historical===null){
         add("p","If the terminal transaction receipt verifies completion, record a new reconciliation of current state. This cannot prove the original row coverage.",details);
         const reason=add("input","",details) as HTMLInputElement;reason.placeholder="Recovery reason";reason.setAttribute("aria-label","Recovery reason");

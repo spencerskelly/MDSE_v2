@@ -1,4 +1,5 @@
 name: Synchronize approved alignment candidate
+# Candidate 0.20.45: parent recovery diagnosis and explicit document child binding.
 # Candidate 0.20.44 verification extension: synthetic controlled recovery host.
 # Candidate 0.20.44: read-only terminal eligibility in Workbench.
 # Candidate 0.20.43: exact-state reviewed terminal recovery contract.

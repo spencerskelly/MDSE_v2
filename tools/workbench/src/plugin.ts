@@ -1176,7 +1176,16 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     return files;
   }
   async importHistory(){return this.withSyncTransaction(()=>WB.inspectImportHistory(this.importHistoryStore()));}
-  async inspectImport(fingerprint:string){return this.withSyncTransaction(async()=>{const snapshot=await WB.reviewImportHistory(this.importHistoryStore(),fingerprint,await this.readImportNoteSnapshot(),new Date().toISOString());const states=await this.importAttachmentStates(snapshot.intent);if(states)snapshot.current.attachmentStates=states;return snapshot;});}
+  async inspectImport(fingerprint:string){return this.withSyncTransaction(async()=>{
+    const store=this.importHistoryStore(),files=await this.readImportNoteSnapshot(),snapshot=await WB.reviewImportHistory(store,fingerprint,files,new Date().toISOString());
+    const states=await this.importAttachmentStates(snapshot.intent);if(states)snapshot.current.attachmentStates=states;
+    const a=this.app.vault.adapter;
+    if(snapshot.historical===null&&typeof a.getBasePath==="function"){
+      const evidence=WB.transactionEvidenceStore(require("fs"),require("path"),a.getBasePath());
+      return {...snapshot,parentEligibility:await WB.reviewImportParentRecovery(store,fingerprint,files,states,(id:string)=>evidence.inspectCompletedChild(id))};
+    }
+    return snapshot;
+  });}
   async importAttachmentStates(intent:any){
     const witnesses=intent.eaEvidence?.attachments??[];if(!witnesses.length)return undefined;
     const {host}=this.managedDocumentService(),result=[];
@@ -1616,7 +1625,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const host={
       note:async(rel:string)=>{const path=await resolve(rel);if(!path)return null;const file=this.app.vault.getAbstractFileByPath(rel);return file?.extension==="md"?await this.app.vault.read(file):null;},
       bucket:async(hash:string)=>{const rel=WB.MANAGED_DOCUMENT_ROOT+"/"+hash,path=await resolve(rel);if(!path)return [];try{const st=await fs.promises.lstat(path);if(!st.isDirectory()||st.isSymbolicLink())throw Error("Unsafe document bucket");const names:string[]=await fs.promises.readdir(path);return names.map(n=>rel+"/"+n);}catch(e:any){if(e?.code==="ENOENT")return [];throw e;}},
-      read,create:async(rel:string,bytes:Uint8Array)=>{
+      read,create:async(rel:string,bytes:Uint8Array,txId?:string)=>{
         // Shared binary retention for new managed copies and reviewed EA
         // attachments. The outer document/import record retains association
         // context; this transaction protects publication of the actual bytes.
@@ -1625,7 +1634,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
         if(!evidence)throw Error("Managed desktop evidence required");
         const actor=this.settings.dbOwner;
         if(!/^[A-Za-z0-9_-]{3,80}$/.test(actor))throw Error("Explicit document actor required");
-        const id="TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join("");
+        const id=txId??("TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join(""));
         await WB.retainedBinaryCreate({
           read,create:exclusive,
           retain:async(path:string,data:Uint8Array)=>evidence.create(path,data),
@@ -1637,14 +1646,14 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
         await writeJournal(id,"intent",plan);
       },
       outcome:(id:string,value:any)=>writeJournal(id,"outcome",value),
-      link:(plan:any)=>this.runNoteTransaction("Managed document "+plan.sha256+" linked by "+plan.actor,[{path:plan.notePath,before:plan.before,after:plan.after}])
+      link:(plan:any,txId?:string)=>this.runNoteTransaction("Managed document "+plan.sha256+" linked by "+plan.actor,[{path:plan.notePath,before:plan.before,after:plan.after}],txId?{id:txId,actor:plan.actor}:undefined)
     };
     return {host,policy,resolve,read,exclusive,writeJournal,journal};
   }
   async reviewManagedDocuments(){
     return this.withSyncTransaction(async()=>{
       const {host,resolve,read,journal}=this.managedDocumentService(),fs=require("fs");
-      return WB.inspectDocumentOperations({list:async()=>{const dir=await resolve(journal);if(!dir)return [];try{return await fs.promises.readdir(dir);}catch(e:any){if(e?.code==="ENOENT")return [];throw e;}},record:async(name:string)=>{const bytes=await read(journal+"/"+name);return bytes?JSON.parse(new TextDecoder().decode(bytes)):null;},note:host.note,read});
+      return WB.inspectDocumentOperations({list:async()=>{const dir=await resolve(journal);if(!dir)return [];try{return await fs.promises.readdir(dir);}catch(e:any){if(e?.code==="ENOENT")return [];throw e;}},record:async(name:string)=>{const bytes=await read(journal+"/"+name);return bytes?JSON.parse(new TextDecoder().decode(bytes)):null;},note:host.note,read,inspectChild:(id:string)=>WB.transactionEvidenceStore(fs,require("path"),this.app.vault.adapter.getBasePath()).inspectCompletedChild(id)});
     });
   }
   async fingerprintDocuments(rootName:string,contains:string,progress:(s:string)=>void){
@@ -1674,7 +1683,8 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       if(plan.actor!==this.settings.dbOwner)throw Error("Responsible user changed; review again");
       await this.managedTransactionEvidence();
       const {host,policy}=this.managedDocumentService();
-      return WB.applyManagedDocument(host,plan,source,policy,crypto.randomUUID());
+      const tx=()=>"TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join("");
+      return WB.applyManagedDocument(host,plan,source,policy,crypto.randomUUID(),{binary:plan.action==="create"?tx():null,note:plan.before!==plan.after?tx():null});
     });
     const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});return run;
   }

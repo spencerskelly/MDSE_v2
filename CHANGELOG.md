@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.45 — Parent recovery diagnosis
+
+- Correct synthetic recovery host Git check-ignore invocation (literal pathspec option unsupported). Parent import eligibility verifies decision, completed child, current notes and attachment witnesses without clearing its hold. New managed document intents bind binary/note transaction IDs before either child executes; read-only recovery compares explicit completed children and current association. Legacy unbound intents remain held. Workbench 0.17.38; Testbench 0.2.17. No new recovery execution or production authorization.
+
 ### Candidate 0.20.44 — Read-only terminal recovery eligibility
 
 - Workbench transaction review shows exact before/after eligibility, historical terminal state or a specific hold reason, with no terminal execution control. Read-only desktop inspection no longer requires managed enrollment, Git ignore checks or filesystem lease creation; existing review observation writes remain guarded. Shared terminal preview checks overlapping or unidentified pending intents. Workbench 0.17.37; Testbench 0.2.16. No production authorization.
