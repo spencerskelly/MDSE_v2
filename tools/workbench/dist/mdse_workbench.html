@@ -556,6 +556,12 @@ const evidenceId=/^TX-\d+-[a-f0-9]{16}(?:[a-f0-9]{16})?$/;
                                                                        
                                                            
  
+                                 
+                                                                
+                                              
+                                                                      
+                       
+ 
 const evidenceHash=(bytes                )            =>bytes===null?null:new Sha256().update(bytes).hex();
 const validActor=(actor        )                =>typeof actor==="string"&&/^[A-Za-z0-9_-]{3,80}$/.test(actor);
 const validReason=(reason        )                 =>typeof reason==="string"&&!!reason.trim()&&reason.length<=1000&&!/[\x00-\x1f\x7f]/.test(reason);
@@ -784,6 +790,20 @@ function transactionEvidenceStore(fs           ,path             ,vaultRoot     
   if(observed.state!==(last.disposition==="accept-after"?"completed":"recovered"))throw Error("Terminal evidence held after recording; investigate");
   return record;
  }
+ /** Parent recovery requires a complete, terminal AFTER witness AND fresh
+  * current-state comparison. A recovered-before child is not completion.
+  * No parent journal is changed or authorized by this read-only result. */
+ async function inspectCompletedChild(id       )                               {
+  if(!evidenceId.test(id))throw Error("Invalid child transaction identity");
+  const prefix=base+"/"+id+"/",prepared=read(prefix+"prepared.json"),receipt=read(prefix+"receipt.json"),resolution=read(prefix+"resolution.json");
+  if(prepared===null||(receipt===null)===(resolution===null)||inspectOne(id).state!=="completed")throw Error("Child lacks valid completed terminal evidence: "+id);
+  const p=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(prepared));
+  const before=terminalWitnesses(id,p,"accept-before"),after=terminalWitnesses(id,p,"accept-after");
+  const current=await review(id),preparedHash=evidenceHash(prepared) ,terminalHash=evidenceHash(receipt??resolution) ;
+  if(current.historical.state!=="completed"||current.preparedHash!==preparedHash||current.receiptHash!==evidenceHash(receipt)||current.targets.length!==after.length||current.targets.some((t,i)=>t.path!==after[i]?.path||t.state!=="after"))throw Error("Child current targets do not match completed state: "+id);
+  if(evidenceHash(read(prefix+"prepared.json"))!==preparedHash||evidenceHash(read(prefix+"receipt.json"))!==evidenceHash(receipt)||evidenceHash(read(prefix+"resolution.json"))!==evidenceHash(resolution)||inspectOne(id).state!=="completed")throw Error("Child evidence changed during inspection");
+  return {id,actor:p.meta.actor,preparedHash,terminalHash,terminalKind:receipt===null?"reviewed-resolution":"receipt",targets:after.map((t,i)=>({path:t.path,beforeHash:before[i] .sha256,afterHash:t.sha256})),authorizesWrite:false};
+ }
  function assertClear(){const pending=inspect().filter(r=>r.state==="review");if(pending.length)throw Error("Unresolved transaction evidence: "+pending.map(r=>r.id).slice(0,5).join(", "));}
  function create(rel       ,bytes           ){
   if(!/^_ops\/Transactions\/TX-\d+-[a-f0-9]{16}(?:[a-f0-9]{16})?\/(prepared\.json|receipt\.json|review\.json|resolution\.json|before\.db|after\.bin)$/.test(rel)||bytes.length>max)throw Error("Invalid evidence destination or size");
@@ -794,7 +814,7 @@ function transactionEvidenceStore(fs           ,path             ,vaultRoot     
   syncDir(path.dirname(dest));const actual=read(rel);
   if(!actual||actual.length!==bytes.length||!actual.every((v,i)=>v===bytes[i]))throw Error("Evidence readback failed");
  }
- return {create,inspect,review,reviewWithEligibility,recordReview,previewTerminal,recordTerminal,assertClear,assertWritable};
+ return {create,inspect,review,reviewWithEligibility,recordReview,previewTerminal,recordTerminal,inspectCompletedChild,assertClear,assertWritable};
 }
 
 /** Shared desktop application mutation gate. Invoke under existing workspace
@@ -2029,6 +2049,7 @@ async function verifyImportTarget(pack              ,vaultMarker       ,files   
 
 
 
+
 const IMPORT_HISTORY_ROOT="_ops/ImportReceipts";
                         
                                                                                                                     
@@ -2141,6 +2162,46 @@ async function prepareImportRecovery(store                   ,fingerprint       
  const history=await inspectImportHistory(candidateStore),entry=history.find(h=>h.fingerprint===fingerprint);
  if(!entry||entry.state!==(intent.decision==="approved"?"applied":"denied"))throw Error("Recovery cannot establish completed transaction: "+(entry?.detail??"missing"));
  return record;
+}
+
+
+                                   
+                                                    
+                                                        
+ 
+/** Diagnose an interrupted parent import after a verified child completion.
+ * This is not prepareImportRecovery and never substitutes a resolution
+ * record for a receipt in the existing historical reconciliation writer. */
+async function reviewImportParentRecovery(store                   ,fingerprint       ,files                           ,attachmentStates                                  ,inspectChild                                            )                                 {
+ let child                           =null;
+ try{
+  if(!historyHash(fingerprint))throw Error("Invalid package identity");
+  const base=IMPORT_HISTORY_ROOT+"/"+fingerprint,raw=await store.read(base+".intent.json");
+  if(raw===null)throw Error("Import intent unavailable");
+  const intent=historyIntent(raw,fingerprint);
+  const rec=await store.read(base+".reconciliation.json");
+  if(rec!==null)throw Error("Existing reconciliation requires historical review; no replacement");
+  const d=await store.read(base+".json");
+  if(d===null)throw Error("Import decision record unavailable");
+  const decision=JSON.parse(d);
+  if(decision.schema!==2||decision.txId!==intent.txId||decision.packageFingerprint!==fingerprint||decision.decision!==intent.decision||decision.actor!==intent.actor||decision.vaultFingerprint!==intent.vaultFingerprint)throw Error("Import decision identity differs");
+  child=await inspectChild(intent.txId);
+  if(child.id!==intent.txId||child.actor!==intent.actor)throw Error("Child transaction identity differs");
+  const required=intent.decision==="approved"?intent.targets:[];
+  for(const t of required){
+   if(!child.targets.some(w=>w.path===t.path&&w.beforeHash===t.beforeHash&&w.afterHash===t.afterHash))throw Error("Child retained note witnesses differ: "+t.path);
+  }
+  const decisionTarget=child.targets.find(w=>w.path===base+".json");
+  if(!decisionTarget||decisionTarget.beforeHash!==null||decisionTarget.afterHash!==await importPackageHash(d))throw Error("Child does not bind the retained decision record");
+  const allowed=new Set([...required.map(t=>t.path),base+".json",...(intent.decision==="approved"?["_ops/Numbering/Number Register.md"]:[])]);
+  if(child.targets.some(w=>!allowed.has(w.path)))throw Error("Unexpected additional child target");
+  const current=await reconcileImportIntent(intent,files,new Date().toISOString(),attachmentStates);
+  if(current.noteStates.some(n=>n.state!==(intent.decision==="approved"?"after":"before")))throw Error("Current note states do not match the import decision");
+  const attachments=intent.decision==="approved"?intent.eaEvidence?.attachments??[]:[];
+  if(attachments.length&&(!attachmentStates||attachmentStates.length!==attachments.length||attachmentStates.some((s,i)=>s.path!==attachments[i]?.path||s.state!=="present")))throw Error("Current attachment verification incomplete");
+  if(await store.read(base+".intent.json")!==raw||await store.read(base+".json")!==d||await store.read(base+".reconciliation.json")!==null||JSON.stringify(await inspectChild(intent.txId))!==JSON.stringify(child))throw Error("Parent or child evidence changed; inspect again");
+  return {state:"eligible",detail:"Decision, completed child and current note/attachment witnesses match. Row/EA reconciliation still requires explicit review; historical coverage not established. Parent hold remains; execution disabled.",child,authorizesWrite:false};
+ }catch(e){return {state:"held",detail:e instanceof Error?e.message:String(e),child,authorizesWrite:false};}
 }
 
 /* ../../core/src/deployment_journal.ts */
@@ -3216,7 +3277,7 @@ async function validateImportReview(pack              ,marker       ,files      
  return [...new Set(issues)].sort();
 }
 
-                                                                                                                                                                                                                                                                                                                                                                                                       
+                                                                                                                                                                                                                                                                                                                                                                                                                                                  
 function mountImportReview(root            ,host                 ){
  const doc=root.ownerDocument;
  const add=(tag       ,text="",parent=root)=>{const e=doc.createElement(tag);e.textContent=text;parent.appendChild(e);return e;};
@@ -3241,6 +3302,7 @@ function mountImportReview(root            ,host                 ){
      try{
       const snapshot=await host.inspect(r.fingerprint);if(disposed||request!==epoch)return;details.replaceChildren();
       add("p","Transaction "+snapshot.intent.txId+" · Current inspection only; no retry or rollback.",details);
+      if(snapshot.parentEligibility)add("p","Parent recovery eligibility: "+snapshot.parentEligibility.state+" · "+snapshot.parentEligibility.detail,details);
       if(r.state==="unresolved"&&snapshot.historical===null){
         add("p","If the terminal transaction receipt verifies completion, record a new reconciliation of current state. This cannot prove the original row coverage.",details);
         const reason=add("input","",details)                    ;reason.placeholder="Recovery reason";reason.setAttribute("aria-label","Recovery reason");
@@ -9626,18 +9688,25 @@ function planCurrentDrawing(files                   ,path       ,ref            
 
 
 
+
 const MANAGED_DOCUMENT_ROOT="Documents/Managed";
 const MANAGED_DOCUMENT_LIMIT=25*1024*1024;
                                                                            
                                                                                                                                                                                          
+                                                                     
+                                                                                               
+function validateDocumentChildren(p                    ,b                      ){
+ const tx=(x        )=>typeof x==="string"&&/^TX-\d+-[a-f0-9]{16}$/.test(x);
+ if(!b||(p.action==="create"?!tx(b.binary):b.binary!==null)||(p.before!==p.after?!tx(b.note):b.note!==null)||(b.binary!==null&&b.binary===b.note))throw Error("Invalid explicit document child transaction bindings");
+}
                                
                                         
                                        
                                             
-                                                    
-                                                          
+                                                                 
+                                                               
                                                                                   
-                                              
+                                                           
  
 async function managedDocumentHash(bytes           )                {
  return documentContentHash(bytes);
@@ -9682,20 +9751,26 @@ async function prepareManagedDocument(host                    ,notePath       ,s
  return {...data,fingerprint:await gitScopeFingerprint(data)};
 }
 /** Caller owns common workspace lease. Preserve verified binary on link failure. */
-async function applyManagedDocument(host                    ,approved                    ,source                      ,policy                  ,id       ){
+async function applyManagedDocument(host                    ,approved                    ,source                      ,policy                  ,id       ,children                       ){
  if(!/^[A-Za-z0-9_-]{12,100}$/.test(id))throw Error("Invalid document operation identity");
  // Copy approved source bytes before any asynchronous work, so the
  // reviewed image is not changed by a caller retaining the input buffer.
  const retainedSource={...source,bytes:new Uint8Array(source.bytes)};
  const fresh=await prepareManagedDocument(host,approved.notePath,retainedSource,policy,approved.actor,approved.at);
  if(JSON.stringify(fresh)!==JSON.stringify(approved))throw Error("Document proposal stale; review again");
- await host.intent(id,fresh);
+ let retained                         =fresh;
+ if(children!==undefined){
+  validateDocumentChildren(fresh,children);
+  const {fingerprint,...data}=fresh,bound={...data,childTransactions:{...children}};
+  retained={...bound,fingerprint:await gitScopeFingerprint(bound)};
+ }
+ await host.intent(id,retained);
  try{
-  if(fresh.action==="create")await host.create(fresh.ref.file,retainedSource.bytes);
+  if(fresh.action==="create")await host.create(fresh.ref.file,retainedSource.bytes,retained.childTransactions?.binary??undefined);
   const bytes=await host.read(fresh.ref.file);
   if(bytes===null||bytes.length!==fresh.ref.size||await managedDocumentHash(bytes)!==fresh.sha256)throw Error("Managed document readback failed");
   if(await host.note(fresh.notePath)!==fresh.before)throw Error("Note changed; preserve verified document");
-  if(fresh.after!==fresh.before)await host.link(fresh);
+  if(fresh.after!==fresh.before)await host.link(fresh,retained.childTransactions?.note??undefined);
   if(await host.note(fresh.notePath)!==fresh.after)throw Error("Note link readback failed");
   const finalBytes=await host.read(fresh.ref.file);
   if(finalBytes===null||finalBytes.length!==fresh.ref.size||await managedDocumentHash(finalBytes)!==fresh.sha256)throw Error("Document changed during association; preserve current content");
@@ -9704,7 +9779,7 @@ async function applyManagedDocument(host                    ,approved           
  }catch(e){try{await host.outcome(id,{state:"review",detail:"Preserve existing file and inspect association: "+(e instanceof Error?e.message:String(e))});}catch{/* original intent retained */}throw Error("Document operation "+id+" requires review; no automatic document deletion");}
 }
 
-                                                                                                                                                                                        
+                                                                                                                                                                                                                                                
                                                                                                                                                    
 async function inspectDocumentOperations(host                        )                                   {
  const names=await host.list(),ids=new Set        ();
@@ -9714,18 +9789,45 @@ async function inspectDocumentOperations(host                        )          
  for(const id of ids){
   const row                        ={id,file:"",notePath:"",state:"review",fileState:"unknown",noteState:"unknown",detail:""};
   try{
-   const p=await host.record(id+".intent.json")                            ;
+   const p=await host.record(id+".intent.json")                                 ;
    const outcome=await host.record(id+".outcome.json")                                     ;
    if(!p||p.schema!==1||!p.ref||p.ref.root!=="vault"||!/^[a-f0-9]{64}$/.test(p.sha256)||!p.ref.file.startsWith(MANAGED_DOCUMENT_ROOT+"/"+p.sha256+"/")||p.ref.sha256!==p.sha256||typeof p.before!=="string"||typeof p.after!=="string")throw Error("Invalid document intent");
    managedDocFilename(p.ref.file.slice((MANAGED_DOCUMENT_ROOT+"/"+p.sha256+"/").length));
    if(publicationPathProblems(p.notePath,{roots:[p.notePath.split("/")[0] ],extensions:[".md"]}).length)throw Error("Unsafe note target");
    const {fingerprint,...data}=p;if(await gitScopeFingerprint(data)!==fingerprint)throw Error("Intent fingerprint mismatch");
+   if(p.childTransactions!==undefined)validateDocumentChildren(p,p.childTransactions);
    row.file=p.ref.file;row.notePath=p.notePath;
    const bytes=await host.read(row.file),note=await host.note(row.notePath);
    row.fileState=bytes===null?"missing":bytes.length===p.ref.size&&await managedDocumentHash(bytes)===p.sha256?"matches":"differs";
    row.noteState=note===p.after?"after":note===p.before?"before":note===null?"missing":"changed";
    row.state=outcome?.state==="verified"?"verified":"review";
    row.detail=(outcome?.detail??"No terminal outcome")+"; current inspection only. No retry or deletion.";
+   if(row.state==="review"){
+    if(!p.childTransactions)row.detail+=" Parent recovery held: legacy intent lacks explicit child bindings.";
+    else if(!host.inspectChild)row.detail+=" Parent recovery held: child evidence reader unavailable.";
+    else{
+     try{
+      if(row.fileState!=="matches"||row.noteState!=="after")throw Error("Current file and association must both match the intended state");
+      const ref=extRefsOf(p.after).find(x=>x.ref.root==="vault"&&x.ref.file===p.ref.file&&x.ref.kind===p.ref.kind&&x.ref.sha256===p.sha256&&x.ref.size===p.ref.size);
+      if(!ref||MDSE.parse(p.after).meta.uid!==p.uid)throw Error("Retained association or note identity differs");
+      const inspect=async(txId       ,rel       ,beforeHash            ,afterHash       )=>{
+       const c=await host.inspectChild (txId);
+       if(c.id!==txId||c.actor!==p.actor||c.targets.length!==1||c.targets[0]?.path!==rel||c.targets[0]?.beforeHash!==beforeHash||c.targets[0]?.afterHash!==afterHash)throw Error("Explicit child witnesses differ: "+txId);
+       return c;
+      };
+      const bindings=p.childTransactions,first                        =[];
+      const noteBefore=await managedDocumentHash(new TextEncoder().encode(p.before)),noteAfter=await managedDocumentHash(new TextEncoder().encode(p.after));
+      if(bindings.binary)first.push(await inspect(bindings.binary,p.ref.file,null,p.sha256));
+      if(bindings.note)first.push(await inspect(bindings.note,p.notePath,noteBefore,noteAfter));
+      const second                        =[];
+      if(bindings.binary)second.push(await inspect(bindings.binary,p.ref.file,null,p.sha256));
+      if(bindings.note)second.push(await inspect(bindings.note,p.notePath,noteBefore,noteAfter));
+      const currentBytes=await host.read(p.ref.file);
+      if(JSON.stringify(first)!==JSON.stringify(second)||JSON.stringify(await host.record(id+".intent.json"))!==JSON.stringify(p)||JSON.stringify(await host.record(id+".outcome.json"))!==JSON.stringify(outcome)||await host.note(p.notePath)!==p.after||currentBytes===null||currentBytes.length!==p.ref.size||await managedDocumentHash(currentBytes)!==p.sha256)throw Error("Parent or child evidence changed; inspect again");
+      row.detail+=" Parent recovery eligibility: matching file, association and explicit completed child witnesses. Read-only; parent hold remains; execution disabled.";
+     }catch(e){row.detail+=" Parent recovery held: "+(e instanceof Error?e.message:String(e));}
+    }
+   }
   }catch(e){row.detail=e instanceof Error?e.message:String(e);}
   result.push(row);
  }
@@ -16834,7 +16936,7 @@ function mountPanel(root             , host           , opt                     
   };
 }
 
-return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, createIndexRebuilder, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, localDbRecoveryRoot, localDbSnapshots, renderLocalDbRecovery, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, prepareManagedDocument, applyManagedDocument, inspectDocumentOperations, fingerprintDocumentInventory, documentDuplicateGroups, documentSafeRelative, inspectAttachmentPayloads, createAttachmentPayloads, verifyDocumentBytes, MANAGED_DOCUMENT_ROOT, MANAGED_DOCUMENT_LIMIT, transactionEvidenceStore, assertApplicationWriteReady, inspectWorkspaceJournalHolds, assertWorkspaceJournalReady, retainedBinaryCreate, txExecute, SyncGate, SyncController, workspaceCoordination, assertDirectoryDurability, sameGitDirectory, gitReadAdapter, collaborationReview, parseCollaborationPolicy, publicationPathAllowed, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, importSnapshotPath, validateImportReview, mountImportReview, mountCollaborationPanel, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbAppendTransaction, userDbQuery, extCheck, skippedName };
+return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, createIndexRebuilder, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, localDbRecoveryRoot, localDbSnapshots, renderLocalDbRecovery, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, prepareManagedDocument, applyManagedDocument, inspectDocumentOperations, fingerprintDocumentInventory, documentDuplicateGroups, documentSafeRelative, inspectAttachmentPayloads, createAttachmentPayloads, verifyDocumentBytes, MANAGED_DOCUMENT_ROOT, MANAGED_DOCUMENT_LIMIT, transactionEvidenceStore, assertApplicationWriteReady, inspectWorkspaceJournalHolds, assertWorkspaceJournalReady, retainedBinaryCreate, txExecute, SyncGate, SyncController, workspaceCoordination, assertDirectoryDurability, sameGitDirectory, gitReadAdapter, collaborationReview, parseCollaborationPolicy, publicationPathAllowed, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, reviewImportParentRecovery, importSnapshotPath, validateImportReview, mountImportReview, mountCollaborationPanel, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbAppendTransaction, userDbQuery, extCheck, skippedName };
 })();
 </script>
 <script>
