@@ -1,5 +1,7 @@
 # Engineering desktop pilot — 0.20.63
 
+**STOP — historical version pin:** 0.20.63 Importer was withdrawn (PILOT-001). The steps below remain a proposed engineering procedure, but the artifact version and hashes are historical and must not be used to qualify the corrected candidate. Establish a fresh verified source/artifact pin before execution. See [checkpoint](DEVELOPMENT_CHECKPOINT_2026-12-08.md), [integrated pilot](INTEGRATED_PILOT.md) and [engineering imports](ENGINEERING_IMPORTS.md) for 0.20.64/65 changes. PILOT-007 remains held pending persistent discrepancy implementation.
+
 Status: proposed pilot protocol; not executed. No production release or change to governance. Feature freeze remains in effect.
 
 ## Candidate and boundaries
