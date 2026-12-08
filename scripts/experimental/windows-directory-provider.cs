@@ -361,4 +361,107 @@ public static class MdseSyntheticDirectoryProvider {
         }
         return results.ToArray();
     }
+
+    // Actual Core journal-format fixtures, generated with native directory
+    // flushes. The separate Node observer gets no mutation capability.
+    const string EvidenceTx = "TX-123-0123456789abcdef";
+    const string OverlapTx = "TX-124-1111111111111111";
+    const string TargetRel = "Parts/A.md";
+    const string EvidenceBefore = "before", EvidenceAfter = "after";
+    static string EvidenceMeta(string id) {
+        return "{\"id\":\"" + id + "\",\"actor\":\"fixture\",\"context\":\"Synthetic evidence\",\"capability\":\"fixture only\",\"at\":\"2026-12-08T00:00:00Z\"}";
+    }
+    static string TextPrepared(string id, bool mixed = false) {
+        return "{\"meta\":" + EvidenceMeta(id) + ",\"operations\":[{\"path\":\"Parts/A.md\",\"before\":\"before\",\"after\":\"after\"}" +
+            (mixed ? ",{\"path\":\"Parts/B.md\",\"before\":\"before\",\"after\":\"after\"}" : "") + "]}";
+    }
+    static string CompletedReceipt(string target) {
+        return "{\"id\":\"" + EvidenceTx + "\",\"state\":\"completed\",\"attempted\":[\"" + target +
+            "\"],\"verified\":[\"" + target + "\"],\"conflicts\":[]}";
+    }
+    static void FlushFixtureDirectory(string path) {
+        var p = new Provider(path);
+        FlushBound(p, ".", p.RootIdentity, p.RootIdentity);
+    }
+    static string AddFixtureDir(string parent, string name) {
+        string p = Path.Combine(parent, name);
+        CreateExclusive(p);
+        FlushFixtureDirectory(parent);
+        return p;
+    }
+    public static string[] RunEvidenceMatrix(string observer, string node) {
+        var cases = new[]{"missing-receipt-before","missing-receipt-after","missing-intent",
+            "corrupt-intent","corrupt-receipt","wrong-receipt-target","mixed-targets",
+            "external-edit","invalid-resolution","overlap","corrupt-binary-archive",
+            "valid-completion","historical-completion-drift"};
+        var results = new List<string>();
+        foreach (string scenario in cases) {
+            string token = Guid.NewGuid().ToString("N"), root = CrashRoot(token);
+            CreateExclusive(root);
+            var dirs = new List<string>{root};
+            var files = new List<string>();
+            try {
+                string ops = AddFixtureDir(root, "_ops"); dirs.Add(ops);
+                string transactions = AddFixtureDir(ops, "Transactions"); dirs.Add(transactions);
+                string tx = AddFixtureDir(transactions, EvidenceTx); dirs.Add(tx);
+                string parts = AddFixtureDir(root, "Parts"); dirs.Add(parts);
+                Action<string,string> put = (path, value) => {
+                    WriteNew(path, value); files.Add(path);
+                    FlushFixtureDirectory(Path.GetDirectoryName(path));
+                };
+                put(Path.Combine(root, "fixture.txt"), token);
+                put(Path.Combine(parts, "A.md"), scenario == "missing-receipt-before" || scenario == "mixed-targets"
+                    ? EvidenceBefore : scenario == "external-edit" || scenario == "historical-completion-drift"
+                    ? "external" : EvidenceAfter);
+                if (scenario == "mixed-targets") put(Path.Combine(parts, "B.md"), EvidenceAfter);
+                if (scenario == "corrupt-binary-archive") {
+                    // Correct hash/size for retained expected image, wrong actual archive.
+                    string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                        Encoding.UTF8.GetBytes("after"))).ToLowerInvariant();
+                    put(Path.Combine(tx, "prepared.json"), "{\"meta\":" + EvidenceMeta(EvidenceTx) +
+                        ",\"kind\":\"binary-create-v1\",\"path\":\"Parts/A.md\",\"beforeHash\":null,\"afterHash\":\"" + hash +
+                        "\",\"afterSize\":5,\"afterArchive\":\"_ops/Transactions/" + EvidenceTx + "/after.bin\"}");
+                    put(Path.Combine(tx, "after.bin"), "wrong");
+                    put(Path.Combine(tx, "receipt.json"), CompletedReceipt(TargetRel));
+                } else {
+                    if (scenario != "missing-intent")
+                        put(Path.Combine(tx, "prepared.json"), scenario == "corrupt-intent" ? "{" : TextPrepared(EvidenceTx, scenario == "mixed-targets"));
+                    if (scenario == "missing-intent" || scenario == "corrupt-intent" ||
+                        scenario == "valid-completion" || scenario == "historical-completion-drift")
+                        put(Path.Combine(tx, "receipt.json"), CompletedReceipt(TargetRel));
+                    if (scenario == "corrupt-receipt") put(Path.Combine(tx, "receipt.json"), "{");
+                    if (scenario == "wrong-receipt-target") put(Path.Combine(tx, "receipt.json"), CompletedReceipt("Parts/B.md"));
+                    if (scenario == "invalid-resolution") put(Path.Combine(tx, "resolution.json"), "{\"schema\":1,\"kind\":\"reviewed-terminal-v1\"}");
+                    if (scenario == "overlap") {
+                        string other = AddFixtureDir(transactions, OverlapTx); dirs.Add(other);
+                        put(Path.Combine(other, "prepared.json"), TextPrepared(OverlapTx));
+                    }
+                }
+                var start = new System.Diagnostics.ProcessStartInfo(node) {
+                    UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+                    CreateNoWindow = true
+                };
+                foreach (string arg in new[]{"--no-warnings", observer, token, scenario}) start.ArgumentList.Add(arg);
+                using (var child = System.Diagnostics.Process.Start(start)) {
+                    Require(child != null, "observer not started");
+                    var stdout = child.StandardOutput.ReadToEndAsync();
+                    var stderr = child.StandardError.ReadToEndAsync();
+                    try {
+                        Require(child.WaitForExit(60000), "observer timeout");
+                        Require(child.ExitCode == 0, "observer failed: " + stderr.Result + stdout.Result);
+                        Require(stdout.Result.Trim() == "MDSE-EVIDENCE:" + scenario + ":passed",
+                            "unexpected observer result: " + stdout.Result);
+                        results.Add(scenario + ": passed");
+                    } finally {
+                        if (!child.HasExited) { child.Kill(); child.WaitForExit(); }
+                    }
+                }
+            } finally {
+                foreach (string f in files) if (File.Exists(f)) File.Delete(f);
+                for (int i = dirs.Count - 1; i >= 0; --i)
+                    if (Directory.Exists(dirs[i])) Directory.Delete(dirs[i], false);
+            }
+        }
+        return results.ToArray();
+    }
 }

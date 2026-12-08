@@ -79,3 +79,9 @@ At inspected head 4c8f20b5809e4ccbdaaa11cf790ac1b64498191f, 14/16 check runs pas
 At exact source head ad1dc269aff90133f2e4012f07294b450080955c, [Windows CI job 147794705701](https://github.com/spencerskelly/MDSE_v2/actions/runs/48155811295/job/147794705701) compiled and ran the native prototype. All 14 cases passed (including 10 refusals), source SHA-256 23ffb256ddf724d6e6a00ecabefca4006f961070770faf580a25fa583058ef4f. Windows Server 2025 10.0.26100.0, Node 22.23.5, PowerShell 7.6.10, administrative token. Overall 14/16 checks passed; independent SysML parser skipped and native Windows production-path job failed. No qualification inferred.
 
 Added a synthetic process-termination matrix; details and pending verification in [provider contract](WINDOWS_DURABILITY_PROVIDER.md). No runtime or acceptance changes.
+
+## Increment 12 — successful process termination evidence
+
+At exact source head 51c9610346089f88772fad49bac2a81f5b840bfc, [Windows CI job 147801859755](https://github.com/spencerskelly/MDSE_v2/actions/runs/48157805463/job/147801859755) passed all six process-termination cases: untouched before intent, held-before after intent/stage, held-after after replacement/target flush, receipt and intended content observed after receipt flush. Provider source SHA-256 27dc75128a7c0ac967428219e2a93c16a8950f835e59f0773b6b5a520b54f474. Windows Server 2025 NTFS, Node 22.23.5, PowerShell 7.6.10, administrative token. Overall 14/16 checks passed; 19 core failures remain and parser skipped.
+
+Added synthetic native-to-Core evidence inspection matrix (13 cases); see [provider contract](WINDOWS_DURABILITY_PROVIDER.md). New tests unexecuted at authoring; no production qualification.

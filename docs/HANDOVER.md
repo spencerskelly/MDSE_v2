@@ -80,6 +80,12 @@ At exact source head ad1dc269aff90133f2e4012f07294b450080955c, [Windows CI job 1
 
 Six new process-termination boundaries are wired into Windows CI. Fresh post-exit inspection asserts source/intent/stage/receipt state; no actual recovery or power-loss guarantee. New code remains untested on Windows at this increment. See [provider contract](WINDOWS_DURABILITY_PROVIDER.md). All production gates remain held.
 
+### Process termination results and Core evidence integration
+
+At exact source head 51c9610346089f88772fad49bac2a81f5b840bfc, [Windows CI job 147801859755](https://github.com/spencerskelly/MDSE_v2/actions/runs/48157805463/job/147801859755) passed all six process-termination cases: untouched before intent, held-before after intent/stage, held-after after replacement/target flush, receipt and intended content observed after receipt flush. Provider source SHA-256 27dc75128a7c0ac967428219e2a93c16a8950f835e59f0773b6b5a520b54f474. Windows Server 2025 NTFS, Node 22.23.5, PowerShell 7.6.10, administrative token. Overall 14/16 checks passed; 19 core failures remain and parser skipped.
+
+New native-provisioned Core-format evidence inspection tests check 13 cases using the existing read-only recovery inspector. Pending CI; no recovery writes or production integration. All acceptance gates remain pending. See [provider contract](WINDOWS_DURABILITY_PROVIDER.md).
+
 ### Pending classification proposal — not a governing decision
 
 Distinguish observed BOM position from object type. Product requires positive commercial system/kit evidence, not root status or spare sales; Assembly requires a controlled physical BOM unless Product; Part is an individual item; incomplete/conflicting evidence goes to Review. Use existing part-master and revision identity, existing vault evidence, optional source classification, a Workbench-managed product view and retained review decisions. Keep approved classifications until explicit change. Separate document/administrative links from physical composition. Resolve overlapping level/objectType and category fields through governance before implementation. Relocation must preserve UID, revision pins, links and recoverability, and require reviewed changes. No mass moves or source BOM edits before representative private-data audit.
