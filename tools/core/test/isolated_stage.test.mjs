@@ -69,3 +69,49 @@ test("unresolved deployment blocks real isolated stage host under lease without 
  assert.equal(f.host.inspect().length,0);assert.equal(await f.host.lease.read(),null);
  assert.deepEqual(readFileSync(join(f.root,".git","index")),idx);assert.deepEqual(readFileSync(join(f.root,path)),working);
 });
+
+test("reviewed private preparation retains uncertain outcome, never installs index, permits later private preparation",async t=>{
+ const f=await fixture(t),id=f.lease(),idx=readFileSync(join(f.root,".git","index")),working=readFileSync(join(f.root,path));
+ const interrupted={...f.host,finish:async outcome=>{if(outcome.state==="prepared-index")throw Error("interrupted before terminal receipt");return f.host.finish(outcome);}};
+ await assert.rejects(prepareIsolatedStage(interrupted,f.plan,policy,id),/requires review/);
+ const dir=join(f.root,".git","mdse-private-stage",id.id),prior=readFileSync(join(dir,"outcome.json"));
+ const preview=await f.host.previewRecovery(id.id);
+ assert.equal(preview.authorizesInstall,false);assert.equal(preview.sourceWrites,false);
+ const lease={...f.lease(),operation:"review-private-stage",actor:"reviewer"};
+ let calls=0;
+ const result=await f.host.recordRecovery(preview,"reviewer","Exact private index reviewed",lease,async()=>{calls++;});
+ assert.equal(calls,2);assert.equal(result.kind,"reviewed-private-stage-v1");
+ assert.deepEqual(readFileSync(join(dir,"outcome.json")),prior);
+ assert.deepEqual(readFileSync(join(f.root,".git","index")),idx);assert.deepEqual(readFileSync(join(f.root,path)),working);
+ assert.equal((await f.host.inspectRecovery(id.id)).state,"reviewed-private-index");
+ await assert.rejects(f.host.recordRecovery(preview,"reviewer","Duplicate", {...f.lease(),operation:"review-private-stage",actor:"reviewer"},async()=>{}),/terminal evidence/);
+ const next=await prepareIsolatedStage(f.host,f.plan,policy,f.lease());assert.equal(next.state,"prepared-index");
+ // A contradictory late receipt cannot erase a reviewed outcome.
+ const outcome=JSON.parse(prior.toString());outcome.state="prepared-index";outcome.indexFingerprint=preview.indexFingerprint;
+ writeFileSync(join(dir,"outcome.json"),JSON.stringify(outcome));
+ assert.equal((await f.host.inspectRecovery(id.id)).state,"needs-review");
+ await assert.rejects(prepareIsolatedStage(f.host,f.plan,policy,f.lease()),/Unresolved private staging/);
+});
+test("private stage recovery rejects stale live state and revoked authority without a resolution",async t=>{
+ const f=await fixture(t),id=f.lease();
+ const interrupted={...f.host,finish:async outcome=>{if(outcome.state==="prepared-index")throw Error("interrupted");return f.host.finish(outcome);}};
+ await assert.rejects(prepareIsolatedStage(interrupted,f.plan,policy,id),/requires review/);
+ const preview=await f.host.previewRecovery(id.id),dest=join(f.root,".git","mdse-private-stage",id.id,"resolution.json");
+ const lease=()=>({...f.lease(),operation:"review-private-stage",actor:"reviewer"});
+ let calls=0;
+ await assert.rejects(f.host.recordRecovery(preview,"reviewer","Review",lease(),async()=>{if(++calls===2)throw Error("authority revoked");}),/authority revoked/);
+ assert.equal(existsSync(dest),false);assert.equal(await f.host.lease.read(),null);
+ writeFileSync(join(f.root,"Engineering/Unrelated.md"),"changed after review");
+ await assert.rejects(f.host.recordRecovery(preview,"reviewer","Review",lease(),async()=>{}),/Live workspace or archived plan changed/);
+ assert.equal(existsSync(dest),false);assert.equal(await f.host.lease.read(),null);
+});
+test("missing outcome eligible only with complete private candidate; missing index remains held",async t=>{
+ const f=await fixture(t),id=f.lease();
+ const interrupted={...f.host,finish:async()=>{throw Error("no outcome");}};
+ await assert.rejects(prepareIsolatedStage(interrupted,f.plan,policy,id),/requires review/);
+ const preview=await f.host.previewRecovery(id.id);assert.equal(preview.outcomeHash,null);
+ const dir=join(f.root,".git","mdse-private-stage",id.id);
+ rmSync(join(dir,"index"));
+ await assert.rejects(f.host.previewRecovery(id.id),/Private index missing/);
+ assert.equal(existsSync(join(dir,"resolution.json")),false);
+});
