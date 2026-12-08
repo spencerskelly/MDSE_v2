@@ -1,18 +1,21 @@
 # Current product capabilities and boundaries
 
-Baseline: toolset 0.13.4 / Workbench 0.12.4 / Testbench 0.1.4, documented 2026-11-26. Development candidate, not qualified for production. See [changelog](../../CHANGELOG.md).
+**2026-12-08 — review-branch source candidate:** Toolset/Importer 0.20.65; Workbench 0.17.53; Testbench 0.2.26; Bootstrap 0.1.5. Draft PR #59 is not merged; candidate is not qualified. See [development checkpoint](../DEVELOPMENT_CHECKPOINT_2026-12-08.md), [changelog](../../CHANGELOG.md) and [acceptance register](../../testing/acceptance/register.json). The previous 0.13.4 baseline remains in Git history.
 
-| Area | Source behavior | Boundary |
-|---|---|---|
-| Workbench | Document, Define, Structure, Verify; search, graph/BOM, comparisons, preview edits; eleven PLM flows | Real Obsidian acceptance open; no automatic release |
-| Flows | Section-based forms, submission records in _ops/Flows, event history, local draft recovery | Writes own record only; approval fields not authenticated authorization; selected elements path-based |
-| Testbench | Plan/run, step results, equipment, phone/inbox/file evidence, hashes, report files | Desktop candidate; company-network, real Obsidian, controlled base-vault integration open |
-| Core SQLite | Rebuildable indexes and retained local drafts; separate per-tool databases | No cross-tool write contract or shared server; local databases not committed |
-| Importer | QEAX/BOM, draft NetSuite sales reader, source findings, controlled vault updates | Real import/revision acceptance and complete approvals open |
-| Configuration registry | Proposed exact revision/BOM pins, release and authority transfer | Not implemented or qualified; existing PDM/QMS authority remains |
-| Information Explorer | Intended intuitive general access, viewing and export | Not implemented; no editing or independent authority |
+| Area | Candidate source behavior | Remaining boundary |
+| --- | --- | --- |
+| Workbench | Document/Define/Structure/Verify; one persistent contextual panel, search, tables/where-used, canvas, governed edit/Undo, recent contexts | Real Obsidian and representative performance acceptance open |
+| Flows | Local drafts/checkpoints, submitted sections, deferred Review, My work, related claims, handoff manifest | Approval fields not authenticated, advisory claims only, no automated release |
+| Testbench | Model-guided explicit verification candidates, case snapshot, plan/run, resumable local runs, retained evidence, immutable submitted reports | Legacy report registration, exact configuration applicability, network/desktop acceptance open |
+| Core | Shared validation, guarded writes, exact-state journals, cooperative workspace coordination and review, per-user per-type operational shards | Native durability, external writers, complete integration and recovery authority not qualified |
+| Importer | QEAX/BOM/BOM+sales source evidence, decision review and row reconciliation, vault-first session UI and ZIP; offline maintenance for eligible legacy vaults | 0.20.63 withdrawn; corrected artifact qualification pending; complete representative source/field reconciliation open |
+| BOM observation register | Approved D-0191/BOM-079 persistent cross-import differences | Pending implementation, not available in 0.20.65 |
+| Workspace/collaboration | Local Git inspection, shared-branch observation, conflict review, explicit handoff scope; administrative enrollment and deployment | No automatic production Git mutation, approval-of-record integration, release authorization or branch rollover |
+| Documents | Revision-aware external links, redline review, managed-file import and inventory | Archive policy and representative reconciliation open; searchable structured reference-content storage deferred |
+| Configuration registry | Exact revision/BOM pins and release/authority transfer remain direction | Production registry not qualified; existing PDM/QMS authority remains |
+| Information Explorer | Intended intuitive read-only access and export | Deferred, not a separate authority |
 
-Source links: [Workbench](../../tools/workbench/README.md), [Testbench](../../tools/testbench/README.md), [Core](../../tools/core/README.md), [Importer](../../tools/importer/README.md), [acceptance](../../testing/WORKBENCH_IMPORTER_ACCEPTANCE.md).
+For actual operator workflows see [workspace management](../WORKSPACE_MANAGEMENT.md), [engineering imports](../ENGINEERING_IMPORTS.md), [pilot runbook](../ENGINEERING_PILOT_RUNBOOK.md) and [deployment](../TOOLSET_DEPLOYMENT.md). All 26 qualification gates remain pending; recorded synthetic results are not pilot or release acceptance.
 
 ## Workflow index
 
