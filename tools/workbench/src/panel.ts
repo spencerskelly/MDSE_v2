@@ -33,6 +33,8 @@ export interface PanelHost {
   quickCreate?(templateId: string, selectedPath: string): Promise<string>;
   /** Inspect governed number issuance and edit only the draft candidate range. */
   openNumbering?(): void;
+  openWorkspaceSection?(section:string,id?:string):void;
+  rememberContext?(state:PanelContextState):void;
   /** Open the canvas for a lens in the main window (a transient preview). */
   openCanvas(lens: V.Lens, spec: Partial<V.ViewSpec>, selectedPath: string): Promise<string>;
   sharedReviewQuery?(): Promise<UserDbQuery>;
@@ -83,6 +85,8 @@ export interface PanelHost {
 export interface PanelApp {
   setIndex(ix: ModelIndex | null, loading?: string): void;
   select(path: string): void;
+  focusContext(path:string):string;
+  suspendFollow(suspended:boolean):void;
   /** The note cards chosen on a canvas, in the order chosen (D-0084). Two or more open the Common related lens; one is the same as select. */
   setCanvasSelection(paths: string[]): void;
   setLens(lens: V.Lens): void;
@@ -101,6 +105,18 @@ export interface PanelApp {
 }
 
 export type EngineeringWorkflow = "document" | "define" | "structure" | "verify";
+export interface PanelContext{uid:string;path:string;area:EngineeringWorkflow;lens:V.Lens;pinned:boolean;table:"relationships"|"usages"|"bom"|"where-used"}
+export interface PanelContextState{schema:1;last:PanelContext|null;recent:PanelContext[]}
+const persistentLenses=new Set<V.Lens>(["note","structure","design","internal","functional","states","requirements","tables","similar","keywords"]);
+function readPanelContext(v:unknown):PanelContext|null{
+ const x=v as PanelContext;
+ if(!x||typeof x!=="object"||typeof x.uid!=="string"||!/^\d{17}[a-z-]{13}$/.test(x.uid)||typeof x.path!=="string"||!x.path||x.path.length>2048||!["document","define","structure","verify"].includes(x.area)||!persistentLenses.has(x.lens)||typeof x.pinned!=="boolean"||!["relationships","usages","bom","where-used"].includes(x.table))return null;
+ return {uid:x.uid,path:x.path,area:x.area,lens:x.lens,pinned:x.pinned,table:x.table};
+}
+function panelContextPath(ix:ModelIndex,c:PanelContext):string|null{
+ const matches=[...ix.notes.values()].filter(n=>n.uid===c.uid);
+ return matches.length===1?matches[0]!.path:null;
+}
 export const WORKFLOW_ENTRY_LENS: Record<EngineeringWorkflow, V.Lens> = {
   document: "note", define: "functional", structure: "structure", verify: "requirements",
 };
@@ -146,7 +162,7 @@ const PANEL_STYLE = `
 .mdw button.sm{padding:2px 8px;font-size:12px;border:1px solid var(--line);border-radius:6px;background:var(--bg2);color:var(--fg);cursor:pointer}.mdw button.sm:hover{border-color:var(--acc)}.mdw button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
 `;
 
-export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "panel" | "main"; lens?: V.Lens; area?: "document" | "define" | "structure" | "verify"; selected?: string; fixedContext?: boolean } = { mode: "panel" }): PanelApp {
+export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "panel" | "main"; lens?: V.Lens; area?: "document" | "define" | "structure" | "verify"; selected?: string; fixedContext?: boolean; savedContext?:unknown } = { mode: "panel" }): PanelApp {
   const compact = opt.mode === "panel";
   const style = h("style"); style.textContent = STYLE + PANEL_STYLE + EDIT_STYLE + FU.FLOW_STYLE;
   const wrap = h("div", { class: "mdw obs " + (compact ? "mdp" : "mdm") });
@@ -156,6 +172,35 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
   const searchPicked = new Set<string>(); // Persistent across global-search filters; independent of the active workflow/Canvas
   let table: "relationships" | "usages" | "bom" | "where-used" = "bom", text = "", spec: Partial<V.ViewSpec> = {}, revFilter = "", pinned = !!opt.fixedContext, inherit: V.InheritFrom[] = [];   // D-0101
 
+  const loaded=opt.savedContext as PanelContextState|undefined;
+  let remembered:PanelContext|null=loaded?.schema===1?readPanelContext(loaded.last):null;
+  let recent:PanelContext[]=loaded?.schema===1&&Array.isArray(loaded.recent)?loaded.recent.slice(0,16).map(readPanelContext).filter((c):c is PanelContext=>!!c):[];
+  let initialRestore=true,followSuspended=false,lastRemembered="";
+  const contextKey=(c:PanelContext)=>[c.uid,c.area,c.lens,c.table,c.pinned].join("|");
+  function captureContext(){
+    if(!ix||!compact||!persistentLenses.has(lens))return;
+    const n=ix.notes.get(sel);if(!n)return;
+    const c=readPanelContext({uid:n.uid,path:n.path,area:workArea,lens,pinned,table});if(!c)return;
+    const key=contextKey(c)+"|"+c.path;if(key===lastRemembered)return;
+    lastRemembered=key;remembered=c;recent=[c,...recent.filter(r=>contextKey(r)!==contextKey(c))].slice(0,16);
+    host.rememberContext?.({schema:1,last:c,recent});
+  }
+  function permitNavigation():boolean{
+    if(lens!=="edit"||!editEl)return true;
+    const win=root.ownerDocument.defaultView;
+    return typeof win?.confirm==="function"&&win.confirm("Leave the current note editor? Unapplied form changes will be lost.");
+  }
+  function restoreContext(c:PanelContext):string{
+    if(!ix)return "Model unavailable";
+    const target=panelContextPath(ix,c);if(!target)return "Recent element UID is missing or ambiguous; choose an existing model note.";
+    if(!permitNavigation())return "Current editor retained.";
+    sel=target;workArea=c.area;lens=c.lens;table=c.table;pinned=true;editEl=null;msg="";draw();return "";
+  }
+  function focusContext(path:string):string{
+    if(!ix?.notes.has(path))return "Selected engineering item is not in the model.";
+    if(!permitNavigation())return "Current editor retained.";
+    sel=path;pinned=true;lens="note";workArea="document";editEl=null;msg="";draw();return "";
+  }
   const note = (p: string | null | undefined): Note | undefined => (p ? ix?.notes.get(p) : undefined);
   const link = (p: string | null | undefined, label?: string, cls = ""): Node => {
     const n = note(p);
@@ -778,7 +823,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
       h("button", { type: "button", "aria-pressed": pinned ? "true" : "false",
         title: "Keep this engineering item fixed while working elsewhere", onclick: () => setContextPinned(true) }, "Pin"),
       pinned ? h("span", { class: "mut", style: "font-size:12px" }, "Item stays fixed") : null);
-    if (n && host.openWorkflow) contextMode.append(
+    if (n && host.openWorkflow && !compact) contextMode.append(
       h("label", { class: "mut", style: "font-size:12px", title: "Show the selected engineering item in the existing Workbench" },
         "Open item in ", h("select", {
           "aria-label": "Show selected item in workflow",
@@ -794,6 +839,21 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
         h("option", { value: "", selected: true }, "workflow…"),
         ...([["Document", "document"], ["Define", "define"], ["Structure", "structure"], ["Verify", "verify"]] as const)
           .map(([label, id]) => h("option", { value: id }, label)))));
+    if(compact&&recent.length){
+      contextMode.append(h("select",{"aria-label":"Recent engineering contexts",onchange:(e:Event)=>{
+        const pick=e.target as HTMLSelectElement,i=Number(pick.value);if(pick.value==="")return;pick.value="";const c=recent[i];if(c){const error=restoreContext(c);if(error){msg=error;draw();}}
+      }},h("option",{value:"",selected:true},"Recent contexts…"),...recent.map((c,i)=>h("option",{value:String(i)},(ix?.notes.get(c.path)?.uid===c.uid?ix.notes.get(c.path)!.title:c.path.split("/").at(-1)??c.path)+" · "+c.lens))));
+    }
+    if(compact&&n&&host.openWorkspaceSection){
+      const choices:[string,string][]=[["related","Related engineering work"],["drafts","My local drafts"],["imports","Import review"],["documents","Document history"]];
+      if(n.meta.partNumber)choices.push(["document-scan-part","Scan documents for this part"]);
+      if(n.meta.ecoNumber||n.type==="Change")choices.push(["document-scan-eco","Scan documents for this ECO"]);
+      contextMode.append(h("select",{"aria-label":"Context actions",onchange:(e:Event)=>{
+        const pick=e.target as HTMLSelectElement,v=pick.value;pick.value="";if(!v)return;
+        if(v==="related")host.openWorkspaceSection!("work","related");
+        else host.openWorkspaceSection!(v,v.startsWith("document-scan-")?n.path:undefined);
+      }},h("option",{value:"",selected:true},"Actions…"),...choices.map(([v,label])=>h("option",{value:v},label))));
+    }
     const header = h("header", {}, n ? h("div", {}, h("b", {}, n.title), " ", tag(n.type + (n.subtype ? "/" + n.subtype : "")), " ", h("span", { class: "mut" }, n.id)) : h("div", { class: "mut" }, ix ? "No model note selected. Open a note in Obsidian and this view follows it." : loading),
       ix ? h("div", { class: "mut", style: "font-size:12px" }, `${ix.notes.size} notes · ${ix.edges.length} links · ` + (ix.parser === "passed" ? "SysML checked" : ix.parser === "failed" ? "SysML check failed" : "SysML not parser-checked")) : null,
       contextMode);
@@ -828,6 +888,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
     if (lens !== "review") workArea = lensArea(lens)!;
     const goArea = (area: typeof workArea, next: V.Lens): void => {
       if (area === workArea && next === lens) return;
+      if(!permitNavigation())return;
       workArea = area;
       lens = next;
       if (next === "edit") pinned = true; else editEl = null;
@@ -842,6 +903,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
         }, label)),
       h("button", { type: "button", class: "review", "aria-label": "Review findings for current work",
         "aria-pressed": lens === "review" ? "true" : "false", onclick: () => {
+          if(!permitNavigation())return;
           if (lens === "review") lens = reviewReturn;
           else { reviewReturn = lens; lens = "review"; }
           draw();
@@ -896,7 +958,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
         searchText = inp.value;
         draw();
         const next = wrap.querySelector(".globalsearch input") as HTMLInputElement | null;
-        next?.focus(); if (pos !== null) next?.setSelectionRange(pos, pos);
+        next?.focus(); if (pos !== null) {try{next?.setSelectionRange(pos,pos);}catch{}}
       }
     });
     const searchBox = h("div", { class: "globalsearch" }, searchInput);
@@ -929,10 +991,9 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
             }
           }),
           h("button", { class: "search-open", type: "button",
-            title: "Open note in a separate editor tab", onclick: () => {
-              pinned=true; host.openNote(hit.path); draw();
-            }
+            title: "Investigate this element in Workbench", onclick: () => { const error=focusContext(hit.path);if(error){msg=error;draw();} }
           }, hit.title, h("small", {}, [hit.id, hit.type, String(hit.meta.partNumber ?? "")].filter(Boolean).join(" · "))),
+          h("button",{class:"sm",type:"button",title:"Open the note artifact in a tab",onclick:()=>host.openNote(hit.path)},"Open note"),
           host.addToCanvas ? h("button", { class: "search-add", type: "button",
             disabled: !target || undefined,
             title: target ? `Add this note to ${target}` : "Open a Canvas tab before adding results",
@@ -1035,26 +1096,30 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
         for (const t of ts) body.append(tableView(t, canAdd));
       }
     } catch (e) { body.append(h("div", { class: "callout flagConflict" }, h("b", {}, "This view failed to draw"), String((e as Error)?.message ?? e))); console.error(e); }
+    captureContext();
     if (compact) { wrap.classList.remove("tb"); wrap.replaceChildren(header, workareas, searchBox, toolbar, acts, ...(status ? [status] : []), body); }
     else wrap.replaceChildren(header, searchBox, lenses, ...(status ? [status] : []), body);
   }
   draw();
 
   return {
-    setIndex(i, l = "") { if (i !== ix) { termCatalog = null; termSource = null; termBuilding = null; termProgress = 0; termCommon = []; termTypes = []; } ix = i; loading = l || (i ? "" : "Reading notes…"); if (ix && sel && !ix.notes.has(sel)) sel = ""; if (!ix) editEl = null; if (lens === "edit" && editEl && ix) { editRefresh(editEl); return; } draw(); },
+    setIndex(i, l = "") { if (i !== ix) { termCatalog = null; termSource = null; termBuilding = null; termProgress = 0; termCommon = []; termTypes = []; } ix = i; loading = l || (i ? "" : "Reading notes…"); if(ix&&initialRestore){initialRestore=false;if(remembered?.pinned){const target=panelContextPath(ix,remembered);if(target){sel=target;workArea=remembered.area;lens=remembered.lens;table=remembered.table;pinned=true;}else msg="Previous pinned context unavailable; choose an element.";}} if (ix && sel && !ix.notes.has(sel)&&lens!=="edit"&&lens!=="flow") sel = ""; if (!ix&&lens!=="edit") editEl = null; if (lens === "edit" && editEl && ix) { editRefresh(editEl); return; } draw(); },
     editRelationship(ref) { openEditor(ref); },
-    select(p) { const next = followSelection(ix, sel, p, pinned, lens === "edit" || lens === "flow"); if (next === sel) return; sel = next; draw(); },
+    focusContext,
+    suspendFollow(suspended){followSuspended=suspended;},
+    select(p) { if(followSuspended)return;const next = followSelection(ix, sel, p, pinned, lens === "edit" || lens === "flow"); if (next === sel) return; sel = next; draw(); },
     setCanvasSelection(paths) {
-      if (pinned || lens === "edit" || lens === "flow") return; // Pinned or editing views are independent of Canvas selection.
+      if (followSuspended || pinned || lens === "edit" || lens === "flow") return; // Pinned or editing views are independent of Canvas selection.
       const same = paths.length === canvasSel.length && paths.every((p, i) => p === canvasSel[i]); canvasSel = paths; if (same) return;
       if (paths.length === 1) { if (lens === "common") lens = "note"; sel = followSelection(ix, sel, paths[0]!, pinned, false); }
       else if (paths.length >= 2) lens = "common";
       editEl = null; draw();                                                               // not editing here (returned above)
     },
-    openSavedFlow(path) {if(!host.edit)return "Flow editing unavailable";const err=FU.openFlowRecord(path,host.edit);if(err)return err;flowEl=null;lens="flow";pinned=true;sel=FU.currentFlow()?.rec.pick??sel;msg="";draw();return "";},
-    resumeDraft(guid) { if(!host.edit)return "Draft editing unavailable";const err=FU.openDraft(guid,host.edit);if(err)return err;flowEl=null;lens="flow";pinned=true;sel=FU.currentFlow()?.rec.pick??sel;msg="";draw();return ""; },
-    setLens(l) { lens = l; if (l === "edit") pinned = true; editEl = null; draw(); },
+    openSavedFlow(path) {if(!host.edit)return "Flow editing unavailable";if(!permitNavigation())return "Current editor retained.";const err=FU.openFlowRecord(path,host.edit);if(err)return err;flowEl=null;lens="flow";pinned=true;sel=FU.currentFlow()?.rec.pick??sel;msg="";draw();return "";},
+    resumeDraft(guid) { if(!host.edit)return "Draft editing unavailable";if(!permitNavigation())return "Current editor retained.";const err=FU.openDraft(guid,host.edit);if(err)return err;flowEl=null;lens="flow";pinned=true;sel=FU.currentFlow()?.rec.pick??sel;msg="";draw();return ""; },
+    setLens(l) { if(l===lens)return;if(!permitNavigation())throw Error("Current editor retained.");lens = l; if (l === "edit") pinned = true; editEl = null; draw(); },
     setWorkflow(area, nextLens, selected) {
+      if(!permitNavigation())throw Error("Current editor retained.");
       workArea = area; lens = nextLens; if (selected) {sel = selected; pinned=true;}
       if (nextLens === "edit") pinned = true;
       editEl = null; draw();

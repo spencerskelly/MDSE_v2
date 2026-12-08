@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.62 — Contextual navigation
+
+- Workbench 0.17.52 separates investigation from artifact opening, restores recent read-only contexts by unique UID, remembers pinned context locally, adds contextual actions, suspends selection during workspace review and prevents ordinary-command panel relocation. Common explicit navigation protects active editor forms. No new shared data writes.
+
 ### Candidate 0.20.61 — Unified engineering imports
 
 - Workbench 0.17.51 adds shared import intake, original source fingerprint matching before UI approval, BOM category/decision review, current versus projected source reconciliation, searchable note changes and history, explicit review and dependency-closed Apply/Deny. Existing BOM + sales and QEAX planners retained. Drawing/document scan views embedded in Workspace; managed document and inventory actions accessible. New Base Vault ignores import receipts.

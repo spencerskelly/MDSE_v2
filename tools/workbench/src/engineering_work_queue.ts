@@ -104,7 +104,7 @@ export function engineeringQueueRows(q:EngineeringQueue,v:EngineeringQueueView){
  return q.items;
 }
 export interface EngineeringQueueHost{inspect():Promise<EngineeringQueue>;openFlow(path:string):void;openNote(path:string):void;openCollaboration():void;openDrafts():void;openHandoff(path:string):void}
-export function mountEngineeringWorkQueue(root:HTMLElement,host:EngineeringQueueHost){
+export function mountEngineeringWorkQueue(root:HTMLElement,host:EngineeringQueueHost,initialView:EngineeringQueueView="mine"){
  const doc=root.ownerDocument,make=(tag:string,text="",parent=root)=>{const e=doc.createElement(tag);e.textContent=text;parent.appendChild(e);return e;};
  const btn=(parent:HTMLElement,label:string,fn:()=>void)=>{const b=make("button",label,parent) as HTMLButtonElement;b.onclick=fn;return b;};
  root.replaceChildren();make("h3","Engineering work");make("p","Working-tree flow records only; other engineers' unshared drafts are not visible. Claims and assignments are advisory.");
@@ -112,7 +112,7 @@ export function mountEngineeringWorkQueue(root:HTMLElement,host:EngineeringQueue
  const refresh=btn(controls,"Refresh work",()=>void load());btn(controls,"Local drafts",()=>host.openDrafts());btn(controls,"Git review",()=>host.openCollaboration());
  const status=make("p");status.setAttribute("role","status");const tabs=make("div");tabs.style.display="flex";tabs.style.flexWrap="wrap";tabs.style.gap="5px";
  const filter=make("input") as HTMLInputElement;filter.type="search";filter.placeholder="Filter ID, ECO, element, author";filter.setAttribute("aria-label","Filter engineering work");
- const body=make("div");let data:EngineeringQueue|null=null,view:EngineeringQueueView="mine",limit=50,busy=false,closed=false;
+ const body=make("div");let data:EngineeringQueue|null=null,view:EngineeringQueueView=initialView,limit=50,busy=false,closed=false;
  const views:[EngineeringQueueView,string][]=[["mine","My active"],["approval","My approvals"],["related","Related"],["overlap","Overlap / review"],["handoff","Handoff candidates"],["all","All flows"]];
  function draw(){
   body.replaceChildren();tabs.replaceChildren();if(!data)return;const q=data;

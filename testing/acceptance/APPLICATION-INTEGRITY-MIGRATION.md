@@ -275,3 +275,8 @@ Complete Base Vault now locks Testbench with other plugins; build versions check
 ## Candidate 0.20.61 — Unified import workflow
 
 Workbench engineering import intake: domain source guidance, bounded original-file SHA-256 matching against BOM/sales/QEAX package declarations, explicit review, category/decision and note proposal filters, current/proposed row and scalar-fact reconciliation without writes, searchable history and existing governed whole-package Apply/Deny. Embed revision-aware document scan views; route managed document and inventory to existing dialogs. No duplicated parsers or new writer; original source matching is UI evidence, not persisted authentication. Standalone sales mutation and package-level document integration remain out of scope. New Base Vault ignores import receipts; existing vault policy review required. Runtime and generated artifacts pending; main/live data unchanged. Next: consolidate usability and performance for actual engineering workloads, then integrated build qualification.
+
+
+## Candidate 0.20.62 — Contextual navigation
+
+Investigate search result in panel versus open artifact; explicit focus overrides pin; bounded UID-backed read-only context history; contextual Actions and related work; suspend Follow during workspace review; avoid normal-command relocation; refuse relocation while editing/reviewing. Common explicit editor leave confirmation; no automatic editor or review preview restoration. Runtime/generated builds pending. Main/live unchanged. Next: performance and integrated build qualification.

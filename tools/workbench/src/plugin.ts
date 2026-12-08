@@ -876,6 +876,7 @@ function hostFor(plugin: any): any {
       if (file) void openArtifact(app, file); else void app.workspace.openLinkText(p, "", "tab");
     },
     openTable: (lens: string) => plugin.openTable(lens),
+    openWorkspaceSection:(section:string,id?:string)=>void plugin.openWorkspaceManagement(section,id).catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e))),
     currentSelection: () => plugin.selected || null,
     openWorkflow: (area: string, lens: string, selected: string) => plugin.showWorkflowInPanel(area, lens, selected),
     quickCreate: (templateId: string, selectedPath: string) => plugin.openQuickCreate(templateId, selectedPath),
@@ -999,6 +1000,7 @@ class PanelView extends obsidian.ItemView {
   plugin:any;app_:any=null;syncLabel:HTMLElement|null=null;syncListener:(()=>void)|null=null;
   private switchWorkspace:((section:string,id?:string)=>void)|null=null;
   private workspaceMounted:{destroy():void}|null=null;
+  currentSection="engineering";
   constructor(leaf:any,plugin:any){super(leaf);this.plugin=plugin;}
   getViewType(){return PANEL;}
   getDisplayText(){return "MDSE Workbench";}
@@ -1014,21 +1016,23 @@ class PanelView extends obsidian.ItemView {
     const workspace=bar.createEl("button",{text:"Workspace"}),work=bar.createEl("button",{text:"My work"}),back=bar.createEl("button",{text:"Engineering"});back.hidden=true;
     workspace.setAttribute("aria-expanded","false");
     const body=this.contentEl.createDiv();body.style.flex="1";body.style.minHeight="0";body.style.overflow="hidden";
-    this.app_=WB.mountPanel(body,hostFor(this.plugin),{mode:"panel"});
+    const context=await this.plugin.loadPanelContext();
+    this.app_=WB.mountPanel(body,{...hostFor(this.plugin),rememberContext:(value:any)=>this.plugin.rememberPanelContext(context.key,value)},{mode:"panel",savedContext:context.value});
     const review=this.contentEl.createDiv();review.style.flex="1";review.style.minHeight="0";review.style.overflow="auto";review.style.padding="8px";review.style.display="none";
     this.switchWorkspace=(section:string,id?:string)=>{
       this.workspaceMounted?.destroy();this.workspaceMounted=null;review.empty();
-      const engineering=section==="engineering";
+      const engineering=section==="engineering";this.currentSection=section;this.app_.suspendFollow(!engineering);
       body.style.display=engineering?"":"none";review.style.display=engineering?"none":"";
       workspace.setAttribute("aria-expanded",engineering?"false":"true");back.hidden=engineering;
       if(engineering)return;
       if(section!=="overview"){
         const nav=review.createDiv(),button=nav.createEl("button",{text:"← Workspace overview"});
         button.onclick=()=>this.showWorkspace();
+        if(section.startsWith("document-scan-")){const imports=nav.createEl("button",{text:"Back to imports"});imports.onclick=()=>this.showWorkspace("imports");}
       }
       const area=review.createDiv();
       if(section==="overview")this.workspaceMounted=WB.mountWorkspacePanel(area,{inspect:()=>this.plugin.workspaceOverview(),open:(next:string,target?:string)=>this.showWorkspace(next,target)});
-      else if(section==="work")this.workspaceMounted=WB.mountEngineeringWorkQueue(area,{inspect:async()=>{await this.plugin.ensureIndex();return WB.engineeringWorkQueue(this.plugin.files,this.plugin.ix,this.plugin.author,this.app_.selected()||this.plugin.selected||"");},openFlow:(path:string)=>{const error=this.app_.openSavedFlow(path);if(error){new obsidian.Notice(error,8000);return;}this.showWorkspace("engineering");},openNote:(path:string)=>{const file=this.plugin.app.vault.getAbstractFileByPath(path);if(file?.extension==="md")void openArtifact(this.plugin.app,file);else new obsidian.Notice("Record unavailable; refresh work queue");},openCollaboration:()=>this.showWorkspace("collaboration"),openDrafts:()=>this.showWorkspace("drafts"),openHandoff:(path:string)=>this.showWorkspace("handoff",path)});
+      else if(section==="work")this.workspaceMounted=WB.mountEngineeringWorkQueue(area,{inspect:async()=>{await this.plugin.ensureIndex();return WB.engineeringWorkQueue(this.plugin.files,this.plugin.ix,this.plugin.author,this.app_.selected()||this.plugin.selected||"");},openFlow:(path:string)=>{const error=this.app_.openSavedFlow(path);if(error){new obsidian.Notice(error,8000);return;}this.showWorkspace("engineering");},openNote:(path:string)=>{const file=this.plugin.app.vault.getAbstractFileByPath(path);if(file?.extension==="md")void openArtifact(this.plugin.app,file);else new obsidian.Notice("Record unavailable; refresh work queue");},openCollaboration:()=>this.showWorkspace("collaboration"),openDrafts:()=>this.showWorkspace("drafts"),openHandoff:(path:string)=>this.showWorkspace("handoff",path)},id==="related"?"related":"mine");
       else if(section==="handoff")this.workspaceMounted=WB.mountEngineeringHandoff(area,{preview:(request:any,observe:boolean)=>this.plugin.previewEngineeringHandoff(request,observe),openGit:()=>this.showWorkspace("collaboration"),openWork:()=>this.showWorkspace("work")},id);
       else if(section==="transactions")this.workspaceMounted=mountTransactionEvidence(area,this.plugin,id);
       else if(section==="document-scan-vault"||section==="document-scan-part"||section==="document-scan-eco")this.workspaceMounted=mountDocumentLinkScan(area,this.plugin,section.slice("document-scan-".length) as "vault"|"part"|"eco",id??"");
@@ -2084,16 +2088,37 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   onFileOpen(f: any) { if (f && f.extension === "md" && this.ix?.notes.has(f.path)) { this.selected = f.path; this.apps.forEach((a: any) => a.select(f.path)); } }
 
   /* ---- views ---- */
+  panelContextMemory=new Map<string,unknown>();
+  async loadPanelContext(){
+    let uid:string|null=null;try{uid=WB.workspaceVaultUid(await this.app.vault.adapter.read(".vault.yaml"));}catch{}
+    const key=uid?"mdse-workbench.context.v1."+uid+"."+String(this.settings.dbOwner||"local"):"";
+    if(!key)return {key,value:null};
+    let value=this.panelContextMemory.get(key);
+    if(value===undefined)try{const saved=this.app.loadLocalStorage?.(key);value=typeof saved==="string"?JSON.parse(saved):saved;}catch{}
+    return {key,value};
+  }
+  rememberPanelContext(key:string,value:unknown){
+    if(!key)return;this.panelContextMemory.set(key,value);
+    try{this.app.saveLocalStorage?.(key,JSON.stringify(value));}catch{}
+  }
+  async showEngineeringItem(path:string){
+    await this.openPanel();await this.ensureIndex();
+    const panel=this.app.workspace.getLeavesOfType(PANEL).find((l:any)=>l.view?.app_?.focusContext);
+    if(!panel)throw Error("Workbench unavailable");
+    const error=panel.view.app_.focusContext(path);if(error)throw Error(error);
+    panel.view.showWorkspace("engineering");await this.app.workspace.revealLeaf(panel);
+  }
   async openPanel(forcePopout = false) {
     const ws = this.app.workspace;
     const requested = forcePopout || this.settings.popout;
     const wantPopout = requested && typeof ws.openPopoutLeaf === "function";
     const leaves: any[] = ws.getLeavesOfType(PANEL) || [];
     const inSidebar = (l: any) => { const root = l?.getRoot?.(); return root === ws.rightSplit || root === ws.leftSplit; };
-    let leaf = leaves.find((l: any) => wantPopout ? !inSidebar(l) : inSidebar(l));
+    let leaf = forcePopout&&wantPopout?leaves.find((l:any)=>!inSidebar(l)):leaves[0];
     if (!leaf) {
       // Moving a panel between an Obsidian side pane and a pop-out requires a new leaf.
       // Remove the previous panel before opening a replacement to avoid duplicate Workbenches.
+      for(const old of leaves){if(old.view?.currentSection!=="engineering"||["edit","flow"].includes(old.view?.app_?.lens?.()))throw Error("Return to a read-only engineering view before moving Workbench; current work retained.");}
       for (const old of leaves) old.detach?.();
       leaf = wantPopout ? ws.openPopoutLeaf({ size: { width: 480, height: 820 } }) : ws.getRightLeaf(false);
       await leaf.setViewState({ type: PANEL, active: true });
@@ -2119,7 +2144,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const panel = panels.find((leaf: any) => leaf.view?.app_?.setWorkflow);
     if (!panel) throw new Error("MDSE Workbench panel could not be opened.");
     if (selected && !this.ix?.notes.has(selected)) throw new Error("The selected engineering item is not in the model.");
-    panel.view.showWorkspace?.("engineering");panel.view.app_.setWorkflow(area, lens, selected);
+    panel.view.app_.setWorkflow(area, lens, selected);panel.view.showWorkspace?.("engineering");
     this.app.workspace.revealLeaf(panel);
   }
   async openTable(lens: string) {
@@ -2127,7 +2152,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     await this.ensureIndex();
     const panel = (this.app.workspace.getLeavesOfType(PANEL) || []).find((leaf: any) => leaf.view?.app_?.setLens);
     if (!panel) throw new Error("MDSE Workbench panel could not be opened.");
-    panel.view.app_.setLens(lens);
+    panel.view.app_.setLens(lens);panel.view.showWorkspace?.("engineering");
     this.app.workspace.revealLeaf(panel);
     this.syncSelection();
   }
@@ -2574,7 +2599,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     this.addCommand({ id: "add-drawing", name: "Find and add a drawing to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "drawing"); }) });
     this.addCommand({ id: "add-datasheet", name: "Find and add a datasheet to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "datasheet"); }) });
     this.addCommand({ id: "open", name: "Open MDSE Workbench", callback: () => this.openPanel() });
-    this.addCommand({ id: "open-popout", name: "Open MDSE Workbench in a pop-out window", callback: () => this.openPanel(true) });
+    this.addCommand({ id: "open-popout", name: "Open MDSE Workbench in a pop-out window", callback: () => void this.openPanel(true).catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e))) });
     this.addCommand({ id: "edit-canvas-line", name: "Edit the relationship selected on the canvas", checkCallback: (chk: boolean) => {
       const refs = this.canvasSelectionRefs(); if (!refs.length) return false;
       if (!chk) { if (refs.length > 1) new obsidian.Notice("Several lines are selected; editing the first."); this.editRelationship(refs[0]); }
@@ -2586,7 +2611,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       new obsidian.Notice("MDSE index: "+m.indexed+" model notes, "+m.parsed+" parsed, "+m.reused+" reused, "+m.skipped+" skipped. Total "+Math.round(m.totalMs)+" ms; parsing/registering "+Math.round(m.parseMs)+" ms; relationship resolution "+Math.round(m.resolveMs)+" ms.",12000);
     }});
     this.addCommand({ id: "refresh", name: "Refresh MDSE Workbench index", callback: async () => { this.files = await readVault(this.app); await this.rebuild(); } });
-    this.addCommand({ id: "show-note", name: "Show current note in MDSE Workbench", checkCallback: (chk: boolean) => noteOpen(chk, async () => { await this.openPanel(); await this.ensureIndex(); this.syncSelection(); }) });
+    this.addCommand({ id: "show-note", name: "Show current note in MDSE Workbench", checkCallback: (chk: boolean) => noteOpen(chk, (f:any) => void this.showEngineeringItem(f.path).catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))) });
     this.addCommand({ id: "table", name: "Show MDSE table in Workbench…", callback: () => lensPick("Which table?", (k) => k !== "dashboard" && k !== "note", (l) => this.openTable(l)) });
     this.addCommand({ id: "canvas", name: "Preview canvas from current note", checkCallback: (chk: boolean) => noteOpen(chk, () => lensPick("Which view for the canvas?", WB.lensHasCanvas, (l) => this.openCanvas(l, {}).then((m) => new obsidian.Notice("MDSE: " + m, 8000), (e: any) => new obsidian.Notice("MDSE canvas failed: " + String(e?.message ?? e), 8000)))) });
     this.addCommand({ id: "toggle-cards", name: "Collapse or expand the selected canvas cards", callback: () => this.cardActionOnSelected("toggle").then((m) => new obsidian.Notice("MDSE: " + m, 6000), (e: any) => new obsidian.Notice("MDSE: " + String(e?.message ?? e), 8000)) });
@@ -2597,7 +2622,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     this.addCommand({ id: "save-canvas", name: "Save preview canvas…", checkCallback: (chk: boolean) => { if (!this.targetPreview()) return false; if (!chk) this.saveWithPicker().then((m) => new obsidian.Notice("MDSE: " + m), (e: any) => new obsidian.Notice("MDSE: " + String(e?.message ?? e), 8000)); return true; } });
     this.registerEvent(this.app.workspace.on("file-menu", (menu: any, f: any) => {
       if (f?.extension !== "md") return;
-      menu.addItem((i: any) => i.setTitle("Show in MDSE Workbench").setIcon("network").onClick(async () => { await this.openPanel(); await this.ensureIndex(); this.selected = f.path; this.apps.forEach((a: any) => a.select(f.path)); }));
+      menu.addItem((i: any) => i.setTitle("Show in MDSE Workbench").setIcon("network").onClick(async () => { await this.showEngineeringItem(f.path).catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e))); }));
       menu.addItem((i: any) => i.setTitle("Open in MDSE workflow…").setIcon("copy-plus").onClick(async () => {
         try {
           await this.ensureIndex();
@@ -2615,8 +2640,8 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     // Keep the Search/Pick notes destination label synchronized when Canvas tabs change.
     // Avoid rebuilding an active editor form just because another artifact received focus.
     this.registerEvent(this.app.workspace.on("active-leaf-change", (leaf: any) => {
-      if (leaf?.view?.getViewType?.() === "canvas") this.canvasLeaf = leaf;
-      this.apps.forEach((panel: any) => { if (panel.lens?.() !== "edit") panel.refresh?.(); });
+      const previous=this.canvasLeaf;if(leaf?.view?.getViewType?.()==="canvas")this.canvasLeaf=leaf;
+      if(previous!==this.canvasLeaf)this.apps.forEach((panel:any)=>{if(!["edit","flow"].includes(panel.lens?.()))panel.refresh?.();});
     }));
     this.registerEvent(this.app.workspace.on("file-open", (f: any) => this.onFileOpen(f)));
     for (const ev of ["pointerup", "keyup"]) this.registerDomEvent(document, ev, () => setTimeout(() => this.canvasSelection(), 60));

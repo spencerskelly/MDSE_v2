@@ -1,6 +1,12 @@
 {
-  "version": "0.20.61",
+  "version": "0.20.62",
   "history": [
+    {
+      "version": "0.20.62",
+      "date": "2026-12-08",
+      "status": "candidate",
+      "summary": "Contextual navigation and UID-backed recent read-only contexts."
+    },
     {
       "version": "0.20.61",
       "date": "2026-12-08",
