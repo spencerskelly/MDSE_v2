@@ -1009,7 +1009,7 @@ class PanelView extends obsidian.ItemView {
     const label:HTMLElement=bar.createEl("span");this.syncLabel=label;label.style.flex="1";label.style.fontSize="var(--font-ui-smaller)";
     const update=()=>{const status=this.plugin.syncStatus;if(this.syncLabel){this.syncLabel.textContent="Git: "+status.phase;this.syncLabel.title=status.detail+(status.checkedAt?" · "+status.checkedAt:"");}};
     this.syncListener=update;this.plugin.syncListeners.add(update);update();
-    const workspace=bar.createEl("button",{text:"Workspace"}),back=bar.createEl("button",{text:"Engineering"});back.hidden=true;
+    const workspace=bar.createEl("button",{text:"Workspace"}),work=bar.createEl("button",{text:"My work"}),back=bar.createEl("button",{text:"Engineering"});back.hidden=true;
     workspace.setAttribute("aria-expanded","false");
     const body=this.contentEl.createDiv();body.style.flex="1";body.style.minHeight="0";body.style.overflow="hidden";
     this.app_=WB.mountPanel(body,hostFor(this.plugin),{mode:"panel"});
@@ -1026,6 +1026,7 @@ class PanelView extends obsidian.ItemView {
       }
       const area=review.createDiv();
       if(section==="overview")this.workspaceMounted=WB.mountWorkspacePanel(area,{inspect:()=>this.plugin.workspaceOverview(),open:(next:string,target?:string)=>this.showWorkspace(next,target)});
+      else if(section==="work")this.workspaceMounted=WB.mountEngineeringWorkQueue(area,{inspect:async()=>{await this.plugin.ensureIndex();return WB.engineeringWorkQueue(this.plugin.files,this.plugin.ix,this.plugin.author,this.app_.selected()||this.plugin.selected||"");},openFlow:(path:string)=>{const error=this.app_.openSavedFlow(path);if(error){new obsidian.Notice(error,8000);return;}this.showWorkspace("engineering");},openNote:(path:string)=>{const file=this.plugin.app.vault.getAbstractFileByPath(path);if(file?.extension==="md")void openArtifact(this.plugin.app,file);else new obsidian.Notice("Record unavailable; refresh work queue");},openCollaboration:()=>this.showWorkspace("collaboration"),openDrafts:()=>this.showWorkspace("drafts")});
       else if(section==="transactions")this.workspaceMounted=mountTransactionEvidence(area,this.plugin,id);
       else if(section==="documents")this.workspaceMounted=mountWorkspaceDocuments(area,this.plugin,id);
       else if(section==="drafts")this.workspaceMounted=mountWorkspaceDrafts(area,this.plugin,(guid:string)=>{const error=this.app_.resumeDraft(guid);if(error)throw Error(error);this.showWorkspace("engineering");});
@@ -1036,15 +1037,10 @@ class PanelView extends obsidian.ItemView {
         const file=this.plugin.app.vault.getAbstractFileByPath(path);
         if(file?.extension==="md")void openArtifact(this.plugin.app,file);
         else new obsidian.Notice("MDSE: no existing Markdown note at that path");
-      }});
-    };
-    this.plugin.apps.add(this.app_);
-    await this.plugin.attachIndex(this.app_);
-  }
-  async onClose() { this.importReview_?.destroy();this.importReview_=null;this.collaboration_?.destroy();this.collaboration_=null;if(this.syncListener)this.plugin.syncListeners.delete(this.syncListener);this.syncLabel=null;this.syncListener=null;this.plugin.apps.delete(this.app_); this.app_?.destroy(,id);
+      }},id);
       }else area.createEl("p",{text:"Unknown workspace section"});
     };
-    workspace.onclick=()=>this.showWorkspace();back.onclick=()=>this.showWorkspace("engineering");
+    workspace.onclick=()=>this.showWorkspace();work.onclick=()=>this.showWorkspace("work");back.onclick=()=>this.showWorkspace("engineering");
     this.plugin.apps.add(this.app_);await this.plugin.attachIndex(this.app_);
   }
   async onClose(){this.workspaceMounted?.destroy();this.workspaceMounted=null;this.switchWorkspace=null;if(this.syncListener)this.plugin.syncListeners.delete(this.syncListener);this.syncLabel=null;this.syncListener=null;this.plugin.apps.delete(this.app_);this.app_?.destroy();}
@@ -2515,6 +2511,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     this.addCommand({id:"document-inventory-review",name:"Review document fingerprints and duplicates",callback:()=>new DocumentInventoryReviewModal(this.app,this).open()});
     this.addCommand({id:"review-transaction-evidence",name:"Review interrupted engineering transactions",callback:()=>void this.openWorkspaceManagement("transactions").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
     this.addCommand({id:"local-db-recovery",name:"Inspect local database recovery checkpoints",callback:()=>void this.openWorkspaceManagement("drafts").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
+    this.addCommand({id:"engineering-work-queue",name:"My engineering work and approval assignments",callback:()=>void this.openWorkspaceManagement("work").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
     this.addCommand({id:"workspace-integrity-holds",name:"Open workspace management and integrity review",callback:()=>void this.openWorkspaceManagement().catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
     this.addCommand({id:"import-managed-document",name:"Import a managed document and link to current note",checkCallback:(chk:boolean)=>noteOpen(chk,(f:any)=>new ManagedDocumentModal(this.app,this,f.path).open())});
     this.addCommand({ id: "add-drawing", name: "Find and add a drawing to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "drawing"); }) });

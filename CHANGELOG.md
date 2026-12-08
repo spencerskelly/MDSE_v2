@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.58 — Engineering work queue
+
+- Workbench 0.17.49 adds My work: active personal flows, pending approval assignments (recorded versus proposed), related work, overlapping exact claims, next sections, deferred fields and handoff candidates. Uses existing records without new authority. Correct malformed panel navigation tail.
+
 ### Candidate 0.20.57 — Testbench unfinished runs
 
 - Testbench 0.2.26 adds Local runs with progress, current save status, saved in-progress report access, first unfinished step resumption, explicit local save and selective missing-run checkpoint recovery. Exact report baseline guards changes; retained measurements and evidence references are never replaced automatically. Evidence readback before report save and checkpoint recovery; submitted reports remain immutable. No full-database restoration.

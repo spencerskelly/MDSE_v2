@@ -87,6 +87,7 @@ export interface PanelApp {
   setCanvasSelection(paths: string[]): void;
   setLens(lens: V.Lens): void;
   resumeDraft(guid:string):string;
+  openSavedFlow(path:string):string;
   /** Restore a workflow tab's own state, independent of other open Workbench tabs. */
   setWorkflow(area: "document" | "define" | "structure" | "verify", lens: V.Lens, selected: string): void;
   area(): "document" | "define" | "structure" | "verify";
@@ -1050,6 +1051,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
       else if (paths.length >= 2) lens = "common";
       editEl = null; draw();                                                               // not editing here (returned above)
     },
+    openSavedFlow(path) {if(!host.edit)return "Flow editing unavailable";const err=FU.openFlowRecord(path,host.edit);if(err)return err;flowEl=null;lens="flow";pinned=true;sel=FU.currentFlow()?.rec.pick??sel;msg="";draw();return "";},
     resumeDraft(guid) { if(!host.edit)return "Draft editing unavailable";const err=FU.openDraft(guid,host.edit);if(err)return err;flowEl=null;lens="flow";pinned=true;sel=FU.currentFlow()?.rec.pick??sel;msg="";draw();return ""; },
     setLens(l) { lens = l; if (l === "edit") pinned = true; editEl = null; draw(); },
     setWorkflow(area, nextLens, selected) {

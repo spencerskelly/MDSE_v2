@@ -1,6 +1,12 @@
 {
-  "version": "0.20.57",
+  "version": "0.20.58",
   "history": [
+    {
+      "version": "0.20.58",
+      "date": "2026-12-08",
+      "status": "candidate",
+      "summary": "Engineering work queue with assignments, overlap, handoff and corrected panel navigation."
+    },
     {
       "version": "0.20.57",
       "date": "2026-12-08",
