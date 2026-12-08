@@ -860,7 +860,10 @@ async function withWorkspaceLease   (store                    ,record           
  * This is cooperative, not a guarantee against arbitrary filesystem writers. */
 
 
+
 const WORKSPACE_COORDINATION_MARKER=".mdse/workspace-coordination.json";
+const WORKSPACE_ENROLLMENT_POLICY=".mdse-workspace.json";
+const WORKSPACE_ENROLLMENT_JOURNAL=".mdse/enrollment-journal";
 const WORKSPACE_LEASE_PATH=".mdse/workspace-lease.json";
                                           
                                               
@@ -883,28 +886,108 @@ function coordinationRead(fs            ,p       )            {
  if(st.isSymbolicLink()||!st.isFile()||st.size>16384)throw Error("Unsafe workspace coordination record");
  return fs.readFileSync(p,"utf8");
 }
+function workspaceVaultUid(yaml            )            {
+ const candidates=yaml===null?[]:yaml.split(/\r?\n/).filter(line=>/^\s*(?:vault_uid|["']vault_uid["'])\s*:/.test(line));
+ return candidates.length===1?/^vault_uid:\s*(\d{17}[a-z-]{13})\s*$/.exec(candidates[0] )?.[1]??null:null;
+}
+function workspaceEnrollmentHash(raw       )       {return new Sha256().update(new TextEncoder().encode(raw)).hex();}
+function inspectWorkspaceEnrollmentJournal(fs            ,path              ,root       ){
+ const held=(detail       )=>({state:"held"         ,detail,intent:null});
+ try{
+  const canonical=fs.realpathSync(root);
+  let dir=canonical;
+  for(const name of WORKSPACE_ENROLLMENT_JOURNAL.split("/")){
+   if(fs.readdirSync(dir).some(n=>n!==name&&n.normalize("NFKC").toLowerCase()===name.toLowerCase()))return held("Enrollment journal path alias");
+   dir=path.join(dir,name);const s=coordinationStat(fs,dir);
+   if(!s)return {state:"none"         ,detail:"No enrollment journal",intent:null};
+   if(!s.isDirectory()||s.isSymbolicLink())return held("Unsafe enrollment journal folder");
+  }
+  const names=fs.readdirSync(dir).sort();
+  if(names.some(n=>!["intent.json","receipt.json","marker-next.json"].includes(n)))return held("Unexpected enrollment journal entry");
+  function read(name       ){
+   const p=path.join(dir,name),s=coordinationStat(fs,p);if(!s)return null;
+   if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size>128*1024)throw Error("Unsafe enrollment journal record");
+   return new TextDecoder("utf-8",{fatal:true}).decode(fs.readFileSync(p));
+  }
+  const raw=read("intent.json");if(raw===null)return held("Enrollment intent missing");
+  const i=JSON.parse(raw),p=i?.plan;
+  const hex=(v        )=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
+  const actor=(v        )=>typeof v==="string"&&/^[A-Za-z0-9_-]{3,80}$/.test(v);
+  const approval=(v        )=>typeof v==="string"&&/^[A-Za-z0-9_.:/-]{3,160}$/.test(v);
+  const date=(v        )=>typeof v==="string"&&Number.isFinite(Date.parse(v));
+  if(i?.schema!==1||!date(i.at)||p?.schema!==1||!actor(p.actor)||!approval(p.approvalRef)||typeof p.root!=="string"||!p.root||typeof p.rootIdentity!=="string"||!p.rootIdentity||typeof p.head!=="string"||!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(p.head)||!hex(p.vaultHash)||typeof p.policy!=="string"||typeof p.after!=="string"||!(p.before===null||typeof p.before==="string")||!hex(i.planHash)||workspaceEnrollmentHash(JSON.stringify(p))!==i.planHash)throw Error("Invalid enrollment intent");
+  const policy=JSON.parse(p.policy),after=JSON.parse(p.after),before=p.before===null?null:JSON.parse(p.before);
+  if(policy?.schema!==1||policy.mode!=="managed"||!(/^\d{17}[a-z-]{13}$/.test(policy.vaultUid??""))||!(/^[A-Za-z0-9_-]{12,100}$/.test(policy.enrollmentId??""))||after?.schema!==2||after.mode!=="managed"||after.vaultUid!==policy.vaultUid||after.enrollmentId!==policy.enrollmentId||(before!==null&&(before?.schema!==1||before.mode!=="managed")))throw Error("Invalid retained enrollment marker plan");
+  const receipt=read("receipt.json");
+  if(receipt===null)return {state:"held"         ,detail:"Enrollment intent has no terminal receipt; use administrative inspection",intent:i};
+  const r=JSON.parse(receipt);
+  if(names.includes("marker-next.json")||r?.schema!==1||!["applied","reviewed-applied"].includes(r.state)||!date(r.at)||!actor(r.actor)||!approval(r.approvalRef)||r.intentHash!==workspaceEnrollmentHash(raw)||r.markerHash!==workspaceEnrollmentHash(p.after)||r.policyHash!==workspaceEnrollmentHash(p.policy)||r.authorizesRelease!==false||(r.state==="applied"&&(r.actor!==p.actor||r.approvalRef!==p.approvalRef)))return held("Invalid or contradictory enrollment receipt");
+  if(read("intent.json")!==raw||read("receipt.json")!==receipt||JSON.stringify(fs.readdirSync(dir).sort())!==JSON.stringify(names))return held("Enrollment evidence changed during inspection");
+  return {state:"complete"         ,detail:"Enrollment terminal evidence verified; not release approval",intent:i};
+ }catch(e){return held(e instanceof Error?e.message:String(e));}
+}
 function workspaceCoordination(fs            ,path              ,root       ){
- const canonical=fs.realpathSync(root),folder=path.join(canonical,".mdse"),marker=path.join(canonical,WORKSPACE_COORDINATION_MARKER),lock=path.join(canonical,WORKSPACE_LEASE_PATH);
+ const canonical=fs.realpathSync(root),folder=path.join(canonical,".mdse"),marker=path.join(canonical,WORKSPACE_COORDINATION_MARKER),lock=path.join(canonical,WORKSPACE_LEASE_PATH),policy=path.join(canonical,WORKSPACE_ENROLLMENT_POLICY);
+ function exactName(parent       ,name       ){
+  if(fs.readdirSync(parent).some(n=>n!==name&&n.normalize("NFKC").toLowerCase()===name.normalize("NFKC").toLowerCase()))throw Error("Workspace enrollment path alias: "+name);
+ }
+ function rootIdentity(){
+  const s=coordinationStat(fs,canonical);
+  if(!s||!s.isDirectory()||s.isSymbolicLink())throw Error("Workspace root changed");
+  return fs.realpathSync(canonical);
+ }
  function checkFolder(create=false){
+  exactName(canonical,".mdse");
   let st=coordinationStat(fs,folder);
   if(!st&&create){try{fs.mkdirSync(folder,{mode:0o700});}catch(e){if((e                         ).code!=="EEXIST")throw e;}st=coordinationStat(fs,folder);}
   if(st&&(!st.isDirectory()||st.isSymbolicLink()))throw Error("Unsafe workspace coordination folder");
  }
- function managed(){
-  checkFolder();const raw=coordinationRead(fs,marker);
-  if(raw===null)return false;
-  const m=JSON.parse(raw);if(m?.schema!==1||m.mode!=="managed")throw Error("Unknown workspace coordination marker");
-  return true;
+ function enrollmentSnapshot(){
+  checkFolder();exactName(canonical,WORKSPACE_ENROLLMENT_POLICY);exactName(canonical,".git");
+  const history=inspectWorkspaceEnrollmentJournal(fs,path,canonical);
+  if(history.state==="held")throw Error("Workspace enrollment held: "+history.detail);
+  if(coordinationStat(fs,folder))exactName(folder,"workspace-coordination.json");
+  const raw=coordinationRead(fs,marker),shared=coordinationRead(fs,policy),git=coordinationStat(fs,path.join(canonical,".git"));
+  if(git&&(git.isSymbolicLink()||(!git.isDirectory()&&!git.isFile())))throw Error("Unsafe Git workspace marker");
+  const rootPath=rootIdentity();
+  if(history.state==="complete"&&(raw!==history.intent.plan.after||shared!==history.intent.plan.policy))throw Error("Workspace enrollment differs from retained terminal evidence");
+  if(raw===null){
+   if(shared!==null||git)throw Error("Workspace enrollment required: local managed marker missing. No legacy fallback.");
+   return {managed:false,rootPath,marker:null,policy:null,uid:null};
+  }
+  const m=JSON.parse(raw);
+  if(m?.mode!=="managed"||![1,2].includes(m.schema))throw Error("Unknown workspace coordination marker");
+  if(shared===null){
+   if(m.schema!==1)throw Error("Shared workspace enrollment policy missing. No legacy fallback.");
+   return {managed:true,rootPath,marker:raw,policy:null,uid:null}; // legacy schema 1; explicit migration required
+  }
+  const p=JSON.parse(shared);
+  const validUid=(v        )=>typeof v==="string"&&/^\d{17}[a-z-]{13}$/.test(v);
+  const validEnrollment=(v        )=>typeof v==="string"&&/^[A-Za-z0-9_-]{12,100}$/.test(v);
+  if(p?.schema!==1||p.mode!=="managed"||!validUid(p.vaultUid)||!validEnrollment(p.enrollmentId)||m.schema!==2||m.vaultUid!==p.vaultUid||m.enrollmentId!==p.enrollmentId)throw Error("Workspace enrollment policy and local marker disagree");
+  exactName(canonical,".vault.yaml");
+  const yaml=coordinationRead(fs,path.join(canonical,".vault.yaml"));
+  const uid=workspaceVaultUid(yaml);
+  if(uid!==p.vaultUid)throw Error("Workspace vault UID differs from enrollment policy");
+  return {managed:true,rootPath,marker:raw,policy:shared,uid};
+ }
+ function managed(){return enrollmentSnapshot().managed;}
+ // Local draft writes are deliberately separate from governed mutations.
+ // They still honor the shared lease in Git/policy/marker-backed workspaces.
+ function requiresCoordination(){
+  checkFolder();exactName(canonical,WORKSPACE_ENROLLMENT_POLICY);exactName(canonical,".git");
+  if(coordinationStat(fs,folder))exactName(folder,"workspace-coordination.json");
+  return !!(coordinationStat(fs,marker)||coordinationStat(fs,policy)||coordinationStat(fs,path.join(canonical,".git"))||coordinationStat(fs,path.join(canonical,WORKSPACE_ENROLLMENT_JOURNAL)));
  }
  const read=async()                                   =>{
-  checkFolder();const raw=coordinationRead(fs,lock);if(raw===null)return null;
+  checkFolder();if(coordinationStat(fs,folder))exactName(folder,"workspace-lease.json");const raw=coordinationRead(fs,lock);if(raw===null)return null;
   const r=JSON.parse(raw)                        ;
   if(!r||r.schema!==1||!/^[A-Za-z0-9_-]{12,100}$/.test(r.id)||!/^[A-Za-z0-9_-]{3,80}$/.test(r.actor)||typeof r.operation!=="string"||!/^[A-Za-z0-9_-]{1,100}$/.test(r.operation)||typeof r.at!=="string"||!Number.isFinite(Date.parse(r.at)))throw Error("Invalid workspace lease; inspect before proceeding");
   return r;
  };
  const store                    ={
   acquire:async(record)=>{
-   checkFolder(true);
+   checkFolder(true);exactName(folder,"workspace-lease.json");
    let fd       ;
    try{fd=fs.openSync(lock,"wx",0o600);}catch(e){if((e                         ).code==="EEXIST")return false;throw e;}
    try{fs.writeFileSync(fd,JSON.stringify(record));fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
@@ -918,8 +1001,15 @@ function workspaceCoordination(fs            ,path              ,root       ){
   }
  };
  async function run   (actor       ,operation       ,work               )           {
-  // Legacy vaults retain existing behavior. Never ignore an existing lock.
-  if(!managed()&&await read()===null)return work();
+  const expected=enrollmentSnapshot();
+  const assertEnrollment=()=>{if(JSON.stringify(enrollmentSnapshot())!==JSON.stringify(expected))throw Error("Workspace enrollment changed during operation; preserve evidence");};
+  if(!expected.managed&&await read()===null){assertEnrollment();const result=await work();assertEnrollment();return result;}
+  const record                     ={schema:1,id:crypto.randomUUID(),actor,operation,at:new Date().toISOString()};
+  return withWorkspaceLease(store,record,async assertOwned=>{await assertOwned();assertEnrollment();const result=await work();await assertOwned();assertEnrollment();return result;});
+ }
+ async function runLocalDraft   (actor       ,operation                              ,work               )           {
+  if(operation!=="flow-db-save"&&operation!=="test-db-save")throw Error("Unsupported local draft operation");
+  if(!requiresCoordination()&&await read()===null)return work();
   const record                     ={schema:1,id:crypto.randomUUID(),actor,operation,at:new Date().toISOString()};
   return withWorkspaceLease(store,record,async assertOwned=>{await assertOwned();const result=await work();await assertOwned();return result;});
  }
@@ -929,7 +1019,7 @@ function workspaceCoordination(fs            ,path              ,root       ){
    return {state:record?"occupied":enrolled?"available":"legacy",managed:enrolled,record,detail:record?"Lease present; age does not prove abandonment. No automatic removal.":enrolled?"No lease observed; not a reservation or proof of exclusive access.":"Workspace not enrolled in cooperative coordination."};
   }catch(e){return {state:"review",managed:null,record:null,detail:e instanceof Error?e.message:String(e)};}
  }
- return {managed,store,run,diagnose};
+ return {managed,requiresCoordination,store,run,runLocalDraft,diagnose};
 }
 
 /* ../../core/src/sync_controller.ts */
@@ -2501,6 +2591,164 @@ function assertDocumentRecoveryApproval(actor        ,reason        ,authority  
  if(!documentParentActorOk(actor)||!documentParentReasonOk(reason)||typeof authority!=="function")throw Error("Explicit recovery authority, actor and reason required");
 }
 
+/* ../../core/src/private_stage_index.ts */
+/* Pure Git index entry comparison. No filesystem, Git mutation or authority. */
+                                                                      
+function parseStageEntries(raw       )             {
+ if(!raw)return [];
+ if(raw.includes("\uFFFD"))throw Error("Unsupported index path encoding");
+ if(!raw.endsWith("\0"))throw Error("Incomplete index snapshot");
+ const seen=new Set        ();
+ return raw.slice(0,-1).split("\0").map(line=>{
+  const m=/^([0-7]{6}) ([0-9a-f]{40}|[0-9a-f]{64}) ([0-3])\t([^\0]+)$/.exec(line);
+  if(!m)throw Error("Malformed index entry");
+  const key=m[4]+"\0"+m[3];if(seen.has(key))throw Error("Duplicate index entry");seen.add(key);
+  return {mode:m[1] ,oid:m[2] ,stage:Number(m[3]),path:m[4] };
+ });
+}
+const stageOrder=(entries             )=>JSON.stringify([...entries].sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:a.stage-b.stage));
+function verifyPreparedIndex(before       ,after       ,path       ,oids                  ,candidateOid       )     {
+ const old=parseStageEntries(before),next=parseStageEntries(after),stages=old.filter(e=>e.path===path).sort((a,b)=>a.stage-b.stage);
+ if(stages.length!==3||stages.some((e,i)=>e.stage!==i+1||e.mode!=="100644"||e.oid!==oids[i]))throw Error("Exact reviewed index stages not established");
+ const expected=[...old.filter(e=>e.path!==path),{mode:"100644",oid:candidateOid,stage:0,path}];
+ if(stageOrder(expected)!==stageOrder(next))throw Error("Private index differs outside the approved resolution");
+}
+
+/* ../../core/src/private_stage_history.ts */
+/* Read-only private Git staging journal. Native Git is injected and invoked
+ * only for a workspace with a private-stage journal (or linked Git metadata).
+ * No lease, index installation, repair, replay or source mutation. */
+
+
+
+
+
+                                             
+                                                 
+                                                                                     
+const psId=(v        )            =>typeof v==="string"&&/^[A-Za-z0-9_-]{12,100}$/.test(v);
+const psActor=(v        )=>typeof v==="string"&&/^[A-Za-z0-9_-]{3,80}$/.test(v);
+const psDigest=(v        )=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
+const psOid=(v        )=>typeof v==="string"&&/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(v);
+const psDate=(v        )=>typeof v==="string"&&Number.isFinite(Date.parse(v));
+const psReason=(v        )=>typeof v==="string"&&!!v.trim()&&v.length<=1000&&!/[\x00-\x1f\x7f]/.test(v);
+const psHash=(v           )=>new Sha256().update(v).hex();
+const psEqual=(a        ,b        )=>JSON.stringify(a)===JSON.stringify(b);
+function psStat(fs               ,p       ){try{return fs.lstatSync(p);}catch(e){if((e                         ).code==="ENOENT")return null;throw e;}}
+function psRead(fs               ,p       ){
+ const st=psStat(fs,p);if(!st)return null;
+ if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size>32*1024*1024)throw Error("Unsafe or oversized private stage record");
+ const bytes=fs.readFileSync(p),end=fs.lstatSync(p);
+ if(st.dev!==end.dev||st.ino!==end.ino||st.size!==end.size||st.mtimeMs!==end.mtimeMs||st.ctimeMs!==end.ctimeMs||end.nlink!==1||bytes.length!==st.size)throw Error("Private stage record changed during read");
+ return bytes;
+}
+function psRecord(fs               ,p       )                             {
+ const b=psRead(fs,p);if(b===null)return {value:null,hash:null};
+ const value=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(b));
+ if(!value||typeof value!=="object"||Array.isArray(value))throw Error("Invalid private stage record");
+ return {value,hash:psHash(b)};
+}
+function psFolder(fs               ,p       ){
+ const st=psStat(fs,p);
+ if(st&&(!st.isDirectory()||st.isSymbolicLink()))throw Error("Unsafe private staging directory");
+ return st!==null;
+}
+async function inspectPrivateStageHistory(fs               ,path                 ,root       ,native                    )                                     {
+ const dot=path.join(root,".git"),marker=psStat(fs,dot);
+ if(!marker)return [];
+ if(marker.isSymbolicLink()||(!marker.isDirectory()&&!marker.isFile()))throw Error("Unsafe Git metadata marker");
+ if(marker.isDirectory()&&!psFolder(fs,path.join(dot,"mdse-private-stage")))return [];
+ if(!native)throw Error("Private staging inspection requires native Git access");
+ const cp=native(),env={...process.env,GIT_TERMINAL_PROMPT:"0",GCM_INTERACTIVE:"Never"};
+ for(const k of Object.keys(env))if(k.startsWith("GIT_")&&k!=="GIT_TERMINAL_PROMPT")delete (env                          )[k];
+ const run=(args         ,index        )=>cp.execFileSync("git",["--no-optional-locks","--literal-pathspecs","-c","core.fsmonitor=false","-c","core.splitIndex=false","-c","core.sparseCheckout=false","-c","protocol.ext.allow=never","-c","protocol.file.allow=never","-C",root,...args],{encoding:"utf8",env:index?{...env,GIT_INDEX_FILE:index}:env,timeout:15000,maxBuffer:32*1024*1024,windowsHide:true,stdio:["ignore","pipe","pipe"]});
+ if(!sameGitDirectory(fs,run(["rev-parse","--show-toplevel"]).trim(),root))throw Error("Vault must be Git working-tree root");
+ const gitDir=fs.realpathSync(run(["rev-parse","--absolute-git-dir"]).trim()),base=path.join(gitDir,"mdse-private-stage");
+ if(marker.isDirectory()&&!sameGitDirectory(fs,gitDir,dot))throw Error("Git metadata location changed");
+ if(!psFolder(fs,base))return [];
+ const inventory=fs.readdirSync(base).sort();
+ if(inventory.length>2000||inventory.some(n=>!psId(n)))throw Error("Unexpected private staging inventory or legacy lease");
+ const keys=new Set        (),holds                            =[];
+ for(const id of inventory){
+  const key=id.normalize("NFKC").toLowerCase();
+  if(keys.has(key))throw Error("Private staging operation alias");
+  keys.add(key);
+  try{
+   const dir=path.join(base,id);
+   if(!psFolder(fs,dir))throw Error("Private staging operation missing");
+   const names=fs.readdirSync(dir).sort();
+   if(names.some(n=>!["intent.json","outcome.json","resolution.json","index"].includes(n)))throw Error("Unexpected private staging record or index lock");
+   const get=(name       )=>psRecord(fs,path.join(dir,name+".json"));
+   const ir=get("intent"),or=get("outcome"),rr=get("resolution"),i=ir.value,o=or.value,r=rr.value;
+   if(!i||i.schema!==1||i.id!==id||!psActor(i.actor)||!psDate(i.at)||typeof i.path!=="string"||!documentSafeRelative(i.path)||!i.path.toLowerCase().endsWith(".md")||!psDigest(i.planFingerprint)||!psOid(i.candidateOid)||!i.before||!psOid(i.before.head)||typeof i.before.branch!=="string"||!i.before.branch||/^(main|master|trunk|release|production)(\/|$)/i.test(i.before.branch)||!Array.isArray(i.before.mergeHeads)||i.before.mergeHeads.length!==1||!i.before.mergeHeads.every(psOid)||typeof i.before.index!=="string"||typeof i.before.worktreeText!=="string"||!psDigest(i.before.workspaceFingerprint))throw Error("Invalid retained private staging intent");
+   if(o!==null&&(o.schema!==1||o.id!==id||!["prepared-index","uncertain"].includes(o.state)||typeof o.detail!=="string"||!o.detail.trim()||(o.state==="prepared-index"?!psDigest(o.indexFingerprint):o.indexFingerprint!==null)))throw Error("Invalid retained private staging outcome");
+   if(r===null&&o?.state!=="prepared-index")throw Error("Missing terminal evidence");
+   const stages=parseStageEntries(i.before.index).filter(e=>e.path===i.path).sort((a,b)=>a.stage-b.stage);
+   const index=path.join(dir,"index"),bytes=psRead(fs,index);
+   if(bytes===null)throw Error("Private index missing");
+   const entries=run(["ls-files","--stage","-z"],index);
+   verifyPreparedIndex(i.before.index,entries,i.path,stages.map(e=>e.oid),i.candidateOid);
+   const indexFingerprint=await gitScopeFingerprint(entries),indexHash=psHash(bytes);
+   if(o?.state==="prepared-index"&&o.indexFingerprint!==indexFingerprint)throw Error("Prepared index fingerprint mismatch");
+   if(r!==null){
+    if(o?.state==="prepared-index"||!psActor(r.actor)||!psReason(r.reason)||!psDate(r.at)||!psDigest(r.liveIndexHash))throw Error("Invalid or contradictory private staging resolution");
+    const {actor,reason,at,liveIndexHash,...evidence}=r;
+    const expected={schema:1,kind:"reviewed-private-stage-v1",id,intentHash:ir.hash,outcomeHash:or.hash,planFingerprint:i.planFingerprint,indexFingerprint,indexHash,authorizesInstall:false,sourceWrites:false};
+    if(!psEqual(evidence,expected))throw Error("Reviewed private staging evidence changed");
+   }
+   const after=psRead(fs,index);
+   if(after===null||psHash(after)!==indexHash||!psEqual(names,fs.readdirSync(dir).sort())||get("intent").hash!==ir.hash||get("outcome").hash!==or.hash||get("resolution").hash!==rr.hash)throw Error("Private staging evidence changed during inspection");
+  }catch(e){holds.push({id,detail:"Unresolved private staging operation: "+(e instanceof Error?e.message:String(e))});}
+ }
+ if(!psEqual(inventory,fs.readdirSync(base).sort()))throw Error("Private staging inventory changed during inspection");
+ return holds;
+}
+
+/* ../../core/src/legacy_import_journal.ts */
+/* Historical browser import records. These were readback-only, hash-only
+ * journals, not durable desktop transactions. Never recover or replay them. */
+
+const LEGACY_BROWSER_IMPORT_ROOT="99_System/11_Import";
+const LEGACY_BROWSER_RECORD_LIMIT=64*1024*1024;
+                                    
+                                                                  
+                                                                              
+ 
+const lbiHash=(v        )=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
+const lbiId=/^TX-\d+-[a-f0-9]{16}$/;
+const lbiFolder=/^Import .+ (TX-\d+-[a-f0-9]{16})$/;
+async function inspectLegacyBrowserImports(store                         ){
+ const entries=await store.list(),holds                            =[],historical         =[];
+ if(entries.length>10000)throw Error("Legacy import inventory exceeds inspection limit");
+ const ids=new Set        (),names=new Set        ();
+ for(const e of entries){
+  // Older, undifferentiated archives and reports are not transaction evidence.
+  if(!/^Import .+ TX-/i.test(e.name))continue;
+  const match=lbiFolder.exec(e.name),id=match?.[1]??"inventory";
+  try{
+   const key=e.name.normalize("NFKC").toLowerCase();
+   if(!match||e.kind!=="directory"||names.has(key)||ids.has(id)||/[\\/\x00-\x1f\x7f]/.test(e.name))throw Error("Invalid or aliased browser import folder");
+   names.add(key);ids.add(id);
+   const prepared=await store.read(e.name,"prepared.json"),receipt=await store.read(e.name,"receipt.json");
+   if(prepared===null||receipt===null)throw Error("Browser import lacks complete terminal evidence");
+   const p=JSON.parse(prepared),r=JSON.parse(receipt);
+   if(!p||p.meta?.id!==id||!lbiId.test(id)||typeof p.meta.actor!=="string"||!p.meta.actor.trim()||p.meta.context!=="Importer guarded write"||typeof p.meta.at!=="string"||!Number.isFinite(Date.parse(p.meta.at))||!Array.isArray(p.operations)||!p.operations.length||p.operations.length>100000)throw Error("Invalid browser import intent");
+   const paths         =[],keys=new Set        ();
+   for(const w of p.operations){
+    if(!w||typeof w.path!=="string"||!(w.beforeHash===null||lbiHash(w.beforeHash))||!lbiHash(w.afterHash)||w.beforeHash===w.afterHash||w.beforeArchive!==(w.beforeHash===null?null:LEGACY_BROWSER_IMPORT_ROOT+"/"+e.name+"/Replaced/"+w.path))throw Error("Invalid browser import target witness");
+    const k=w.path.normalize("NFKC").toLowerCase();if(keys.has(k))throw Error("Browser import target alias");keys.add(k);paths.push(w.path);
+   }
+   txValidate(paths.map(path=>({path,before:null,after:null})));
+   if(!r||r.id!==id||!["completed","recovered"].includes(r.state)||!Array.isArray(r.attempted)||!Array.isArray(r.verified)||!Array.isArray(r.conflicts)||r.conflicts.length)throw Error("Browser import outcome unresolved or malformed");
+   const equal=(a        ,b        )=>JSON.stringify(a)===JSON.stringify(b);
+   if(!equal(r.attempted,paths.slice(0,r.attempted.length))||!equal(r.verified,r.attempted.slice(0,r.verified.length))||(r.state==="completed"&&(!equal(r.attempted,paths)||!equal(r.verified,paths))))throw Error("Browser import receipt does not match retained targets");
+   if(await store.read(e.name,"prepared.json")!==prepared||await store.read(e.name,"receipt.json")!==receipt)throw Error("Browser import evidence changed during inspection");
+   historical.push(id);
+  }catch(e){holds.push({id,detail:e instanceof Error?e.message:String(e)});}
+ }
+ return {holds,historical,authorizesWrite:false         };
+}
+
 /* ../../core/src/workspace_journal_holds.ts */
 /* Cross-application read-only readiness check of specialized journals.
  * Run at the OUTER operation boundary under existing workspace coordination,
@@ -2512,11 +2760,15 @@ function assertDocumentRecoveryApproval(actor        ,reason        ,authority  
 
 
 
+
+
+
+
                                      
                                          
-                                                                                                                  
+                                                                                                                                                                
 const documentJournalRoot=".mdse/document-operations";
-async function inspectWorkspaceJournalHolds(fs       ,path         ,vaultRoot       ){
+async function inspectWorkspaceJournalHolds(fs       ,path         ,vaultRoot       ,native                    ){
  const root=fs.realpathSync(vaultRoot),holds                       =[],legacyImports         =[];
  const stat=(p       )=>{try{return fs.lstatSync(p);}catch(e){if((e                         ).code==="ENOENT")return null;throw e;}};
  function locate(rel       ,folder        ){
@@ -2571,10 +2823,44 @@ async function inspectWorkspaceJournalHolds(fs       ,path         ,vaultRoot   
  try{
   for(const h of await inspectDeploymentJournal({list:()=>list(DEPLOYMENT_JOURNAL_ROOT),read}))holds.push({kind:"deployment",...h});
  }catch(e){error("deployment",e);}
+ try{
+  for(const h of await inspectPrivateStageHistory(fs,path,root,native))holds.push({kind:"private-stage",...h});
+ }catch(e){error("private-stage",e);}
+ try{
+  const legacyFolder=(parts         )=>{
+   let at=root;
+   for(const part of parts){
+    if(fs.readdirSync(at).some(n=>n!==part&&n.normalize("NFKC").toLowerCase()===part.normalize("NFKC").toLowerCase()))throw Error("Browser import path alias");
+    at=path.join(at,part);const s=stat(at);if(!s)return null;
+    if(!s.isDirectory()||s.isSymbolicLink())throw Error("Unsafe browser import folder");
+   }
+   return at;
+  };
+  const folder=legacyFolder(LEGACY_BROWSER_IMPORT_ROOT.split("/"));
+  if(folder){
+   const report=await inspectLegacyBrowserImports({
+    list:async()=>fs.readdirSync(folder).map(name=>{
+     const s=stat(path.join(folder,name));
+     if(!s)throw Error("Browser import inventory changed");
+     return {name,kind:s.isDirectory()&&!s.isSymbolicLink()?"directory"         :"file"         };
+    }),
+    read:async(name,record)=>{
+     const dir=legacyFolder([...LEGACY_BROWSER_IMPORT_ROOT.split("/"),name]);if(!dir)return null;
+     if(fs.readdirSync(dir).some(n=>n!==record&&n.normalize("NFKC").toLowerCase()===record.toLowerCase()))throw Error("Browser import record alias");
+     const p=path.join(dir,record),s=stat(p);if(!s)return null;
+     if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size>LEGACY_BROWSER_RECORD_LIMIT)throw Error("Unsafe or oversized browser import record");
+     return new TextDecoder("utf-8",{fatal:true}).decode(fs.readFileSync(p));
+    }
+   });
+   for(const hold of report.holds)holds.push({kind:"browser-import",...hold});
+  }
+ }catch(e){error("browser-import",e);}
+ const enrollment=inspectWorkspaceEnrollmentJournal(fs,path,root);
+ if(enrollment.state==="held")holds.push({kind:"enrollment",id:"local",detail:enrollment.detail});
  return {state:holds.length?"held"         :"clear"         ,holds,legacyImports,authorizesWrite:false         };
 }
-async function assertWorkspaceJournalReady(fs       ,path         ,root       ){
- const report=await inspectWorkspaceJournalHolds(fs,path,root);
+async function assertWorkspaceJournalReady(fs       ,path         ,root       ,native                    ){
+ const report=await inspectWorkspaceJournalHolds(fs,path,root,native);
  if(report.holds.length)throw Error("Workspace integrity held: "+report.holds.slice(0,5).map(h=>h.kind+" "+h.id+" — "+h.detail).join("; "));
  return report;
 }
@@ -3061,7 +3347,7 @@ function engineeringModelReview(base       ,first       ,second       )         
                                                                                                           
                                                                                 
  
-function mountCollaborationPanel(root            ,host                       ){
+function mountCollaborationPanel(root            ,host                       ,initialId        ){
   const doc=root.ownerDocument;
   const make=(tag       ,text="",parent            =root)            =>{
     const e=doc.createElement(tag);if(text)e.textContent=text;parent.appendChild(e);return e;
@@ -3074,7 +3360,7 @@ function mountCollaborationPanel(root            ,host                       ){
   const local=make("button","Refresh local",controls)                     ;
   const remote=make("button","Review shared branch",controls)                     ;
   remote.title="Explicit remote observation; may download Git objects without updating refs";
-  const filter=make("input","",controls)                    ;filter.type="search";filter.placeholder="Filter paths, commits, journal";filter.setAttribute("aria-label","Filter collaboration review");
+  const filter=make("input","",controls)                    ;filter.type="search";filter.placeholder="Filter paths, commits, journal";filter.setAttribute("aria-label","Filter collaboration review");if(initialId&&initialId!=="inventory")filter.value=initialId;
   const status=make("p","");status.setAttribute("role","status");
   const detail=make("div");
   const body=make("div");
@@ -3244,6 +3530,101 @@ function mountCollaborationPanel(root            ,host                       ){
   return {destroy(){disposed=true;++serial;++detailSerial;root.replaceChildren();}};
 }
 
+/* workspace_panel.ts */
+/* Workspace management is a presentation and navigation surface, never a
+ * mutation authorization. Explicit refresh; no journal scans on note selection. */
+                                                                                                                
+                             
+                                               
+                                                                                          
+                                         
+                                                                                                  
+                        
+                                     
+                                                        
+                                         
+ 
+                              
+                                      
+                                                                    
+ 
+const workspaceRoutes                                                                                          ={
+ transaction:{label:"Inspect transaction",section:"transactions",detail:"Compare retained intent and current targets; observation is not terminal recovery."},
+ import:{label:"Review import history",section:"imports",detail:"Review source coverage and current reconciliation."},
+ document:{label:"Inspect document history",section:"documents",detail:"Review retained file and note association evidence."},
+ git:{label:"Review collaboration",section:"collaboration",detail:"Review local Git operations and existing recovery actions."},
+ deployment:{label:"Administrator review",detail:"Preserve deployment evidence; do not reload, repair or activate until reviewed."},
+ "private-stage":{label:"Administrator review",detail:"Inspect the private Git staging journal with the administrative host; do not install the index."},
+ "browser-import":{label:"Administrator review",detail:"Preserve the browser import archive and compare its prepared record and receipt. No automatic replay."},
+ enrollment:{label:"Administrator review",detail:"Use workspace:enroll inspect or review on the identified vault; no automatic provisioning."}
+};
+function workspaceOverviewState(s                  )                             {
+ if(s.inspectionError||!s.journal||s.lease.state==="review"||s.enrollment.state==="held"||s.journal.holds.length)return {label:"Review required",detail:"Governed writes may be held. Investigate the findings before continuing."};
+ if(s.lease.state==="occupied")return {label:"Workspace occupied",detail:"A cooperating operation owns the workspace lease. Do not remove it."};
+ if(s.lease.state==="legacy")return {label:"Legacy workspace",detail:"Not enrolled in managed coordination; no managed write assurance."};
+ if(s.lease.state!=="available")return {label:"Inspection incomplete",detail:"Workspace readiness could not be established."};
+ return {label:"No journal holds observed",detail:"Point-in-time inspection only. Each operation still requires its own preflight and authority."};
+}
+function mountWorkspacePanel(root            ,host                   ){
+ const doc=root.ownerDocument;
+ const make=(tag       ,text="",parent            =root)=>{const el=doc.createElement(tag);el.textContent=text;parent.appendChild(el);return el;};
+ const action=(parent            ,label       ,fn         )=>{const b=make("button",label,parent)                     ;b.onclick=fn;return b;};
+ root.replaceChildren();
+ make("h3","Workspace management");
+ make("p","Inspect workspace readiness, private evidence and local drafts. No inspection grants write or release authority.");
+ const refresh=action(root,"Refresh workspace status",()=>void load());
+ const status=make("p","");status.setAttribute("role","status");
+ const nav=make("div");nav.style.display="flex";nav.style.gap="5px";nav.style.flexWrap="wrap";
+ for(const [id,label] of [["work","Engineering work"],["handoff","Handoff"],["transactions","Transactions"],["imports","Imports"],["documents","Documents"],["collaboration","Collaboration"],["drafts","Local drafts"]]         )action(nav,label,()=>host.open(id));
+ const content=make("div");
+ let disposed=false,busy=false,current                       =null;
+ function section(title       ,detail       ){
+  const box=make("div","",content);box.style.padding="9px 0";box.style.borderBottom="1px solid var(--background-modifier-border)";
+  make("strong",title,box);if(detail)make("p",detail,box);return box;
+ }
+ function draw(){
+  content.replaceChildren();const s=current;if(!s)return;
+  const top=workspaceOverviewState(s);make("h4",top.label,content);make("p",top.detail,content);
+  section("Workspace identity",s.vault+" · "+(s.uid??"UID unavailable or ambiguous"));
+  const enroll=section("Enrollment · "+s.enrollment.state,s.enrollment.detail);
+  if(s.enrollment.state==="held"||s.lease.state==="review"||s.lease.state==="legacy")make("p","Contact your administrator. Use docs/WORKSPACE_ENROLLMENT.md and the workspace:enroll command for controlled enrollment. Do not edit or remove the marker to bypass a hold.",enroll);
+  const lease=section("Coordination · "+s.lease.state,s.lease.detail);
+  if(s.lease.record)make("p",s.lease.record.actor+" · "+s.lease.record.operation+" · "+s.lease.record.at,lease);
+  const git=section("Git · "+s.git.phase,s.git.detail+(s.git.checkedAt?" · "+s.git.checkedAt:""));
+  action(git,"Review collaboration",()=>host.open("collaboration"));
+  const drafts=section("Local drafts · "+s.drafts.state,s.drafts.detail);action(drafts,"Inspect retained checkpoints",()=>host.open("drafts"));
+  const holds=section("Integrity findings · "+(s.journal?s.journal.holds.length:"unavailable"),s.inspectionError||"Retained evidence only; current source state requires targeted inspection.");
+  if(s.journal){
+   make("p",s.journal.legacyImports.length+" older import decision(s) without modern reconciliation.",holds);
+   const filter=make("input","",holds)                    ;filter.type="search";filter.placeholder="Filter findings by type or ID";filter.setAttribute("aria-label","Filter integrity findings");
+   const rows=make("div","",holds);let limit=50;
+   const more=action(holds,"Show more findings",()=>{limit+=50;drawRows();});
+   function drawRows(){
+    rows.replaceChildren();const q=filter.value.trim().toLowerCase(),matching=s .journal .holds.filter(x=>[x.kind,x.id,x.detail].join(" ").toLowerCase().includes(q));
+    make("p",matching.length+" matching findings",rows);
+    for(const r of matching.slice(0,limit)){
+     const row=make("details","",rows);row.style.overflowWrap="anywhere";make("summary",r.kind+" · "+r.id,row);make("p",r.detail,row);
+     const route=workspaceRoutes[r.kind];if(route){make("p",route.detail,row);if(route.section)action(row,route.label,()=>host.open(route.section ,r.id));}
+     else make("p","Preserve evidence and request administrative investigation.",row);
+    }
+    more.hidden=matching.length<=limit;
+   }
+   filter.oninput=()=>{limit=50;drawRows();};drawRows();
+  }
+  const versions=section("Installed version information","Reported plugin manifests only; not verified build compatibility.");
+  for(const v of s.versions)make("div",v.name+" · "+v.version,versions);
+  make("p","Inspected "+s.checkedAt+". Refresh after resolving a finding.",content);
+ }
+ async function load(){
+  if(busy||disposed)return;busy=true;refresh.disabled=true;current=null;content.replaceChildren();status.textContent="Inspecting local workspace…";
+  try{const result=await host.inspect();if(disposed)return;current=result;status.textContent="Inspection complete.";draw();}
+  catch(e){if(!disposed)status.textContent="Inspection unavailable: "+(e instanceof Error?e.message:String(e));}
+  finally{busy=false;if(!disposed)refresh.disabled=false;}
+ }
+ void load();
+ return {destroy(){disposed=true;root.replaceChildren();}};
+}
+
 /* index.ts */
 /* The vault index: a disposable, in-memory picture built from the notes. It holds no model meaning of its own;
  * delete it and rebuild it from the files at any time. Relationships come from the SysML v2 text (and the few
@@ -3313,7 +3694,7 @@ function link(ix            , e      )       {
   if (e.to) (ix.inn.get(e.to) ?? ix.inn.set(e.to, []).get(e.to) ).push(e);
 }
 
-function resolveAll(ix            )       {
+function* resolveNotes(ix            )                              {
   const sym = (s        )                => ix.bySymbol.get(s) ?? null;
   for (const n of ix.notes.values()) {
     const d = n.def;
@@ -3356,7 +3737,13 @@ function resolveAll(ix            )       {
       if (t && said.has(l.field + "\u0000" + t)) continue;
       link(ix, { from: n.path, to: t, toSymbol: l.target, kind: l.field, label: "", via: "yaml", detail: "" });
     }
+    yield;
   }
+}
+function resolveAll(ix           )     {for(const _ of resolveNotes(ix)){/* preserve registration order */}}
+async function resolveAllAsync(ix           ,o             )              {
+ let i=0;const every=Math.max(1,Math.floor(o.yieldEvery??200));
+ for(const _ of resolveNotes(ix))if(++i%every===0&&o.yieldFn)await o.yieldFn();
 }
 
 function newIndex()             {
@@ -3372,7 +3759,9 @@ function register(ix            , n      )       {
 }
 
 function finish(ix            , o              , t0        )             {
-  resolveAll(ix);
+  resolveAll(ix);return finishMetadata(ix,o,t0);
+}
+function finishMetadata(ix           ,o             ,t0       )           {
   const st = /Status:\s*\*\*([A-Z -]+)\*\*/.exec(o.parserReport ?? "")?.[1]?.trim().toLowerCase();
   ix.parser = st === "passed" || st === "pass" ? "passed" : st === "failed" || st === "fail" ? "failed" : "not-run";
   ix.parserText = o.parserReport ?? "";
@@ -3404,7 +3793,7 @@ async function buildIndexAsync(files                     , o               = {},
     if (isNote(p)) { const n = readNote(p, t, o); if (n) register(ix, n); else ix.skipped++; }
     if (i % every === 0) { onProgress?.(i, total); if (o.yieldFn) await o.yieldFn(); }
   }
-  return finish(ix, o, t0);
+  await resolveAllAsync(ix,o);return finishMetadata(ix,o,t0);
 }
 
 const outgoing = (ix            , path        )         => ix.out.get(path) ?? [];
@@ -3439,7 +3828,7 @@ function createIndexParseCache(){
     if(++i%every===0){onProgress?.(i,snapshot.size);if(o.yieldFn)await o.yieldFn();}
    }
    const resolvedAt=performance.now();
-   finish(ix,o,t0);
+   await resolveAllAsync(ix,o);finishMetadata(ix,o,t0);
    const end=performance.now();
    // Cache only a complete successful build. Removed paths disappear.
    cache=next;schema=key;
@@ -3518,6 +3907,9 @@ async function validateResolutionWorkspace(files                   ,path       ,
 
 
 
+
+
+
 async function validateImportReview(pack              ,marker       ,files                   ,policy                  ,options             ={},verifiedAttachments=false)                  {
  await verifyImportTarget(pack,marker,files);
  const issues         =[],next=new Map(files),changed=new Set(pack.writes.map(w=>w.path));
@@ -3538,21 +3930,51 @@ async function validateImportReview(pack              ,marker       ,files      
  return [...new Set(issues)].sort();
 }
 
-                                                                                                                                                                                                                                                                                                                                                                                                                                                  
-function mountImportReview(root            ,host                 ){
+                           
+                                                                        
+ 
+async function projectImportCoverage(pack              ,files                           )                          {
+ // Projection is never a transaction or a persisted reconciliation receipt.
+ const targets                        =[];
+ for(let i=0;i<pack.writes.length;i+=64)targets.push(...await Promise.all(pack.writes.slice(i,i+64).map(async w=>({path:w.path,beforeHash:w.before===null?null:await importPackageHash(w.before),afterHash:await importPackageHash(w.after)}))));
+ const intent             ={schema:2,packageFingerprint:pack.fingerprint,txId:"projection-only",decision:"approved",actor:pack.actor,preparer:pack.actor,at:pack.createdAt,sources:pack.sources,vaultFingerprint:pack.vaultFingerprint,targets,rowEvidence:pack.rowEvidence??null,...(pack.eaEvidence?{eaEvidence:{records:pack.eaEvidence.records,attachments:pack.eaEvidence.attachments.map(({data,...w})=>w)}}:{})};
+ const next=new Map(files);for(const w of pack.writes)next.set(w.path,w.after);
+ const at=new Date().toISOString();
+ return {current:await reconcileImportIntent(intent,files,at),proposed:await reconcileImportIntent(intent,next,at)};
+}
+                                                                                                        
+async function matchImportSources(pack              ,selected                )                             {
+ // Original file bytes are read in bounded slices. Filenames alone are
+ // not evidence. Renamed copies with identical bytes are acceptable.
+ if(selected.length>8)throw Error("Select only the original files for this package (maximum eight)");
+ const hashes         =[];for(const file of selected)hashes.push(await fileSha256(file));
+ return pack.sources.map(s=>{const n=hashes.filter(h=>h===s.sha256).length;return {kind:s.kind,name:s.name,sha256:s.sha256,state:n===1?"matched":n>1?"ambiguous":"missing"};});
+}
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             
+function mountImportReview(root            ,host                 ,initialId        ){
  const doc=root.ownerDocument;
  const add=(tag       ,text="",parent=root)=>{const e=doc.createElement(tag);e.textContent=text;parent.appendChild(e);return e;};
- root.replaceChildren();add("h3","Engineering import package review");add("p","Review a dependency-closed group exported by the Importer. BOM decisions remain in the Importer; EA changes use the existing merge planner. No file deletions or release approval.");
+ root.replaceChildren();add("h3","Engineering imports");
+ add("p","One review workflow for BOM, BOM + sales, EA/QEAX and document ingestion. Prepare source proposals with the approved Importer build; review exact package content and projected source coverage here. No deletion or release approval.");
+ const guidance=add("details");add("summary","1 · Choose source and prepare proposal",guidance);
+ for(const [name,description] of [["BOM","Select All_BOMs or the revision-aware BOM workbook in the Importer. Review additions, replacements and removal candidates. Approve/deny individual items or whole categories there; export a dependency-closed JSON package."],["BOM + sales","Select the BOM plus its sales export in the Importer. Sales enriches BOM records; there is no standalone sales mutation route."],["EA / QEAX","Select the QEAX in the Importer, review merge decisions and ledger, then export the EA package including attachment witnesses."],["Documents / drawings","Use the document actions below. Match by part/revision or explicitly attach a managed file."]]){add("strong",name,guidance);add("p",description,guidance);}
+ add("p","Open the supplied approved tools/importer/dist/mdse_importer.html outside Obsidian. Use the same target vault; do not use browser Apply for an enrolled Git workspace.",guidance);
+ if(host.openDocuments){const actions=add("details");add("summary","Document and drawing intake",actions);for(const [mode,label] of [["vault","Scan vault-wide"],["part","Scan selected part"],["eco","Scan selected ECO"],["managed","Import managed document to selected note"],["inventory","Review document inventory / duplicates"],["history","Document reconciliation history"]]         ){const b=add("button",label,actions);b.onclick=()=>{if(!busy&&!disposed)host.openDocuments (mode);};}}
+ add("h4","2 · Select exported package");
  const input=add("input")                    ;input.type="file";input.accept=".json,application/json";
- const status=add("p");status.setAttribute("role","status");const history=add("button","Import history");const historyBody=add("div");const body=add("div");let disposed=false,epoch=0,busy=false;
+ const status=add("p");status.setAttribute("role","status");const history=add("button","Import history and reconciliation")                     ;const historyBody=add("div");const body=add("div");let disposed=false,epoch=0,busy=false;
  history.onclick=async()=>{
   if(disposed||busy)return;
   const request=++epoch;body.replaceChildren();historyBody.replaceChildren();status.textContent="Reading import evidence…";
   try{
    const records=await host.history();if(disposed||request!==epoch)return;
    status.textContent=records.length+" import package(s), "+records.filter(r=>r.state==="unresolved").length+" unresolved operations. Historical reconciliation is not a guarantee of current state.";
+   const hf=add("input","",historyBody)                    ;hf.type="search";hf.placeholder="Filter source, actor, fingerprint or transaction";hf.value=initialId&&initialId!=="inventory"?initialId:"";
+   const hs=add("select","",historyBody)                     ;for(const s of ["all","applied","denied","unresolved","recovered","legacy"]){const o=add("option",s,hs)                     ;o.value=s;}
+   const hl=add("div","",historyBody);
+   const historyRows                                            =[];
    for(const r of records){
-    const section=add("details","",historyBody);add("summary",r.state+" · "+(r.source||r.fingerprint.slice(0,16))+" · "+r.at,section);
+    const section=add("details","",hl);historyRows.push({entry:r,el:section});add("summary",r.state+" · "+(r.source||r.fingerprint.slice(0,16))+" · "+r.at,section);
     add("p",r.decision+" · "+r.actor+" · "+r.targetCount+" proposed targets · "+r.detail,section);
     if(r.counts)add("p",Object.entries(r.counts).map(([k,n])=>k+": "+n).join(" · "),section);
     if(!r.txId)continue;
@@ -3610,6 +4032,8 @@ function mountImportReview(root            ,host                 ){
      }catch(e){if(!disposed&&request===epoch)details.textContent=e instanceof Error?e.message:"Inspection unavailable";}
     };
    }
+   const drawHistory=()=>{const q=hf.value.trim().toLowerCase();for(const {entry:r,el} of historyRows)el.hidden=(hs.value!=="all"&&r.state!==hs.value)||![r.source,r.actor,r.fingerprint,r.txId,r.state].join(" ").toLowerCase().includes(q);};
+   hf.oninput=hs.onchange=drawHistory;drawHistory();
   }catch(e){if(!disposed&&request===epoch)status.textContent=e instanceof Error?e.message:"History unavailable";}
  };
  input.onchange=async()=>{
@@ -3617,23 +4041,76 @@ function mountImportReview(root            ,host                 ){
   const id=++epoch;historyBody.replaceChildren();body.replaceChildren();const file=input.files?.[0];if(!file)return;
   try{
    if(file.size>IMPORT_PACKAGE_LIMIT)throw Error("Package too large");
-   status.textContent="Validating package…";const pack=await parseImportPackage(await file.text());const issues=await host.preview(pack);
+   status.textContent="Validating package and projecting reconciliation…";
+   const pack=await parseImportPackage(await file.text());
+   const report=host.previewDetailed?await host.previewDetailed(pack):{issues:await host.preview(pack),projection:null};
    if(disposed||id!==epoch)return;
-   add("p",pack.sources.map(s=>s.kind+": "+s.name+" · "+s.sha256).join("\n"),body);
-   add("p",pack.writes.length+" proposed notes · preparer "+pack.actor+" · "+pack.fingerprint,body);
-   if(pack.rowEvidence)add("p",pack.rowEvidence.rows.length+" audited worksheet rows · "+pack.rowEvidence.decisions.length+" proposal decisions. Coverage will be verified after the decision.",body);else if(pack.eaEvidence){add("p",pack.eaEvidence.records.length+" EA ledger records · "+pack.eaEvidence.attachments.length+" binary attachment witnesses",body);for(const f of pack.eaEvidence.attachments.slice(0,100))add("p",f.path+" · "+f.size+" bytes · "+f.sha256,body);}else add("p","Legacy package: no structured source-row evidence.",body);
+   const issues=report.issues;
+   add("p",pack.writes.length+" proposed notes · "+pack.kind+" · preparer "+pack.actor+" · "+pack.fingerprint,body);
+   const source=add("div","",body);add("h4","3 · Verify original source files",source);
+   add("p","Select the original BOM, sales export or QEAX named in the package. Exact SHA-256 matches are required in this interface before approval; a match proves bytes, not correctness of interpretation.",source);
+   const originalFiles=add("input","",source)                    ;originalFiles.type="file";originalFiles.multiple=true;
+   const sourceStatus=add("p","Original source bytes not verified.",source),sourceRows=add("div","",source);
+   for(const s of pack.sources)add("p",s.kind+" · "+s.name+" · "+s.sha256,sourceRows);
+   let matched=false,sourceEpoch=0,sourceBusy=false;
+   add("h4","4 · Review proposed changes and coverage",body);
+   const counts=new Map                                                                         ();
+   for(const d of pack.rowEvidence?.decisions??[]){const c=counts.get(d.category)??{approved:0,dependency:0,denied:0,pending:0};c[d.decision]++;counts.set(d.category,c);}
+   if(pack.rowEvidence){
+    add("p",pack.rowEvidence.rows.length+" audited worksheet rows · "+pack.rowEvidence.decisions.length+" proposal decisions. To modify decisions, return to the domain planner and export a new package.",body);
+    const category=add("details","",body);add("summary","Decisions by change category ("+counts.size+")",category);
+    const table=add("table","",category),head=add("tr","",table);for(const s of ["Category","Approve","Dependency","Deny","Pending"])add("th",s,head);
+    for(const [k,c] of [...counts].sort(([a],[b])=>a.localeCompare(b))){const tr=add("tr","",table);for(const x of [k,c.approved,c.dependency,c.denied,c.pending])add("td",String(x),tr);}
+    const df=add("input","",category)                    ;df.type="search";df.placeholder="Filter category, decision, path or ID";
+    const list=add("div","",category),next=add("button","Show more decisions",category);let limit=100;
+    const draw=()=>{list.replaceChildren();const q=df.value.trim().toLowerCase(),ds=pack.rowEvidence .decisions.filter(d=>[d.category,d.decision,d.path,d.id].join(" ").toLowerCase().includes(q));add("p",ds.length+" matching decisions",list);for(const d of ds.slice(0,limit))add("p",d.decision+" · "+d.category+" · "+d.path+" · "+d.id,list);next.hidden=ds.length<=limit;};df.oninput=()=>{limit=100;draw();};next.onclick=()=>{limit+=100;draw();};draw();
+   }else if(pack.eaEvidence){add("p",pack.eaEvidence.records.length+" EA ledger records · "+pack.eaEvidence.attachments.length+" binary attachment witnesses",body);for(const f of pack.eaEvidence.attachments.slice(0,100))add("p",f.path+" · "+f.size+" bytes · "+f.sha256,body);}
+   else add("p","Legacy package: no structured source-row evidence.",body);
+   if(report.projection){
+    const coverage=add("details","",body)                      ;coverage.open=true;add("summary","Projected source reconciliation — not executed",coverage);
+    add("p","Counts compare current snapshot with the proposed note writes in memory. They do not verify all source cells, binary evidence, test applicability or completed import.",coverage);
+    const table=add("table","",coverage),header=add("tr","",table);for(const x of ["Source result","Current","If applied"])add("th",x,header);
+    const p=report.projection;
+    if(p.current.counts&&p.proposed.counts)for(const s of ["present","missing","differs","held","by-rule"]         ){const tr=add("tr","",table);for(const x of [s,p.current.counts[s],p.proposed.counts[s]])add("td",String(x),tr);}
+    else add("p","No structured row coverage available.",coverage);
+    const flat=(r                           )=>r.rows?.map(x=>({key:String(x.row),status:x.status,target:x.target,reason:x.reason}))??r.eaRows?.map(x=>({key:x.table+" / "+x.pk,status:x.status,target:x.target,reason:x.reason}))??[];
+    const rows=flat(p.proposed),before=flat(p.current),search=add("input","",coverage)                    ;search.type="search";search.placeholder="Filter source row, target or reason";
+    const select=add("select","",coverage)                     ;for(const s of ["review","changed","all","present","missing","differs","held","by-rule"]){const o=add("option",s,select)                     ;o.value=s;}
+    const results=add("div","",coverage),more=add("button","Show more rows",coverage);let limit=100;
+    const draw=()=>{results.replaceChildren();const q=search.value.trim().toLowerCase(),items=rows.map((r,i)=>({r,old:before[i]})).filter(({r,old})=>(select.value==="all"||select.value==="review"&&["missing","differs","held"].includes(r.status)||select.value==="changed"&&old?.status!==r.status||r.status===select.value)&&[r.key,r.target,r.reason].join(" ").toLowerCase().includes(q));add("p",items.length+" matching source records",results);for(const {r,old} of items.slice(0,limit)){const d=add("details","",results);add("summary",r.key+" · "+(old?.status??"unknown")+" → "+r.status+" · "+r.target,d);add("p",r.reason,d);}more.hidden=items.length<=limit;};search.oninput=select.onchange=()=>{limit=100;draw();};more.onclick=()=>{limit+=100;draw();};draw();
+    if(p.proposed.facts){const f=add("details","",coverage);const missing=p.proposed.facts.filter(x=>x.status!=="present");add("summary","Scalar fact findings ("+missing.length+")",f);for(const x of missing.slice(0,100))add("p",x.path+" · "+x.key+" · "+x.status+" · expected "+x.expected+" · projected "+(x.actual??"(absent)"),f);if(missing.length>100)add("p","First 100 shown.",f);}
+   }
    const proposal=add("details","",body);add("summary","Importer proposal report (not executed)",proposal);add("pre",pack.proposalReport,proposal).style.whiteSpace="pre-wrap";
-   const changes=add("div","",body);let shown=0;
-   const more=add("button","Show more",body);
-   const show=()=>{for(const w of pack.writes.slice(shown,shown+50)){const row=add("details","",changes);add("summary",(w.before===null?"Add ":"Replace ")+w.path,row);for(const [label,value] of [["Before",w.before??"(absent)"],["Proposed",w.after]]){add("strong",label,row);const pre=add("pre",value,row);pre.style.whiteSpace="pre-wrap";pre.style.maxHeight="300px";pre.style.overflow="auto";}}shown+=50;more.hidden=shown>=pack.writes.length;};more.onclick=show;show();
-   status.textContent=issues.length?"Review blocked":"Validation passed for current snapshot; confirm explicitly.";
+   const changes=add("div","",body),wf=add("input","",changes)                    ;wf.type="search";wf.placeholder="Filter proposed note path";
+   const ws=add("select","",changes)                     ;for(const s of ["all","add","replace"]){const o=add("option",s,ws)                     ;o.value=s;}
+   const list=add("div","",changes),more=add("button","Show more notes",changes);let limit=50;
+   const show=()=>{list.replaceChildren();const q=wf.value.trim().toLowerCase(),rows=pack.writes.filter(w=>(ws.value==="all"||(w.before===null?"add":"replace")===ws.value)&&w.path.toLowerCase().includes(q));add("p",rows.length+" matching proposed note changes",list);for(const w of rows.slice(0,limit)){const row=add("details","",list);add("summary",(w.before===null?"Add ":"Replace ")+w.path,row);for(const [label,value] of [["Before",w.before??"(absent)"],["Proposed",w.after]]){add("strong",label,row);const pre=add("pre",value,row);pre.style.whiteSpace="pre-wrap";pre.style.maxHeight="300px";pre.style.overflow="auto";}}more.hidden=rows.length<=limit;};wf.oninput=ws.onchange=()=>{limit=50;show();};more.onclick=()=>{limit+=50;show();};show();
+   status.textContent=issues.length?"Review blocked":"Package validation passed; verify original files and explicitly review.";
    for(const issue of issues.slice(0,100))add("p",issue,body);
-   const apply=add("button","Approve and apply entire group",body)                     ;apply.disabled=!!issues.length;
+   if(issues.length>100)add("p","First 100 validation findings shown; "+issues.length+" total.",body);
+   add("h4","5 · Decide dependency-closed group",body);
+   const reviewedLabel=add("label","I reviewed the proposed group and unresolved coverage findings. ",body),reviewed=add("input","",reviewedLabel)                    ;reviewed.type="checkbox";
+   const apply=add("button","Approve and apply entire group",body)                     ;
    const deny=add("button","Deny group and record decision",body)                     ;
-   async function confirm(approved        ){if(disposed||busy||id!==epoch)return;busy=true;input.disabled=apply.disabled=deny.disabled=true;try{const msg=await (approved?host.apply(pack):host.deny(pack));if(!disposed){status.textContent=msg;body.replaceChildren();}}catch(e){if(!disposed)status.textContent=e instanceof Error?e.message:"Import operation failed; inspect transaction history";}finally{busy=false;if(!disposed)input.disabled=false;}}
+   const gates=()=>{apply.disabled=!!issues.length||!matched||!reviewed.checked||busy||sourceBusy;deny.disabled=!reviewed.checked||busy||sourceBusy;};
+   reviewed.onchange=gates;gates();
+   originalFiles.onchange=async()=>{const token=++sourceEpoch;matched=false;reviewed.checked=false;sourceBusy=true;gates();sourceStatus.textContent="Fingerprinting original file bytes…";
+    try{const matches=await matchImportSources(pack,Array.from(originalFiles.files??[]));if(disposed||id!==epoch||token!==sourceEpoch)return;sourceRows.replaceChildren();for(const m of matches)add("p",m.kind+" · "+m.name+" · "+m.state+" · "+m.sha256,sourceRows);matched=matches.every(m=>m.state==="matched");sourceStatus.textContent=matched?"All package source fingerprints match.":"Missing or ambiguous source fingerprint; approve blocked.";}
+    catch(e){if(!disposed&&id===epoch&&token===sourceEpoch)sourceStatus.textContent=e instanceof Error?e.message:String(e);}finally{if(!disposed&&id===epoch&&token===sourceEpoch){sourceBusy=false;gates();}}
+   };
+   async function confirm(approved        ){
+    if(disposed||busy||sourceBusy||id!==epoch||!reviewed.checked||approved&&(!matched||issues.length))return;
+    busy=true;input.disabled=originalFiles.disabled=reviewed.disabled=history.disabled=true;gates();
+    try{
+     if(approved){const matches=await matchImportSources(pack,Array.from(originalFiles.files??[]));if(disposed||id!==epoch)return;if(matches.some(m=>m.state!=="matched"))throw Error("Original source changed; prepare again");}
+     const msg=await (approved?host.apply(pack):host.deny(pack));if(!disposed){status.textContent=msg;body.replaceChildren();const link=add("button","Open import history and current reconciliation",body);link.onclick=()=>history.click();}
+    }catch(e){if(!disposed){status.textContent=(e instanceof Error?e.message:"Import operation failed")+" — inspect history before preparing another package.";}}
+    finally{busy=false;if(!disposed){input.disabled=history.disabled=false;originalFiles.disabled=reviewed.disabled=true;apply.disabled=deny.disabled=true;}}
+   }
    apply.onclick=()=>void confirm(true);deny.onclick=()=>void confirm(false);
   }catch(e){if(!disposed&&id===epoch)status.textContent=e instanceof Error?e.message:"Invalid import package";}
  };
+ if(initialId)history.click();
  return {destroy(){disposed=true;++epoch;root.replaceChildren();}};
 }
 
@@ -4157,16 +4634,47 @@ function dashboard(ix            )            {
     edgeKinds: edgeKinds(ix), dangling: ix.edges.filter((e) => !e.to && e.via === "sysml").length, orphans, noPort: objectsWithoutPort(ix), warnings, parser: ix.parser, skipped: ix.skipped, requirements: { total: t.total, satisfied: t.satisfied, verified: t.verified } };
 }
 
-function search(ix            , q        , limit = Infinity)         {
-  const s = q.trim().toLowerCase(); if (!s) return [];
-  const hits                        = [];
-  for (const n of ix.notes.values()) {
-    const id = n.id.toLowerCase(), t = n.title.toLowerCase(), fn = n.name.toLowerCase(), al = String(n.meta.aliases ?? "").toLowerCase(), pn = String(n.meta.partNumber ?? "").toLowerCase();
-    // WKB-028 (D-0068): the file name, the part number and any alias find the note as well as the id and the shown name
-    const score = id === s || fn === s || pn === s ? 0 : id.startsWith(s) || fn.startsWith(s) ? 1 : t === s ? 2 : t.startsWith(s) ? 3 : t.includes(s) ? 4 : al.includes(s) || fn.includes(s) ? 4 : (n.def?.symbol ?? "").toLowerCase().includes(s) ? 5 : n.body.toLowerCase().includes(s) ? 6 : -1;
-    if (score >= 0) hits.push([score, n]);
+/* Retain the exact legacy ranking and insertion-order tie break. Limited
+ * queries retain only the best K hits; body text is never copied into a
+ * second permanent search index. Async search yields and can be cancelled. */
+                                                           
+const searchCompare=(a                ,b                )=>a.score-b.score||a.note.title.localeCompare(b.note.title)||a.order-b.order;
+function searchRank(n     ,s       )       {
+ const id=n.id.toLowerCase(),t=n.title.toLowerCase(),fn=n.name.toLowerCase(),al=String(n.meta.aliases??"").toLowerCase(),pn=String(n.meta.partNumber??"").toLowerCase();
+ return id===s||fn===s||pn===s?0:id.startsWith(s)||fn.startsWith(s)?1:t===s?2:t.startsWith(s)?3:t.includes(s)?4:al.includes(s)||fn.includes(s)?4:(n.def?.symbol??"").toLowerCase().includes(s)?5:n.body.toLowerCase().includes(s)?6:-1;
+}
+function searchCollector(limit       ){
+ const hits                  =[];
+ // Small limits use a max heap. Unbounded and unusual slice limits
+ // retain the original full-sort semantics.
+ const bounded=Number.isSafeInteger(limit)&&limit>=0&&limit<=10000;
+ function add(h                ){
+  if(!bounded){hits.push(h);return;}
+  if(!limit)return;
+  if(hits.length<limit){
+   let i=hits.length;hits.push(h);
+   while(i>0){const p=(i-1)>>1;if(searchCompare(hits[p] ,hits[i] )>=0)break;[hits[p],hits[i]]=[hits[i] ,hits[p] ];i=p;}
+  }else if(searchCompare(h,hits[0] )<0){
+   hits[0]=h;let i=0;
+   while(true){let j=i,l=i*2+1,r=l+1;if(l<hits.length&&searchCompare(hits[l] ,hits[j] )>0)j=l;if(r<hits.length&&searchCompare(hits[r] ,hits[j] )>0)j=r;if(j===i)break;[hits[i],hits[j]]=[hits[j] ,hits[i] ];i=j;}
   }
-  return hits.sort((a, b) => a[0] - b[0] || a[1].title.localeCompare(b[1].title)).slice(0, limit).map((h) => h[1]);
+ }
+ return {add,result:()=>hits.sort(searchCompare).slice(0,limit).map(h=>h.note)};
+}
+function search(ix           ,q       ,limit=Infinity)       {
+ const s=q.trim().toLowerCase();if(!s||limit===0)return [];
+ const result=searchCollector(limit);let order=0;
+ for(const note of ix.notes.values()){const score=searchRank(note,s);if(score>=0)result.add({score,note,order});order++;}
+ return result.result();
+}
+async function searchAsync(ix           ,q       ,limit       ,cancel            ,yieldFn                  ,batch=512)                     {
+ const s=q.trim().toLowerCase();if(cancel())return null;if(!s||limit===0)return [];
+ const result=searchCollector(limit);let order=0;const every=Math.max(1,Math.floor(batch)||512);
+ for(const note of ix.notes.values()){
+  const score=searchRank(note,s);if(score>=0)result.add({score,note,order});order++;
+  if(order%every===0){await yieldFn();if(cancel())return null;}
+ }
+ return cancel()?null:result.result();
 }
 
 /** Notes to pick from for a canvas (D-0078): every note whose name, description, id, part number, alias or type holds each word of the text, in name order. `total` counts all matches; `notes` is cut at `limit`. */
@@ -6178,7 +6686,7 @@ function bomReportCsv(r           )         {
 
 
 const ED = { edIdent, edUsageIdent, edAuthor, edUid, edNextId, edKeyword, edElementKinds, planAddElement, edCloseOf, edFindDef, edInsert, edWithBlock, ED_RELS, edRelsFor, edTargets, edUsageKinds, planAddRelationship, planSetRequirementText, edDiff };
-const V = { qtyOf, LIMIT_LEVELS, structure, measuredOf, bom, bomCategoryOfNote, bomByCategory, whereUsed, requirementText, isRequirement, traceMatrix, behavior, designTypes, portsOfType, internalStructure, INHERIT_FROM, inheritedMembers, interfaces, TYPE_COLOR, SUBTYPE_COLOR, PORT_COLOR, typeColor, EDGE_COLOR, edgeName, edgeLook, muted, PROFILES, defaultSpec, specIsDefault, CLASSIFIERS, classOf, traverse, collapseGraph, layoutRadial, tableRows, relationshipRows, edgeKinds, folderTree, reviewQueue, objectsWithoutPort, dashboard, search, pickRows, statusChoices, functionalTrace, LENSES, LENS_GROUPS, TOOLBAR_GROUPS, LENS_PROFILE, lensHasCanvas, lensHasTable, viewPartLifecycle, viewIsPart, lensTables };
+const V = { qtyOf, LIMIT_LEVELS, structure, measuredOf, bom, bomCategoryOfNote, bomByCategory, whereUsed, requirementText, isRequirement, traceMatrix, behavior, designTypes, portsOfType, internalStructure, INHERIT_FROM, inheritedMembers, interfaces, TYPE_COLOR, SUBTYPE_COLOR, PORT_COLOR, typeColor, EDGE_COLOR, edgeName, edgeLook, muted, PROFILES, defaultSpec, specIsDefault, CLASSIFIERS, classOf, traverse, collapseGraph, layoutRadial, tableRows, relationshipRows, edgeKinds, folderTree, reviewQueue, objectsWithoutPort, dashboard, search, searchAsync, pickRows, statusChoices, functionalTrace, LENSES, LENS_GROUPS, TOOLBAR_GROUPS, LENS_PROFILE, lensHasCanvas, lensHasTable, viewPartLifecycle, viewIsPart, lensTables };
 
 
 
@@ -15203,6 +15711,7 @@ const FLOW_DEFS            = [
 
 
 
+
                      
                                                                                                                                  
                                                                          
@@ -15385,6 +15894,7 @@ function nextFlowId(prefix        , now      , records                          
   return stem + String(max + 1).padStart(4, "0");
 }
 const flowPath = (flowId        )         => `${FLOWS_DIR}/${flowId}.md`;
+const flowDraftBaseline=(text            )            =>text===null?null:new Sha256().update(new TextEncoder().encode(text)).hex();
 
 /** Start a flow on the selected note. `author` is the 13-character author code; a blank code is refused by the caller. */
 function startFlow(def         , ix                   , pick        , author        , now      , records              )             {
@@ -15579,7 +16089,7 @@ function listFlows(files                     )                                  
 /** The write that saves the record: refused if the note changed since it was read (applyPlan compares `before`). */
 function planSaveFlow(def         , rec            , files                     )           {
   const path = flowPath(rec.flowId), before = files.get(path) ?? null, after = renderFlowNote(def, rec);
-  if (before !== null) { const cur = parseFlowNote(before); if (cur && cur.guid !== rec.guid) return { summary: "", writes: [], problems: [`${path} belongs to another flow (${cur.guid}). Start the flow again to take the next number.`] }; }
+  if (before !== null) { const cur = parseFlowNote(before); if (!cur) return {summary:"",writes:[],problems:["Existing flow record is unreadable; preserve it for review."]}; if (cur.guid !== rec.guid) return { summary: "", writes: [], problems: [`${path} belongs to another flow (${cur.guid}). Start the flow again to take the next number.`] }; }
   if (before === after) return { summary: "", writes: [], problems: ["Nothing changed since the last save."] };
   return { summary: `Save ${rec.flowId} (${def.name}) to ${path}.`, writes: [{ path, before, after }], problems: [] };
 }
@@ -15591,12 +16101,13 @@ function planSaveFlow(def         , rec            , files                     )
 
 
 
-const F = { FLOWS_DIR, FLOW_GROUPS, flowDefs, flowDef, flowSections, allFields, noteValue, dynValue, linkedRequirements, verificationRequirements, verificationContext, verificationRows, flowTableRows, authorName, nextFlowId, flowPath, startFlow, flowShown, submittable, fieldOptions, sectionContent, flowHash, sectionState, flowNeedsReview, flowReviewFields, setFlowReview, missingRequired, submitSection, firmwareYaml, planGroups, renderFlowNote, parseFlowNote, flowListVersion, listFlows, planSaveFlow };
+const F = { FLOWS_DIR, FLOW_GROUPS, flowDefs, flowDef, flowSections, allFields, noteValue, dynValue, linkedRequirements, verificationRequirements, verificationContext, verificationRows, flowTableRows, authorName, nextFlowId, flowPath, flowDraftBaseline, startFlow, flowShown, submittable, fieldOptions, sectionContent, flowHash, sectionState, flowNeedsReview, flowReviewFields, setFlowReview, missingRequired, submitSection, firmwareYaml, planGroups, renderFlowNote, parseFlowNote, flowListVersion, listFlows, planSaveFlow };
 const X = { EXT_BLOCK, EXT_KINDS, EXT_HEADING, DEFAULT_EXT_ROOTS, renderExtBlock, parseExtBlock, extRefsOf, nameMatchesPn, drawingRevisionMatches, isRedlineName, revFromName, EXT_FILE_TYPES, skippedName, findExtFiles, userZoneEnd, withExtRef, withoutExtRef, planAddExtRef, planRemoveExtRef, extTargetOf, extCheck, matchDocumentToPart, planAddExtRefs, planCurrentDrawing };
 /** This computer's flow database (D-0170), when the host has one. Drafts are unsaved edits between submits. */
                      
-                                     
-                                                                         
+                                                           
+                                                                                                
+                                                              
                                   
                                                                      
                                                                                                                                                  
@@ -15623,13 +16134,15 @@ const X = { EXT_BLOCK, EXT_KINDS, EXT_HEADING, DEFAULT_EXT_ROOTS, renderExtBlock
                                                                     
  
 
-                                                       
+                                                                             
+let flowSubmitting=false;
 let CUR                 = null;
 const currentFlow = ()                 => CUR;
-const closeFlow = ()       => { CUR = null; };
+const closeFlow = ()       => { if(!flowSubmitting)CUR = null; };
 
 /** Start a new flow on the selected note. Returns an error message, or "" when started. */
 function beginFlow(defId        , ix                   , sel        , host          , now = new Date())         {
+  if(flowSubmitting)return "A flow submission is active; wait for its result.";
   RESTORED = "";
   const def = F.flowDef(defId); if (!def) return `Unknown flow ${defId}.`;
   const author = host.author();
@@ -15637,24 +16150,34 @@ function beginFlow(defId        , ix                   , sel        , host      
   const records = F.listFlows(host.files()).map((x) => x.rec);
   const rec = F.startFlow(def, ix, ix?.notes.has(sel) ? sel : "", author, now, records), who = F.authorName(host.files(), author);
   for (const k of ["rs.by", "u.by"]) if (k in rec.vals && !rec.vals[k]) rec.vals[k] = who;            // Raised by, Tested by
-  CUR = { def, rec };
+  // Include private draft IDs so two local unfinished flows do not claim the same number.
+  const local=(host.store?.unsaved()??[]).map(d=>host.store?.loadDraft(d.guid)?.rec).filter((x)                  =>!!x);
+  rec.flowId=F.nextFlowId(def.id,now,[...records,...local]);
+  if(local.some(d=>d.guid===rec.guid))return "Local flow GUID collision; start again.";
+  try{host.store?.saveDraft(rec,null);}catch(e){return "Could not retain new local draft: "+(e instanceof Error?e.message:String(e));}
+  CUR = { def, rec, baseline:null };
   return "";
 }
 /** Reopen a saved flow record; unsaved edits kept on this computer since its last save are restored. Returns an error message, or "". */
 function openFlowRecord(path        , host          )         {
+  if(flowSubmitting)return "A flow submission is active; wait for its result.";
   const text = host.files().get(path); if (text === undefined) return `${path} is not in the vault.`;
   const rec = F.parseFlowNote(text), def = rec ? F.flowDef(rec.flow) : undefined;
   if (!rec || !def) return `${path} is not a flow record this Workbench can read.`;
-  const last = rec.events[rec.events.length - 1]?.at ?? "", d = host.store?.loadDraft(rec.guid);
-  if (d && d.savedAt > last && d.rec.flowId === rec.flowId) { CUR = { def, rec: d.rec }; RESTORED = d.savedAt; }
-  else { CUR = { def, rec }; RESTORED = ""; if (d) host.store?.removeDraft(rec.guid); }
+  const d=host.store?.loadDraft(rec.guid),baseline=F.flowDraftBaseline(text);
+  if(d){const review=host.store?.draftReview?.(rec.guid);if(d.baseline!==baseline||d.rec.flowId!==rec.flowId||d.rec.author!==host.author()||review?.state==="review")return "Local draft requires review in Workspace → Local drafts. Existing work preserved.";
+    CUR={def,rec:d.rec,baseline};RESTORED=d.savedAt;
+  }else {CUR={def,rec,baseline};RESTORED="";}
   return "";
 }
 /** Reopen a flow that was never submitted, from this computer's drafts. */
 function openDraft(guid        , host          )         {
+  if(flowSubmitting)return "A flow submission is active; wait for its result.";
   const d = host.store?.loadDraft(guid), def = d ? F.flowDef(d.rec.flow) : undefined;
   if (!d || !def) return "That draft is no longer on this computer.";
-  CUR = { def, rec: d.rec }; RESTORED = d.savedAt; return "";
+  const review=host.store?.draftReview?.(guid),raw=host.files().get(F.flowPath(d.rec.flowId))??null,baseline=F.flowDraftBaseline(raw);
+  if(review?.state==="review"||d.rec.author!==host.author()||(raw!==null?d.baseline!==baseline:d.baseline!==undefined&&d.baseline!==null))return review?.detail??"Draft baseline or author differs; preserve for review.";
+  CUR = { def, rec: d.rec, baseline }; RESTORED = d.savedAt; return "";
 }
 let RESTORED = "";
 /** The entries of the Flow drop-down: flows to start, by group, and saved flows to reopen. */
@@ -15716,7 +16239,7 @@ function flowView(ctx         )              {
         saved ? h("button", { class: "sm", onclick: () => ctx.open(F.flowPath(rec.flowId)) }, "Open the record note") : null,
         h("button", { class: "sm", onclick: () => { for (const s of secs) open.add(s.key); redraw(); } }, "Expand all"),
         h("button", { class: "sm", onclick: () => { open.clear(); redraw(); } }, "Collapse all"),
-        h("button", { class: "sm", onclick: () => { closeFlow(); ctx.done("Flow closed. Saved sections stay in the record; reopen it from the Flow menu.", null); } }, "Close flow")),
+        h("button", { class: "sm", onclick: () => { if(flowSubmitting)return;closeFlow(); ctx.done("Flow closed. Saved sections stay in the record; reopen it from the Flow menu.", null); } }, "Close flow")),
       RESTORED ? h("div", { class: "cnt" }, `Restored unsaved edits from this computer (${RESTORED.slice(0, 16).replace("T", " ")}).`) : null,
       review.length ? h("div",{class:"err"},"Outstanding review: "+review.map(f=>f.label).join("; ")+". The flow cannot complete until resolved.") : null,
       ...others(rec),
@@ -15733,11 +16256,10 @@ function flowView(ctx         )              {
       h("a", { href: "#", onclick: (e       ) => { e.preventDefault(); ctx.open(x.record_path); } }, `${x.flow_id} ${x.name} (${x.author})`)]), ". Changes may collide at merge.")];
   }
   /** Keep unsaved edits on this computer (debounced), so nothing typed between submits is lost. */
-  let draftTimer                                       = null;
   function touched()       {
-    const st = ctx.host.store; if (!st || !CUR) return;
-    if (draftTimer) clearTimeout(draftTimer);
-    const rec = CUR.rec; draftTimer = setTimeout(() => { draftTimer = null; try { st.saveDraft(rec); } catch (e) { console.error(e); } }, 800);
+    const st=ctx.host.store;if(!st||!CUR||flowSubmitting)return;
+    // Capture each edit in the in-memory SQLite DB immediately; disk saves remain coalesced by the host.
+    try{st.saveDraft(CUR.rec,CUR.baseline);}catch(e){note="Local draft capture failed: "+(e instanceof Error?e.message:String(e));console.error(e);}
   }
   function section(def           , rec              , s               , i        , ix                   )              {
     const st = F.sectionState(def, rec, s), can = F.submittable(s), review=F.flowReviewFields(def,rec,s);
@@ -15830,28 +16352,28 @@ function flowView(ctx         )              {
   }
 
   async function submit(key        )                {
-    if (!CUR || busy) return;
-    const { def } = CUR, before = CUR.rec;
+    if (!CUR || busy || flowSubmitting) return;
+    const { def,baseline } = CUR, before = CUR.rec;
+    if(F.flowDraftBaseline(ctx.host.files().get(F.flowPath(before.flowId))??null)!==baseline){note="Shared flow changed since this editing session began. Local draft retained; review before submitting.";redraw();return;}
     const r = F.submitSection(def, before, key, ctx.host.author() || before.author, new Date());
     if ("error" in r) { note = r.error; redraw(); return; }
     const plan = F.planSaveFlow(def, r.rec, ctx.host.files());
     if (plan.problems.length) { note = plan.problems[0] ; redraw(); return; }
-    busy = true; redraw();
+    busy = true;flowSubmitting=true;redraw();root.inert=true;
     try {
       const res = await ctx.host.applyPlan(plan);
-      CUR = { def, rec: r.rec }; note = ""; RESTORED = "";
-      if (draftTimer) { clearTimeout(draftTimer); draftTimer = null; }
+      CUR = { def, rec: r.rec,baseline:F.flowDraftBaseline(plan.writes[0] .after) }; note = ""; RESTORED = "";
       ctx.host.store?.removeDraft(r.rec.guid);                                // the record now holds everything
       const flowId = r.rec.flowId;
       ctx.done(`${res.message} Section submitted.`, async () => {
         const m = await res.undo();
         const back = ctx.host.files().get(F.flowPath(flowId));
         const prev = back ? F.parseFlowNote(back) : null;
-        if (CUR && CUR.rec.flowId === flowId) CUR = prev ? { def, rec: prev } : { def, rec: before };
+        if (CUR && CUR.rec.flowId === flowId) CUR = prev ? { def, rec: prev,baseline:F.flowDraftBaseline(back??null) } : { def, rec: before,baseline };
         return m;
       });
     } catch (e) { note = "Could not save: " + String((e         )?.message ?? e); }
-    finally { busy = false; redraw(); }
+    finally { busy = false;flowSubmitting=false;root.inert=false;redraw(); }
   }
 
   redraw();
@@ -16165,13 +16687,13 @@ function indexRecord(db        , rec            , path        )       {
 }
 
 /* ---- drafts (kept: not in the vault) ---- */
-function saveDraft(db        , rec            , now = new Date())       {
-  db.put("drafts", { guid: rec.guid, flow_id: rec.flowId, flow: rec.flow, pick_title: rec.pickTitle, saved_at: now.toISOString(), author: rec.author, json: JSON.stringify(rec) });
+function saveDraft(db        , rec            , now = new Date(), baseline             )       {
+  db.put("drafts", { guid: rec.guid, flow_id: rec.flowId, flow: rec.flow, pick_title: rec.pickTitle, saved_at: now.toISOString(), author: rec.author, json: JSON.stringify(baseline===undefined?rec:{...rec,localDraftBaseline:baseline}) });
 }
-function loadDraft(db        , guid        )                                              {
+function loadDraft(db        , guid        )                                                                     {
   const r = db.one                                    ("SELECT json, saved_at FROM drafts WHERE guid = ?", [guid]);
   if (!r) return null;
-  try { return { rec: JSON.parse(r.json)              , savedAt: r.saved_at }; } catch { return null; }
+  try { const {localDraftBaseline,...rec}=JSON.parse(r.json);return {rec:rec              ,savedAt:r.saved_at,baseline:localDraftBaseline}; } catch { return null; }
 }
 function removeDraft(db        , guid        )       { db.run("DELETE FROM drafts WHERE guid = ?", [guid]); }
 /** Drafts of flows that have no record yet (never submitted). */
@@ -16179,6 +16701,42 @@ function unsavedDrafts(db        )                                              
   return db.all                                                                                       (
     "SELECT d.guid, d.flow_id, d.flow, d.pick_title, d.saved_at FROM drafts d LEFT JOIN flows f ON f.guid = d.guid WHERE f.guid IS NULL ORDER BY d.saved_at DESC")
     .map((r) => ({ guid: r.guid, savedAt: r.saved_at, label: `${r.flow_id} · ${F.flowDef(r.flow)?.name ?? r.flow}${r.pick_title ? " · " + r.pick_title : ""} (draft, not submitted)` }));
+}
+
+/* Draft inventory and selective recovery. A local baseline is not an
+ * engineering approval; never overwrite another draft or a newer flow. */
+                                                                                                                           
+                                                                                                                                                                   
+function draftMap(v        )                           {return !!v&&typeof v==="object"&&!Array.isArray(v)&&Object.entries(v).every(([k,x])=>!["__proto__","constructor","prototype"].includes(k)&&typeof x==="string");}
+function inspectFlowDraft(row             ,files                   ,author       )                 {
+ const r                 ={guid:String(row.guid??""),label:String(row.flow_id??"")+" · "+(F.flowDef(row.flow)?.name??row.flow)+" · "+String(row.pick_title??""),savedAt:String(row.saved_at??""),state:"review",detail:"",author:String(row.author??""),flowId:String(row.flow_id??""),pick:"",raw:typeof row.json==="string"?row.json:""};
+ try{
+  const {localDraftBaseline:baseline,...rec}=JSON.parse(row.json),def=F.flowDef(rec.flow);
+  if(!def||rec.schema!==1||rec.guid!==row.guid||rec.flowId!==row.flow_id||rec.flow!==row.flow||rec.author!==row.author||rec.pickTitle!==row.pick_title||!(/^\d{17}[a-z-]{13}$/.test(rec.guid))||!(/^[A-Z0-9]+-\d{4}-\d{4,}$/.test(rec.flowId))||!rec.flowId.startsWith(rec.flow+"-")||typeof rec.pick!=="string"||typeof rec.pickTitle!=="string"||!Number.isFinite(Date.parse(rec.created))||!Number.isFinite(Date.parse(row.saved_at))||!draftMap(rec.vals)||!draftMap(rec.base)||!rec.rows||typeof rec.rows!=="object"||Array.isArray(rec.rows)||Object.entries(rec.rows).some(([k,v])=>["__proto__","constructor","prototype"].includes(k)||!Array.isArray(v)||!v.every(draftMap))||!rec.sub||typeof rec.sub!=="object"||Array.isArray(rec.sub)||Object.values(rec.sub).some((x    )=>!x||typeof x.at!=="string"||typeof x.by!=="string"||typeof x.hash!=="string")||!Array.isArray(rec.events)||!rec.events.length||rec.events.some((x    )=>!x||!Number.isFinite(Date.parse(x.at))||typeof x.by!=="string"||!["created","section_submitted","reopened","completed"].includes(x.ev))||!["open","complete"].includes(rec.status))throw Error("Invalid draft identity or content");
+  if(baseline!==undefined&&baseline!==null&&(typeof baseline!=="string"||!/^[a-f0-9]{64}$/.test(baseline)))throw Error("Invalid draft baseline");
+  r.pick=rec.pick;
+  if(!author||rec.author!==author)throw Error("Draft belongs to a different or unregistered author");
+  if(rec.pick&&!files.has(rec.pick))throw Error("Original selected element is not in the current vault");
+  const path=F.flowPath(rec.flowId),raw=files.get(path)??null,existing=raw===null?null:F.parseFlowNote(raw);
+  const sameGuid=F.listFlows(files).filter(x=>x.rec.guid===rec.guid);
+  if(raw===null){
+   if(sameGuid.length||baseline!==null&&baseline!==undefined||rec.events.length!==1||rec.events[0]?.ev!=="created"||Object.keys(rec.sub).length||rec.status!=="open")throw Error("Shared flow missing or moved; do not recreate it automatically");
+   r.state="new";r.detail="Private flow; never submitted.";return r;
+  }
+  if(!existing||existing.guid!==rec.guid||existing.flow!==rec.flow||sameGuid.length!==1||sameGuid[0]?.path!==path)throw Error("Shared flow identity or location differs");
+  if(baseline===undefined||baseline===null||baseline!==F.flowDraftBaseline(raw))throw Error("Shared flow baseline differs or is not recorded; preserve draft for manual comparison");
+  if(JSON.stringify(rec.events)!==JSON.stringify(existing.events)||JSON.stringify(rec.sub)!==JSON.stringify(existing.sub)||rec.status!==existing.status||rec.pick!==existing.pick||rec.created!==existing.created||rec.author!==existing.author||JSON.stringify(rec.base)!==JSON.stringify(existing.base))throw Error("Draft changes submitted history or immutable flow identity");
+  r.state="resume";r.detail="Local edits against the exact current submitted record.";return r;
+ }catch(e){r.detail=e instanceof Error?e.message:String(e);return r;}
+}
+function allFlowDrafts(db       ,files                   ,author       )                   {
+ return db.all              ("SELECT * FROM drafts ORDER BY saved_at DESC,guid").map(r=>inspectFlowDraft(r,files,author));
+}
+function restoreFlowDraft(db       ,row             ,files                   ,author       ){
+ const report=inspectFlowDraft(row,files,author);
+ if(report.state==="review")throw Error(report.detail);
+ db.tx(()=>{if(db.one("SELECT guid FROM drafts WHERE guid = ?",[row.guid]))throw Error("A local draft already exists; preserve both versions for manual comparison");db.put("drafts",{guid:row.guid,flow_id:row.flow_id,flow:row.flow,pick_title:row.pick_title,saved_at:row.saved_at,author:row.author,json:row.json});});
+ return report;
 }
 
 /* ---- queries the folder of notes cannot answer quickly ---- */
@@ -16194,6 +16752,335 @@ function recentFlows(db        , limit = 25)            { return db.all         
 /** Start and end of each flow, from its events (for later reporting; not shown per person by default). */
 function flowDates(db        , guid        )                                                {
   return db.one                                        ("SELECT started, completed FROM flows WHERE guid = ?", [guid]);
+}
+
+/* engineering_work_queue.ts */
+/* Derived collaboration queue, not an approval or publication authority. */
+
+
+
+                                                                                                              
+                                               
+                    
+                                                                                                                                           
+                                                                                                         
+                                                                                                                                       
+ 
+                                                                                                                                                                             
+const queueNorm=(s       )=>s.trim().normalize("NFKC").toLowerCase();
+const queueText=(v        )       =>typeof v==="string"?v.trim():"";
+const queuePending=(v       )=>!v||queueNorm(v)==="pending";
+const queuePositive=(v       )=>["approve","approved","approve with comments"].includes(queueNorm(v));
+function queuePeople(files                   ){
+ const names=new Map                    (),codes=new Map                    ();
+ for(const t of files.values()){
+  const fm=/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(t)?.[1];if(!fm)continue;
+  const c=/^authorCode:\s*([a-z-]{13})\s*$/m.exec(fm)?.[1],n=/^name:[ \t]*(.+)$/m.exec(fm)?.[1];if(!c||!n)continue;
+  let name=n.trim();try{if(name.startsWith('"'))name=String(JSON.parse(name));}catch{continue;}
+  if(name.startsWith("'")&&name.endsWith("'"))name=name.slice(1,-1).replace(/''/g,"'");
+  const key=queueNorm(name);if(!key)continue;
+  const ns=names.get(key)??new Set        ();ns.add(c);names.set(key,ns);
+  const cs=codes.get(c)??new Set        ();cs.add(name);codes.set(c,cs);
+ }
+ return {label:(code       )=>{const s=codes.get(code);return s?.size===1?[...s][0] :code;},resolve:(who       )=>{const k=queueNorm(who),s=names.get(k);return s?.size===1?[...s][0] :null;}};
+}
+function queueAssignments(rec           ,def        ,actor       ,resolve                          ){
+ const out                  =[];
+ const add=(role       ,who        ,decision        ,recorded        ,section       )=>{
+  const person=queueText(who);out.push({role,who:person,decision:queueText(decision)||"Pending",recorded,mine:!!actor&&!!person&&(queueNorm(person)===actor||resolve(person)===actor),section});
+ };
+ for(const sec of flowSections(def)){
+  const recorded=sectionState(def,rec,sec)==="submitted";
+  for(const b of sec.blocks){
+   if(!flowShown(def,rec,b))continue;
+   if(b.t==="table"&&b.id==="appr")for(const r of rec.rows.appr??[]){
+    if(queueNorm(queueText(r.n))==="no")continue;
+    // Do not infer discipline approval from overall release decision.
+    add(queueText(r.d??r.fn)||"Approver",r.a??r.who,r.dec,recorded,sec.title);
+   }
+   const fields=new Set((b.fields??[]).map(f=>f.id));
+   if(fields.has("rel.who"))add("Release approver",rec.vals["rel.who"],rec.vals["rel.dec"],recorded,sec.title);
+   if(fields.has("s.appr"))add("Sending approver",rec.vals["s.appr"],rec.vals["s.dec"],recorded,sec.title);
+  }
+ }
+ return out;
+}
+function engineeringWorkQueue(files                   ,ix                ,actor       ,selected       )                 {
+ const people=queuePeople(files),items            =[],issues         =[],source=listFlows(files);
+ const guids=new Map               (),ids=new Map               (),parsed=new Set(source.map(x=>x.path));
+ for(const {rec} of source){guids.set(rec.guid,(guids.get(rec.guid)??0)+1);ids.set(rec.flowId,(ids.get(rec.flowId)??0)+1);}
+ for(const p of files.keys())if(p.startsWith("_ops/Flows/")&&/\.md$/i.test(p)&&!parsed.has(p))issues.push("Unreadable flow record: "+p);
+ const parts=new Map                 ();
+ if(ix)for(const n of ix.notes.values()){
+  const pn=queueText(n.meta.partNumber);if(!pn)continue;
+  const k=queueNorm(pn)+"|"+queueNorm(queueText(n.meta.revision)),ps=parts.get(k)??[];ps.push(n.path);parts.set(k,ps);
+ }
+ for(const {path,rec} of source)try{
+  const def=flowDef(rec.flow);if(!def)continue;
+  const rowIssues         =[],claims             =[];
+  if(!/^\d{17}[a-z-]{13}$/.test(rec.guid)||path!==flowPath(rec.flowId)||guids.get(rec.guid)!==1||ids.get(rec.flowId)!==1)rowIssues.push("Flow identity or location is ambiguous");
+  if(!["open","complete"].includes(rec.status)||!rec.author||!Array.isArray(rec.events)||!rec.events.length)rowIssues.push("Flow status or history requires review");
+  const secs=flowSections(def).filter(submittable),pending=secs.filter(s=>sectionState(def,rec,s)!=="submitted"),deferred=flowReviewFields(def,rec).map(f=>f.label);
+  if(rec.status==="complete"&&(pending.length||deferred.length))rowIssues.push("Completion disagrees with section evidence");
+  const assignments=queueAssignments(rec,def,actor,people.resolve);
+  if(rec.pick){if(ix&&!ix.notes.has(rec.pick))rowIssues.push("Selected element unavailable");else claims.push({path:rec.pick,reason:"Selected element"});}
+  if(ix)for(const sec of secs){
+   if(sectionState(def,rec,sec)!=="submitted"||!sec.blocks.some(b=>b.t==="table"&&b.id==="imp"&&flowShown(def,rec,b)))continue;
+   for(const r of rec.rows.imp??[]){
+    if(queueNorm(queueText(r.inc))!=="yes")continue;
+    const pn=queueText(r.pn),ps=parts.get(queueNorm(pn)+"|"+queueNorm(queueText(r.rev)))??[];
+    if(pn&&ps.length===1){if(!claims.some(c=>c.path===ps[0]))claims.push({path:ps[0] ,reason:"Included parent in submitted impact section"});}
+    else rowIssues.push("Included parent not uniquely resolved: "+pn+" "+queueText(r.rev));
+   }
+  }
+  const handoff=rec.status==="complete"&&!pending.length&&!deferred.length&&!rowIssues.length&&assignments.every(a=>a.recorded&&queuePositive(a.decision)&&!!a.who)&&!["reject","rejected","pending"].includes(queueNorm(queueText(rec.vals["a.final"])));
+  items.push({guid:rec.guid,flowId:rec.flowId,path,name:def.name,author:rec.author,authorLabel:people.label(rec.author),pick:rec.pick,pickTitle:rec.pickTitle,eco:queueText(rec.vals["rs.econo"]),updated:queueText(rec.events[rec.events.length-1]?.at)||queueText(rec.created),mine:!!actor&&rec.author===actor,status:rec.status,submitted:secs.length-pending.length,total:secs.length,deferred,next:pending[0]?.title??"",missing:pending[0]?missingRequired(def,rec,pending[0]):[],assignments,claims,issues:rowIssues,overlap:[],handoff});
+ }catch(e){issues.push(path+": "+(e instanceof Error?e.message:String(e)));}
+ const active=(i          )=>i.status!=="complete"||i.issues.length>0;
+ const byClaim=new Map                    ();
+ for(const i of items)if(active(i))for(const c of i.claims){const g=byClaim.get(c.path)??[];g.push(i);byClaim.set(c.path,g);}
+ for(const i of items)if(active(i)){
+  const others=new Map                                                  ();
+  for(const c of i.claims)for(const o of byClaim.get(c.path)??[])if(o!==i&&!others.has(o.path))others.set(o.path,{path:o.path,flowId:o.flowId,reason:"Shared claim on "+c.path});
+  i.overlap=[...others.values()];
+ }
+ const related=new Set        ();if(selected)related.add(selected);
+ const kinds=new Set(["hasPart","hasRequirement","hasVerification","verifies","satisfies","references","dependsOn","allocatedTo","derivedFrom","refines","implements","specializes","trace","uses"]);
+ if(ix&&selected)for(const e of [...(ix.out.get(selected)??[]),...(ix.inn.get(selected)??[])])if(e.to&&!e.reverse&&kinds.has(e.kind)){const other=e.from===selected?e.to:e.from;if(ix.notes.has(other))related.add(other);}
+ items.sort((a,b)=>b.updated.localeCompare(a.updated)||a.path.localeCompare(b.path));
+ return {actor,actorLabel:people.label(actor),items,issues,checkedAt:new Date().toISOString(),modelAvailable:!!ix,relatedPath:selected,relatedPaths:[...related]};
+}
+                                                                                
+function engineeringQueueRows(q                 ,v                     ){
+ const active=(i          )=>i.status!=="complete"||i.issues.length>0;
+ if(v==="mine")return q.items.filter(i=>i.mine&&active(i));
+ if(v==="approval")return q.items.filter(i=>i.assignments.some(a=>a.mine&&queuePending(a.decision)));
+ if(v==="related"){const related=new Set(q.relatedPaths);return q.items.filter(i=>active(i)&&i.claims.some(c=>related.has(c.path)));}
+ if(v==="overlap")return q.items.filter(i=>i.overlap.length||i.issues.length);
+ if(v==="handoff")return q.items.filter(i=>i.handoff);
+ return q.items;
+}
+                                                                                                                                                                                                  
+function mountEngineeringWorkQueue(root            ,host                     ,initialView                     ="mine"){
+ const doc=root.ownerDocument,make=(tag       ,text="",parent=root)=>{const e=doc.createElement(tag);e.textContent=text;parent.appendChild(e);return e;};
+ const btn=(parent            ,label       ,fn         )=>{const b=make("button",label,parent)                     ;b.onclick=fn;return b;};
+ root.replaceChildren();make("h3","Engineering work");make("p","Working-tree flow records only; other engineers' unshared drafts are not visible. Claims and assignments are advisory.");
+ const controls=make("div");controls.style.display="flex";controls.style.flexWrap="wrap";controls.style.gap="5px";
+ const refresh=btn(controls,"Refresh work",()=>void load());btn(controls,"Local drafts",()=>host.openDrafts());btn(controls,"Git review",()=>host.openCollaboration());
+ const status=make("p");status.setAttribute("role","status");const tabs=make("div");tabs.style.display="flex";tabs.style.flexWrap="wrap";tabs.style.gap="5px";
+ const filter=make("input")                    ;filter.type="search";filter.placeholder="Filter ID, ECO, element, author";filter.setAttribute("aria-label","Filter engineering work");
+ const body=make("div");let data                      =null,view                     =initialView,limit=50,busy=false,closed=false;
+ const views                                =[["mine","My active"],["approval","My approvals"],["related","Related"],["overlap","Overlap / review"],["handoff","Handoff candidates"],["all","All flows"]];
+ function draw(){
+  body.replaceChildren();tabs.replaceChildren();if(!data)return;const q=data;
+  for(const [id,label] of views){const b=btn(tabs,label+" ("+engineeringQueueRows(q,id).length+")",()=>{view=id;limit=50;draw();});b.setAttribute("aria-pressed",String(view===id));}
+  if(!q.actor)make("p","Register an author code for personal work and assignments.",body);
+  if(!q.modelAvailable)make("p","Model index unavailable; related work and impact claims may be incomplete.",body);
+  if(view==="related")make("p",q.relatedPath?"Selected: "+q.relatedPath+" · exact claims and direct modeled relationships.":"Select a model element in Engineering, then refresh.",body);
+  if(view==="approval")make("p","Proposed and recorded assignments are distinguished; no approval authority is inferred.",body);
+  if(view==="handoff")make("p","Workflow completion candidates only. Check stakeholder approval and Git publication scope separately.",body);
+  if(q.issues.length){const d=make("details","",body);make("summary",q.issues.length+" inventory issues",d);for(const s of q.issues.slice(0,100))make("p",s,d);}
+  const search=filter.value.trim().toLowerCase();
+  const rows=engineeringQueueRows(q,view).filter(i=>[i.flowId,i.name,i.author,i.authorLabel,i.eco,i.pick,i.pickTitle,i.status,...i.assignments.map(a=>a.who+" "+a.role)].join(" ").toLowerCase().includes(search));
+  make("p",rows.length+" matching flows · "+q.checkedAt,body);
+  for(const i of rows.slice(0,limit)){
+   const d=make("details","",body);d.style.padding="7px 0";d.style.borderBottom="1px solid var(--background-modifier-border)";d.style.overflowWrap="anywhere";
+   make("summary",i.flowId+" · "+i.name+" · "+i.pickTitle,d);
+   make("p",i.status+" · "+i.authorLabel+" · "+i.submitted+"/"+i.total+" sections submitted"+(i.eco?" · ECO "+i.eco:""),d);
+   if(i.next)make("p","Next section: "+i.next+(i.missing.length?" · Required: "+i.missing.join(", "):""),d);
+   if(i.deferred.length)make("p","Deferred review: "+i.deferred.join(", "),d);
+   if(i.assignments.length){const a=make("details","",d);make("summary","Assignments ("+i.assignments.length+")",a);for(const x of i.assignments)make("p",x.role+" · "+(x.who||"Unassigned")+" · "+x.decision+" · "+(x.recorded?"recorded":"proposed")+" · "+x.section+(x.mine?" · assigned to you":""),a);}
+   for(const problem of i.issues)make("p","Review: "+problem,d);
+   if(i.overlap.length){const o=make("details","",d);make("summary",i.overlap.length+" overlapping active flows",o);for(const x of i.overlap.slice(0,30)){make("p",x.flowId+" · "+x.reason,o);btn(o,"Open "+x.flowId,()=>host.openNote(x.path));}}
+   if(i.claims.length){const c=make("details","",d);make("summary","Claimed elements ("+i.claims.length+")",c);for(const x of i.claims.slice(0,50))make("p",x.reason+": "+x.path,c);}
+   btn(d,"Open flow record",()=>host.openNote(i.path));if(!i.issues.length)btn(d,"Open in engineering workflow",()=>host.openFlow(i.path));
+   if(i.pick)btn(d,"Open selected element",()=>host.openNote(i.pick));if(!i.issues.length)btn(d,"Prepare handoff",()=>host.openHandoff(i.path));if(i.handoff)btn(d,"Review Git handoff",()=>host.openCollaboration());
+  }
+  if(rows.length>limit)btn(body,"Show more",()=>{limit+=50;draw();});
+ }
+ async function load(){if(busy||closed)return;busy=true;refresh.disabled=true;data=null;body.replaceChildren();tabs.replaceChildren();status.textContent="Reading engineering records…";
+  try{const q=await host.inspect();if(closed)return;data=q;status.textContent=(q.actorLabel||"No registered author")+" · "+q.items.length+" flow records";draw();}
+  catch(e){if(!closed)status.textContent="Work queue unavailable: "+(e instanceof Error?e.message:String(e));}finally{busy=false;if(!closed)refresh.disabled=false;}}
+ filter.oninput=()=>{limit=50;draw();};void load();return {destroy(){closed=true;root.replaceChildren();}};
+}
+
+/* engineering_handoff.ts */
+/* Review-only engineering handoff. No stage, commit, push or release. */
+
+
+
+
+
+
+
+
+                                                                           
+                                                 
+                                                                  
+                       
+                                                                                                                                             
+                                                                      
+ 
+const handoffString=(x        )       =>typeof x==="string"?x:"";
+const handoffHash=(x        )            =>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+async function buildEngineeringHandoff(input             ,host            ){
+ const {files,ix,actor,vaultUid,request,policy,git,staged,holds,coordination}=input;
+ if(!actor||!/^\d{17}[a-z-]{13}$/.test(vaultUid))throw Error("Registered author and unambiguous vault UID required");
+ const approvalRef=request.approvalRef.trim();
+ if(approvalRef&&!/^[A-Za-z0-9][A-Za-z0-9_.:/-]{2,159}$/.test(approvalRef))throw Error("Enter a ticket or approval reference");
+ const allowed=(path       )=>publicationPathProblems(path,policy).length===0;
+ if(!allowed(request.seed))throw Error("Selected flow outside configured publication scope");
+ const queue=engineeringWorkQueue(files,ix,actor,""),seed=queue.items.find(i=>i.path===request.seed);
+ if(!seed)throw Error("Selected flow unavailable or unreadable");
+ const selected=queue.items.filter(i=>i.path===seed.path||request.includeEco&&!!seed.eco&&i.eco===seed.eco);
+ const findings=new Set        (),sources=new Map                                                                                       ();
+ const affected=new Set        (),requirements=new Set        (),cases=new Set        ();
+ const documents                                                                                        =[];
+ const verification                                                                                                                                                                                                          =[];
+ let excludedReferences=0,excludedGit=0,externalDocuments=0;
+ function add(path       ,role       ){
+  if(!allowed(path)){excludedReferences++;findings.add("Related records outside configured publication scope");return false;}
+  let s=sources.get(path);if(!s){s={path,roles:[],sha256:null,bytes:null,state:"not inspected"};sources.set(path,s);}
+  if(!s.roles.includes(role))s.roles.push(role);return true;
+ }
+ const flows=[];
+ for(const i of selected){
+  if(!add(i.path,"engineering flow"))continue;
+  const issues=i.issues.map(s=>s.startsWith("Included parent not uniquely resolved")?"Included parent not uniquely resolved":s);
+  if(i.status!=="complete")issues.push("Workflow not complete");
+  if(i.deferred.length)issues.push("Deferred required fields remain");
+  if(!i.handoff)issues.push("Pending or unrecorded completion/approval evidence");
+  if(i.overlap.length)issues.push("Overlapping active engineering work");
+  if(issues.length)findings.add(i.flowId+": "+issues.length+" workflow finding(s)");
+  const claims=i.claims.filter(c=>add(c.path,c.reason)).map(c=>({path:c.path,reason:c.reason}));
+  for(const c of claims)affected.add(c.path);
+  flows.push({path:i.path,guid:i.guid,id:i.flowId,name:i.name,author:i.author,status:i.status,sections:{submitted:i.submitted,total:i.total,next:i.next},deferred:i.deferred,assignments:i.assignments.map(a=>({role:a.role,who:a.who,decision:a.decision,recorded:a.recorded,section:a.section})),claims,issues,overlap:i.overlap.length});
+ }
+ if(queue.issues.length)findings.add(queue.issues.length+" invalid flow inventory entries");
+ for(const p of affected){
+  const n=ix.notes.get(p);if(!n){findings.add("Claimed model element missing");continue;}
+  for(const q of verificationRequirements(ix,p))if(add(q.path,"traced requirement"))requirements.add(q.path);
+  if(n.type==="Verification"&&add(p,"verification case"))cases.add(p);
+ }
+ for(const q of requirements)for(const e of ix.inn.get(q)??[])if(e.kind==="verifies"&&ix.notes.get(e.from)?.type==="Verification"&&add(e.from,"candidate verification case"))cases.add(e.from);
+ const elements=[...new Set([...affected,...requirements,...cases])].sort().map(p=>{
+  const n=ix.notes.get(p);return {path:p,uid:n?.uid??"",id:n?.id??"",type:n?.type??"",revision:n?.meta.revision??"",partNumber:n?.meta.partNumber??"",title:n?.title??"",status:n?.status??""};
+ });
+ for(const e of elements)if(!e.uid)findings.add("Affected or related element has no model UID");
+ for(const {path} of elements){
+  const text=files.get(path);if(text===undefined)continue;
+  for(const {ref} of extRefsOf(text)){
+   if(ref.root!=="vault"){externalDocuments++;documents.push({note:path,kind:ref.kind,revision:ref.rev,sha256:handoffHash(ref.sha256)?ref.sha256:"",path:null,state:"external reference; location and bytes omitted"});continue;}
+   if(add(ref.file,"associated document"))documents.push({note:path,kind:ref.kind,revision:ref.rev,sha256:handoffHash(ref.sha256)?ref.sha256:"",path:ref.file,state:"pending"});
+  }
+ }
+ const runIds=new Set        (),runGuids=new Set        ();
+ for(const [path,text] of files){
+  if(!text.includes("mdse-run"))continue;
+  const fences=[...text.matchAll(/^\x60{3}mdse-run\r?\n([\s\S]*?)\r?\n\x60{3}[ \t]*$/gm)];
+  if(fences.length!==1){findings.add("Unreadable or ambiguous test report fence present");continue;}
+  try{
+   const r=JSON.parse(fences[0] [1] );
+   if(r?.schema!==1||!cases.has(r.casePath))continue;
+   if(!add(path,"related test report"))continue;
+   const id=handoffString(r.runId),guid=handoffString(r.guid);
+   if(!/^TRP-\d{4}-\d{4,}$/.test(id)||!/^\d{17}[a-z-]{13}$/.test(guid)||path!==r.folder+"/"+id+"/"+id+".md"||runIds.has(id)||runGuids.has(guid))findings.add("Test report identity or location requires review");
+   runIds.add(id);runGuids.add(guid);
+   const caseSnapshot=handoffHash(r.caseSnapshot?.sha256)?r.caseSnapshot.sha256:"",caseText=files.get(r.casePath);
+   const caseMatches=caseSnapshot&&caseText!==undefined?sha256Text(caseText)===caseSnapshot:null;
+   if(r.status!=="submitted"||caseMatches!==true||r.overall!=="Pass")findings.add("Related report requires result, submission or case-baseline review");
+   const evidence                                           =[];
+   if(!Array.isArray(r.attachments))findings.add("Related report has unreadable evidence inventory");
+   else for(const a of r.attachments){
+    const file=handoffString(a?.file);
+    if(!file.startsWith(r.folder+"/"+id+"/")||!handoffHash(a?.sha256)){findings.add("Invalid test evidence reference");continue;}
+    if(add(file,"test evidence"))evidence.push({path:file,sha256:a.sha256,state:"pending"});
+   }
+   verification.push({path,runId:id,casePath:r.casePath,status:handoffString(r.status),result:handoffString(r.overall),hardware:handoffString(r.unit?.hw),firmware:handoffString(r.unit?.fw),caseSnapshot,caseMatches,evidence});
+  }catch{findings.add("Unreadable test report record present");}
+ }
+ for(const path of cases)if(!verification.some(v=>v.casePath===path&&v.status==="submitted"))findings.add("Candidate verification case without a related submitted report");
+ if(externalDocuments)findings.add("External documents require separate PDM or source-system verification");
+ if(!approvalRef)findings.add("External stakeholder approval reference not supplied");
+ if(coordination!=="available")findings.add("Workspace coordination is not available");
+ if(holds.length)findings.add(holds.length+" unresolved workspace integrity finding(s)");
+ if(!git.complete||git.source==="unavailable"||!git.local.head||!git.comparisonHead)findings.add("Git collaboration review incomplete");
+ if(git.source!=="observed")findings.add("Shared branch comparison is cached, not freshly observed");
+ if(git.remoteHistory?.commits.length)findings.add("Remote commits require separate review");
+ const scopePaths=new Set(sources.keys()),stagedMap=new Map(staged.map(c=>[c.path,c]));
+ const gitChanges                                                                                                                           =[];
+ for(const c of git.changes){
+  if(c.problems.length||!allowed(c.path)){excludedGit++;continue;}
+  const s=stagedMap.get(c.path);if(s?.problems.length){excludedGit++;continue;}
+  const inScope=scopePaths.has(c.path);
+  if(!inScope)findings.add("Git changes outside selected engineering scope require classification");
+  gitChanges.push({path:c.path,inScope,index:c.index,worktree:c.worktree,stagedOid:s?.newOid??null,worktreeSha256:null,state:"not inspected"});
+  if(inScope)add(c.path,"local Git change");
+ }
+ const commits=(git.localHistory?.commits??[]).map(c=>({oid:c.oid,parent:c.parent,changes:c.changes.flatMap(x=>{
+  if(x.problems.length||!allowed(x.path)){excludedGit++;return [];}
+  const inScope=scopePaths.has(x.path);if(!inScope)findings.add("Local commits contain changes outside selected engineering scope");
+  return [{path:x.path,status:x.status,oldOid:x.oldOid,newOid:x.newOid,inScope}];
+ })}));
+ if(excludedGit)findings.add("Git changes excluded by policy or unsafe state; paths withheld");
+ if(sources.size+gitChanges.length>3000)throw Error("Handoff exceeds 3000 source/change entries; split scope");
+ const inspected=new Map                         ();
+ async function read(path       ){if(!inspected.has(path))inspected.set(path,await host.read(path));return inspected.get(path)??null;}
+ for(const s of [...sources.values()].sort((a,b)=>a.path.localeCompare(b.path))){
+  try{const current=await read(s.path);if(!current){s.state="missing";findings.add("Referenced source missing");continue;}
+   s.sha256=current.sha256;s.bytes=current.bytes;s.state="observed";
+   const cached=files.get(s.path);if(cached!==undefined&&sha256Text(cached)!==current.sha256){s.state="model cache differs from disk";findings.add("Source cache differs from current file; refresh model");}
+  }catch{s.state="inspection held";findings.add("Referenced files could not be safely fingerprinted");}
+ }
+ for(const c of gitChanges){
+  try{const current=await read(c.path);c.worktreeSha256=current?.sha256??null;c.state=current?"observed":"absent";if(!current&&c.worktree!=="D"&&!(c.index==="D"&&c.worktree===" "))findings.add("Git working file unavailable");}
+  catch{c.state="inspection held";findings.add("Git working file fingerprint unavailable");}
+ }
+ const match=(path       ,sha       )=>{const s=sources.get(path);return s?.state==="observed"&&s.sha256===sha?"matches reference":"missing or differs";};
+ for(const d of documents)if(d.path){d.state=match(d.path,d.sha256);if(d.state!=="matches reference")findings.add("Associated document differs from retained reference");}
+ for(const v of verification)for(const e of v.evidence){e.state=match(e.path,e.sha256);if(e.state!=="matches reference")findings.add("Test evidence differs from retained reference");}
+ const holdCounts                      ={};for(const h of holds)if(/^[a-z-]+$/.test(h.kind))holdCounts[h.kind]=(holdCounts[h.kind]??0)+1;
+ const manifest={schema:1,kind:"mdse-engineering-handoff-review",authorizesRelease:false,authorizesPublication:false,vaultUid,actor,approvalRef,seed:request.seed,eco:seed.eco,includeEco:request.includeEco,policy:{roots:[...policy.roots],extensions:[...policy.extensions]},flows,elements,documents,verification,sources:[...sources.values()].sort((a,b)=>a.path.localeCompare(b.path)),git:{branch:git.local.branch,head:git.local.head,comparisonHead:git.comparisonHead,source:git.source,complete:git.complete,changes:gitChanges.sort((a,b)=>a.path.localeCompare(b.path)),commits,remoteCommitCount:git.remoteHistory?.commits.length??null,excludedChanges:excludedGit},coordination,holdCounts,excludedReferences,findings:[...findings].sort()};
+ return {manifest,fingerprint:sha256Text(JSON.stringify(manifest)),createdAt:new Date().toISOString()};
+}
+                                                                            
+                                                                                                                                      
+function mountEngineeringHandoff(root            ,host                 ,seed=""){
+ const doc=root.ownerDocument,make=(tag       ,text="",parent=root)=>{const e=doc.createElement(tag);e.textContent=text;parent.appendChild(e);return e;};
+ const button=(label       ,fn         ,parent=root)=>{const b=make("button",label,parent)                     ;b.onclick=fn;return b;};
+ root.replaceChildren();make("h3","Engineering handoff");
+ make("p","Review manifest for a flow and optionally its exact ECO group. Internal engineering metadata, not source files or approval authority.");
+ make("label","Flow record path");const flow=make("input")                    ;flow.value=seed;flow.placeholder="_ops/Flows/CHG-YYMM-0001.md";flow.style.width="100%";
+ const ecoLabel=make("label","Include flows with the same recorded ECO ");const eco=make("input","",ecoLabel)                    ;eco.type="checkbox";eco.checked=true;
+ make("label","External approval / ticket reference (optional for draft)");const approval=make("input")                    ;approval.style.width="100%";
+ const remoteLabel=make("label","Explicitly observe shared branch ");const remote=make("input","",remoteLabel)                    ;remote.type="checkbox";
+ const status=make("p");status.setAttribute("role","status");const body=make("div");let latest                        =null,busy=false,closed=false;
+ const preview=button("Prepare handoff preview",()=>void load());
+ const save=button("Export reviewed manifest JSON",()=>void exportCurrent());save.disabled=true;
+ button("Return to work queue",()=>host.openWork());button("Review Git separately",()=>host.openGit());
+ const request=()=>({seed:flow.value.trim(),includeEco:eco.checked,approvalRef:approval.value.trim()});
+ function invalidate(){latest=null;save.disabled=true;body.replaceChildren();status.textContent="Inputs changed; prepare a new preview.";}
+ for(const el of [flow,eco,approval,remote])el.onchange=invalidate;
+ function render(p                   ){
+  body.replaceChildren();const m=p.manifest;
+  make("p",m.flows.length+" flows · "+m.elements.length+" elements · "+m.documents.length+" document references · "+m.verification.length+" reports · "+m.git.changes.length+" local Git changes",body);
+  make("p","Manifest fingerprint: "+p.fingerprint,body);
+  make("h4","Review findings ("+m.findings.length+")",body);for(const f of m.findings)make("p",f,body);
+  for(const [title,rows] of [["Flows",m.flows],["Affected and related elements",m.elements],["Documents",m.documents],["Verification reports",m.verification],["Source fingerprints",m.sources],["Git changes",m.git.changes],["Local commit history",m.git.commits]]         ){
+   const d=make("details","",body);make("summary",title+" ("+rows.length+")",d);
+   const t=make("textarea","",d)                       ;t.readOnly=true;t.rows=10;t.style.width="100%";t.value=JSON.stringify(rows,null,2);
+  }
+  make("p","Export re-inspects scope; changed fingerprint requires a new review. Export outside the vault for stakeholder review.",body);
+ }
+ function setBusy(v        ){busy=v;preview.disabled=v;save.disabled=v||!latest;flow.disabled=v;eco.disabled=v;approval.disabled=v;remote.disabled=v;}
+ async function load(){if(busy||closed)return;latest=null;setBusy(true);body.replaceChildren();status.textContent="Inspecting engineering scope…";
+  try{const p=await host.preview(request(),remote.checked);if(closed)return;latest=p;render(p);status.textContent="Preview created; review before export.";}
+  catch(e){if(!closed)status.textContent=e instanceof Error?e.message:String(e);}finally{if(!closed)setBusy(false);}}
+ async function exportCurrent(){if(busy||closed||!latest)return;const approved=latest;setBusy(true);status.textContent="Rechecking manifest…";
+  try{const current=await host.preview(request(),remote.checked);if(closed)return;if(current.fingerprint!==approved.fingerprint){latest=current;render(current);status.textContent="Scope changed. Review the new preview before export.";return;}
+   const url=URL.createObjectURL(new Blob([JSON.stringify(current,null,2)+"\n"],{type:"application/json"}));const a=doc.createElement("a");a.href=url;a.download="MDSE-handoff-"+current.fingerprint.slice(0,16)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status.textContent="Manifest export requested. No publication or release action performed.";
+  }catch(e){if(!closed){latest=null;status.textContent="Export held: "+(e instanceof Error?e.message:String(e));}}finally{if(!closed)setBusy(false);}}
+ return {destroy(){closed=true;root.replaceChildren();}};
 }
 
 /* panel.ts */
@@ -16229,6 +17116,8 @@ const FU = { currentFlow, closeFlow, beginFlow, openFlowRecord, openDraft, flowM
                                                                           
                                                                                   
                          
+                                                        
+                                                 
                                                                              
                                                                                              
                                              
@@ -16279,9 +17168,13 @@ const FU = { currentFlow, closeFlow, beginFlow, openFlowRecord, openDraft, flowM
                     
                                                           
                              
+                                   
+                                        
                                                                                                                                               
                                             
                               
+                                  
+                                    
                                                                                       
                                                                                                           
                                                          
@@ -16295,6 +17188,18 @@ const FU = { currentFlow, closeFlow, beginFlow, openFlowRecord, openDraft, flowM
  
 
                                                                           
+                                                                                                                                                    
+                                                                                  
+const persistentLenses=new Set        (["note","structure","design","internal","functional","states","requirements","tables","similar","keywords"]);
+function readPanelContext(v        )                  {
+ const x=v                ;
+ if(!x||typeof x!=="object"||typeof x.uid!=="string"||!/^\d{17}[a-z-]{13}$/.test(x.uid)||typeof x.path!=="string"||!x.path||x.path.length>2048||!["document","define","structure","verify"].includes(x.area)||!persistentLenses.has(x.lens)||typeof x.pinned!=="boolean"||!["relationships","usages","bom","where-used"].includes(x.table))return null;
+ return {uid:x.uid,path:x.path,area:x.area,lens:x.lens,pinned:x.pinned,table:x.table};
+}
+function panelContextPath(ix           ,c             )            {
+ const matches=[...ix.notes.values()].filter(n=>n.uid===c.uid);
+ return matches.length===1?matches[0] .path:null;
+}
 const WORKFLOW_ENTRY_LENS                                      = {
   document: "note", define: "functional", structure: "structure", verify: "requirements",
 };
@@ -16340,16 +17245,48 @@ const PANEL_STYLE = `
 .mdw button.sm{padding:2px 8px;font-size:12px;border:1px solid var(--line);border-radius:6px;background:var(--bg2);color:var(--fg);cursor:pointer}.mdw button.sm:hover{border-color:var(--acc)}.mdw button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
 `;
 
-function mountPanel(root             , host           , opt                                                                                                                                              = { mode: "panel" })           {
+function mountPanel(root             , host           , opt                                                                                                                                                                     = { mode: "panel" })           {
   const compact = opt.mode === "panel";
   const style = h("style"); style.textContent = STYLE + PANEL_STYLE + EDIT_STYLE + FU.FLOW_STYLE;
   const wrap = h("div", { class: "mdw obs " + (compact ? "mdp" : "mdm") });
   root.replaceChildren(style, wrap);
   let ix                    = null, sel = opt.selected ?? "", lens         = opt.lens ?? "dashboard", loading = "Reading notes…", msg = "", undo                                 = null;
   let workArea                                                 = opt.area ?? "document", reviewReturn         = "note", searchText = "", discoveryAll = false;
+  let searchGeneration=0,searchTimer                                   =null,searchDisposed=false;
+  let searchMemo                                                 =null;
+  let dashboardMemo                                                             =null;
   const searchPicked = new Set        (); // Persistent across global-search filters; independent of the active workflow/Canvas
   let table                                                    = "bom", text = "", spec                      = {}, revFilter = "", pinned = !!opt.fixedContext, inherit                  = [];   // D-0101
 
+  const loaded=opt.savedContext                               ;
+  let remembered                  =loaded?.schema===1?readPanelContext(loaded.last):null;
+  let recent               =loaded?.schema===1&&Array.isArray(loaded.recent)?loaded.recent.slice(0,16).map(readPanelContext).filter((c)                  =>!!c):[];
+  let initialRestore=true,followSuspended=false,lastRemembered="";
+  const contextKey=(c             )=>[c.uid,c.area,c.lens,c.table,c.pinned].join("|");
+  function captureContext(){
+    if(!ix||!compact||!persistentLenses.has(lens))return;
+    const n=ix.notes.get(sel);if(!n)return;
+    const c=readPanelContext({uid:n.uid,path:n.path,area:workArea,lens,pinned,table});if(!c)return;
+    const key=contextKey(c)+"|"+c.path;if(key===lastRemembered)return;
+    lastRemembered=key;remembered=c;recent=[c,...recent.filter(r=>contextKey(r)!==contextKey(c))].slice(0,16);
+    host.rememberContext?.({schema:1,last:c,recent});
+  }
+  function permitNavigation()        {
+    if(lens!=="edit"||!editEl)return true;
+    const win=root.ownerDocument.defaultView;
+    return typeof win?.confirm==="function"&&win.confirm("Leave the current note editor? Unapplied form changes will be lost.");
+  }
+  function restoreContext(c             )       {
+    if(!ix)return "Model unavailable";
+    const target=panelContextPath(ix,c);if(!target)return "Recent element UID is missing or ambiguous; choose an existing model note.";
+    if(!permitNavigation())return "Current editor retained.";
+    sel=target;workArea=c.area;lens=c.lens;table=c.table;pinned=true;editEl=null;msg="";draw();return "";
+  }
+  function focusContext(path       )       {
+    if(!ix?.notes.has(path))return "Selected engineering item is not in the model.";
+    if(!permitNavigation())return "Current editor retained.";
+    sel=path;pinned=true;lens="note";workArea="document";editEl=null;msg="";draw();return "";
+  }
   const note = (p                           )                   => (p ? ix?.notes.get(p) : undefined);
   const link = (p                           , label         , cls = "")       => {
     const n = note(p);
@@ -16601,7 +17538,7 @@ function mountPanel(root             , host           , opt                     
 
   /* ---- lenses ---- */
   function dashboardView()              {
-    const d = V.dashboard(ix ), pct = (a        , b        )         => (b ? Math.round((100 * a) / b) + "%" : "n/a");
+    const d=dashboardMemo?.index===ix?dashboardMemo .value:V.dashboard(ix );dashboardMemo={index:ix ,value:d};const pct = (a        , b        )         => (b ? Math.round((100 * a) / b) + "%" : "n/a");
     const card = (k        , v        , sub = "")              => h("div", { class: "card" }, h("b", {}, v), h("span", { class: "mut" }, k), sub ? h("div", { class: "mut", style: "font-size:11px" }, sub) : null);
     const bars = (title        , rows                         )              => { const max = Math.max(1, ...rows.map((r) => r[1])); return h("div", {}, h("h3", {}, title), ...rows.slice(0, compact ? 8 : 20).map(([k, n]) => h("div", { style: "display:grid;grid-template-columns:minmax(80px,1fr) 2fr 36px;gap:6px;align-items:center;font-size:12.5px" }, h("span", {}, k), h("div", { class: "bar" }, h("i", { style: `width:${(100 * n) / max}%` })), h("span", { style: "text-align:right" }, String(n))))); };
     return h("div", {}, h("div", { class: "cards" }, card("notes", String(d.notes), `${d.blocks} with SysML`), card("requirements satisfied", pct(d.requirements.satisfied, d.requirements.total), `${d.requirements.satisfied} of ${d.requirements.total}`), card("requirements verified", pct(d.requirements.verified, d.requirements.total), `${d.requirements.verified} of ${d.requirements.total}`),
@@ -16972,7 +17909,7 @@ function mountPanel(root             , host           , opt                     
       h("button", { type: "button", "aria-pressed": pinned ? "true" : "false",
         title: "Keep this engineering item fixed while working elsewhere", onclick: () => setContextPinned(true) }, "Pin"),
       pinned ? h("span", { class: "mut", style: "font-size:12px" }, "Item stays fixed") : null);
-    if (n && host.openWorkflow) contextMode.append(
+    if (n && host.openWorkflow && !compact) contextMode.append(
       h("label", { class: "mut", style: "font-size:12px", title: "Show the selected engineering item in the existing Workbench" },
         "Open item in ", h("select", {
           "aria-label": "Show selected item in workflow",
@@ -16988,6 +17925,21 @@ function mountPanel(root             , host           , opt                     
         h("option", { value: "", selected: true }, "workflow…"),
         ...([["Document", "document"], ["Define", "define"], ["Structure", "structure"], ["Verify", "verify"]]         )
           .map(([label, id]) => h("option", { value: id }, label)))));
+    if(compact&&recent.length){
+      contextMode.append(h("select",{"aria-label":"Recent engineering contexts",onchange:(e      )=>{
+        const pick=e.target                     ,i=Number(pick.value);if(pick.value==="")return;pick.value="";const c=recent[i];if(c){const error=restoreContext(c);if(error){msg=error;draw();}}
+      }},h("option",{value:"",selected:true},"Recent contexts…"),...recent.map((c,i)=>h("option",{value:String(i)},(ix?.notes.get(c.path)?.uid===c.uid?ix.notes.get(c.path) .title:c.path.split("/").at(-1)??c.path)+" · "+c.lens))));
+    }
+    if(compact&&n&&host.openWorkspaceSection){
+      const choices                  =[["related","Related engineering work"],["drafts","My local drafts"],["imports","Import review"],["documents","Document history"]];
+      if(n.meta.partNumber)choices.push(["document-scan-part","Scan documents for this part"]);
+      if(n.meta.ecoNumber||n.type==="Change")choices.push(["document-scan-eco","Scan documents for this ECO"]);
+      contextMode.append(h("select",{"aria-label":"Context actions",onchange:(e      )=>{
+        const pick=e.target                     ,v=pick.value;pick.value="";if(!v)return;
+        if(v==="related")host.openWorkspaceSection ("work","related");
+        else host.openWorkspaceSection (v,v.startsWith("document-scan-")?n.path:undefined);
+      }},h("option",{value:"",selected:true},"Actions…"),...choices.map(([v,label])=>h("option",{value:v},label))));
+    }
     const header = h("header", {}, n ? h("div", {}, h("b", {}, n.title), " ", tag(n.type + (n.subtype ? "/" + n.subtype : "")), " ", h("span", { class: "mut" }, n.id)) : h("div", { class: "mut" }, ix ? "No model note selected. Open a note in Obsidian and this view follows it." : loading),
       ix ? h("div", { class: "mut", style: "font-size:12px" }, `${ix.notes.size} notes · ${ix.edges.length} links · ` + (ix.parser === "passed" ? "SysML checked" : ix.parser === "failed" ? "SysML check failed" : "SysML not parser-checked")) : null,
       contextMode);
@@ -17022,6 +17974,7 @@ function mountPanel(root             , host           , opt                     
     if (lens !== "review") workArea = lensArea(lens) ;
     const goArea = (area                 , next        )       => {
       if (area === workArea && next === lens) return;
+      if(!permitNavigation())return;
       workArea = area;
       lens = next;
       if (next === "edit") pinned = true; else editEl = null;
@@ -17036,17 +17989,20 @@ function mountPanel(root             , host           , opt                     
         }, label)),
       h("button", { type: "button", class: "review", "aria-label": "Review findings for current work",
         "aria-pressed": lens === "review" ? "true" : "false", onclick: () => {
+          if(!permitNavigation())return;
           if (lens === "review") lens = reviewReturn;
           else { reviewReturn = lens; lens = "review"; }
           draw();
         } }, lens === "review" ? "Back from Review" : "Review"));
     if (host.edit) {                                                                            // D-0169, WKB-076
-      const fm = FU.flowMenu(host.edit.files(), host.edit.store), cur = FU.currentFlow();
+      const fm = host.openWorkspaceSection?FU.flowMenu(null):FU.flowMenu(host.edit.files(), host.edit.store), cur = FU.currentFlow();
       const flowSel = h("select", { "aria-label": "Flow", class: lens === "flow" ? "cur" : "",
         title: "Start a flow on the selected note, or reopen a saved one. A flow is a guided form, section by section; submitting a section saves it in " + "_ops/Flows.",
         onchange: (e       ) => {
           const pick = e.target                     , v = pick.value; pick.value = "";
           if (!v) return;
+          if(v==="@work"||v==="@drafts"){host.openWorkspaceSection?.(v==="@work"?"work":"drafts");return;}
+          if(!permitNavigation()){draw();return;}
           let err = "";
           if (v === "@current") err = "";
           else if (v.startsWith("open:")) err = FU.openFlowRecord(v.slice(5), host.edit );
@@ -17057,6 +18013,8 @@ function mountPanel(root             , host           , opt                     
         } },
         h("option", { value: "", selected: true }, cur ? `Flow: ${cur.rec.flowId} ▾` : "Flow…"),
         cur ? h("option", { value: "@current" }, `Back to ${cur.rec.flowId} ${cur.def.name}`) : null,
+        host.openWorkspaceSection?h("option",{value:"@work"},"Find saved flows in My work"):null,
+        host.openWorkspaceSection?h("option",{value:"@drafts"},"Resume from Local drafts"):null,
         ...fm.start.map((g) => h("optgroup", { label: "Start: " + g.group }, ...g.items.map((it) => h("option", { value: "start:" + it.id }, it.label)))),
         fm.open.length ? h("optgroup", { label: "Open a saved flow" }, ...fm.open.map((o) => h("option", { value: "open:" + o.path }, o.label))) : null,
         fm.drafts.length ? h("optgroup", { label: "Drafts on this computer" }, ...fm.drafts.map((o) => h("option", { value: "draft:" + o.guid }, o.label))) : null);
@@ -17083,19 +18041,12 @@ function mountPanel(root             , host           , opt                     
     }, "Numbers"));
     // Reuse the existing ranked model-note search for this first navigation increment.
     // Full search unification, structured result metadata and performance tests remain separate passes.
-    const searchInput = h("input", { type: "search", "aria-label": "Search engineering information",
-      placeholder: "Search names, aliases, IDs, part numbers or note text…", value: searchText,
-      oninput: (e       ) => {
-        const inp = e.target                    , pos = inp.selectionStart;
-        searchText = inp.value;
-        draw();
-        const next = wrap.querySelector(".globalsearch input")                           ;
-        next?.focus(); if (pos !== null) next?.setSelectionRange(pos, pos);
-      }
-    });
-    const searchBox = h("div", { class: "globalsearch" }, searchInput);
-    if (ix && searchText.trim()) {
-      const found = V.search(ix, searchText, 21), limited = found.slice(0, 20);
+    const searchInput = h("input",{type:"search","aria-label":"Search engineering information",placeholder:"Search names, aliases, IDs, part numbers or note text…",value:searchText,oninput:(e      )=>{searchText=(e.target                    ).value;scheduleSearch(true);}});
+    const searchResults=h("div",{"aria-live":"polite"});
+    const searchBox=h("div",{class:"globalsearch"},searchInput,searchResults);
+    function renderHits(found       ){
+      searchResults.replaceChildren();
+      const limited=found.slice(0,20);
       const target = host.activeCanvasPath?.() ?? null;
       const picked = ()           => [...searchPicked].filter((p) => ix .notes.has(p));
       // The Canvas can be switched or closed while search remains visible. Never silently
@@ -17123,10 +18074,9 @@ function mountPanel(root             , host           , opt                     
             }
           }),
           h("button", { class: "search-open", type: "button",
-            title: "Open note in a separate editor tab", onclick: () => {
-              pinned=true; host.openNote(hit.path); draw();
-            }
+            title: "Investigate this element in Workbench", onclick: () => { const error=focusContext(hit.path);if(error){msg=error;draw();} }
           }, hit.title, h("small", {}, [hit.id, hit.type, String(hit.meta.partNumber ?? "")].filter(Boolean).join(" · "))),
+          h("button",{class:"sm",type:"button",title:"Open the note artifact in a tab",onclick:()=>host.openNote(hit.path)},"Open note"),
           host.addToCanvas ? h("button", { class: "search-add", type: "button",
             disabled: !target || undefined,
             title: target ? `Add this note to ${target}` : "Open a Canvas tab before adding results",
@@ -17142,13 +18092,27 @@ function mountPanel(root             , host           , opt                     
       if (found.length > limited.length) hits.append(h("div", { class: "mut", style: "padding:7px" }, "Showing first 20 matches; refine the search for more."));
       const actions = h("div", { class: "search-actions" },
         h("button", { class: "sm", type: "button", disabled: !limited.length || undefined,
-          onclick: () => { for (const hit of limited) searchPicked.add(hit.path); draw(); } }, "Select shown"),
+          onclick: () => { for (const hit of limited) searchPicked.add(hit.path); renderHits(found); } }, "Select shown"),
         h("button", { class: "sm", type: "button", disabled: !picked().length || undefined,
-          onclick: () => { searchPicked.clear(); draw(); } }, "Clear selection"),
+          onclick: () => { searchPicked.clear(); renderHits(found); } }, "Clear selection"),
         count, host.addToCanvas ? addSelected : null);
-      searchBox.append(h("div", { class: "mut search-target" },
+      searchResults.append(h("div", { class: "mut search-target" },
         target ? `Target Canvas: ${target}` : "No open Canvas — open a Canvas tab to add search results."), hits, actions);
     }
+    function scheduleSearch(debounce        ){
+      const generation=++searchGeneration,source=ix,q=searchText,normalized=q.trim().toLowerCase();
+      if(searchTimer!==null){clearTimeout(searchTimer);searchTimer=null;}
+      searchResults.replaceChildren();
+      if(!source||!normalized)return;
+      if(searchMemo?.index===source&&searchMemo.query===normalized){renderHits(searchMemo.hits);return;}
+      searchResults.append(h("div",{class:"mut"},"Searching…"));
+      const cancelled=()=>searchDisposed||generation!==searchGeneration||source!==ix||q!==searchText;
+      searchTimer=setTimeout(()=>{searchTimer=null;void V.searchAsync(source,q,21,cancelled,()=>new Promise      (r=>setTimeout(r,0))).then(found=>{
+        if(found===null||cancelled())return;
+        searchMemo={index:source,query:normalized,hits:found};renderHits(found);
+      }).catch(e=>{if(!cancelled())searchResults.replaceChildren(h("div",{class:"mut"},"Search unavailable: "+String(e?.message??e)));});},debounce?150:0);
+    }
+    scheduleSearch(false);
     const toolbar = h("div", { class: "fnrow" }, fnSelect);
     if (compact && ix) toolbar.append(h("button", { class: "sm", title: "Create a contextual table: BOM, where used, relationships or usages", onclick: () => { lens = "tables"; table = "bom"; draw(); } }, "Create table"));
     const acts = h("div", { class: "acts" });
@@ -17229,24 +18193,30 @@ function mountPanel(root             , host           , opt                     
         for (const t of ts) body.append(tableView(t, canAdd));
       }
     } catch (e) { body.append(h("div", { class: "callout flagConflict" }, h("b", {}, "This view failed to draw"), String((e         )?.message ?? e))); console.error(e); }
+    captureContext();
     if (compact) { wrap.classList.remove("tb"); wrap.replaceChildren(header, workareas, searchBox, toolbar, acts, ...(status ? [status] : []), body); }
     else wrap.replaceChildren(header, searchBox, lenses, ...(status ? [status] : []), body);
   }
   draw();
 
   return {
-    setIndex(i, l = "") { if (i !== ix) { termCatalog = null; termSource = null; termBuilding = null; termProgress = 0; termCommon = []; termTypes = []; } ix = i; loading = l || (i ? "" : "Reading notes…"); if (ix && sel && !ix.notes.has(sel)) sel = ""; if (!ix) editEl = null; if (lens === "edit" && editEl && ix) { editRefresh(editEl); return; } draw(); },
+    setIndex(i, l = "") { if (i !== ix) { searchMemo=null;dashboardMemo=null; termCatalog = null; termSource = null; termBuilding = null; termProgress = 0; termCommon = []; termTypes = []; } ix = i; loading = l || (i ? "" : "Reading notes…"); if(ix&&initialRestore){initialRestore=false;if(remembered?.pinned){const target=panelContextPath(ix,remembered);if(target){sel=target;workArea=remembered.area;lens=remembered.lens;table=remembered.table;pinned=true;}else msg="Previous pinned context unavailable; choose an element.";}} if (ix && sel && !ix.notes.has(sel)&&lens!=="edit"&&lens!=="flow") sel = ""; if (!ix&&lens!=="edit") editEl = null; if (lens === "edit" && editEl && ix) { editRefresh(editEl); return; } draw(); },
     editRelationship(ref) { openEditor(ref); },
-    select(p) { const next = followSelection(ix, sel, p, pinned, lens === "edit" || lens === "flow"); if (next === sel) return; sel = next; draw(); },
+    focusContext,
+    suspendFollow(suspended){followSuspended=suspended;},
+    select(p) { if(followSuspended)return;const next = followSelection(ix, sel, p, pinned, lens === "edit" || lens === "flow"); if (next === sel) return; sel = next; draw(); },
     setCanvasSelection(paths) {
-      if (pinned || lens === "edit" || lens === "flow") return; // Pinned or editing views are independent of Canvas selection.
+      if (followSuspended || pinned || lens === "edit" || lens === "flow") return; // Pinned or editing views are independent of Canvas selection.
       const same = paths.length === canvasSel.length && paths.every((p, i) => p === canvasSel[i]); canvasSel = paths; if (same) return;
       if (paths.length === 1) { if (lens === "common") lens = "note"; sel = followSelection(ix, sel, paths[0] , pinned, false); }
       else if (paths.length >= 2) lens = "common";
       editEl = null; draw();                                                               // not editing here (returned above)
     },
-    setLens(l) { lens = l; if (l === "edit") pinned = true; editEl = null; draw(); },
+    openSavedFlow(path) {if(!host.edit)return "Flow editing unavailable";if(!permitNavigation())return "Current editor retained.";const err=FU.openFlowRecord(path,host.edit);if(err)return err;flowEl=null;lens="flow";pinned=true;sel=FU.currentFlow()?.rec.pick??sel;msg="";draw();return "";},
+    resumeDraft(guid) { if(!host.edit)return "Draft editing unavailable";if(!permitNavigation())return "Current editor retained.";const err=FU.openDraft(guid,host.edit);if(err)return err;flowEl=null;lens="flow";pinned=true;sel=FU.currentFlow()?.rec.pick??sel;msg="";draw();return ""; },
+    setLens(l) { if(l===lens)return;if(!permitNavigation())throw Error("Current editor retained.");lens = l; if (l === "edit") pinned = true; editEl = null; draw(); },
     setWorkflow(area, nextLens, selected) {
+      if(!permitNavigation())throw Error("Current editor retained.");
       workArea = area; lens = nextLens; if (selected) {sel = selected; pinned=true;}
       if (nextLens === "edit") pinned = true;
       editEl = null; draw();
@@ -17262,11 +18232,11 @@ function mountPanel(root             , host           , opt                     
       if (!membershipDirty && !membershipApplying) loadIncluded(lens + "|" + sel, true);
     },
     lens: () => lens, selected: () => sel,
-    destroy() { termDestroyed = true; termBuilding = null; termCatalog = null; wrap.remove(); style.remove(); },
+    destroy() { searchDisposed=true;++searchGeneration;if(searchTimer!==null)clearTimeout(searchTimer);searchMemo=null;dashboardMemo=null;termDestroyed = true; termBuilding = null; termCatalog = null; wrap.remove(); style.remove(); },
   };
 }
 
-return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, createIndexRebuilder, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, localDbRecoveryRoot, localDbSnapshots, renderLocalDbRecovery, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, prepareManagedDocument, applyManagedDocument, inspectDocumentOperations, fingerprintDocumentInventory, documentDuplicateGroups, documentSafeRelative, inspectAttachmentPayloads, createAttachmentPayloads, verifyDocumentBytes, MANAGED_DOCUMENT_ROOT, MANAGED_DOCUMENT_LIMIT, transactionEvidenceStore, assertApplicationWriteReady, inspectWorkspaceJournalHolds, assertWorkspaceJournalReady, retainedBinaryCreate, txExecute, SyncGate, SyncController, workspaceCoordination, assertDirectoryDurability, sameGitDirectory, gitReadAdapter, collaborationReview, parseCollaborationPolicy, publicationPathAllowed, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, reviewImportParentRecovery, importSnapshotPath, validateImportReview, mountImportReview, mountCollaborationPanel, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbAppendTransaction, userDbQuery, extCheck, skippedName };
+return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, createIndexRebuilder, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, allFlowDrafts, inspectFlowDraft, restoreFlowDraft, currentFlow, listLocalDbCheckpoints, inspectLocalDbCheckpoint, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, localDbRecoveryRoot, localDbSnapshots, renderLocalDbRecovery, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, prepareManagedDocument, applyManagedDocument, inspectDocumentOperations, fingerprintDocumentInventory, documentDuplicateGroups, documentSafeRelative, inspectAttachmentPayloads, createAttachmentPayloads, verifyDocumentBytes, MANAGED_DOCUMENT_ROOT, MANAGED_DOCUMENT_LIMIT, transactionEvidenceStore, assertApplicationWriteReady, inspectWorkspaceJournalHolds, assertWorkspaceJournalReady, retainedBinaryCreate, txExecute, SyncGate, SyncController, workspaceCoordination, assertDirectoryDurability, sameGitDirectory, gitReadAdapter, collaborationReview, parseCollaborationPolicy, publicationPathAllowed, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, reviewImportParentRecovery, importSnapshotPath, validateImportReview, projectImportCoverage, mountImportReview, mountCollaborationPanel, mountWorkspacePanel, mountEngineeringWorkQueue, engineeringWorkQueue, mountEngineeringHandoff, buildEngineeringHandoff, publicationReader, Sha256, workspaceVaultUid, inspectWorkspaceEnrollmentJournal, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbAppendTransaction, userDbQuery, extCheck, skippedName };
 })();
 </script>
 <script>
