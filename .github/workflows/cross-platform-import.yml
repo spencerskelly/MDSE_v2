@@ -97,11 +97,38 @@ jobs:
     # Keep this experiment on VS 17.x; production regression stays on 2025.
     runs-on: windows-2022
     timeout-minutes: 12
+    outputs:
+      binary_sha256: ${{ steps.build.outputs.binary_sha256 }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: '22.23.5'
       - name: Build and load synthetic-only addon
+        id: build
         shell: pwsh
         run: ./scripts/experimental/windows-node-api.test.ps1
+      - name: Transfer tested binary within this CI run (not a release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: mdse-synthetic-addon-win-x64
+          path: ${{ runner.temp }}/mdse-addon-test-artifact/mdse_directory_spike.node
+          if-no-files-found: error
+          retention-days: 1
+
+  windows-addon-electron:
+    name: Windows Node-API same-binary Electron load (synthetic)
+    needs: windows-addon-spike
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: mdse-synthetic-addon-win-x64
+          path: ${{ runner.temp }}/mdse-addon-electron-artifact
+      - name: Load exact Node-tested addon in Electron main process
+        env:
+          MDSE_EXPECTED_SHA256: ${{ needs.windows-addon-spike.outputs.binary_sha256 }}
+        shell: pwsh
+        run: ./scripts/experimental/windows-electron-addon.test.ps1

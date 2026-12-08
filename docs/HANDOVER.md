@@ -104,6 +104,12 @@ At exact review head 5d4e6296d4ef7a170b6e8428e9568b7d8c45d76e, [addon CI job 147
 
 The isolated addon job now requests Windows 2022 / VS 2022 with exact Node 22.23.5 and explicit C++ toolchain discovery. Existing native Windows 2025 regression remains separate and unchanged. New configuration has not yet run. See [packaging evaluation](WINDOWS_PROVIDER_PACKAGING.md). No runtime change or release approval.
 
+### Node addon build/load verified; Electron experiment
+
+At exact head 45c4b6f636fa931bf6177f4316e9b7437d0fade9, [Node addon CI job 147899168758](https://github.com/spencerskelly/MDSE_v2/actions/runs/48185454528/job/147899168758) passed. VS 17.14.37906.3, node-gyp 11.5.0, Node 22.23.5 (runtime Node-API 10, addon minimum 8), Windows Server 2022 x64. Binary SHA-256 bd2af4db56b883389ef513b9aa49db6d9671f49ff92cf128dd96a927b8f07a02, source addon.cc EDDBB092F731FAE4AE762334BB6514C3D840BDCDC22AABF1530D56D27CE80CA6, binding.gyp DB5CC2C63CDBFB32DF308E677CAC20073CBA3F2D2E5318BF1256B921F26A75A5. All eight verification groups passed, including five successful probes (3.8223, 3.0265, 3.3822, 2.7341, 2.6112 ms); load 28.6763 ms. Timings are a single CI fixture run, not a production performance guarantee.
+
+Added a separate dependent Windows 2025 job to verify the same-run Node-tested binary in pinned Electron main runtime. The unsigned test artifact expires after one day; never distribute it as a toolset update. New test pending; actual Obsidian compatibility, full native provider implementation and production integration remain open. See [packaging evaluation](WINDOWS_PROVIDER_PACKAGING.md).
+
 ### Pending classification proposal — not a governing decision
 
 Distinguish observed BOM position from object type. Product requires positive commercial system/kit evidence, not root status or spare sales; Assembly requires a controlled physical BOM unless Product; Part is an individual item; incomplete/conflicting evidence goes to Review. Use existing part-master and revision identity, existing vault evidence, optional source classification, a Workbench-managed product view and retained review decisions. Keep approved classifications until explicit change. Separate document/administrative links from physical composition. Resolve overlapping level/objectType and category fields through governance before implementation. Relocation must preserve UID, revision pins, links and recoverability, and require reviewed changes. No mass moves or source BOM edits before representative private-data audit.

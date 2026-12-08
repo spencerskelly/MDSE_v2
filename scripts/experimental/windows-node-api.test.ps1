@@ -30,6 +30,17 @@ try {
     $hash = (Get-FileHash -LiteralPath $binary -Algorithm SHA256).Hash.ToLowerInvariant()
     & $node (Join-Path $src 'load.test.mjs') $binary $hash
     if ($LASTEXITCODE -ne 0) { throw "Native load or probe failed: $LASTEXITCODE" }
+    # Retain only the tested binary for the dependent same-run CI job.
+    # Not a release artifact. Local invocations keep no binary.
+    if ($env:GITHUB_ACTIONS -eq 'true') {
+        if (-not $env:RUNNER_TEMP -or -not $env:GITHUB_OUTPUT) { throw 'CI artifact context unavailable' }
+        $out = Join-Path $env:RUNNER_TEMP 'mdse-addon-test-artifact'
+        if (Test-Path -LiteralPath $out) { throw 'Artifact directory already exists' }
+        New-Item -ItemType Directory -Path $out | Out-Null
+        Copy-Item -LiteralPath $binary -Destination (Join-Path $out 'mdse_directory_spike.node')
+        if ((Get-FileHash -LiteralPath (Join-Path $out 'mdse_directory_spike.node') -Algorithm SHA256).Hash.ToLowerInvariant() -cne $hash) { throw 'Artifact copy hash mismatch' }
+        Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "binary_sha256=$hash" -Encoding utf8
+    }
 } finally {
     # Only the newly created build directory, never the repository or a vault.
     Remove-Item -LiteralPath $root -Recurse -Force
