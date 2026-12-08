@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.61 — Unified engineering imports
+
+- Workbench 0.17.51 adds shared import intake, original source fingerprint matching before UI approval, BOM category/decision review, current versus projected source reconciliation, searchable note changes and history, explicit review and dependency-closed Apply/Deny. Existing BOM + sales and QEAX planners retained. Drawing/document scan views embedded in Workspace; managed document and inventory actions accessible. New Base Vault ignores import receipts.
+
 ### Candidate 0.20.60 — Offline toolset deployment
 
 - Bootstrap 0.1.5 provides installed/locked/loaded version and activation inspection; startup is read-only. Base Vault includes Testbench alongside Workbench and Bootstrap. New administrative `toolset:deploy` command reuses the existing deployment planner/journal for approved offline updates and separate activation-list changes, preserving user settings, engineering notes and databases. No downgrade, automatic activation/restart or remote version polling.

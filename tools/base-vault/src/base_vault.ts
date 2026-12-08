@@ -154,6 +154,7 @@ export function buildBaseVault(o: BaseVaultOptions): Record<string, string> {
 .mdse/
 # Private transaction recovery evidence; never publish.
 _ops/Transactions/
+_ops/ImportReceipts/
 # Temporary Workbench views (one scratch canvas). Saved views in 99_System/23_Saved_Views ARE committed.
 99_System/22_Views/*
 !99_System/22_Views/README.md

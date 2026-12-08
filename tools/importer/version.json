@@ -1,6 +1,12 @@
 {
-  "version": "0.20.60",
+  "version": "0.20.61",
   "history": [
+    {
+      "version": "0.20.61",
+      "date": "2026-12-08",
+      "status": "candidate",
+      "summary": "Unified import workspace, source-byte verification, decision category review, prospective reconciliation, and embedded drawing scans."
+    },
     {
       "version": "0.20.60",
       "date": "2026-12-08",

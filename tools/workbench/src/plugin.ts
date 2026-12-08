@@ -690,68 +690,70 @@ class SharedReviewModal extends obsidian.Modal{
 }
 
 /** A single preview/apply surface for vault, selected-part and ECO document linking. */
-class DocumentLinkScanModal extends obsidian.Modal {
-  plugin: any; mode: "vault" | "part" | "eco"; current: string; prepared: any[] = []; busy = false;
-  constructor(app: any, plugin: any, mode: "vault" | "part" | "eco", current = "") {
-    super(app); this.plugin = plugin; this.mode = mode; this.current = current;
-  }
-  onOpen() {
-    const el = this.contentEl; el.empty();
-    el.createEl("h3", { text: this.mode === "vault" ? "Link documents across vault" : this.mode === "eco" ? "Link documents for ECO parts" : "Link documents for this part" });
+function mountDocumentLinkScan(el:any,plugin:any,mode:"vault"|"part"|"eco",current=""){
+  let prepared:any[]=[],busy=false,closed=false;
+    el.empty();
+    el.createEl("h3", { text: mode === "vault" ? "Link documents across vault" : mode === "eco" ? "Link documents for ECO parts" : "Link documents for this part" });
     const status = el.createDiv({ cls: "setting-item-description", text: "Scan filenames and preview proposed links before any note is changed." });
     const controls = el.createDiv({ cls: "mdse-ext-row" }), refresh = controls.createEl("button", { text: "Rescan folders" }), apply = controls.createEl("button", { text: "Apply reviewed links" });
     apply.disabled = true;
     const results = el.createDiv();
     const prepare = async (force = false) => {
-      if (this.busy) return;
-      this.busy = true; apply.disabled = true; refresh.disabled = true; results.empty();
+      if (busy||closed) return;
+      busy = true; apply.disabled = true; refresh.disabled = true; results.empty();
       try {
-        const out = await this.plugin.documentLinkCandidates(this.mode, this.current, force, (m: string) => status.setText(m));
-        this.prepared = out.additions;
-        const total = this.prepared.reduce((n: number, x: any) => n + x.entries.length, 0);
-        status.setText(out.files + " files indexed; " + this.prepared.length + " notes, " + total + " proposed links; " +
+        const out = await plugin.documentLinkCandidates(mode, current, force, (m: string) => status.setText(m));
+        if(closed)return;prepared = out.additions;
+        const total = prepared.reduce((n: number, x: any) => n + x.entries.length, 0);
+        status.setText(out.files + " files indexed; " + prepared.length + " notes, " + total + " proposed links; " +
           out.skipped + " possible matches need manual review." + (out.warnings.length ? " " + out.warnings.join("; ") : ""));
         const list = results.createEl("div");
-        for (const a of this.prepared.slice(0, 100)) {
+        for (const a of prepared.slice(0, 100)) {
           const row = list.createDiv();
           row.createEl("strong", { text: a.path + " (" + a.entries.length + ")" });
           row.createEl("div", { cls: "setting-item-description", text: a.entries.slice(0, 5).map((e: any) => e.root + ":" + e.file).join("; ") +
             (a.entries.length > 5 ? " …" : "") });
         }
-        if (this.prepared.length > 100) results.createDiv({ cls: "setting-item-description", text: "Showing first 100 affected notes; all proposed notes are included in Apply." });
+        if (prepared.length > 100) results.createDiv({ cls: "setting-item-description", text: "Showing first 100 affected notes; all proposed notes are included in Apply." });
         apply.disabled = !total || !!out.warnings.length;
       } catch (e: any) { status.setText("Scan failed: " + String(e?.message ?? e)); }
-      finally { this.busy = false; refresh.disabled = false; }
+      finally { busy = false; refresh.disabled = false; }
     };
     refresh.onclick = () => { void prepare(true); };
     apply.onclick = async () => {
-      if (this.busy) return;
-      this.busy = true; apply.disabled = true;
+      if (busy||closed) return;
+      busy = true; apply.disabled = true;
       try {
         const refs: any[] = [];
-        for (const a of this.prepared) {
+        for (const a of prepared) {
           const selected: any[] = [];
           for (const entry of a.entries) {
-            const abs = entry.root === "vault" ? extAbs(this.plugin.app.vault.adapter.basePath, entry.file) :
-              extAbs(this.plugin.extRootOf({ root: entry.root })?.path ?? "", entry.file);
+            const abs = entry.root === "vault" ? extAbs(plugin.app.vault.adapter.basePath, entry.file) :
+              extAbs(plugin.extRootOf({ root: entry.root })?.path ?? "", entry.file);
             if (!abs) throw new Error("Cannot resolve " + entry.root + ":" + entry.file);
             const stat = await require("fs").promises.stat(abs);
             selected.push({ kind: entry.kind, root: entry.root, file: entry.file, rev: entry.rev, sha256: await sha256File(abs),
-              size: stat.size, mtime: Math.round(stat.mtimeMs), added: new Date().toISOString().slice(0, 19), by: this.plugin.author || "unknown" });
+              size: stat.size, mtime: Math.round(stat.mtimeMs), added: new Date().toISOString().slice(0, 19), by: plugin.author || "unknown" });
           }
           refs.push({ path: a.path, refs: selected });
         }
-        const plan = WB.planAddExtRefs(this.plugin.files, refs);
+        const plan = WB.planAddExtRefs(plugin.files, refs);
         if (plan.problems.length) throw new Error(plan.problems[0]);
         if (!plan.writes.length) { status.setText("No changes: these documents are already linked."); return; }
-        const result = await this.plugin.applyPlan(plan);
+        if(closed)return;const result = await plugin.applyPlan(plan);
         undoNotice(result.message, result.undo);
-        this.close();
+        if(!closed){status.setText(result.message);results.empty();prepared=[];apply.disabled=true;}
       } catch (e: any) { status.setText("Could not apply: " + String(e?.message ?? e)); apply.disabled = false; }
-      finally { this.busy = false; }
+      finally { busy = false; }
     };
     void prepare();
-  }
+  return {destroy(){closed=true;el.empty();}};
+}
+class DocumentLinkScanModal extends obsidian.Modal {
+  plugin:any;mode:"vault"|"part"|"eco";current:string;mounted:{destroy():void}|null=null;
+  constructor(app:any,plugin:any,mode:"vault"|"part"|"eco",current=""){super(app);this.plugin=plugin;this.mode=mode;this.current=current;}
+  onOpen(){this.mounted=mountDocumentLinkScan(this.contentEl,this.plugin,this.mode,this.current);}
+  onClose(){this.mounted?.destroy();this.mounted=null;}
 }
 
 /** Bounded read-only inventory and operation review; no cleanup actions. */
@@ -1029,10 +1031,19 @@ class PanelView extends obsidian.ItemView {
       else if(section==="work")this.workspaceMounted=WB.mountEngineeringWorkQueue(area,{inspect:async()=>{await this.plugin.ensureIndex();return WB.engineeringWorkQueue(this.plugin.files,this.plugin.ix,this.plugin.author,this.app_.selected()||this.plugin.selected||"");},openFlow:(path:string)=>{const error=this.app_.openSavedFlow(path);if(error){new obsidian.Notice(error,8000);return;}this.showWorkspace("engineering");},openNote:(path:string)=>{const file=this.plugin.app.vault.getAbstractFileByPath(path);if(file?.extension==="md")void openArtifact(this.plugin.app,file);else new obsidian.Notice("Record unavailable; refresh work queue");},openCollaboration:()=>this.showWorkspace("collaboration"),openDrafts:()=>this.showWorkspace("drafts"),openHandoff:(path:string)=>this.showWorkspace("handoff",path)});
       else if(section==="handoff")this.workspaceMounted=WB.mountEngineeringHandoff(area,{preview:(request:any,observe:boolean)=>this.plugin.previewEngineeringHandoff(request,observe),openGit:()=>this.showWorkspace("collaboration"),openWork:()=>this.showWorkspace("work")},id);
       else if(section==="transactions")this.workspaceMounted=mountTransactionEvidence(area,this.plugin,id);
+      else if(section==="document-scan-vault"||section==="document-scan-part"||section==="document-scan-eco")this.workspaceMounted=mountDocumentLinkScan(area,this.plugin,section.slice("document-scan-".length) as "vault"|"part"|"eco",id??"");
       else if(section==="documents")this.workspaceMounted=mountWorkspaceDocuments(area,this.plugin,id);
       else if(section==="drafts")this.workspaceMounted=mountWorkspaceDrafts(area,this.plugin,(guid:string)=>{const error=this.app_.resumeDraft(guid);if(error)throw Error(error);this.showWorkspace("engineering");});
       else if(section==="imports"){
-        this.workspaceMounted=WB.mountImportReview(area,{preview:(pack:any)=>this.plugin.previewImportPackage(pack),apply:(pack:any)=>this.plugin.decideImportPackage(pack,true),deny:(pack:any)=>this.plugin.decideImportPackage(pack,false),history:()=>this.plugin.importHistory(),inspect:(fingerprint:string)=>this.plugin.inspectImport(fingerprint),recover:(fingerprint:string,reason:string)=>this.plugin.recoverImport(fingerprint,reason)},id);
+        this.workspaceMounted=WB.mountImportReview(area,{preview:(pack:any)=>this.plugin.previewImportPackage(pack),previewDetailed:(pack:any)=>this.plugin.previewImportPackageDetailed(pack),openDocuments:(mode:string)=>{
+          const selected=this.app_.selected()||this.plugin.selected||"";
+          if(mode==="history"){this.showWorkspace("documents");return;}
+          if(mode==="inventory"){new DocumentInventoryReviewModal(this.plugin.app,this.plugin).open();return;}
+          if(mode==="vault"){this.showWorkspace("document-scan-vault");return;}
+          if(!selected){new obsidian.Notice("Select a model note in Engineering first.");return;}
+          if(mode==="managed"){new ManagedDocumentModal(this.plugin.app,this.plugin,selected).open();return;}
+          if(mode==="part"||mode==="eco")this.showWorkspace("document-scan-"+mode,selected);
+        },apply:(pack:any)=>this.plugin.decideImportPackage(pack,true),deny:(pack:any)=>this.plugin.decideImportPackage(pack,false),history:()=>this.plugin.importHistory(),inspect:(fingerprint:string)=>this.plugin.inspectImport(fingerprint),recover:(fingerprint:string,reason:string)=>this.plugin.recoverImport(fingerprint,reason)},id);
       }else if(section==="collaboration"){
         this.workspaceMounted=WB.mountCollaborationPanel(area,{review:(remote:boolean)=>this.plugin.reviewCollaboration(remote),compare:(path:string,kind:"index"|"history",heads?:{local:string;comparison:string})=>this.plugin.compareCollaboration(path,kind,heads),previewRecovery:(id:string)=>this.plugin.previewRecovery(id),recordRecovery:(plan:any)=>this.plugin.recordRecovery(plan),previewResolution:(request:any)=>this.plugin.previewEngineeringResolution(request),recordResolution:(review:any)=>this.plugin.recordEngineeringResolution(review),openExisting:(path:string)=>{
         const file=this.plugin.app.vault.getAbstractFileByPath(path);
@@ -1294,6 +1305,10 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     if(attachments.length){try{const {host}=this.managedDocumentService();await WB.inspectAttachmentPayloads(host,attachments,(p:string)=>WB.publicationPathAllowed(p,policy));attachmentsReady=true;}catch(e:any){attachmentIssues.push(String(e?.message??e));}}
     const issues=[...await WB.validateImportReview(pack,marker,files,policy,{classes:CLASSES},attachmentsReady),...attachmentIssues];
     return {files,issues};
+  }
+  async previewImportPackageDetailed(value:any){
+    const pack=await WB.parseImportPackage(JSON.stringify(value));
+    return this.withSyncTransaction(async()=>{const snapshot=await this.importPackageSnapshot(pack);return {issues:snapshot.issues,projection:await WB.projectImportCoverage(pack,snapshot.files)};});
   }
   async previewImportPackage(value:any){
     const pack=await WB.parseImportPackage(JSON.stringify(value));
@@ -2551,6 +2566,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     this.addCommand({id:"document-inventory-review",name:"Review document fingerprints and duplicates",callback:()=>new DocumentInventoryReviewModal(this.app,this).open()});
     this.addCommand({id:"review-transaction-evidence",name:"Review interrupted engineering transactions",callback:()=>void this.openWorkspaceManagement("transactions").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
     this.addCommand({id:"local-db-recovery",name:"Inspect local database recovery checkpoints",callback:()=>void this.openWorkspaceManagement("drafts").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
+    this.addCommand({id:"engineering-imports",name:"Engineering imports and reconciliation",callback:()=>void this.openWorkspaceManagement("imports").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
     this.addCommand({id:"engineering-handoff",name:"Prepare engineering handoff manifest",callback:()=>void this.openWorkspaceManagement("handoff").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
     this.addCommand({id:"engineering-work-queue",name:"My engineering work and approval assignments",callback:()=>void this.openWorkspaceManagement("work").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
     this.addCommand({id:"workspace-integrity-holds",name:"Open workspace management and integrity review",callback:()=>void this.openWorkspaceManagement().catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
