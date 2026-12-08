@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.64 — Importer startup hotfix
+
+- PILOT-001 (P1): raw embedded Testbench phone-page closing script tag terminated the containing Importer script, rendering source text and preventing source selection. Serialize all inline JSON with HTML-safe Unicode escapes while preserving decoded plugin bytes. Verify actual HTML script boundaries and syntax at build time; require real Chrome offline startup, author registration, synthetic BOM recognition and embedded plugin SHA-256 before publishing the integrated artifact. Withdraw 0.20.63 Importer from pilot use.
+
 ### Candidate 0.20.63 — Large-vault responsiveness
 
 - Workbench 0.17.53 uses bounded top-K search with unchanged ranking, cancellable batched asynchronous search, 150 ms input debounce and search-only DOM refresh. Flow menu uses My work/Local drafts instead of scanning all notes on every draw. Dashboard reused for unchanged model index, relationship resolution yields while retaining complete edge rebuild, initial reads preserve enumeration order, and plain-note changes avoid unnecessary panel refreshes.

@@ -15,3 +15,7 @@ Build finding: initial run 48045370363 generated Workbench, Testbench and Import
 ## Verified integrated build and pilot execution
 
 Build run [48045741010](https://github.com/spencerskelly/MDSE_v2/actions/runs/48045741010) passed compilation, bundle verification, assembly and artifact publication. Source 9e2fa766faa2f30ecac1923620c382246fc4c952; synchronized artifacts cd794fc616f952b0641f8eeeaef383074c00c0d9. Package contains 217 inventoried files. Desktop and production qualification are pending. Use the [step-by-step desktop pilot runbook](ENGINEERING_PILOT_RUNBOOK.md) and [private evidence template](../testing/acceptance/PILOT_RECORD_TEMPLATE.md). Documentation only; no build/version change.
+
+## PILOT-001 — candidate 0.20.63 withdrawn from installation
+
+The first user pilot showed source code displayed in the Importer and a selected BOM remaining unrecognized. Root cause: a raw closing script tag in the JSON-embedded Testbench phone-capture page. Candidate 0.20.64 fixes HTML-safe JSON serialization without modifying plugin bytes and introduces actual Chrome startup and BOM recognition as an artifact publication gate. Do not reuse the 0.20.63 Importer. Await a successful 0.20.64 artifact; desktop qualification remains pending. No change to live engineering data or main.

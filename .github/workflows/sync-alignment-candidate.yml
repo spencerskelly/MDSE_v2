@@ -47,6 +47,10 @@ jobs:
           node --check tools/testbench/dist/plugin/main.js
           node --check tools/bootstrap/src/main.js
           node --check scripts/toolset-deploy.mjs
+      - name: Browser import smoke (actual offline HTML)
+        run: |
+          node --test tools/importer/test/inline-script-json.test.mjs
+          node scripts/smoke-importer-browser.mjs
       - name: Verify plugin lock and assemble pilot distribution
         run: node scripts/prepare-integrated-candidate.mjs "$RUNNER_TEMP/mdse-pilot"
       - name: Upload compilation diagnostics

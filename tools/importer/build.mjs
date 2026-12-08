@@ -4,6 +4,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import vm from "node:vm";
+import { inlineScriptJson } from "./inline-script-json.mjs";
 import { fileURLToPath } from "node:url";
 import { stripTypeScriptTypes } from "node:module";
 import { renderTranslationDoc } from "./src/translation.ts";
@@ -21,14 +23,24 @@ const classes = JSON.parse(rd("../core/src/classes.json"));
 const RELEASE = JSON.parse(fs.readFileSync(path.join(here, "../../package.json"), "utf8")).version ?? "0.0.0-dev";
 const importerMeta = JSON.parse(rd("version.json"));
 const IMPORTER_VERSION = importerMeta.version;
-const parts = { IMPORTER_VERSION: JSON.stringify(IMPORTER_VERSION), IMPORTER_HISTORY: JSON.stringify(importerMeta.history), RELEASE: JSON.stringify(RELEASE), IMPORTER: bundleTs(), TAGS: JSON.stringify(JSON.parse(fs.readFileSync(path.join(here, "../../governance/schemas/ea-tag-dispositions.json"), "utf8"))), MAPPING: JSON.stringify(JSON.parse(fs.readFileSync(path.join(here, "../../governance/schemas/ea-family-mapping.json"), "utf8"))),
-  BASEVAULT: JSON.stringify(buildBaseVault({ root: path.join(here, "../.."), release: JSON.parse(fs.readFileSync(path.join(here, "../../package.json"), "utf8")).version ?? "0.0.0-dev", classes, plugins: allPayloads(path.join(here, "../..")) })),
-   READER: strip(rd("src/qeax_reader.js")), XLSX: strip(rd("src/xlsx_reader.js")), CORE: strip(rd("../core/src/mdse_core.js")), CLASSES: JSON.stringify(JSON.parse(rd("../core/src/classes.json"))) };
+const parts = { IMPORTER_VERSION: inlineScriptJson(IMPORTER_VERSION), IMPORTER_HISTORY: inlineScriptJson(importerMeta.history), RELEASE: inlineScriptJson(RELEASE), IMPORTER: bundleTs(), TAGS: inlineScriptJson(JSON.parse(fs.readFileSync(path.join(here, "../../governance/schemas/ea-tag-dispositions.json"), "utf8"))), MAPPING: inlineScriptJson(JSON.parse(fs.readFileSync(path.join(here, "../../governance/schemas/ea-family-mapping.json"), "utf8"))),
+  BASEVAULT: inlineScriptJson(buildBaseVault({ root: path.join(here, "../.."), release: JSON.parse(fs.readFileSync(path.join(here, "../../package.json"), "utf8")).version ?? "0.0.0-dev", classes, plugins: allPayloads(path.join(here, "../..")) })),
+   READER: strip(rd("src/qeax_reader.js")), XLSX: strip(rd("src/xlsx_reader.js")), CORE: strip(rd("../core/src/mdse_core.js")), CLASSES: inlineScriptJson(JSON.parse(rd("../core/src/classes.json"))) };
 const version = crypto.createHash("sha256").update(Object.values(parts).join("\0") + rd("src/importer.template.html")).digest("hex").slice(0, 10);
 let html = rd("src/importer.template.html");
 for (const [k, v] of Object.entries(parts)) html = html.replace(`/*@@${k}@@*/`, () => v);
 html = html.replace("/*@@BUILD@@*/", () => `build ${version}`);
 if (/\/\*@@\w+@@\*\//.test(html)) { console.error("unreplaced placeholder"); process.exit(1); }
+// Check the script boundaries as HTML sees them, not only the source bundles.
+const template = rd("src/importer.template.html");
+const opens = text => [...text.matchAll(/<script(?=[\s/>])/gi)].length;
+const closes = text => [...text.matchAll(/<\/script(?=[\s/>])/gi)].length;
+// JSON payloads cannot introduce raw "<"; source modules must not add
+// nested script tags either. Failing here prevents publishing a broken page.
+if(opens(html)!==opens(template)||closes(html)!==closes(template))throw Error("Unexpected HTML script boundary in generated Importer");
+let parsed=0;
+for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script\s*>/gi)){new vm.Script(match[1],{filename:"mdse_importer.inline-"+(++parsed)+".js"});}
+if(parsed!==closes(template))throw Error("Incomplete Importer script extraction");
 const transDoc = renderTranslationDoc(JSON.parse(fs.readFileSync(path.join(here, "../../governance/schemas/ea-family-mapping.json"), "utf8")));
 const transOut = path.join(here, "TRANSLATION.md");
 const out = path.join(here, "dist/mdse_importer.html");

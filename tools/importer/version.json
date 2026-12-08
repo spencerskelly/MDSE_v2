@@ -1,6 +1,12 @@
 {
-  "version": "0.20.63",
+  "version": "0.20.64",
   "history": [
+    {
+      "version": "0.20.64",
+      "date": "2026-12-08",
+      "status": "candidate",
+      "summary": "Fix HTML script termination by embedded Testbench plugin; verify script syntax, exact plugin bytes and real browser startup/BOM selection."
+    },
     {
       "version": "0.20.63",
       "date": "2026-12-08",
