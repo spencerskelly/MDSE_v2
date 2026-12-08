@@ -7,6 +7,7 @@
 #include <cwchar>
 #include <cstring>
 #include <stdexcept>
+#include <vector>
 
 namespace {
 constexpr uint32_t kContract = 1;
@@ -96,6 +97,150 @@ void selfTest() {
     }
     win(RemoveDirectoryW(root.c_str())!=0,"fixture cleanup");
 }
+
+// Fixture-bound port of the C# reference. No path-taking JS interface.
+// Root containment is intentionally limited to one exact synthetic child.
+class BoundDirectory {
+    std::wstring root, canonical;
+    FILE_ID_INFO rootId{};
+    std::wstring resolve(const std::wstring& relative) const {
+        if(relative==L".") return root;
+        require(!relative.empty()&&relative.size()<=40,"invalid relative path");
+        for(wchar_t c:relative)
+            require((c>=L'a'&&c<=L'z')||(c>=L'A'&&c<=L'Z')||(c>=L'0'&&c<=L'9')||c==L'-',"invalid relative path");
+        for(const auto& entry:std::filesystem::directory_iterator(root))
+            if(entry.path().filename().wstring()==relative) return (std::filesystem::path(root)/relative).wstring();
+        throw std::runtime_error("missing or aliased child");
+    }
+    std::wstring expectedPath(const std::wstring& relative) const {
+        return relative==L"."?canonical:canonical+L"\\"+relative;
+    }
+    void checkRoot(HANDLE h) const {
+        require(finalPath(h)==canonical&&same(identity(h),rootId),"root identity changed");
+    }
+    FILE_ID_INFO checkChild(HANDLE h,const std::wstring& relative) const {
+        auto id=identity(h);
+        require(finalPath(h)==expectedPath(relative),"canonical path mismatch");
+        require(id.VolumeSerialNumber==rootId.VolumeSerialNumber,"different volume");
+        return id;
+    }
+public:
+    explicit BoundDirectory(const std::wstring& createdRoot):root(createdRoot) {
+        ordinaryAncestors(root);
+        Handle h(openDir(root,false));
+        canonical=finalPath(h.h);
+        require(canonical.rfind(L"\\\\?\\",0)==0&&canonical.rfind(L"\\\\?\\UNC\\",0)!=0,"not a local DOS path");
+        rootId=identity(h.h);
+    }
+    FILE_ID_INFO binding() const {return rootId;}
+    FILE_ID_INFO observe(const std::wstring& relative) const {
+        ordinaryAncestors(root);
+        Handle parent(openDir(root,false));
+        checkRoot(parent.h);
+        Handle target(openDir(resolve(relative),false));
+        return checkChild(target.h,relative);
+    }
+    void flush(const std::wstring& relative,const FILE_ID_INFO& expectedRoot,const FILE_ID_INFO& expected) const {
+        require(same(rootId,expectedRoot),"wrong root binding");
+        ordinaryAncestors(root);
+        Handle parent(openDir(root,false));
+        checkRoot(parent.h);
+        Handle target(openDir(resolve(relative),true));
+        require(same(checkChild(target.h,relative),expected),"directory identity changed");
+        win(FlushFileBuffers(target.h)!=0,"native directory flush");
+        Handle live(openDir(resolve(relative),false));
+        require(same(checkChild(live.h,relative),expected)&&same(checkChild(target.h,relative),expected),
+            "post-flush identity changed");
+        checkRoot(parent.h);
+    }
+};
+void flushBound(const BoundDirectory* provider,const std::wstring& path,const FILE_ID_INFO& root,const FILE_ID_INFO& target) {
+    require(provider!=nullptr,"provider unavailable");
+    provider->flush(path,root,target);
+}
+template<class F> void reject(std::vector<std::string>& cases,const char* name,const char* reason,F call) {
+    try {call();}
+    catch(const std::exception& e) {
+        if(std::string(e.what())!=reason) throw std::runtime_error(std::string(name)+" unexpected refusal: "+e.what());
+        cases.emplace_back(std::string(name)+": refused");return;
+    }
+    throw std::runtime_error(std::string(name)+" unexpectedly succeeded");
+}
+std::wstring newFixtureRoot() {
+    wchar_t temp[32768],vol[32768],format[32],guid[40];
+    DWORD n=GetTempPathW(32768,temp);
+    win(n!=0,"temp path");require(n<32768,"temp path overflow");
+    ordinaryAncestors(std::filesystem::path(temp));
+    win(GetVolumePathNameW(temp,vol,32768)!=0,"volume path");
+    require(GetDriveTypeW(vol)==DRIVE_FIXED,"fixed volume required");
+    win(GetVolumeInformationW(vol,nullptr,0,nullptr,nullptr,nullptr,format,32)!=0,"filesystem");
+    require(wcscmp(format,L"NTFS")==0,"NTFS required");
+    GUID id{};require(SUCCEEDED(CoCreateGuid(&id)),"GUID creation");
+    require(StringFromGUID2(id,guid,40)>0,"GUID format");
+    auto root=(std::filesystem::path(temp)/(std::wstring(L"mdse-addon-identity-")+guid)).wstring();
+    win(CreateDirectoryW(root.c_str(),nullptr)!=0,"exclusive fixture create");
+    return root;
+}
+void fixtureFile(const std::wstring& path) {
+    Handle h(CreateFileW(path.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr));
+    win(h.h!=INVALID_HANDLE_VALUE,"exclusive fixture file");
+    const char bytes[]="synthetic";DWORD written=0;
+    win(WriteFile(h.h,bytes,9,&written,nullptr)!=0,"fixture write");require(written==9,"short fixture write");
+    win(FlushFileBuffers(h.h)!=0,"fixture file flush");
+}
+void checkFixtureFile(const std::wstring& path) {
+    Handle h(CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr));
+    win(h.h!=INVALID_HANDLE_VALUE,"fixture read");
+    char bytes[16]{};DWORD read=0;win(ReadFile(h.h,bytes,16,&read,nullptr)!=0,"fixture read");
+    require(read==9&&memcmp(bytes,"synthetic",9)==0,"fixture content changed");
+}
+std::vector<std::string> runIdentityMatrix() {
+    std::wstring root=newFixtureRoot(),journal=root+L"\\journal",other=root+L"\\other",
+        retained=root+L"\\retained",alias=root+L"\\alias",file=root+L"\\file";
+    std::vector<std::string> cases;
+    // Track only entries created by this test. Never recursively delete.
+    bool j=false,o=false,r=false,a=false,f=false;
+    auto cleanup=[&](){
+        if(a)win(RemoveDirectoryW(alias.c_str())!=0,"alias cleanup");
+        if(f)win(DeleteFileW(file.c_str())!=0,"file cleanup");
+        if(j)win(RemoveDirectoryW(journal.c_str())!=0,"journal cleanup");
+        if(r)win(RemoveDirectoryW(retained.c_str())!=0,"retained cleanup");
+        if(o)win(RemoveDirectoryW(other.c_str())!=0,"other cleanup");
+        win(RemoveDirectoryW(root.c_str())!=0,"root cleanup");
+    };
+    try {
+        win(CreateDirectoryW(journal.c_str(),nullptr)!=0,"journal create");j=true;
+        win(CreateDirectoryW(other.c_str(),nullptr)!=0,"other create");o=true;
+        fixtureFile(file);f=true;
+        BoundDirectory provider(root);
+        auto rootId=provider.binding(),journalId=provider.observe(L"journal"),otherId=provider.observe(L"other");
+        require(!same(journalId,otherId),"distinct fixture identities required");
+        flushBound(&provider,L".",rootId,rootId);cases.emplace_back("root flush: passed");
+        flushBound(&provider,L"journal",rootId,journalId);cases.emplace_back("bound child flush: passed");
+        reject(cases,"wrong root","wrong root binding",[&](){flushBound(&provider,L"journal",otherId,journalId);});
+        reject(cases,"wrong identity","directory identity changed",[&](){flushBound(&provider,L"journal",rootId,otherId);});
+        reject(cases,"missing","missing or aliased child",[&](){flushBound(&provider,L"missing",rootId,journalId);});
+        reject(cases,"case alias","missing or aliased child",[&](){flushBound(&provider,L"Journal",rootId,journalId);});
+        reject(cases,"traversal","invalid relative path",[&](){flushBound(&provider,L"..",rootId,journalId);});
+        reject(cases,"absolute","invalid relative path",[&](){flushBound(&provider,journal,rootId,journalId);});
+        reject(cases,"file instead of directory","unsafe directory",[&](){flushBound(&provider,L"file",rootId,journalId);});
+        reject(cases,"missing provider","provider unavailable",[&](){flushBound(nullptr,L"journal",rootId,journalId);});
+        win(MoveFileExW(journal.c_str(),retained.c_str(),0)!=0,"retain original directory");j=false;r=true;
+        win(CreateDirectoryW(journal.c_str(),nullptr)!=0,"replacement fixture create");j=true;
+        reject(cases,"replaced directory","directory identity changed",[&](){flushBound(&provider,L"journal",rootId,journalId);});
+        flushBound(&provider,L"journal",rootId,provider.observe(L"journal"));
+        cases.emplace_back("fresh binding after explicit re-observation: passed");
+        // Requires the CI identity to be permitted to create a directory symlink.
+        // This is not an administrator requirement for the flush provider.
+        win(CreateSymbolicLinkW(alias.c_str(),other.c_str(),SYMBOLIC_LINK_FLAG_DIRECTORY|SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE)!=0,"reparse fixture create");a=true;
+        reject(cases,"reparse directory","unsafe directory",[&](){flushBound(&provider,L"alias",rootId,otherId);});
+        checkFixtureFile(file);
+        require(same(provider.observe(L"other"),otherId),"symlink target changed");
+        cases.emplace_back("source content retained: passed");
+    } catch(...) {cleanup();throw;}
+    cleanup();return cases;
+}
+
 void checked(napi_status s) { require(s==napi_ok,"Node-API operation failed"); }
 void noArgs(napi_env env,napi_callback_info info) {
     size_t count=1; napi_value argv[1];
@@ -140,12 +285,25 @@ napi_value probe(napi_env env,napi_callback_info cb) {
         return o;
     } catch (const std::exception& e) { napi_throw_error(env,nullptr,e.what()); return nullptr; }
 }
+napi_value identityMatrix(napi_env env,napi_callback_info cb) {
+    try {
+        noArgs(env,cb);
+        auto cases=runIdentityMatrix();
+        napi_value result;checked(napi_create_array_with_length(env,cases.size(),&result));
+        for(uint32_t i=0;i<cases.size();i++) {
+            napi_value value;checked(napi_create_string_utf8(env,cases[i].c_str(),NAPI_AUTO_LENGTH,&value));
+            checked(napi_set_element(env,result,i,value));
+        }
+        return result;
+    } catch(const std::exception& e) {napi_throw_error(env,nullptr,e.what());return nullptr;}
+}
 napi_value init(napi_env env,napi_value exports) {
     napi_property_descriptor methods[]={
         {"info",nullptr,info,nullptr,nullptr,nullptr,napi_default,nullptr},
-        {"probe",nullptr,probe,nullptr,nullptr,nullptr,napi_default,nullptr}
+        {"probe",nullptr,probe,nullptr,nullptr,nullptr,napi_default,nullptr},
+        {"identityMatrix",nullptr,identityMatrix,nullptr,nullptr,nullptr,napi_default,nullptr}
     };
-    if (napi_define_properties(env,exports,2,methods)!=napi_ok) {
+    if (napi_define_properties(env,exports,3,methods)!=napi_ok) {
         napi_throw_error(env,nullptr,"addon initialization failed"); return nullptr;
     }
     return exports;

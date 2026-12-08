@@ -47,7 +47,16 @@ for(let i=0;i<5;i++){
  probeMs.push(performance.now()-t);
 }
 cases.push("native-flush-and-identity-five-repetitions: passed");
+assert.throws(()=>addon.identityMatrix("C:\\arbitrary"),/no arguments accepted/);
+const identityCases=addon.identityMatrix();
+assert.deepEqual(identityCases,[
+ "root flush: passed","bound child flush: passed","wrong root: refused","wrong identity: refused",
+ "missing: refused","case alias: refused","traversal: refused","absolute: refused",
+ "file instead of directory: refused","missing provider: refused","replaced directory: refused",
+ "fresh binding after explicit re-observation: passed","reparse directory: refused","source content retained: passed"
+]);
+cases.push("fixture-bound-identity-matrix: passed");
 return {schema:"mdse-native-addon-spike/1",syntheticOnly:true,authorizesWrite:false,
  productionQualified:false,powerLossQualified:false,binarySha256:expectedHash,versions:process.versions,
- info,loadMs,probeMs,cases};
+ info,loadMs,probeMs,cases,identityCases};
 }

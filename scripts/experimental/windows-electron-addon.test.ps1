@@ -44,7 +44,7 @@ try {
         if ($process.ExitCode -ne 0) { throw "Electron load failed: $($process.ExitCode)" }
         $result = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
         if ($result.host -cne 'electron-main' -or $result.versions.electron -cne $version -or
-            $result.binarySha256 -cne $actual -or $result.cases.Count -ne 8 -or
+            $result.binarySha256 -cne $actual -or $result.cases.Count -ne 9 -or $result.identityCases.Count -ne 14 -or
             $result.probeMs.Count -ne 5 -or $result.authorizesWrite -ne $false -or
             $result.productionQualified -ne $false -or $result.powerLossQualified -ne $false) {
             throw 'Unexpected Electron report'
