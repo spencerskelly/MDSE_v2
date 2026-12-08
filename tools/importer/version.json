@@ -1,6 +1,12 @@
 {
-  "version": "0.20.64",
+  "version": "0.20.65",
   "history": [
+    {
+      "version": "0.20.65",
+      "date": "2026-12-08",
+      "status": "candidate",
+      "summary": "Vault-first session context, separate import and maintenance tasks, explicit ZIP/read-only modes and stale-preview invalidation; retain selected vault across repeated imports."
+    },
     {
       "version": "0.20.64",
       "date": "2026-12-08",

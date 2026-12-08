@@ -38,6 +38,27 @@ try{
  if(actual!==expected)throw Error("Embedded Testbench plugin differs from original");
  await evaluate("(()=>{const n=document.getElementById('whoName');n.value='Pilot Engineer';n.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('whoSave').click();const d=new DataTransfer();d.items.add(new File(['Parent Part Number,Child Part Number,Linenumber,Amount,Unit\\nPILOT-100,PILOT-101,10,1,EA\\n'],'pilot.csv',{type:'text/csv'}));const input=document.getElementById('bomFile');input.files=d.files;input.dispatchEvent(new Event('change',{bubbles:true}));return true;})()");
  await until(()=>evaluate("!document.getElementById('genNew').disabled && document.getElementById('bomStatus').querySelector('.ok')!==null"),"Synthetic BOM recognized");
+ // The real browser executes the generated UI. Mock directory handles only; no real
+ // engineering data, OS folder permission or write durability is simulated as passing.
+ const assert=(condition,message)=>{if(!condition)throw Error(message);};
+ assert(await evaluate("document.getElementById('cDst').compareDocumentPosition(document.getElementById('cSrc')) & Node.DOCUMENT_POSITION_FOLLOWING"),"Vault must appear before sources");
+ await evaluate(String.raw`(()=>{const mk=(name,uid)=>({name,kind:"directory",queryPermission:async()=>"granted",entries:async function*(){},getDirectoryHandle:async()=>{throw new DOMException("missing","NotFoundError")},getFileHandle:async p=>{if(p!==".vault.yaml")throw new DOMException("missing","NotFoundError");return {getFile:async()=>new File(["vault_uid: "+uid+"\\n"],p)}}});window.__pilotA=mk("Pilot A","20261208100000000pilot--------");window.__pilotB=mk("Pilot B","20261208100000001pilot--------");window.showDirectoryPicker=async()=>window.__pilotA;document.getElementById("pick").click();return true;})()`);
+ await until(()=>evaluate("!operationBusy&&vaultReady&&vaultHandle===window.__pilotA"),"Working vault selected");
+ assert(await evaluate("document.getElementById('genNew').disabled && !document.getElementById('bomScan').disabled && !document.getElementById('toolUpd').checked"),"Existing vault gates / optional maintenance");
+ await evaluate("document.getElementById('taskMaintenance').click()");
+ assert(await evaluate("!document.getElementById('cMaintenance').hidden&&document.getElementById('cSrc').hidden"),"Maintenance task");
+ await evaluate("document.getElementById('taskImport').click();bomScanned={packageRoot:vaultHandle,packageBom:bom,packageSales:sales,actor:person.code,items:[{id:'a'}],decisions:new Map([['a','approve']])};pendingUpdate={root:vaultHandle};refreshButtons();true");
+ assert(await evaluate("!document.getElementById('bomApply').disabled"),"Seeded old review is enabled before source switch");
+ await evaluate("(()=>{const d=new DataTransfer();d.items.add(new File(['Parent Part Number,Child Part Number,Linenumber,Amount,Unit\\nPILOT-200,PILOT-201,10,1,EA\\n'],'second.csv'));const el=document.getElementById('bomFile');el.files=d.files;el.dispatchEvent(new Event('change',{bubbles:true}));return true;})()");
+ await until(()=>evaluate("!operationBusy&&bom?.file.name==='second.csv'"),"Second BOM selected");
+ assert(await evaluate("vaultHandle===window.__pilotA&&bomScanned===null&&pendingUpdate===null&&document.getElementById('bomApply').disabled&&document.getElementById('bomPackage').disabled"),"New BOM retains vault and invalidates stale decisions");
+ await evaluate("window.showDirectoryPicker=async()=>window.__pilotB;document.getElementById('pickRead').click();true");
+ await until(()=>evaluate("!operationBusy&&vaultHandle===window.__pilotB&&vaultReady"),"Read-only vault selected");
+ assert(await evaluate("vaultMode==='read'&&document.getElementById('genAdd').disabled&&document.getElementById('bomApply').disabled&&!document.getElementById('checkNow').disabled"),"Read-only cannot inherit prior write authority");
+ await evaluate("document.getElementById('clearVault').click();true");
+ await until(()=>evaluate("!operationBusy&&vaultMode==='zip'"),"Explicit ZIP reset");
+ assert(await evaluate("vaultHandle===null&&!document.getElementById('genNew').disabled&&document.getElementById('bomScan').disabled"),"ZIP mode reset");
+ console.log("Vault-first browser smoke PASS: layout, task switching, second BOM retains target, stale decisions cleared, read-only and ZIP gates");
  if(exceptions.length)throw Error("Browser JavaScript exceptions: "+exceptions.join("; "));
  console.log("Importer browser smoke PASS: author registration, synthetic BOM recognition, ZIP enabled, no leaked source, exact embedded Testbench SHA-256");
 }finally{socket?.close();browser.kill();await sleep(300);await fs.rm(profile,{recursive:true,force:true}).catch(()=>{});}

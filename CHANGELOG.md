@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.65 — Vault-first Importer
+
+- Working vault selection follows author identification. Keep selected vault across BOM selections, switch between import and maintenance, explicitly clear sources or choose new ZIP. Invalidate stale plans on source/target/author change and lock interaction during in-flight operations. Read-only selection never retains a previous writable target. Existing-vault tool updates are opt-in; managed deployment gates unchanged. Session-only folder retention; no permanent browser authorization.
+
 ### Candidate 0.20.64 — Importer startup hotfix
 
 - PILOT-001 (P1): raw embedded Testbench phone-page closing script tag terminated the containing Importer script, rendering source text and preventing source selection. Serialize all inline JSON with HTML-safe Unicode escapes while preserving decoded plugin bytes. Verify actual HTML script boundaries and syntax at build time; require real Chrome offline startup, author registration, synthetic BOM recognition and embedded plugin SHA-256 before publishing the integrated artifact. Withdraw 0.20.63 Importer from pilot use.
