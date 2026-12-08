@@ -275,3 +275,16 @@ test("parent child witness requires validated terminal evidence and fresh exact 
  fs.writeFileSync(path.join(f.root,"Parts/A.md"),"later edit");
  await assert.rejects(f.store.inspectCompletedChild(id),/current targets/);
 });
+
+
+test("historical child witness survives later legitimate source edits but not changed retained evidence",async t=>{
+ const f=terminalFixture(t),p=await f.store.previewTerminal(id);
+ await f.store.recordTerminal(id,p,"reviewer-a","Review",terminalAuthority);
+ const w=f.store.inspectHistoricalCompletedChild(id);
+ assert.deepEqual(w,await f.store.inspectCompletedChild(id));
+ fs.writeFileSync(path.join(f.root,"Parts/A.md"),"later");
+ assert.deepEqual(f.store.inspectHistoricalCompletedChild(id),w);
+ await assert.rejects(f.store.inspectCompletedChild(id),/current targets/);
+ fs.writeFileSync(path.join(f.dir,"resolution.json"),"{}");
+ assert.throws(()=>f.store.inspectHistoricalCompletedChild(id),/terminal evidence/);
+});

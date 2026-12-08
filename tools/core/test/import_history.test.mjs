@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {reconcileImportEvidence,validateImportRowEvidence,importRowCounts} from "../src/import_reconciliation.ts";
-import {inspectImportHistory,reconcileImportIntent,reviewImportHistory,prepareImportRecovery,reviewImportParentRecovery,IMPORT_HISTORY_ROOT} from "../src/import_history.ts";
+import {inspectImportHistory,reconcileImportIntent,reviewImportHistory,prepareImportRecovery,reviewImportParentRecovery,previewImportParentResolution,recordImportParentResolution,IMPORT_HISTORY_ROOT} from "../src/import_history.ts";
 import {importPackageHash} from "../src/import_package.ts";
 const path="BOM/Parent.md",child="BOM/Child.md",uid="20261206120000000abcdefghijklm",uid2="20261206120000001abcdefghijklm";
 const note=(id,u,body)=>"---\ntype: Object\nid: "+id+"\nuid: "+u+"\nstatus: Draft\ntags: []\n---\n## SysML v2\n\x60\x60\x60sysml\npackage P {\n    part def Parent {\n"+body+"\n    }\n}\n\x60\x60\x60\n";
@@ -103,4 +103,49 @@ test("parent EA import holds without independently verified attachments",async()
  assert.match((await reviewImportParentRecovery(f.store,f.key,f.files,[{path:w.path,state:"missing"}],inspect)).detail,/attachment verification/);
  assert.equal((await reviewImportParentRecovery(f.store,f.key,f.files,[{path:w.path,state:"present"}],inspect)).state,"eligible");
  assert(!f.records.has(f.prefix+".reconciliation.json"));
+});
+
+
+async function parentFixture(decision="approved"){
+ const f=await fixture(decision),d=JSON.stringify({schema:2,packageFingerprint:f.key,txId:f.txId,decision,actor:f.intent.actor,vaultFingerprint:f.intent.vaultFingerprint});
+ f.records.set(f.prefix+".json",d);
+ const child={id:f.txId,actor:f.intent.actor,preparedHash:"b".repeat(64),terminalHash:"c".repeat(64),terminalKind:"reviewed-resolution",targets:[...(decision==="approved"?f.intent.targets:[]),{path:f.prefix+".json",beforeHash:null,afterHash:await importPackageHash(d)}],authorizesWrite:false};
+ const host={...f.store,inspectChild:async()=>structuredClone(child),inspectHistoricalChild:async()=>structuredClone(child),snapshot:async()=>new Map(f.files),createExclusive:async(p,s)=>{assert(!f.records.has(p));f.records.set(p,s);}};
+ const preview=()=>previewImportParentResolution(host,f.key,"2026-12-07T00:00:00Z");
+ return {...f,host,child,preview};
+}
+test("reviewed parent disposition retains complete current reconciliation without fabricating receipt",async()=>{
+ for(const decision of ["approved","denied"]){
+  const f=await parentFixture(decision),p=await f.preview(),old=new Map(f.records),notes=new Map(f.files);
+  assert.equal(p.reconciliation.rows[2].status,"held");assert.deepEqual(p.reconciliation.rows[1].changedTargets,[]);
+  const r=await recordImportParentResolution(f.host,p,"reviewer-a","Accept observed row findings",async()=>{});
+  assert.equal(r.sourceWrites,false);assert.equal(r.releasesProduct,false);
+  assert.equal((await inspectImportHistory(f.host))[0].state,decision==="approved"?"applied":"denied");
+  for(const [k,v] of old)assert.equal(f.records.get(k),v);
+  assert.deepEqual(f.files,notes);assert(!f.records.has(f.receiptPath));assert(!f.records.has(f.prefix+".reconciliation.json"));
+  await assert.rejects(recordImportParentResolution(f.host,p,"reviewer-a","Repeat",async()=>{}),/Existing parent/);
+  // A later edit is not a change to historical evidence.
+  f.files.set(path,"later");assert.equal((await inspectImportHistory(f.host))[0].state,decision==="approved"?"applied":"denied");
+  assert.equal((await inspectImportHistory(f.store))[0].state,"unresolved");
+ }
+});
+test("parent resolution refuses stale findings and revoked authority",async()=>{
+ const f=await parentFixture(),p=await f.preview();
+ await assert.rejects(recordImportParentResolution(f.host,p,"reviewer-a","Review",async()=>{throw Error("Denied");}),/Denied/);
+ let calls=0;
+ await assert.rejects(recordImportParentResolution(f.host,p,"reviewer-a","Review",async()=>{if(++calls===2)f.files.delete(child);}),/preview changed/);
+ assert(!f.records.has(f.prefix+".resolution.json"));
+});
+test("parent gate refuses modified child, intent, contradictory reconciliation and malformed resolution",async()=>{
+ const f=await parentFixture(),p=await f.preview(),r=await recordImportParentResolution(f.host,p,"reviewer-a","Review",async()=>{}),key=f.prefix+".resolution.json";
+ f.child.terminalHash="0".repeat(64);assert.equal((await inspectImportHistory(f.host))[0].state,"unresolved");f.child.terminalHash=p.child.terminalHash;
+ const raw=f.records.get(f.prefix+".intent.json");f.records.set(f.prefix+".intent.json",raw+" ");assert.equal((await inspectImportHistory(f.host))[0].state,"unresolved");f.records.set(f.prefix+".intent.json",raw);
+ f.records.set(f.prefix+".reconciliation.json",JSON.stringify(r.reconciliation));assert.equal((await inspectImportHistory(f.host))[0].state,"unresolved");f.records.delete(f.prefix+".reconciliation.json");
+ f.records.set(key,JSON.stringify({...r,reconciliation:{...r.reconciliation,rows:[]}}));assert.equal((await inspectImportHistory(f.host))[0].state,"unresolved");
+ f.records.set(key,JSON.stringify(r));assert.equal((await inspectImportHistory(f.host))[0].state,"applied");
+});
+test("approved EA attachments remain held even with completed note child",async()=>{
+ const f=await parentFixture();f.intent.rowEvidence=null;f.intent.eaEvidence={records:[],attachments:[{path:"Attachments/Drawing.pdf",size:10,sha256:"d".repeat(64)}]};
+ f.records.set(f.prefix+".intent.json",JSON.stringify(f.intent));await assert.rejects(f.preview(),/attachment transactions lack explicit/);
+ assert(!f.records.has(f.prefix+".resolution.json"));
 });

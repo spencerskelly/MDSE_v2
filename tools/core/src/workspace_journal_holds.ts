@@ -31,7 +31,7 @@ export async function inspectWorkspaceJournalHolds(fs:HoldFs,path:HoldPath,vault
   for(const row of transactionEvidenceStore(fs,path,root).inspect())if(row.state==="review")holds.push({kind:"transaction",id:row.id,detail:row.detail});
  }catch(e){error("transaction",e);}
  try{
-  for(const row of await inspectImportHistory({list:()=>list(IMPORT_HISTORY_ROOT),read})){
+  for(const row of await inspectImportHistory({list:()=>list(IMPORT_HISTORY_ROOT),read,inspectHistoricalChild:async(id)=>transactionEvidenceStore(fs,path,root).inspectHistoricalCompletedChild(id)})){
    if(row.state==="unresolved")holds.push({kind:"import",id:row.fingerprint,detail:row.detail});
    if(row.state==="legacy")legacyImports.push(row.fingerprint);
   }

@@ -1,6 +1,12 @@
 {
-  "version": "0.20.45",
+  "version": "0.20.46",
   "history": [
+    {
+      "version": "0.20.46",
+      "date": "2026-12-07",
+      "status": "candidate",
+      "summary": "IG-01 append-only import parent disposition contract, current reconciliation and historical child validation; no production writer."
+    },
     {
       "version": "0.20.45",
       "date": "2026-12-07",

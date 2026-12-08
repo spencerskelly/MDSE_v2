@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.46 — Reviewed import parent terminal disposition
+
+- Candidate-only contract for a missing import reconciliation: bind exact intent/decision, independently validated completed child and full reviewed current row/fact findings in a separate append-only resolution. Shared historical gate recognizes validated record without requiring future live target equality. Approved imports with EA attachments remain held pending explicit child provenance. No production writer or recovery activation. Workbench 0.17.39; Testbench 0.2.18.
+
 ### Candidate 0.20.45 — Parent recovery diagnosis
 
 - Correct synthetic recovery host Git check-ignore invocation (literal pathspec option unsupported). Parent import eligibility verifies decision, completed child, current notes and attachment witnesses without clearing its hold. New managed document intents bind binary/note transaction IDs before either child executes; read-only recovery compares explicit completed children and current association. Legacy unbound intents remain held. Workbench 0.17.38; Testbench 0.2.17. No new recovery execution or production authorization.

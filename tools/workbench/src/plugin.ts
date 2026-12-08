@@ -1168,7 +1168,8 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   importHistoryStore(){
     const a=this.app.vault.adapter,root="_ops/ImportReceipts";
     return {list:async()=>{if(!await a.exists(root))return [];const v=await a.list(root);if(v.folders.length)throw Error("Unexpected import history folders");return v.files.map((p:string)=>p.slice(root.length+1));},
-      read:async(p:string)=>{if(!/^(?:_ops\/ImportReceipts\/[a-f0-9]{64}(?:\.(?:intent|reconciliation))?\.json|_ops\/Transactions\/TX-\d+-[a-f0-9]{16}\/receipt\.json)$/.test(p))throw Error("Invalid import history path");if(!await a.exists(p))return null;const st=await a.stat(p);if(!st||st.type!=="file"||st.size>64*1024*1024)throw Error("Unsafe or oversized import history record");return a.read(p);}};
+      read:async(p:string)=>{if(!/^(?:_ops\/ImportReceipts\/[a-f0-9]{64}(?:\.(?:intent|reconciliation|resolution))?\.json|_ops\/Transactions\/TX-\d+-[a-f0-9]{16}\/receipt\.json)$/.test(p))throw Error("Invalid import history path");if(!await a.exists(p))return null;const st=await a.stat(p);if(!st||st.type!=="file"||st.size>64*1024*1024)throw Error("Unsafe or oversized import history record");return a.read(p);},
+      inspectHistoricalChild:async(id:string)=>{if(typeof a.getBasePath!=="function")throw Error("Desktop historical child reader required");return WB.transactionEvidenceStore(require("fs"),require("path"),a.getBasePath()).inspectHistoricalCompletedChild(id);}};
   }
   async readImportNoteSnapshot(){
     const files=new Map<string,string>(),list=this.app.vault.getMarkdownFiles().filter((f:any)=>WB.importSnapshotPath(f.path));

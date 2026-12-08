@@ -251,17 +251,23 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
  /** Parent recovery requires a complete, terminal AFTER witness AND fresh
   * current-state comparison. A recovered-before child is not completion.
   * No parent journal is changed or authorized by this read-only result. */
- async function inspectCompletedChild(id:string):Promise<CompletedChildWitness>{
+ function inspectHistoricalCompletedChild(id:string):CompletedChildWitness{
   if(!evidenceId.test(id))throw Error("Invalid child transaction identity");
   const prefix=base+"/"+id+"/",prepared=read(prefix+"prepared.json"),receipt=read(prefix+"receipt.json"),resolution=read(prefix+"resolution.json");
   if(prepared===null||(receipt===null)===(resolution===null)||inspectOne(id).state!=="completed")throw Error("Child lacks valid completed terminal evidence: "+id);
   const p=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(prepared));
   const before=terminalWitnesses(id,p,"accept-before"),after=terminalWitnesses(id,p,"accept-after");
-  const current=await review(id),preparedHash=evidenceHash(prepared)!,terminalHash=evidenceHash(receipt??resolution)!;
-  if(current.historical.state!=="completed"||current.preparedHash!==preparedHash||current.receiptHash!==evidenceHash(receipt)||current.targets.length!==after.length||current.targets.some((t,i)=>t.path!==after[i]?.path||t.state!=="after"))throw Error("Child current targets do not match completed state: "+id);
+  const preparedHash=evidenceHash(prepared)!,terminalHash=evidenceHash(receipt??resolution)!;
   if(evidenceHash(read(prefix+"prepared.json"))!==preparedHash||evidenceHash(read(prefix+"receipt.json"))!==evidenceHash(receipt)||evidenceHash(read(prefix+"resolution.json"))!==evidenceHash(resolution)||inspectOne(id).state!=="completed")throw Error("Child evidence changed during inspection");
   return {id,actor:p.meta.actor,preparedHash,terminalHash,terminalKind:receipt===null?"reviewed-resolution":"receipt",targets:after.map((t,i)=>({path:t.path,beforeHash:before[i]!.sha256,afterHash:t.sha256})),authorizesWrite:false};
  }
+ async function inspectCompletedChild(id:string):Promise<CompletedChildWitness>{
+  const first=inspectHistoricalCompletedChild(id),current=await review(id);
+  if(current.historical.state!=="completed"||current.preparedHash!==first.preparedHash||current.receiptHash!==(first.terminalKind==="receipt"?first.terminalHash:null)||current.targets.length!==first.targets.length||current.targets.some((t,i)=>t.path!==first.targets[i]?.path||t.state!=="after"))throw Error("Child current targets do not match completed state: "+id);
+  if(JSON.stringify(inspectHistoricalCompletedChild(id))!==JSON.stringify(first))throw Error("Child evidence changed during inspection");
+  return first;
+ }
+
  function assertClear(){const pending=inspect().filter(r=>r.state==="review");if(pending.length)throw Error("Unresolved transaction evidence: "+pending.map(r=>r.id).slice(0,5).join(", "));}
  function create(rel:string,bytes:Uint8Array){
   if(!/^_ops\/Transactions\/TX-\d+-[a-f0-9]{16}(?:[a-f0-9]{16})?\/(prepared\.json|receipt\.json|review\.json|resolution\.json|before\.db|after\.bin)$/.test(rel)||bytes.length>max)throw Error("Invalid evidence destination or size");
@@ -272,7 +278,7 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
   syncDir(path.dirname(dest));const actual=read(rel);
   if(!actual||actual.length!==bytes.length||!actual.every((v,i)=>v===bytes[i]))throw Error("Evidence readback failed");
  }
- return {create,inspect,review,reviewWithEligibility,recordReview,previewTerminal,recordTerminal,inspectCompletedChild,assertClear,assertWritable};
+ return {create,inspect,review,reviewWithEligibility,recordReview,previewTerminal,recordTerminal,inspectHistoricalCompletedChild,inspectCompletedChild,assertClear,assertWritable};
 }
 
 /** Shared desktop application mutation gate. Invoke under existing workspace
