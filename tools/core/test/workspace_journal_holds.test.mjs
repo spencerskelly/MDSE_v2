@@ -5,6 +5,9 @@ import * as path from "node:path";
 import {tmpdir} from "node:os";
 import {inspectWorkspaceJournalHolds,assertWorkspaceJournalReady} from "../src/workspace_journal_holds.ts";
 import {gitScopeFingerprint} from "../src/git_operation_journal.ts";
+import {documentParentEvidence,documentParentHash} from "../src/document_parent_recovery.ts";
+import {transactionEvidenceStore} from "../src/transaction_evidence.ts";
+import {Sha256} from "../../importer/src/sha256.ts";
 const tx="TX-123-0123456789abcdef",id="document-000001",hash="a".repeat(64),git="git-operation-0001";
 function fixture(t){
  const root=fs.mkdtempSync(path.join(tmpdir(),"mdse-holds-"));
@@ -47,4 +50,26 @@ test("symlink or directory substituted for journal record fails closed",async t=
  const f=fixture(t);fs.mkdirSync(path.join(f.root,".mdse/document-operations"),{recursive:true});
  fs.mkdirSync(path.join(f.root,".mdse/document-operations",id+".intent.json"));
  assert.equal((await f.inspect()).holds[0].kind,"document");
+});
+
+
+test("shared gate accepts only parent resolution bound to real retained completed children",async t=>{
+ const f=fixture(t),binary="TX-124-1111111111111111",note="TX-125-2222222222222222",bytes=new Uint8Array([1,2,3]),sha=new Sha256().update(bytes).hex(),file="Documents/Managed/"+sha+"/A.pdf",notePath="Parts/A.md";
+ const data={...docData,uid:"20261206120000000abcdefghijklm",ref:{kind:"drawing",root:"vault",file,sha256:sha,size:3},sha256:sha,childTransactions:{binary,note}};
+ const p={...data,fingerprint:await gitScopeFingerprint(data)},base=".mdse/document-operations/"+id,raw=JSON.stringify(p),out=JSON.stringify({state:"review",detail:"Interrupted"});
+ f.put(base+".intent.json",p);f.put(base+".outcome.json",JSON.parse(out));
+ const meta=tx=>({id:tx,actor:data.actor,at:"2026-12-07T00:00:00Z",context:"fixture",capability:"fixture"});
+ const b="_ops/Transactions/"+binary,n="_ops/Transactions/"+note;
+ f.put(b+"/prepared.json",{meta:meta(binary),kind:"binary-create-v1",path:file,beforeHash:null,afterHash:sha,afterSize:3,afterArchive:b+"/after.bin"});
+ fs.writeFileSync(path.join(f.root,b,"after.bin"),bytes);
+ f.put(n+"/prepared.json",{meta:meta(note),operations:[{path:notePath,before:data.before,after:data.after}]});
+ for(const [tx,rel] of [[binary,file],[note,notePath]])f.put("_ops/Transactions/"+tx+"/receipt.json",{id:tx,state:"completed",attempted:[rel],verified:[rel],conflicts:[]});
+ const store=transactionEvidenceStore(fs,path,f.root),preview=await documentParentEvidence(id,raw,out,async tx=>store.inspectHistoricalCompletedChild(tx));
+ assert.equal((await f.inspect()).holds[0].kind,"document");
+ const r={...preview,actor:"reviewer-a",reason:"Synthetic review",at:"2026-12-07T00:00:00Z",sourceWrites:false,releasesProduct:false};
+ f.put(base+".resolution.json",r);await f.ready();
+ f.put(base+".outcome.json",{state:"review",detail:"changed"});assert.equal((await f.inspect()).holds[0].kind,"document");
+ f.put(base+".outcome.json",JSON.parse(out));await f.ready();
+ fs.writeFileSync(path.join(f.root,b,"after.bin"),new Uint8Array([9]));
+ assert.deepEqual((await f.inspect()).holds.map(h=>h.kind),["transaction","document"]);
 });

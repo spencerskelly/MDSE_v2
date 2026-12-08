@@ -6,6 +6,7 @@ import {transactionEvidenceStore} from "./transaction_evidence.ts";
 import {inspectImportHistory,IMPORT_HISTORY_ROOT} from "./import_history.ts";
 import {gitOperationJournal,gitScopeFingerprint,GIT_JOURNAL_ROOT} from "./git_operation_journal.ts";
 import {documentSafeRelative} from "./document_identity.ts";
+import {validateDocumentParentResolution} from "./document_parent_recovery.ts";
 import {inspectDeploymentJournal,DEPLOYMENT_JOURNAL_ROOT} from "./deployment_journal.ts";
 type HoldFs=typeof import("node:fs");
 type HoldPath=typeof import("node:path");
@@ -39,7 +40,7 @@ export async function inspectWorkspaceJournalHolds(fs:HoldFs,path:HoldPath,vault
  try{
   const ids=new Set<string>();
   for(const name of await list(documentJournalRoot)){
-   const m=/^([A-Za-z0-9_-]{12,100})\.(intent|outcome)\.json$/.exec(name);
+   const m=/^([A-Za-z0-9_-]{12,100})\.(intent|outcome|resolution)\.json$/.exec(name);
    if(!m)throw Error("Unexpected document journal entry");ids.add(m[1]!);
   }
   if(ids.size>1000)throw Error("Document history exceeds inspection limit");
@@ -49,6 +50,11 @@ export async function inspectWorkspaceJournalHolds(fs:HoldFs,path:HoldPath,vault
     if(raw===null)throw Error("Document intent missing");
     const p=JSON.parse(raw),{fingerprint,...data}=p;
     if(p.schema!==1||!documentSafeRelative(p.notePath??"")||!p.notePath.endsWith(".md")||!p.ref||p.ref.root!=="vault"||!documentSafeRelative(p.ref.file??"")||!/^[a-f0-9]{64}$/.test(p.sha256??"")||p.ref.sha256!==p.sha256||!p.ref.file.startsWith("Documents/Managed/"+p.sha256+"/")||typeof p.before!=="string"||typeof p.after!=="string"||!["create","reuse"].includes(p.action)||await gitScopeFingerprint(data)!==fingerprint)throw Error("Invalid document intent or fingerprint");
+    const resolution=await read(documentJournalRoot+"/"+id+".resolution.json");
+    if(resolution!==null){
+     await validateDocumentParentResolution(id,raw,out,resolution,async(txId)=>transactionEvidenceStore(fs,path,root).inspectHistoricalCompletedChild(txId));
+     continue;
+    }
     const outcome=out===null?null:JSON.parse(out);
     if(outcome?.state!=="verified"||typeof outcome.detail!=="string"||!outcome.detail)throw Error("Document association lacks verified outcome");
    }catch(e){holds.push({kind:"document",id,detail:e instanceof Error?e.message:String(e)});}

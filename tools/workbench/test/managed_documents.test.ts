@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {prepareManagedDocument,applyManagedDocument,managedDocumentHash,inspectDocumentOperations} from "../src/managed_documents.ts";
+import {prepareManagedDocument,applyManagedDocument,managedDocumentHash,inspectDocumentOperations,previewDocumentParentResolution,recordDocumentParentResolution} from "../src/managed_documents.ts";
 import {extRefsOf} from "../src/ext_files.ts";
 import {retainedBinaryCreate} from "../../core/src/binary_evidence.ts";
 import type {ManagedDocumentHost,ManagedDocumentSource,ManagedDocumentPlan} from "../src/managed_documents.ts";
@@ -111,4 +111,42 @@ test("legacy and invalid child bindings cannot authorize parent recovery",async(
  await applyManagedDocument(f.host,p,source,policy,id);f.outcomes.delete(id);
  const rows=await inspectDocumentOperations({list:async()=>[id+".intent.json"],record:async n=>n.endsWith(".intent.json")?p:null,note:f.host.note,read:f.host.read});
  assert.match(rows[0]?.detail??"",/legacy intent lacks explicit child bindings/);
+});
+
+
+async function parentRecoveryFixture(){
+ const f=fixture(),p=await prepareManagedDocument(f.host,path,source,policy,actor,at),id="document-000010",children={binary:"TX-123-0123456789abcdef",note:"TX-124-1111111111111111"};
+ await applyManagedDocument(f.host,p,source,policy,id,children);
+ const prefix=".mdse/document-operations/"+id,records=new Map([[prefix+".intent.json",JSON.stringify(f.intents.get(id))],[prefix+".outcome.json",JSON.stringify({state:"review",detail:"Interrupted after link"})]]);
+ const hash=(s:string)=>managedDocumentHash(new TextEncoder().encode(s));
+ const child=async(txId:string)=>({id:txId,actor,preparedHash:"a".repeat(64),terminalHash:"b".repeat(64),terminalKind:"receipt" as const,authorizesWrite:false as const,targets:txId===children.binary?[{path:p.ref.file,beforeHash:null,afterHash:p.sha256}]:[{path:p.notePath,beforeHash:await hash(p.before),afterHash:await hash(p.after)}]});
+ const host={raw:async(k:string)=>records.get(k)??null,note:f.host.note,read:f.host.read,bucket:f.host.bucket,inspectChild:child,inspectHistoricalChild:child,createExclusive:async(k:string,s:string)=>{assert(!records.has(k));records.set(k,s);}};
+ const reader={list:async()=>[...records.keys()].map(k=>k.split("/").at(-1)!),record:async(n:string)=>JSON.parse(records.get(".mdse/document-operations/"+n)??"null"),rawRecord:async(n:string)=>records.get(".mdse/document-operations/"+n)??null,note:host.note,read:host.read,inspectChild:child,inspectHistoricalChild:child};
+ return {...f,p,id,prefix,records,host,reader,preview:()=>previewDocumentParentResolution(host,id,policy)};
+}
+test("document parent terminal disposition preserves intent and review outcome; later edits remain historical",async()=>{
+ const f=await parentRecoveryFixture(),p=await f.preview(),original=new Map(f.records),note=f.notes.get(path);
+ const r=await recordDocumentParentResolution(f.host,p,policy,"reviewer-a","Verified binary and association",async()=>{});
+ assert.equal(r.sourceWrites,false);assert.equal(r.releasesProduct,false);assert.equal(f.notes.get(path),note);
+ for(const [k,v] of original)assert.equal(f.records.get(k),v);
+ assert.equal((await inspectDocumentOperations(f.reader))[0]?.state,"verified");
+ f.notes.set(path,"later legitimate edit");const row=(await inspectDocumentOperations(f.reader))[0];
+ assert.equal(row?.state,"verified");assert.equal(row?.noteState,"changed");
+ await assert.rejects(recordDocumentParentResolution(f.host,p,policy,"reviewer-a","Repeat",async()=>{}),/existing parent resolution/);
+});
+test("document parent refuses stale bytes, lost authority and changed retained children",async()=>{
+ const f=await parentRecoveryFixture(),p=await f.preview();
+ await assert.rejects(recordDocumentParentResolution(f.host,p,policy,"reviewer-a","Review",async()=>{throw Error("Authority revoked");}),/revoked/);
+ let n=0;await assert.rejects(recordDocumentParentResolution(f.host,p,policy,"reviewer-a","Review",async()=>{if(++n===2)f.files.set(f.p.ref.file,new Uint8Array([1]));}),/Current file/);
+ assert(!f.records.has(f.prefix+".resolution.json"));
+ f.files.set(f.p.ref.file,source.bytes);
+ const inspect=f.host.inspectChild;f.host.inspectChild=async id=>({...await inspect(id),terminalHash:"0".repeat(64)});
+ await assert.rejects(f.preview(),/evidence changed/);
+});
+test("document parent refuses verified outcome, duplicate bucket and unbound legacy intent",async()=>{
+ const f=await parentRecoveryFixture(),out=f.prefix+".outcome.json",old=f.records.get(out)!;
+ f.records.set(out,JSON.stringify({state:"verified",detail:"Already complete"}));await assert.rejects(f.preview(),/cannot be replaced/);f.records.set(out,old);
+ f.files.set(f.p.ref.file.replace(/\.pdf$/,"-alias.pdf"),source.bytes);await assert.rejects(f.preview(),/bucket differs/);
+ f.files.delete(f.p.ref.file.replace(/\.pdf$/,"-alias.pdf"));
+ f.records.set(f.prefix+".intent.json",JSON.stringify(f.p));await assert.rejects(f.preview(),/both explicit child bindings/);
 });

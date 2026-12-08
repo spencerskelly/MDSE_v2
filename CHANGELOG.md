@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.47 — Reviewed document parent terminal disposition
+
+- Narrow candidate-only document parent resolution: exact retained intent and review outcome, validated binary/note children, current content/association and original semantic planner recheck. Historical gate validates separate resolution and retained child evidence without asserting future live equality. Legacy, reuse and no-op operations remain outside this terminal contract. Workbench 0.17.40; Testbench 0.2.19. No production authorization.
+
 ### Candidate 0.20.46 — Reviewed import parent terminal disposition
 
 - Candidate-only contract for a missing import reconciliation: bind exact intent/decision, independently validated completed child and full reviewed current row/fact findings in a separate append-only resolution. Shared historical gate recognizes validated record without requiring future live target equality. Approved imports with EA attachments remain held pending explicit child provenance. No production writer or recovery activation. Workbench 0.17.39; Testbench 0.2.18.

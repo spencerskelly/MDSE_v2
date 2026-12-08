@@ -9,6 +9,8 @@ import {publicationPathProblems} from "../../core/src/publication_scope.ts";
 import type {PublicationPolicy} from "../../core/src/publication_scope.ts";
 import {gitScopeFingerprint} from "../../core/src/git_operation_journal.ts";
 import type {CompletedChildWitness} from "../../core/src/transaction_evidence.ts";
+import {documentParentPath,documentParentEvidence,validateDocumentParentResolution,assertDocumentRecoveryApproval} from "../../core/src/document_parent_recovery.ts";
+import type {DocumentParentPreview} from "../../core/src/document_parent_recovery.ts";
 export const MANAGED_DOCUMENT_ROOT="Documents/Managed";
 export const MANAGED_DOCUMENT_LIMIT=25*1024*1024;
 export interface ManagedDocumentSource {name:string;bytes:Uint8Array;kind:ExtKind}
@@ -99,11 +101,11 @@ export async function applyManagedDocument(host:ManagedDocumentHost,approved:Man
  }catch(e){try{await host.outcome(id,{state:"review",detail:"Preserve existing file and inspect association: "+(e instanceof Error?e.message:String(e))});}catch{/* original intent retained */}throw Error("Document operation "+id+" requires review; no automatic document deletion");}
 }
 
-export interface DocumentOperationReader {list():Promise<string[]>;record(name:string):Promise<unknown|null>;note(path:string):Promise<string|null>;read(path:string):Promise<Uint8Array|null>;inspectChild?(id:string):Promise<CompletedChildWitness>}
+export interface DocumentOperationReader {list():Promise<string[]>;record(name:string):Promise<unknown|null>;note(path:string):Promise<string|null>;read(path:string):Promise<Uint8Array|null>;inspectChild?(id:string):Promise<CompletedChildWitness>;rawRecord?(name:string):Promise<string|null>;inspectHistoricalChild?(id:string):Promise<CompletedChildWitness>}
 export interface DocumentOperationReview {id:string;file:string;notePath:string;state:"verified"|"review";fileState:string;noteState:string;detail:string}
 export async function inspectDocumentOperations(host:DocumentOperationReader):Promise<DocumentOperationReview[]>{
  const names=await host.list(),ids=new Set<string>();
- for(const name of names){const m=/^([A-Za-z0-9_-]{12,100})\.(intent|outcome)\.json$/.exec(name);if(!m)throw Error("Unexpected document operation record");ids.add(m[1]!);}
+ for(const name of names){const m=/^([A-Za-z0-9_-]{12,100})\.(intent|outcome|resolution)\.json$/.exec(name);if(!m)throw Error("Unexpected document operation record");ids.add(m[1]!);}
  if(ids.size>1000)throw Error("Document history exceeds inspection limit");
  const result:DocumentOperationReview[]=[];
  for(const id of ids){
@@ -122,7 +124,14 @@ export async function inspectDocumentOperations(host:DocumentOperationReader):Pr
    row.noteState=note===p.after?"after":note===p.before?"before":note===null?"missing":"changed";
    row.state=outcome?.state==="verified"?"verified":"review";
    row.detail=(outcome?.detail??"No terminal outcome")+"; current inspection only. No retry or deletion.";
-   if(row.state==="review"){
+   if(names.includes(id+".resolution.json")){
+    row.state="review";
+    if(!host.rawRecord||!host.inspectHistoricalChild)throw Error("Historical document resolution reader unavailable");
+    const raw=await host.rawRecord(id+".intent.json"),out=await host.rawRecord(id+".outcome.json"),resolution=await host.rawRecord(id+".resolution.json");
+    if(raw===null||resolution===null)throw Error("Missing reviewed document evidence");
+    await validateDocumentParentResolution(id,raw,out,resolution,host.inspectHistoricalChild);
+    row.state="verified";row.detail="Reviewed terminal document disposition; historical evidence only. Current state shown separately.";
+   }else if(row.state==="review"){
     if(!p.childTransactions)row.detail+=" Parent recovery held: legacy intent lacks explicit child bindings.";
     else if(!host.inspectChild)row.detail+=" Parent recovery held: child evidence reader unavailable.";
     else{
@@ -152,4 +161,64 @@ export async function inspectDocumentOperations(host:DocumentOperationReader):Pr
   result.push(row);
  }
  return result;
+}
+
+
+/** Candidate-only document parent resolution host. Caller owns verified
+ * authority, exclusive workspace access and durable create/readback.
+ * The installed Workbench does not invoke this writer. */
+export interface DocumentParentResolutionHost {
+ raw(path:string):Promise<string|null>;
+ note(path:string):Promise<string|null>;
+ read(path:string):Promise<Uint8Array|null>;
+ bucket(hash:string):Promise<string[]>;
+ inspectChild(id:string):Promise<CompletedChildWitness>;
+ inspectHistoricalChild(id:string):Promise<CompletedChildWitness>;
+ createExclusive(path:string,text:string):Promise<void>;
+}
+export async function previewDocumentParentResolution(host:DocumentParentResolutionHost,id:string,policy:PublicationPolicy):Promise<DocumentParentPreview>{
+ const intentPath=documentParentPath(id,"intent"),outcomePath=documentParentPath(id,"outcome"),resolutionPath=documentParentPath(id,"resolution");
+ const raw=await host.raw(intentPath),out=await host.raw(outcomePath);
+ if(raw===null||await host.raw(resolutionPath)!==null)throw Error("Missing intent or existing parent resolution");
+ const first=await documentParentEvidence(id,raw,out,x=>host.inspectChild(x));
+ const p=JSON.parse(raw) as BoundManagedDocumentPlan;
+ const bytes=await host.read(p.ref.file);
+ if(bytes===null||bytes.length!==p.ref.size||await managedDocumentHash(bytes)!==p.sha256||await host.note(p.notePath)!==p.after)throw Error("Current file and association differ");
+ const bucket=await host.bucket(p.sha256);
+ if(bucket.length!==1||bucket[0]!==p.ref.file)throw Error("Document bucket differs");
+ // Re-run the original semantic planner with the retained before-state
+ // and verified current bytes, not with today's edited note.
+ const baseline:ManagedDocumentHost={
+  note:async path=>path===p.notePath?p.before:null,bucket:async()=>[],read:async()=>null,
+  create:async()=>{throw Error("Read-only baseline");},intent:async()=>{throw Error("Read-only baseline");},outcome:async()=>{throw Error("Read-only baseline");},link:async()=>{throw Error("Read-only baseline");}
+ };
+ const proposed=await prepareManagedDocument(baseline,p.notePath,{name:p.ref.file.split("/").at(-1)!,bytes,kind:p.ref.kind},policy,p.actor,p.at);
+ const {fingerprint:retainedFingerprint,childTransactions,...retained}=p;
+ const {fingerprint:proposedFingerprint,...recreated}=proposed;
+ if(JSON.stringify(recreated)!==JSON.stringify(retained))throw Error("Retained association does not match original semantic planner");
+ const association=extRefsOf(p.after).filter(x=>x.ref.root==="vault"&&x.ref.file===p.ref.file&&x.ref.kind===p.ref.kind&&x.ref.sha256===p.sha256&&x.ref.size===p.ref.size&&x.ref.rev===p.ref.rev);
+ if(association.length!==1||MDSE.parse(p.before).meta.uid!==p.uid||MDSE.parse(p.after).meta.uid!==p.uid)throw Error("Retained note association or identity differs");
+ const historical=await documentParentEvidence(id,raw,out,x=>host.inspectHistoricalChild(x));
+ const fresh=await documentParentEvidence(id,raw,out,x=>host.inspectChild(x));
+ const current=await host.read(p.ref.file);
+ if(JSON.stringify(first)!==JSON.stringify(historical)||JSON.stringify(first)!==JSON.stringify(fresh)||await host.raw(intentPath)!==raw||await host.raw(outcomePath)!==out||await host.raw(resolutionPath)!==null||await host.note(p.notePath)!==p.after||current===null||current.length!==p.ref.size||await managedDocumentHash(current)!==p.sha256||JSON.stringify(await host.bucket(p.sha256))!==JSON.stringify(bucket))throw Error("Parent or child evidence changed; inspect again");
+ return first;
+}
+export async function recordDocumentParentResolution(host:DocumentParentResolutionHost,approved:DocumentParentPreview,policy:PublicationPolicy,actor:string,reason:string,assertRecoveryAuthority:()=>Promise<void>){
+ assertDocumentRecoveryApproval(actor,reason,assertRecoveryAuthority);
+ await assertRecoveryAuthority();
+ const first=await previewDocumentParentResolution(host,approved.id,policy);
+ if(JSON.stringify(first)!==JSON.stringify(approved))throw Error("Parent recovery preview changed; inspect again");
+ await assertRecoveryAuthority();
+ const last=await previewDocumentParentResolution(host,approved.id,policy);
+ if(JSON.stringify(last)!==JSON.stringify(first))throw Error("Parent recovery preview changed; inspect again");
+ const r={...last,actor,reason:reason.trim(),at:new Date().toISOString(),sourceWrites:false,releasesProduct:false};
+ const path=documentParentPath(last.id,"resolution"),body=JSON.stringify(r);
+ if(await host.raw(path)!==null)throw Error("Document parent resolution exists");
+ await host.createExclusive(path,body);
+ if(await host.raw(path)!==body)throw Error("Document parent resolution readback failed");
+ const raw=await host.raw(documentParentPath(last.id,"intent")),out=await host.raw(documentParentPath(last.id,"outcome"));
+ if(raw===null)throw Error("Document parent intent missing after record");
+ await validateDocumentParentResolution(last.id,raw,out,body,x=>host.inspectHistoricalChild(x));
+ return r;
 }

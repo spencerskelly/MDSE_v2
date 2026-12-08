@@ -1643,7 +1643,9 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
         },{id,actor,context:"Managed binary copy: "+rel,capability:"Managed retained binary evidence; native exclusive creation and directory flush; no cross-host CAS",at:new Date().toISOString()},rel,bytes);
       },
       intent:async(id:string,plan:any)=>{
-        const dir=await resolve(journal);if(dir){try{const names:string[]=await fs.promises.readdir(dir);for(const name of names.filter(n=>n.endsWith(".intent.json"))){const prior=name.slice(0,-12),out=await read(journal+"/"+prior+".outcome.json");if(!out||JSON.parse(new TextDecoder().decode(out)).state!=="verified")throw Error("Unresolved document operation: "+prior);}}catch(e:any){if(e?.code!=="ENOENT")throw e;}}
+        // Same historical parent validation as the outer operation gate.
+        // No parent intent has been created yet.
+        await WB.assertWorkspaceJournalReady(fs,p,root);
         await writeJournal(id,"intent",plan);
       },
       outcome:(id:string,value:any)=>writeJournal(id,"outcome",value),
@@ -1654,7 +1656,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   async reviewManagedDocuments(){
     return this.withSyncTransaction(async()=>{
       const {host,resolve,read,journal}=this.managedDocumentService(),fs=require("fs");
-      return WB.inspectDocumentOperations({list:async()=>{const dir=await resolve(journal);if(!dir)return [];try{return await fs.promises.readdir(dir);}catch(e:any){if(e?.code==="ENOENT")return [];throw e;}},record:async(name:string)=>{const bytes=await read(journal+"/"+name);return bytes?JSON.parse(new TextDecoder().decode(bytes)):null;},note:host.note,read,inspectChild:(id:string)=>WB.transactionEvidenceStore(fs,require("path"),this.app.vault.adapter.getBasePath()).inspectCompletedChild(id)});
+      return WB.inspectDocumentOperations({list:async()=>{const dir=await resolve(journal);if(!dir)return [];try{return await fs.promises.readdir(dir);}catch(e:any){if(e?.code==="ENOENT")return [];throw e;}},record:async(name:string)=>{const bytes=await read(journal+"/"+name);return bytes?JSON.parse(new TextDecoder().decode(bytes)):null;},note:host.note,read,rawRecord:async(name:string)=>{const bytes=await read(journal+"/"+name);return bytes===null?null:new TextDecoder("utf-8",{fatal:true}).decode(bytes);},inspectHistoricalChild:(id:string)=>Promise.resolve(WB.transactionEvidenceStore(fs,require("path"),this.app.vault.adapter.getBasePath()).inspectHistoricalCompletedChild(id)),inspectChild:(id:string)=>WB.transactionEvidenceStore(fs,require("path"),this.app.vault.adapter.getBasePath()).inspectCompletedChild(id)});
     });
   }
   async fingerprintDocuments(rootName:string,contains:string,progress:(s:string)=>void){
