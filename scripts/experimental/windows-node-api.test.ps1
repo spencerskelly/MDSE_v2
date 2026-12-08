@@ -32,6 +32,21 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Native load or probe failed: $LASTEXITCODE" }
     & $node --no-warnings (Join-Path $src 'crash-core.test.mjs') $binary $hash
     if ($LASTEXITCODE -ne 0) { throw "Native interruption or Core inspection failed: $LASTEXITCODE" }
+    # The synthetic loader test keeps its loaded DLL until Node exits.
+    # Use a dedicated temp subtree owned by the build, then remove it with root.
+    $loaderTemp = Join-Path $root 'loader-temp'
+    New-Item -ItemType Directory -Path $loaderTemp | Out-Null
+    $savedTemp = $env:TEMP
+    $savedTmp = $env:TMP
+    try {
+        $env:TEMP = $loaderTemp
+        $env:TMP = $loaderTemp
+        & $node (Join-Path $src 'provider-load-gate.test.mjs') $binary $hash
+        if ($LASTEXITCODE -ne 0) { throw "Signed synthetic provider load gate failed: $LASTEXITCODE" }
+    } finally {
+        $env:TEMP = $savedTemp
+        $env:TMP = $savedTmp
+    }
     # Retain only the tested binary for the dependent same-run CI job.
     # Not a release artifact. Local invocations keep no binary.
     if ($env:GITHUB_ACTIONS -eq 'true') {
