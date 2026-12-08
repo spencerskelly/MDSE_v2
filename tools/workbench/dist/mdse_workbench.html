@@ -584,7 +584,7 @@ function transactionEvidenceStore(fs           ,path             ,vaultRoot     
     if(!evidenceId.test(id))throw Error("Unrecognized transaction directory");
     const prepared=json(base+"/"+id+"/prepared.json"),receipt=json(base+"/"+id+"/receipt.json");
     if(!prepared||prepared.meta?.id!==id)throw Error("Prepared intent missing or invalid");
-    if(prepared.kind==="binary-create-v1")validateBinaryArchive(id,prepared);
+    if(prepared.kind==="binary-create-v1"||prepared.kind==="user-db-append-v1")validateBinaryArchive(id,prepared);
     if(!receipt||receipt.id!==id||!["completed","recovered","conflict"].includes(receipt.state)||!Array.isArray(receipt.attempted)||!Array.isArray(receipt.verified)||!Array.isArray(receipt.conflicts))throw Error("Terminal receipt missing or invalid");
     if(receipt.state==="conflict"||receipt.conflicts.length)throw Error("Unresolved transaction conflict");
     const operations=Array.isArray(prepared.operations)?prepared.operations.map((w              )=>w.path):typeof prepared.path==="string"?[prepared.path]:null;
@@ -596,9 +596,24 @@ function transactionEvidenceStore(fs           ,path             ,vaultRoot     
  }
  function validateBinaryArchive(id       ,p    ){
   const expected=base+"/"+id+"/after.bin";
-  if(typeof p.path!=="string"||!documentSafeRelative(p.path)||p.path.normalize("NFKC").toLowerCase().startsWith("_ops/transactions/")||p.beforeHash!==null||!/^[a-f0-9]{64}$/.test(p.afterHash??"")||p.afterArchive!==expected||!Number.isSafeInteger(p.afterSize)||p.afterSize<1||p.afterSize>25*1024*1024)throw Error("Invalid retained binary intent");
-  const bytes=read(expected);
-  if(bytes===null||bytes.length!==p.afterSize||new Sha256().update(bytes).hex()!==p.afterHash)throw Error("Missing or corrupt retained binary image");
+  const validHash=(v        )=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
+  const validSize=(v        )=>typeof v==="number"&&Number.isSafeInteger(v)&&v>0&&v<=25*1024*1024;
+  const verify=(rel       ,size       ,hash       )=>{
+   const bytes=read(rel);
+   if(bytes===null||bytes.length!==size||new Sha256().update(bytes).hex()!==hash)throw Error("Missing or corrupt retained binary image: "+rel);
+  };
+  if(typeof p.path!=="string"||!documentSafeRelative(p.path)||p.path.normalize("NFKC").toLowerCase().startsWith("_ops/transactions/")||!validHash(p.afterHash)||p.afterArchive!==expected||!validSize(p.afterSize))throw Error("Invalid retained binary intent");
+  if(p.kind==="user-db-append-v1"){
+   if(p.dataType!=="review-observation"||typeof p.owner!=="string"||!/^[a-z0-9][a-z0-9_-]{2,39}$/.test(p.owner)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/.test(p.owner)||p.meta.actor!==p.owner||p.path!=="_ops/Databases/"+p.dataType+"/"+p.owner+".db")throw Error("Invalid retained shard owner or scope");
+   if(p.beforeHash===null){
+    if(p.beforeArchive!==null||p.beforeSize!==null)throw Error("Invalid absent shard baseline");
+   }else{
+    const prior=base+"/"+id+"/before.db";
+    if(!validHash(p.beforeHash)||!validSize(p.beforeSize)||p.beforeArchive!==prior||p.beforeHash===p.afterHash)throw Error("Invalid retained shard baseline");
+    verify(prior,p.beforeSize,p.beforeHash);
+   }
+  }else if(p.beforeHash!==null)throw Error("Invalid retained binary creation baseline");
+  verify(expected,p.afterSize,p.afterHash);
  }
  function inspect(){return list().map(inspectOne);}
  // Read-only inspection of a retained plan. Never synthesize a terminal receipt.
@@ -633,7 +648,7 @@ function transactionEvidenceStore(fs           ,path             ,vaultRoot     
     catch(e){targets.push({path:w.path,state:"held",detail:e instanceof Error?e.message:String(e)});}
    }
   }else if(typeof prepared.path==="string"&&/^[a-f0-9]{64}$/.test(prepared.afterHash??"")&&(prepared.beforeHash===null||/^[a-f0-9]{64}$/.test(prepared.beforeHash??""))){
-   try{if(prepared.kind==="binary-create-v1")validateBinaryArchive(id,prepared);const bytes=current(prepared.path,prepared.kind==="binary-create-v1"),hash=bytes===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(bytes))),b=>b.toString(16).padStart(2,"0")).join("");targets.push(result(prepared.path,hash===prepared.beforeHash,hash===prepared.afterHash));}
+   try{if(prepared.kind==="binary-create-v1"||prepared.kind==="user-db-append-v1")validateBinaryArchive(id,prepared);const bytes=current(prepared.path,prepared.kind==="binary-create-v1"),hash=bytes===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(bytes))),b=>b.toString(16).padStart(2,"0")).join("");targets.push(result(prepared.path,hash===prepared.beforeHash,hash===prepared.afterHash));}
    catch(e){targets.push({path:prepared.path,state:"held",detail:e instanceof Error?e.message:String(e)});}
   }else throw Error("Unsupported prepared intent format");
   const hash=async(b                )=>b===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(b))),v=>v.toString(16).padStart(2,"0")).join("");
@@ -8982,6 +8997,9 @@ async function renderLocalDbRecovery(el            ,host                    ,pat
 /* ../../core/src/user_databases.ts */
 /* Explicitly shared, per-owner/type operational records. Never auto-reset or migrate. */
 
+
+
+
 const USER_DB_ROOT="_ops/Databases";
 const USER_DB_TYPES=["review-observation"]         ;
                                                
@@ -8999,6 +9017,7 @@ function userDbPath(type           ,owner       )       {
 }
 function userDbOpen(SQL          ,type           ,owner       ,bytes                )            {
  userDbPath(type,owner);
+ if(bytes!==null&&!bytes.length)throw Error("Empty existing shard; no reset performed");
  const db=new SQL.Database(bytes??undefined);
  try{
   if(bytes===null){
@@ -9006,6 +9025,8 @@ function userDbOpen(SQL          ,type           ,owner       ,bytes            
    db.run("INSERT INTO meta VALUES ('schema_name',?),('schema_version',?),('data_type',?),('owner',?)",["mdse-user-records","1",type,owner]);
    db.run("CREATE TABLE records (id TEXT PRIMARY KEY NOT NULL,target_uid TEXT NOT NULL,note_path TEXT NOT NULL,text TEXT NOT NULL,at TEXT NOT NULL,author TEXT NOT NULL)");
   }else{
+   const integrity=db.exec("PRAGMA integrity_check");
+   if(integrity.length!==1||integrity[0]?.values.length!==1||integrity[0]?.values[0]?.[0]!=="ok")throw Error("Shard integrity check failed; no reset performed");
    const check=(k       )=>db.exec("SELECT value FROM meta WHERE key = ?",[k])[0]?.values[0]?.[0];
    if(check("schema_name")!=="mdse-user-records"||check("schema_version")!=="1"||check("data_type")!==type||check("owner")!==owner)throw Error("Unrecognized schema version, data type or owner; no migration or reset performed");
   }
@@ -9077,6 +9098,47 @@ function userDbCompare(SQL          ,type           ,owner       ,base          
   }
   return {rows,issues,candidateRecords:issues.length?null:[...combined.values()].sort((a,b)=>a.id.localeCompare(b.id))};
  }catch(e){return {rows,issues:[...issues,e instanceof Error?e.message:"Shard comparison failed"],candidateRecords:null};}
+}
+
+/** Append exactly one observation to the caller's own shard. Both complete
+ * images are retained and verified before publication. The host owns the
+ * workspace lease, private journal, guarded write and capability policy. */
+                                 
+                                            
+                                                    
+                                                 
+                                                                                 
+ 
+const USER_DB_IMAGE_LIMIT=25*1024*1024;
+const userDbHash=(bytes           )=>new Sha256().update(bytes).hex();
+const userDbEqual=(a           ,b           )=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+async function userDbAppendTransaction(SQL          ,host                      ,type           ,owner       ,meta       ,record             ){
+ const path=userDbPath(type,owner),journal="_ops/Transactions/"+meta.id;
+ if(!/^TX-\d+-[a-f0-9]{16}(?:[a-f0-9]{16})?$/.test(meta.id)||meta.actor!==owner||record.author!==owner||record.id!==meta.id)throw Error("Shared database operation identity or owner mismatch");
+ const captured=await host.read(path),before=captured===null?null:new Uint8Array(captured);
+ if(before!==null&&(!before.length||before.length>USER_DB_IMAGE_LIMIT))throw Error("Existing shared database outside retained image size limit");
+ const after=userDbAppend(SQL,type,owner,before,{...record});
+ if(!after.length||after.length>USER_DB_IMAGE_LIMIT)throw Error("Intended shared database outside retained image size limit");
+ const beforeHash=before===null?null:userDbHash(before),afterHash=userDbHash(after);
+ const beforeArchive=before===null?null:journal+"/before.db",afterArchive=journal+"/after.bin";
+ async function retain(rel       ,bytes           ,hash       ){
+  await host.retain(rel,new Uint8Array(bytes));
+  const got=await host.read(rel);
+  if(got===null||got.length!==bytes.length||userDbHash(got)!==hash)throw Error("Retained shared database image readback failed: "+rel);
+ }
+ return txExecute            ({
+  read:p=>host.read(p),equal:userDbEqual,
+  compareWrite:async(p,e,n)=>{
+   if(n===null)throw Error("Shared database deletion not permitted");
+   await host.compareWrite(p,e,new Uint8Array(n));
+  },
+  prepare:async()=>{
+   if(before!==null&&beforeArchive!==null&&beforeHash!==null)await retain(beforeArchive,before,beforeHash);
+   await retain(afterArchive,after,afterHash);
+   await host.record(journal+"/prepared.json",{meta,kind:"user-db-append-v1",path,owner,dataType:type,beforeHash,beforeArchive,beforeSize:before===null?null:before.length,afterHash,afterArchive,afterSize:after.length});
+  },
+  finish:r=>host.record(journal+"/receipt.json",r)
+ },meta,[{path,before,after}],"hold");
 }
 
 /* ext_files.ts */
@@ -16542,7 +16604,7 @@ function mountPanel(root             , host           , opt                     
   };
 }
 
-return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, createIndexRebuilder, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, localDbRecoveryRoot, localDbSnapshots, renderLocalDbRecovery, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, prepareManagedDocument, applyManagedDocument, inspectDocumentOperations, fingerprintDocumentInventory, documentDuplicateGroups, documentSafeRelative, inspectAttachmentPayloads, createAttachmentPayloads, verifyDocumentBytes, MANAGED_DOCUMENT_ROOT, MANAGED_DOCUMENT_LIMIT, transactionEvidenceStore, assertApplicationWriteReady, retainedBinaryCreate, txExecute, SyncGate, SyncController, workspaceCoordination, assertDirectoryDurability, sameGitDirectory, gitReadAdapter, collaborationReview, parseCollaborationPolicy, publicationPathAllowed, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, importSnapshotPath, validateImportReview, mountImportReview, mountCollaborationPanel, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbQuery, extCheck, skippedName };
+return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, createIndexRebuilder, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, localDbRecoveryRoot, localDbSnapshots, renderLocalDbRecovery, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, prepareManagedDocument, applyManagedDocument, inspectDocumentOperations, fingerprintDocumentInventory, documentDuplicateGroups, documentSafeRelative, inspectAttachmentPayloads, createAttachmentPayloads, verifyDocumentBytes, MANAGED_DOCUMENT_ROOT, MANAGED_DOCUMENT_LIMIT, transactionEvidenceStore, assertApplicationWriteReady, retainedBinaryCreate, txExecute, SyncGate, SyncController, workspaceCoordination, assertDirectoryDurability, sameGitDirectory, gitReadAdapter, collaborationReview, parseCollaborationPolicy, publicationPathAllowed, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, importSnapshotPath, validateImportReview, mountImportReview, mountCollaborationPanel, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbAppendTransaction, userDbQuery, extCheck, skippedName };
 })();
 </script>
 <script>
