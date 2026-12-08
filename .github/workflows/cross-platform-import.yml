@@ -93,13 +93,15 @@ jobs:
 
   windows-addon-spike:
     name: Windows Node-API addon build and load (synthetic)
-    runs-on: windows-2025
+    # The npm-bundled node-gyp 11.5.0 does not recognize VS 18.x.
+    # Keep this experiment on VS 17.x; production regression stays on 2025.
+    runs-on: windows-2022
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version-file: .nvmrc
+          node-version: '22.23.5'
       - name: Build and load synthetic-only addon
         shell: pwsh
         run: ./scripts/experimental/windows-node-api.test.ps1

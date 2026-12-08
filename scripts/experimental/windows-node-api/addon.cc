@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <string>
 #include <cwchar>
+#include <cstring>
 #include <stdexcept>
 
 namespace {

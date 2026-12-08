@@ -98,6 +98,12 @@ At exact review head 212429e9403a613eceea99804aae31ae03988985, [Windows CI job 1
 
 Added separate Windows CI job for a minimal synthetic Node-API addon build/load experiment. It accepts no vault paths and ships no binary. See [packaging evaluation](WINDOWS_PROVIDER_PACKAGING.md). New code not yet verified; no production integration or acceptance changes.
 
+### Addon build environment blocker
+
+At exact review head 5d4e6296d4ef7a170b6e8428e9568b7d8c45d76e, [addon CI job 147895213637](https://github.com/spencerskelly/MDSE_v2/actions/runs/48184314801/job/147895213637) failed during Visual Studio discovery, before C++ compilation. Node v22.23.5, npm-bundled node-gyp 11.5.0, Python 3.15.2. Node headers and x64 import library downloaded; runner had VS 18 Enterprise (Visual Studio 2026) and node-gyp reported unknown version. No native binary was built or loaded. Fourteen of 17 checks passed; two failed (existing native Windows and addon spike), independent parser skipped.
+
+The isolated addon job now requests Windows 2022 / VS 2022 with exact Node 22.23.5 and explicit C++ toolchain discovery. Existing native Windows 2025 regression remains separate and unchanged. New configuration has not yet run. See [packaging evaluation](WINDOWS_PROVIDER_PACKAGING.md). No runtime change or release approval.
+
 ### Pending classification proposal — not a governing decision
 
 Distinguish observed BOM position from object type. Product requires positive commercial system/kit evidence, not root status or spare sales; Assembly requires a controlled physical BOM unless Product; Part is an individual item; incomplete/conflicting evidence goes to Review. Use existing part-master and revision identity, existing vault evidence, optional source classification, a Workbench-managed product view and retained review decisions. Keep approved classifications until explicit change. Separate document/administrative links from physical composition. Resolve overlapping level/objectType and category fields through governance before implementation. Relocation must preserve UID, revision pins, links and recoverability, and require reviewed changes. No mass moves or source BOM edits before representative private-data audit.

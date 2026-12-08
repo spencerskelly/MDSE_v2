@@ -19,7 +19,12 @@ try {
     }
     Write-Output ('Node: ' + (& $node --version))
     Write-Output ('node-gyp: ' + (& $node $gyp --version))
-    & $node $gyp rebuild --directory $root --arch=x64
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+    if (-not (Test-Path -LiteralPath $vswhere -PathType Leaf)) { throw 'Visual Studio discovery tool unavailable' }
+    $installation = & $vswhere -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -format json | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0 -or -not $installation) { throw 'Visual Studio 2022 C++ toolchain unavailable' }
+    Write-Output ('Visual Studio: ' + $installation.installationVersion)
+    & $node $gyp rebuild --directory $root --arch=x64 --msvs_version=2022
     if ($LASTEXITCODE -ne 0) { throw "Native build failed: $LASTEXITCODE" }
     $binary = Join-Path $root 'build/Release/mdse_directory_spike.node'
     $hash = (Get-FileHash -LiteralPath $binary -Algorithm SHA256).Hash.ToLowerInvariant()
