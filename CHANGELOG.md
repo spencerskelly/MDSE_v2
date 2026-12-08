@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.51 — Private staging in shared integrity gate
+
+- Workbench 0.17.43 and Testbench 0.2.22 inspect private Git staging history at existing outer managed desktop operation boundaries. Native read-only Git verifies retained index entries and reviewed evidence; unresolved, corrupt or unsupported metadata holds. No new recovery action, installation, automatic deletion or production authorization.
+
 ### Candidate 0.20.50 — Shared Bootstrap deployment inspection
 
 - Bootstrap 0.1.2 bundles the exact shared deployment reader in its locked main.js. Read-only inspection reports deployment holds and reviewed history; reviewed history does not authorize repair or activation. Managed repair remains blocked. Tests exercise actual shipped bytes and shared-reader parity. Component version triggers include shared reader dependencies. Workbench and Testbench versions unchanged. No production authorization.

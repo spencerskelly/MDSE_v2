@@ -78,3 +78,14 @@ test("document parent hashes are exact SHA-256 digests rather than format predic
  assert.equal(documentParentHash("abc"),"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
  assert.equal(documentParentHash(""),"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
 });
+
+
+test("private staging inventory holds without a native reader; ordinary non-Git vault remains readable",async t=>{
+ const f=fixture(t);fs.mkdirSync(path.join(f.root,".git","mdse-private-stage"),{recursive:true});
+ assert.deepEqual((await f.inspect()).holds.map(h=>h.kind),["private-stage"]);
+ await assert.rejects(f.ready(),/native Git access/);
+});
+test("linked Git metadata without a qualified reader is held rather than silently skipped",async t=>{
+ const f=fixture(t);fs.writeFileSync(path.join(f.root,".git"),"gitdir: ../external\n");
+ assert.equal((await f.inspect()).holds[0].kind,"private-stage");
+});

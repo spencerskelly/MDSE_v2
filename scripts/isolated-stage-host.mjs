@@ -160,7 +160,7 @@ export function isolatedStageHost(root,{planPath,validate}){
   });
  }
  return {
-  lease,assertWorkspaceReady:async()=>{await assertWorkspaceJournalReady(fs,pathModule,root);},snapshot,validate:async plan=>validate(plan),readPlan:async()=>readJson(planPath),
+  lease,assertWorkspaceReady:async()=>{await assertWorkspaceJournalReady(fs,pathModule,root,()=>({execFileSync}));},snapshot,validate:async plan=>validate(plan),readPlan:async()=>readJson(planPath),
   hashBlob:async text=>git(["hash-object","--no-filters","--stdin"],{input:text}).trim(),
   prepare:async intent=>{for(const id of stageInventory()){try{if(!await stageHistory(id))throw Error("Missing terminal evidence");}catch(e){throw Error("Unresolved private staging operation: "+id+" — "+e.message);}}
    mkdirSync(opDir(intent.id),{mode:0o700});syncDir(base);exclusive(record(intent.id,"intent"),JSON.stringify(intent));},

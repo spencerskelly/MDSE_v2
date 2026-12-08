@@ -1,6 +1,12 @@
 {
-  "version": "0.20.50",
+  "version": "0.20.51",
   "history": [
+    {
+      "version": "0.20.51",
+      "date": "2026-12-07",
+      "status": "candidate",
+      "summary": "Shared desktop integrity gate includes private Git staging history; no index installation or production authority."
+    },
     {
       "version": "0.20.50",
       "date": "2026-12-07",

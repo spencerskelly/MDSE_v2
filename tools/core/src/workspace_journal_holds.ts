@@ -8,11 +8,13 @@ import {gitOperationJournal,gitScopeFingerprint,GIT_JOURNAL_ROOT} from "./git_op
 import {documentSafeRelative} from "./document_identity.ts";
 import {validateDocumentParentResolution} from "./document_parent_recovery.ts";
 import {inspectDeploymentJournal,DEPLOYMENT_JOURNAL_ROOT} from "./deployment_journal.ts";
+import {inspectPrivateStageHistory} from "./private_stage_history.ts";
+import type {PrivateStageNative} from "./private_stage_history.ts";
 type HoldFs=typeof import("node:fs");
 type HoldPath=typeof import("node:path");
-export interface WorkspaceJournalHold {kind:"transaction"|"import"|"document"|"git"|"deployment";id:string;detail:string}
+export interface WorkspaceJournalHold {kind:"transaction"|"import"|"document"|"git"|"deployment"|"private-stage";id:string;detail:string}
 const documentJournalRoot=".mdse/document-operations";
-export async function inspectWorkspaceJournalHolds(fs:HoldFs,path:HoldPath,vaultRoot:string){
+export async function inspectWorkspaceJournalHolds(fs:HoldFs,path:HoldPath,vaultRoot:string,native?:PrivateStageNative){
  const root=fs.realpathSync(vaultRoot),holds:WorkspaceJournalHold[]=[],legacyImports:string[]=[];
  const stat=(p:string)=>{try{return fs.lstatSync(p);}catch(e){if((e as NodeJS.ErrnoException).code==="ENOENT")return null;throw e;}};
  function locate(rel:string,folder:boolean){
@@ -67,10 +69,13 @@ export async function inspectWorkspaceJournalHolds(fs:HoldFs,path:HoldPath,vault
  try{
   for(const h of await inspectDeploymentJournal({list:()=>list(DEPLOYMENT_JOURNAL_ROOT),read}))holds.push({kind:"deployment",...h});
  }catch(e){error("deployment",e);}
+ try{
+  for(const h of await inspectPrivateStageHistory(fs,path,root,native))holds.push({kind:"private-stage",...h});
+ }catch(e){error("private-stage",e);}
  return {state:holds.length?"held" as const:"clear" as const,holds,legacyImports,authorizesWrite:false as const};
 }
-export async function assertWorkspaceJournalReady(fs:HoldFs,path:HoldPath,root:string){
- const report=await inspectWorkspaceJournalHolds(fs,path,root);
+export async function assertWorkspaceJournalReady(fs:HoldFs,path:HoldPath,root:string,native?:PrivateStageNative){
+ const report=await inspectWorkspaceJournalHolds(fs,path,root,native);
  if(report.holds.length)throw Error("Workspace integrity held: "+report.holds.slice(0,5).map(h=>h.kind+" "+h.id+" — "+h.detail).join("; "));
  return report;
 }

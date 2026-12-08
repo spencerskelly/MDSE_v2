@@ -9,6 +9,9 @@ import {prepareIsolatedStage,verifyPreparedIndex} from "../src/isolated_stage.ts
 import {gitScopeFingerprint} from "../src/git_operation_journal.ts";
 import {engineeringNoteReview} from "../src/engineering_conflict.ts";
 import {withWorkspaceLease} from "../src/workspace_lease.ts";
+import * as fs from "node:fs";
+import * as nodePath from "node:path";
+import {inspectWorkspaceJournalHolds,assertWorkspaceJournalReady} from "../src/workspace_journal_holds.ts";
 const policy={roots:["Engineering"],extensions:[".md"]},path="Engineering/Controller.md";
 const ancestor="---\ntype: Object\nid: OBJ-00001\nuid: 20261206120000000abcdefghijklm\nstatus: Draft\ntags: []\ndescription: Original controller\nbusinessLine: MHE\n---\n# Controller\n";
 async function fixture(t){
@@ -114,4 +117,21 @@ test("missing outcome eligible only with complete private candidate; missing ind
  rmSync(join(dir,"index"));
  await assert.rejects(f.host.previewRecovery(id.id),/Private index missing/);
  assert.equal(existsSync(join(dir,"resolution.json")),false);
+});
+
+
+test("ordinary and reviewed private staging history participate in the common desktop gate",async t=>{
+ const f=await fixture(t),id=f.lease(),native=()=>({execFileSync}),inspect=()=>inspectWorkspaceJournalHolds(fs,nodePath,f.root,native);
+ const interrupted={...f.host,finish:async o=>{if(o.state==="prepared-index")throw Error("interrupted");return f.host.finish(o);}};
+ await assert.rejects(prepareIsolatedStage(interrupted,f.plan,policy,id),/requires review/);
+ assert.deepEqual((await inspect()).holds.map(h=>h.kind),["private-stage"]);
+ await assert.rejects(assertWorkspaceJournalReady(fs,nodePath,f.root,native),/private-stage/);
+ const preview=await f.host.previewRecovery(id.id);
+ await f.host.recordRecovery(preview,"reviewer","Reviewed private evidence",{...f.lease(),actor:"reviewer",operation:"review-private-stage"},async()=>{});
+ assert.equal((await inspect()).state,"clear");
+ const second=f.lease();await prepareIsolatedStage(f.host,f.plan,policy,second);
+ assert.equal((await inspect()).state,"clear");
+ const index=join(f.root,".git","mdse-private-stage",id.id,"index");
+ fs.appendFileSync(index,Buffer.from([1]));
+ assert.equal((await inspect()).holds[0].kind,"private-stage");
 });

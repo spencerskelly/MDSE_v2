@@ -167,7 +167,7 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
     if(coord.managed())TB.assertDirectoryDurability(fs,root);
     return coord.run("testbench-local",operation,async()=>{
       if(["test-report-transaction","test-report-undo","test-evidence-write","test-guide-write"].includes(operation)){
-        await TB.assertWorkspaceJournalReady(fs,require("path"),root);
+        await TB.assertWorkspaceJournalReady(fs,require("path"),root,()=>require("child_process"));
         TB.assertApplicationWriteReady(fs,require("path"),root,coord.managed());
       }
       return fn();
@@ -176,7 +176,7 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
   async reviewWorkspaceHolds(){
     const a=this.app.vault.adapter;
     if(typeof a.getBasePath!=="function")throw Error("Desktop workspace required for journal review");
-    return TB.inspectWorkspaceJournalHolds(require("fs"),require("path"),a.getBasePath());
+    return TB.inspectWorkspaceJournalHolds(require("fs"),require("path"),a.getBasePath(),()=>require("child_process"));
   }
   async saveDb() {
     const db = this.db; if (!db || !db.dirty) return;

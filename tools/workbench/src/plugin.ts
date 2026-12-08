@@ -1122,7 +1122,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       archive:async(id:string,plan:any)=>{assertEpoch();await store.create(archivePath(id),JSON.stringify(plan,null,2)+"\n");},
       readArchive:async(id:string)=>{const s=await store.read(archivePath(id));return s===null?null:JSON.parse(s);},
       operationId:()=>crypto.randomUUID(),canStage:()=>false,
-      assertWorkspaceReady:async()=>{await WB.assertWorkspaceJournalReady(fs,require("path"),root);},
+      assertWorkspaceReady:async()=>{await WB.assertWorkspaceJournalReady(fs,require("path"),root,()=>require("child_process"));},
       compareAndStage:async()=>{throw Error("Desktop staging unavailable");}
     },this.syncGate,policy);
   }
@@ -1265,7 +1265,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const fs=require("fs"),path=require("path"),root=a.getBasePath(),coord=WB.workspaceCoordination(fs,path,root);
     return coord.run("workbench-local",operation,async()=>{
       if(["save-canvas","canvas-edit","guide-write"].includes(operation)){
-        await WB.assertWorkspaceJournalReady(fs,path,root);
+        await WB.assertWorkspaceJournalReady(fs,path,root,()=>require("child_process"));
         WB.assertApplicationWriteReady(fs,path,root,coord.managed());
       }
       return fn();
@@ -1279,14 +1279,14 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   async withEngineeringMutation<T>(fn:()=>Promise<T>):Promise<T>{
     return this.withSyncTransaction(async()=>{
       const a=this.app.vault.adapter;
-      if(typeof a.getBasePath==="function")await WB.assertWorkspaceJournalReady(require("fs"),require("path"),a.getBasePath());
+      if(typeof a.getBasePath==="function")await WB.assertWorkspaceJournalReady(require("fs"),require("path"),a.getBasePath(),()=>require("child_process"));
       return fn();
     });
   }
   async reviewWorkspaceHolds(){
     const a=this.app.vault.adapter;
     if(typeof a.getBasePath!=="function")throw Error("Desktop workspace required for journal review");
-    return WB.inspectWorkspaceJournalHolds(require("fs"),require("path"),a.getBasePath());
+    return WB.inspectWorkspaceJournalHolds(require("fs"),require("path"),a.getBasePath(),()=>require("child_process"));
   }
 
   /* ---- draw a line, get a relationship (D-0043) ---- */
@@ -1645,7 +1645,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       intent:async(id:string,plan:any)=>{
         // Same historical parent validation as the outer operation gate.
         // No parent intent has been created yet.
-        await WB.assertWorkspaceJournalReady(fs,p,root);
+        await WB.assertWorkspaceJournalReady(fs,p,root,()=>require("child_process"));
         await writeJournal(id,"intent",plan);
       },
       outcome:(id:string,value:any)=>writeJournal(id,"outcome",value),
