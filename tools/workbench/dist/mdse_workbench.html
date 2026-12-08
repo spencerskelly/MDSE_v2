@@ -8728,16 +8728,37 @@ class MdseDb {
   /** what happened when the file was opened: new, opened, migrated (kept rows carried over), or reset (unreadable file) */
            opened                                         ;
 
-  constructor(SQL           , schema          , bytes                    ) {
+  constructor(SQL           , schema          , bytes                    , protectKept = false) {
     this.SQL = SQL; this.schema = schema;
     let db                     = null, opened                   = "new";
-    if (bytes && bytes.length) {
-      try { db = new SQL.Database(bytes); db.exec("SELECT count(*) FROM sqlite_master"); opened = "opened"; }
-      catch { db = null; opened = "reset"; }
+    if (bytes !== null && bytes !== undefined && (bytes.length || protectKept)) {
+      try {
+        if(!bytes.length)throw Error("Empty database");
+        db = new SQL.Database(bytes); db.exec("SELECT count(*) FROM sqlite_master");
+        if(protectKept){
+          const check=db.exec("PRAGMA integrity_check");
+          if(check.length!==1||check[0]?.values.length!==1||check[0]?.values[0]?.[0]!=="ok")throw Error("Database integrity check failed");
+        }
+        opened = "opened";
+      }
+      catch(e) {
+        db?.close();db=null;
+        if(protectKept)throw Error("Local database held; original bytes preserved: "+(e instanceof Error?e.message:String(e)));
+        opened = "reset";
+      }
     }
     if (db && opened === "opened") {
       const v = MdseDb.metaOf(db, "schema_version"), n = MdseDb.metaOf(db, "schema_name");
-      if (n !== schema.name || Number(v) !== schema.version) { db = this.migrate(db); opened = "migrated"; }
+      if(protectKept){
+        try{
+          if(n!==schema.name||v!==String(schema.version))throw Error("Schema identity/version mismatch; explicit migration review required");
+          for(const t of schema.tables.filter(t=>t.kept)){
+            const columns=db.exec("PRAGMA table_info("+t.name+")")[0]?.values.map(r=>r[1])??[];
+            if(JSON.stringify(columns)!==JSON.stringify(t.columns.map(colName)))throw Error("Kept table schema mismatch: "+t.name);
+            db.exec("SELECT * FROM "+t.name);
+          }
+        }catch(e){db.close();throw Error("Local database held; original bytes preserved: "+(e instanceof Error?e.message:String(e)));}
+      }else if (n !== schema.name || Number(v) !== schema.version) { db = this.migrate(db); opened = "migrated"; }
     }
     if (!db) { db = new SQL.Database(); this.create(db); this.touch(); }
     this.db = db;
@@ -8793,6 +8814,11 @@ class MdseDb {
     try { const r = fn(); this.db.run("COMMIT"); this.touch(); return r; }
     catch (e) { this.db.run("ROLLBACK"); throw e; }
   }
+  /** Canonical kept-row content, independent of rebuildable index changes.
+   * Current kept schemas contain scalar fields only. No automatic migration. */
+  keptState()         {
+    return JSON.stringify(this.schema.tables.filter(t=>t.kept).map(t=>[t.name,this.all("SELECT * FROM "+t.name).map(r=>JSON.stringify(t.columns.map(c=>r[colName(c)]??null))).sort()]));
+  }
   /** Empty every derived table (before a rebuild from the vault). */
   clearDerived()       { for (const t of this.schema.tables.filter((x) => !x.kept)) this.db.run(`DELETE FROM ${t.name}`); this.touch(); }
   setMeta(key        , value        )       { this.put("meta", { key, value }); }
@@ -8827,6 +8853,130 @@ function base64Bytes(b64        )             {
   const bin = atob(b64); const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
+}
+
+/* ../../core/src/local_db_snapshots.ts */
+/* Private, local recoverable DB checkpoints. Not engineering publication
+ * or a native durability guarantee. No automatic restore, reset or deletion.
+ * Full database images are retained on first save and changed kept state.
+ * Host must guard archive creation and read back exact bytes. */
+
+
+const localDbHash=(bytes           )=>new Sha256().update(bytes).hex();
+                               
+                                            
+                                                    
+                                                   
+ 
+const localDbLimit=64*1024*1024;
+const localDbSame=(a                ,b                )=>a===null||b===null?a===b:a.length===b.length&&a.every((v,i)=>v===b[i]);
+function localDbRecoveryRoot(path       )       {
+ if(path!==".mdse/workbench.db"&&path!==".mdse/testbench.db")throw Error("Unsupported local database path");
+ return ".mdse/local-db-recovery/"+path.slice(6,-3);
+}
+function localDbSnapshots(host                    ,path       ,loaded                ,keptState       ){
+ const root=localDbRecoveryRoot(path);
+ let expected=loaded===null?null:new Uint8Array(loaded),kept=keptState,first=true,busy=false;
+ async function archive(bytes           ){
+  if(!bytes.length||bytes.length>localDbLimit)throw Error("Local database checkpoint size outside supported range");
+  const sha256=localDbHash(bytes),rel=root+"/"+sha256+".db";
+  if(await host.read(rel)===null)await host.retain(rel,new Uint8Array(bytes));
+  const retained=await host.read(rel);
+  if(retained===null||retained.length!==bytes.length||localDbHash(retained)!==sha256)throw Error("Local database checkpoint missing or corrupt: "+rel);
+ }
+ async function save(source           ,nextKept       ){
+  if(busy)throw Error("Local database snapshot busy");
+  busy=true;
+  try{
+   const next=new Uint8Array(source);
+   if(!next.length||next.length>localDbLimit)throw Error("Local database exceeds checkpoint size limit");
+   if(!localDbSame(await host.read(path),expected))throw Error("Local database changed since load or last verified save; preserve files and review");
+   if(first||kept!==nextKept){
+    if(expected!==null)await archive(expected);
+    await archive(next);
+   }
+   if(!localDbSame(await host.read(path),expected))throw Error("Local database changed during checkpoint; preserve files and review");
+   if(!localDbSame(next,expected))await host.write(path,new Uint8Array(next));
+   if(!localDbSame(await host.read(path),next))throw Error("Local database readback failed; retained checkpoints preserved");
+   expected=next;kept=nextKept;first=false;
+  }finally{busy=false;}
+ }
+ return {save};
+}
+
+/** Listing is a candidate inventory, not proof of validity or chronological
+ * order. Select one checkpoint and independently verify it before export. */
+                               
+                                                              
+                                            
+ 
+function localDbCheckpointHash(path       ,rel       )       {
+ const prefix=localDbRecoveryRoot(path)+"/";
+ const name=rel.startsWith(prefix)?rel.slice(prefix.length):"";
+ if(!/^[a-f0-9]{64}\.db$/.test(name))throw Error("Invalid local database checkpoint path");
+ return name.slice(0,-3);
+}
+async function listLocalDbCheckpoints(host                    ,path       ){
+ const inventory=await host.list(localDbRecoveryRoot(path));
+ if(inventory.files.length+inventory.folders.length>2000)throw Error("Local checkpoint listing exceeds 2000 entries; inspect retained directory manually");
+ const candidates         =[],held         =[],seen=new Set        ();
+ for(const rel of inventory.files){
+  try{localDbCheckpointHash(path,rel);if(seen.has(rel))throw Error("Duplicate checkpoint");seen.add(rel);candidates.push(rel);}
+  catch{held.push(rel);}
+ }
+ held.push(...inventory.folders);
+ return {candidates:candidates.sort(),held:held.sort()};
+}
+async function inspectLocalDbCheckpoint(host                    ,path       ,rel       ,open                           ){
+ const sha256=localDbCheckpointHash(path,rel),bytes=await host.read(rel);
+ if(bytes===null||!bytes.length||bytes.length>localDbLimit||localDbHash(bytes)!==sha256)throw Error("Checkpoint missing, oversized or corrupt");
+ const db=open(new Uint8Array(bytes));
+ try{
+  if(db.opened!=="opened")throw Error("Checkpoint must open without reset or migration");
+  const tables=db.schema.tables.filter(t=>t.kept).map(t=>{
+   const rows=db.all("SELECT * FROM "+t.name);
+   if(rows.some(row=>Object.values(row).some(v=>v!==null&&typeof v!=="string"&&typeof v!=="number")))throw Error("Unsupported retained draft value");
+   return {name:t.name,rows:rows.sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)))};
+  });
+  const result={schema:1,kind:"local-draft-recovery-export",database:path,checkpoint:rel,sha256,bytes:bytes.length,dbSchema:db.schema.name,dbVersion:db.schema.version,tables};
+  const json=JSON.stringify(result,null,2);
+  if(new TextEncoder().encode(json).length>8*1024*1024)throw Error("Draft export exceeds 8 MiB; retain the original checkpoint for manual inspection");
+  const current=await host.read(rel);
+  if(current===null||current.length!==bytes.length||localDbHash(current)!==sha256)throw Error("Checkpoint changed during inspection");
+  return {result,json,drafts:tables.reduce((n,t)=>n+t.rows.length,0),authorizesWrite:false         };
+ }finally{db.close();}
+}
+/** Shared lightweight recovery view. Only reads retained files and displays
+ * a selectable JSON export. It does not mutate the live database or vault. */
+async function renderLocalDbRecovery(el            ,host                    ,path       ,open                           ){
+ const doc=el.ownerDocument;
+ const add=(tag       ,text       )=>{const node=doc.createElement(tag);node.textContent=text;el.append(node);return node;};
+ add("h2","Local database recovery — read-only");
+ add("p","Select a retained checkpoint to verify and inspect its unsaved draft records. Checkpoint names identify content, not time. No automatic restoration, deletion or engineering publication.");
+ add("p","Retained files: "+localDbRecoveryRoot(path));
+ const status=add("p","Reading checkpoint inventory…");
+ try{
+  const rows=await listLocalDbCheckpoints(host,path);
+  status.textContent=rows.candidates.length+" candidate checkpoints; "+rows.held.length+" unexpected entries held.";
+  if(rows.held.length)add("pre",rows.held.slice(0,50).join("\n"));
+  if(!rows.candidates.length)return;
+  const select=doc.createElement("select");select.setAttribute("aria-label","Retained database checkpoint");
+  for(const p of rows.candidates){const option=doc.createElement("option");option.value=p;option.textContent=p.slice(p.lastIndexOf("/")+1);select.append(option);}
+  el.append(select);
+  const button=doc.createElement("button");button.textContent="Inspect selected checkpoint";el.append(button);
+  const detail=add("p","No checkpoint inspected.");
+  const output=doc.createElement("textarea");output.setAttribute("aria-label","Verified draft recovery JSON");output.readOnly=true;output.rows=12;output.style.width="100%";output.hidden=true;el.append(output);
+  select.onchange=()=>{output.value="";output.hidden=true;detail.textContent="Selection changed; inspect again.";};
+  button.onclick=async()=>{
+   const selected=select.value;button.disabled=true;select.disabled=true;output.value="";output.hidden=true;
+   detail.textContent="Verifying selected checkpoint…";
+   try{const report=await inspectLocalDbCheckpoint(host,path,selected,open);
+    detail.textContent="Verified "+report.drafts+" retained rows. Copy the JSON below for review; the original database and checkpoint remain unchanged.";
+    output.value=report.json;output.hidden=false;
+   }catch(e){detail.textContent="Held: "+(e instanceof Error?e.message:String(e));}
+   finally{button.disabled=false;select.disabled=false;}
+  };
+ }catch(e){status.textContent="Held: "+(e instanceof Error?e.message:String(e));}
 }
 
 /* ../../core/src/user_databases.ts */
@@ -15250,7 +15400,7 @@ const WB_DB_SCHEMA           = {
   indexes: ["CREATE INDEX IF NOT EXISTS claims_element ON claims (element)", "CREATE INDEX IF NOT EXISTS approvals_who ON approvals (who)"],
 };
 
-function openWorkbenchDb(SQL           , bytes                    )         { return new MdseDb(SQL, WB_DB_SCHEMA, bytes); }
+function openWorkbenchDb(SQL           , bytes                    )         { return new MdseDb(SQL, WB_DB_SCHEMA, bytes, true); }
 
 /** Rebuild every derived table from the flow records in the working tree. Returns the number of flows indexed.
  * Skipped (nothing written, the file not marked for saving) when no record changed since this database's last rebuild. */
@@ -16392,7 +16542,7 @@ function mountPanel(root             , host           , opt                     
   };
 }
 
-return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, createIndexRebuilder, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, prepareManagedDocument, applyManagedDocument, inspectDocumentOperations, fingerprintDocumentInventory, documentDuplicateGroups, documentSafeRelative, inspectAttachmentPayloads, createAttachmentPayloads, verifyDocumentBytes, MANAGED_DOCUMENT_ROOT, MANAGED_DOCUMENT_LIMIT, transactionEvidenceStore, assertApplicationWriteReady, retainedBinaryCreate, txExecute, SyncGate, SyncController, workspaceCoordination, assertDirectoryDurability, sameGitDirectory, gitReadAdapter, collaborationReview, parseCollaborationPolicy, publicationPathAllowed, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, importSnapshotPath, validateImportReview, mountImportReview, mountCollaborationPanel, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbQuery, extCheck, skippedName };
+return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, createIndexRebuilder, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, localDbRecoveryRoot, localDbSnapshots, renderLocalDbRecovery, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, prepareManagedDocument, applyManagedDocument, inspectDocumentOperations, fingerprintDocumentInventory, documentDuplicateGroups, documentSafeRelative, inspectAttachmentPayloads, createAttachmentPayloads, verifyDocumentBytes, MANAGED_DOCUMENT_ROOT, MANAGED_DOCUMENT_LIMIT, transactionEvidenceStore, assertApplicationWriteReady, retainedBinaryCreate, txExecute, SyncGate, SyncController, workspaceCoordination, assertDirectoryDurability, sameGitDirectory, gitReadAdapter, collaborationReview, parseCollaborationPolicy, publicationPathAllowed, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, importSnapshotPath, validateImportReview, mountImportReview, mountCollaborationPanel, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbQuery, extCheck, skippedName };
 })();
 </script>
 <script>
