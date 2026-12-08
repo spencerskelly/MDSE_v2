@@ -10,6 +10,8 @@ on:
       - scripts/isolated-stage-host.mjs
       - scripts/durable-journal-probe.mjs
       - scripts/experimental/**
+      - scripts/check-application-write-paths.mjs
+      - testing/acceptance/application-write-paths.json
       - tools/base-vault/**
       - scripts/cross-platform-tests.mjs
       - .github/workflows/cross-platform-import.yml
@@ -32,6 +34,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
+      - name: Reviewed application mutation route anchors
+        run: node scripts/check-application-write-paths.mjs
       - name: Read-only recovery contract regression
         run: node --test scripts/experimental/recovery-ledger.test.mjs
       - name: Persistent native journal prototype (synthetic only)
