@@ -16,7 +16,7 @@ declare const MDSE: any;
 declare const WB: {
   /** the rest of the generated API (build.mjs `api`), untyped here */
   [name: string]: any;
-  mountPanel: (root: HTMLElement, host: unknown, opt: { mode: "panel" | "main"; lens?: string; area?: string; selected?: string; fixedContext?: boolean }) => any;
+  mountPanel: (root: HTMLElement, host: unknown, opt: { mode: "panel" | "main"; lens?: string; area?: string; selected?: string; fixedContext?: boolean; savedContext?:unknown }) => any;
   WORKFLOW_ENTRY_LENS: Record<"document" | "define" | "structure" | "verify", string>;
   quickTemplate: (id: string) => { id: string; label: string; area: string; kind: "plain" | "governed"; type?: string; subtype?: string } | undefined;
   planReplacePart: (ix: any, files: Map<string, string>, classes: any, source: string, options: any) => any;
@@ -1455,7 +1455,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       try{journal=await this.reviewWorkspaceHolds();}catch(e){inspectionError=e instanceof Error?e.message:String(e);}
     }else inspectionError="Desktop filesystem required for full workspace inspection.";
     const drafts=!this.flowDb||!this.localDbCheckpoint?{state:"unavailable",detail:"Local database unavailable; inspect retained checkpoints."}:this.localDbSaveError?{state:"save held",detail:this.localDbSaveError}:this.flowDb.dirty?{state:"unsaved",detail:"Local database changes are not yet persisted."}:{state:"no pending save",detail:"No unsaved local database change reported."};
-    const versions=[["Workbench","mdse-workbench"],["Testbench","mdse-testbench"],["Bootstrap","mdse-bootstrap"]].map(([name,id])=>({name,version:String(id==="mdse-workbench"?this.manifest?.version??"unknown":this.app.plugins?.manifests?.[id]?.version??"not observed")}));
+    const versions=([["Workbench","mdse-workbench"],["Testbench","mdse-testbench"],["Bootstrap","mdse-bootstrap"]] as const).map(([name,id])=>({name,version:String(id==="mdse-workbench"?this.manifest?.version??"unknown":this.app.plugins?.manifests?.[id]?.version??"not observed")}));
     return {checkedAt:new Date().toISOString(),vault,uid,lease,enrollment,journal,inspectionError,drafts,git:{...this.syncStatus},versions};
   }
   async openWorkspaceManagement(section="overview",id?:string){
