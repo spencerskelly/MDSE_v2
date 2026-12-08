@@ -1,4 +1,5 @@
 name: Synchronize approved alignment candidate
+# Candidate 0.20.32: shared transaction hold policy and Testbench report integration.
 # Candidate 0.20.31: native filesystem identity and fail-closed directory durability preflight; expose helpers in both plugin bundles; rebuild after adding native journal investigation.
 # Candidate 0.20.30: recovery disposition and workspace diagnostics.
 # Candidate 0.20.29: transaction recovery visibility and Git mutation safety.

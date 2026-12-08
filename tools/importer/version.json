@@ -1,6 +1,12 @@
 {
-  "version": "0.20.31",
+  "version": "0.20.32",
   "history": [
+    {
+      "version": "0.20.32",
+      "date": "2026-12-07",
+      "status": "candidate",
+      "summary": "Shared transaction hold policy; Testbench report and undo transactions retain intent and use existing managed evidence safeguards."
+    },
     {
       "version": "0.20.31",
       "date": "2026-12-07",

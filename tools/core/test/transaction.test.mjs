@@ -36,3 +36,15 @@ test("final readback catches earlier target drift and preserves external edit",a
  assert.equal(h.files.get("a.md"),"external edit");assert.equal(h.files.get("b.md"),"old");
  assert.equal(h.journal.at(-1).state,"conflict");
 });
+
+test("hold mode preserves completed and partial targets and leaves intent unresolved",async()=>{
+ const h=harness([["a.md","before"],["b.md","old"]]);
+ const write=h.adapter.compareWrite;h.adapter.compareWrite=async(p,e,n)=>{if(p==="b.md"){h.files.set(p,"partial");throw Error("write interrupted");}await write(p,e,n);};
+ await assert.rejects(txExecute(h.adapter,meta,[{path:"a.md",before:"before",after:"after"},{path:"b.md",before:"old",after:"next"}],"hold"),/held/);
+ assert.equal(h.files.get("a.md"),"after");assert.equal(h.files.get("b.md"),"partial");assert.equal(h.journal.length,1);
+});
+test("hold mode does not write when intent creation fails",async()=>{
+ const h=harness();h.adapter.prepare=async()=>{throw Error("durability unavailable");};
+ await assert.rejects(txExecute(h.adapter,meta,[{path:"a.md",before:"before",after:"after"}],"hold"),/durability/);
+ assert.equal(h.log.length,0);
+});

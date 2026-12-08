@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.32 — Shared Testbench report transactions
+
+- Testbench text plans and explicit Undo use common guarded transaction orchestration with hold-on-failure, retained intent and receipt, current-content reread, and managed desktop evidence preflight. Legacy desktop readback evidence is not durability qualification. Existing Workbench/Importer compensation policy unchanged. Workbench 0.17.26; Testbench 0.2.7. No production authorization.
+
 ### Candidate 0.20.31 — Native filesystem identity and durability guard
 
 - Native filesystem identity for Git roots; explicit directory durability preflight before managed journal and evidence writes; unsupported managed Windows writes remain blocked. Workbench 0.17.25; Testbench 0.2.6. No pilot or production authorization.

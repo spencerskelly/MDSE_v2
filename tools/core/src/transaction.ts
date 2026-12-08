@@ -34,7 +34,9 @@ export async function txRecover<T>(adapter:TxAdapter<T>,writes:readonly TxWrite<
  }
  return conflicts;
 }
-export async function txExecute<T>(adapter:TxAdapter<T>,meta:TxMeta,operations:readonly TxWrite<T>[]):Promise<TxReceipt>{
+export type TxFailurePolicy="guarded-compensation"|"hold";
+export async function txExecute<T>(adapter:TxAdapter<T>,meta:TxMeta,operations:readonly TxWrite<T>[],failurePolicy:TxFailurePolicy="guarded-compensation"):Promise<TxReceipt>{
+ if(failurePolicy!=="guarded-compensation"&&failurePolicy!=="hold")throw Error("Unknown transaction failure policy");
  txValidate(operations);
  if(!meta.id||!meta.actor)throw Error("Transaction identity and actor required");
  const writes=operations.filter(w=>!txEqual(w.before,w.after,adapter.equal));
@@ -51,6 +53,10 @@ export async function txExecute<T>(adapter:TxAdapter<T>,meta:TxMeta,operations:r
   // An earlier target can change while later targets are being written.
   for(const w of writes)if(!txEqual(await adapter.read(w.path),w.after,adapter.equal))throw Error("Final transaction readback changed: "+w.path);
  }catch(e){
+  // Hold mode deliberately leaves an unresolved prepared intent. A failed
+  // write may have mutated its target before throwing; never compensate or
+  // fabricate a terminal receipt. Review the retained pre/postimages.
+  if(failurePolicy==="hold")throw Error("Transaction "+meta.id+" held; preserve prepared evidence: "+txError(e));
   const conflicts=await txRecover(adapter,attempted), receipt:TxReceipt={id:meta.id,state:conflicts.length?"conflict":"recovered",attempted:attempted.map(w=>w.path),verified,conflicts,error:txError(e)};
   try{await adapter.finish(receipt);}catch(j){throw Error("Transaction "+meta.id+" failed; recovery receipt unavailable: "+txError(j)+"; "+txError(e)+"; "+conflicts.join("; "));}
   throw Error("Transaction "+meta.id+" "+receipt.state+": "+txError(e)+(conflicts.length?"; "+conflicts.join("; "):""));

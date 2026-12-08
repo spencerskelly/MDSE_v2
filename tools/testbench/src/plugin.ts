@@ -152,21 +152,62 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
   async applyPlan(plan: { summary: string; writes: Array<{ path: string; before: string | null; after: string }>; problems: string[] }) {
     return this.coordinateWorkspace("test-report-transaction",()=>this.applyPlanUnlocked(plan));
   }
-  async applyPlanUnlocked(plan: { summary: string; writes: Array<{ path: string; before: string | null; after: string }>; problems: string[] }) {
-    if (plan.problems.length || !plan.writes.length) throw new Error(plan.problems[0] ?? "Nothing to write.");
-    const done: Array<{ path: string; before: string | null; after: string }> = [];
-    const back = async () => { for (const w of done.reverse()) { const f = this.app.vault.getAbstractFileByPath(w.path); if (!f) continue; if (w.before === null) { if(await this.app.vault.read(f)!==w.after)throw Error(w.path+" changed; preserve file");await this.app.vault.delete(f); this.files.delete(w.path); } else { await this.app.vault.process(f, (cur: string) => { if (cur !== w.after) throw new Error(`${w.path} changed by someone else; not restored.`); return w.before as string; }); this.files.set(w.path, w.before); } } };
-    try {
-      for (const w of plan.writes) {
-        const f = this.app.vault.getAbstractFileByPath(w.path);
-        if (w.before === null) { if (f) throw new Error(`${w.path} already exists.`); await ensureFolder(this.app, w.path.slice(0, w.path.lastIndexOf("/"))); await this.app.vault.create(w.path, w.after); }
-        else { if (!f) throw new Error(`${w.path} is gone.`); await this.app.vault.process(f, (cur: string) => { if (cur !== w.before) throw new Error(`${w.path} changed since it was read. Try again.`); return w.after; }); }   // ADP-006: compared inside the write
-        this.files.set(w.path, w.after); done.push(w);
-      }
-    } catch (e) { await back(); throw e; }
-    this.rebuild();
-    const undo = async () => this.coordinateWorkspace("test-report-undo",async()=>{ const cur = done.slice(); for (const w of cur) { const f = this.app.vault.getAbstractFileByPath(w.path); if (f && (await this.app.vault.read(f)) !== w.after) throw new Error(`${w.path} changed since; not undone.`); } await back(); this.rebuild(); return "Undone."; });
-    return { message: plan.summary, undo };
+  async applyPlanUnlocked(plan: { summary: string; writes: Array<{ path: string; before: string | null; after: string; remove?: boolean }>; problems: string[] }) {
+    const writes=TB.tbTransactionWrites(plan) as Array<{path:string;before:string|null;after:string|null}>;
+    await this.runReportTransaction(plan.summary,writes);
+    const undo=()=>this.coordinateWorkspace("test-report-undo",async()=>{
+      await this.runReportTransaction("Undo: "+plan.summary,TB.tbUndoWrites(writes));
+      return "Undone.";
+    });
+    return {message:plan.summary,undo};
+  }
+  /** Shared text transaction, with hold-on-failure rather than ad hoc rollback.
+   * Existing managed evidence restrictions remain; legacy desktop workspaces
+   * retain explicitly weaker readback-only evidence and no durability claim. */
+  async runReportTransaction(summary:string,writes:Array<{path:string;before:string|null;after:string|null}>){
+    const a=this.app.vault.adapter,vault=this.app.vault;
+    if(typeof a.getBasePath!=="function")throw Error("Desktop filesystem workspace required for report transactions");
+    const fs=require("fs"),path=require("path"),root=fs.realpathSync(a.getBasePath()),coord=TB.workspaceCoordination(fs,path,root),managed=coord.managed();
+    const evidence=TB.transactionEvidenceStore(fs,path,root);
+    evidence.assertClear();
+    if(managed){
+      evidence.assertWritable();
+      // Private evidence must not enter shared history, matching Workbench.
+      const cp=require("child_process"),env={...(globalThis as any).process.env,GIT_TERMINAL_PROMPT:"0",GCM_INTERACTIVE:"Never"};
+      for(const key of Object.keys(env))if(/^(GIT_DIR|GIT_WORK_TREE|GIT_COMMON_DIR|GIT_INDEX_FILE|GIT_OBJECT_DIRECTORY|GIT_ALTERNATE_OBJECT_DIRECTORIES|GIT_CONFIG(?:_.*)?)$/.test(key))delete env[key];
+      const git=(...args:string[])=>cp.execFileSync("git",["--no-optional-locks","-c","core.fsmonitor=false",...args],{cwd:root,env,encoding:"utf8",timeout:5000,windowsHide:true,maxBuffer:8*1024*1024});
+      if(!TB.sameGitDirectory(fs,git("rev-parse","--show-toplevel").trimEnd(),root))throw Error("Vault must be the Git working-tree root");
+      git("check-ignore","--no-index","--","_ops/Transactions/probe/prepared.json");
+      if(git("ls-files","--","_ops/Transactions").length)throw Error("Transaction evidence must be ignored and untracked");
+    }
+    const actor=this.author;
+    if(!actor)throw Error("Register an author code before writing reports");
+    const id="TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join(""),journal="_ops/Transactions/"+id;
+    const read=async(p:string):Promise<string|null>=>{const f=vault.getAbstractFileByPath(p);return f?await vault.read(f):null;};
+    const create=async(p:string,value:unknown)=>{
+      const text=JSON.stringify(value,null,2);
+      if(managed){evidence.create(p,new TextEncoder().encode(text));return;}
+      if(await read(p)!==null)throw Error("Transaction evidence exists: "+p);
+      await ensureFolder(this.app,p.slice(0,p.lastIndexOf("/")));
+      await vault.create(p,text);
+      if(await read(p)!==text)throw Error("Transaction evidence readback failed");
+    };
+    const adapter={read,equal:(x:string,y:string)=>x===y,
+      compareWrite:async(p:string,expected:string|null,next:string|null)=>{
+        if(await read(p)!==expected)throw Error("Target changed: "+p);
+        const f=vault.getAbstractFileByPath(p);
+        if(expected===null){if(next===null)return;await ensureFolder(this.app,p.slice(0,p.lastIndexOf("/")));if(vault.getAbstractFileByPath(p))throw Error("Target appeared: "+p);await vault.create(p,next);}
+        else if(next===null){if(!f||await vault.read(f)!==expected)throw Error("Delete baseline changed: "+p);await vault.delete(f);}
+        else{if(!f)throw Error("Target missing: "+p);await vault.process(f,(cur:string)=>{if(cur!==expected)throw Error("Target changed: "+p);return next;});}
+      },
+      prepare:(meta:unknown,operations:unknown)=>create(journal+"/prepared.json",{meta,operations}),
+      finish:(receipt:unknown)=>create(journal+"/receipt.json",receipt)
+    };
+    try{await TB.tbExecuteTextTransaction(adapter,{id,actor,context:summary,capability:managed?"Managed file evidence; guarded Obsidian writes; no cross-host CAS":"Legacy readback evidence only; no durability guarantee",at:new Date().toISOString()},writes);}
+    finally{
+      for(const w of writes){try{const text=await read(w.path);if(text===null)this.files.delete(w.path);else this.files.set(w.path,text);}catch{/* subsequent rebuild reads disk */}}
+      this.rebuild();
+    }
   }
   async writeEvidence(path: string, bytes: Uint8Array): Promise<string> {
     return this.coordinateWorkspace("test-evidence-write",()=>this.writeEvidenceUnlocked(path,bytes));
