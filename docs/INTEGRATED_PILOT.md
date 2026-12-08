@@ -1,0 +1,11 @@
+# Integrated MDSE pilot — feature freeze
+
+The candidate build workflow is scoped to the approved alignment review branch. It runs source type checking and builds all three distributables, then checks deterministic output and JavaScript syntax. Only a successful build is eligible for the integrated pilot artifact and review-branch artifact synchronization. The separately published diagnostics are not installable releases. No main-branch merge or live-vault migration is authorized.
+
+## Pilot package
+The integrated artifact contains the Base Vault template with locked Bootstrap, Workbench, Testbench and vendored plugins, the offline Workbench and Importer pages, workflow documentation, and a SHA-256 manifest tied to the source commit. The Base Vault is not a user's initialized working vault. For an existing vault use the approved checkout and offline deployment procedure; do not copy the template over existing data. The artifact is not production-approved or desktop-qualified.
+
+## First engineering pilot
+Use an isolated disposable copy of a representative vault with separate Git remote/branch, never the production working tree. Save existing local drafts/runs and stop writers. Establish enrolled workspace identity and private-path ignore rules. Install using the controlled deployment instructions, then explicitly activate. Start Obsidian and inspect Bootstrap/Workspace versions and holds.
+
+Execute one coherent engineering task rather than repeated infrastructure tests: search by part number, investigate BOM and where-used, open and resume a local draft, create a governed change, review related work, review a small BOM import preview, execute and resume a Testbench run, assemble the handoff manifest, and review Git scope. Use synthetic or authorized pilot data only. Record any failure, exact version, platform, reproduction steps and evidence; do not bypass a hold or publish to main. Verify persistence after closing and reopening. Record initial load/search/graph responsiveness against representative data. Require explicit approval for further distribution. Windows durability, independent parser acceptance, and external approval authority remain separate release gates.

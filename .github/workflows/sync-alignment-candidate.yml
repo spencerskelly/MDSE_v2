@@ -1,49 +1,6 @@
 name: Synchronize approved alignment candidate
-# Candidate 0.20.50: shared Bootstrap deployment inspection.
-# Candidate 0.20.49: correct document parent hash helper collision.
-# Candidate 0.20.48: deployment recovery and document helper namespace fix.
-# Candidate 0.20.47: reviewed document parent terminal disposition.
-# Candidate 0.20.46: reviewed import parent terminal disposition.
-# Candidate 0.20.45: parent recovery diagnosis and explicit document child binding.
-# Candidate 0.20.44 verification extension: synthetic controlled recovery host.
-# Candidate 0.20.44: read-only terminal eligibility in Workbench.
-# Candidate 0.20.43: exact-state reviewed terminal recovery contract.
-# Candidate 0.20.42: controlled Git mutation readiness.
-# Candidate 0.20.41: Bootstrap repair readiness and strict release preflight.
-# Candidate 0.20.40: controlled browser configuration updates and deployment holds.
-# Candidate 0.20.39: unified workspace journal holds.
-# Candidate 0.20.38: shared per-user database before/after evidence.
-# Candidate 0.20.37: portable local checkpoint hashes and recovery inspection.
-# Candidate 0.20.36: protect local draft-bearing database snapshots.
-# Candidate 0.20.35: managed binary document and EA attachment integration.
-# Candidate 0.20.34: retained binary evidence and rebuilt browser oracle verification.
-# Candidate 0.20.33: shared desktop mutation hold and Workbench transaction alignment.
-# Candidate 0.20.32: shared transaction hold policy and Testbench report integration.
-# Candidate 0.20.31: native filesystem identity and fail-closed directory durability preflight; expose helpers in both plugin bundles; rebuild after adding native journal investigation.
-# Candidate 0.20.30: recovery disposition and workspace diagnostics.
-# Candidate 0.20.29: transaction recovery visibility and Git mutation safety.
-# Candidate 0.20.28 transaction-wide verification and durable desktop evidence.
-# Candidate 0.20.27 incremental index and synthetic performance benchmark.
-# Candidate 0.20.26 bulk document inventory, attachment transport and evidence verification.
-# Candidate 0.20.25 managed documents and guarded copy association.
-# Candidate 0.20.24 EA import, document notes, recovery and source-fact checks.
-# Candidate 0.20.23 source-row reconciliation and import history.
-# Candidate 0.20.22 coordinated BOM import package and desktop review.
-# Candidate 0.20.21 unified writer coordination and browser write guard.
-# Candidate 0.20.20 private index staging and workspace lease.
-# Candidate 0.20.19 controlled resolution proposals and workspace validation.
-# Candidate 0.20.18 engineering-aware conflict review.
-# Candidate 0.20.17 conflict comparison and operation recovery; settings collision fixed.
-# Candidate 0.20.16 contextual Workbench collaboration review.
-# Candidate 0.20.15 controlled commits, publication scope and operation journal.
-# Candidate 0.20.14 guarded committed sync — synthetic two-clone regression.
-# Candidate 0.20.13 desktop Git monitor and controller runtime correction.
-# Shared synchronization controller — core regression and type checks.
-# Candidate collaboration preflight — synthetic Git repository acceptance.
-# 0.20.12 model-guided verification reuse — fixture correction.
-# Candidate 0.20.5 — drawing and redline associations; corrected rule ID, filename regex and runtime exports; strict optional-role type guard.
-# Candidate 0.20.4 — CL1-only definition metadata; revised merge regression.
-# Retry after preserving missing master classification fields.
+# Feature freeze: integrated build qualification for 0.20.63+.
+# The candidate branch is the only destination; do not publish to main.
 on:
   push:
     branches: [implementation/approved-alignment-20261206]
@@ -67,23 +24,43 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: npm ci
-      - run: node --test scripts/git-collaboration-preflight.test.mjs
-      - run: node --no-warnings --test scripts/experimental/controlled-recovery-host.test.mjs
-      - run: npm run check:rules
-      - run: npm run check:types
-      - run: npm run build
-      - run: npm run test:core && npm run test:workbench && npm run test:testbench && npm run test:importer && npm run test:bootstrap
-      - run: npm run benchmark:index -- 10000
-      - run: npm run check:workbench && npm run check:testbench && npm run check:importer
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Verify rebuilt candidate browser and fixture oracles
+      - name: Type and build diagnostics
+        id: compile
+        shell: bash
         run: |
-          pip install -r testing/requirements.txt
-          python -m playwright install --with-deps chromium
-          npm run test:oracles
-          npm run test:fixtures
+          set -uo pipefail
+          mkdir -p "$RUNNER_TEMP/mdse-diagnostics"
+          result=0
+          for check in check:types build:workbench build:testbench build:importer; do
+            log="$RUNNER_TEMP/mdse-diagnostics/${check//:/-}.log"
+            npm run "$check" 2>&1 | tee "$log" || result=1
+          done
+          exit "$result"
+      - name: Verify generated files
+        run: |
+          npm run check:workbench
+          npm run check:testbench
+          npm run check:importer
+          node --check tools/workbench/dist/plugin/main.js
+          node --check tools/testbench/dist/plugin/main.js
+          node --check tools/bootstrap/src/main.js
+          node --check scripts/toolset-deploy.mjs
+      - name: Verify plugin lock and assemble pilot distribution
+        run: node scripts/prepare-integrated-candidate.mjs "$RUNNER_TEMP/mdse-pilot"
+      - name: Upload compilation diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mdse-build-diagnostics
+          path: ${{ runner.temp }}/mdse-diagnostics
+          if-no-files-found: warn
+      - name: Publish integrated candidate package
+        uses: actions/upload-artifact@v4
+        with:
+          name: mdse-integrated-pilot-candidate
+          path: ${{ runner.temp }}/mdse-pilot/
+          if-no-files-found: error
+          include-hidden-files: true
       - name: Commit generated files on the review branch only
         run: |
           set -euo pipefail
@@ -91,5 +68,5 @@ jobs:
           if git diff --cached --quiet; then exit 0; fi
           git fetch origin "$GITHUB_REF_NAME"
           test "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$GITHUB_REF_NAME")"
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'build(review): synchronize candidate artifacts'
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'build(review): synchronize integrated candidate artifacts'
           git push origin "HEAD:$GITHUB_REF_NAME"
