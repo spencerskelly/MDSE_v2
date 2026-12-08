@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.55 — Unified workspace management
+
+- Workbench 0.17.47 provides a Workspace overview in the existing sidebar/pop-out with identity, enrollment, lease, cached Git status, local draft status, installed manifest versions, and searchable integrity findings. Contextual transaction, import, document, collaboration and local checkpoint review stays inside the same panel; Engineering returns to the preserved model context. Local Git review remains available without valid enrollment; remote observation and mutation authority unchanged. No new recovery authorization.
+
 ### Candidate 0.20.54 — Administrative workspace enrollment
 
 - New `npm run workspace:enroll -- ...` administrative command provisions a missing local schema-2 marker or migrates schema-1 from an already committed shared enrollment policy. Exact approved preview, shared lease, retained intent, durable readback and terminal receipt; reviewed reconciliation only for an intact already-applied marker. Shared coordination and desktop journal gate hold interrupted or contradictory enrollment evidence. Browser/Bootstrap refuse enrollment evidence. Workbench 0.17.46; Testbench 0.2.25; Bootstrap 0.1.4. No policy publication or release authority.

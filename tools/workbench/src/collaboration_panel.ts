@@ -16,7 +16,7 @@ export interface CollaborationPanelHost {
   previewResolution?(request:Omit<ResolutionRequest,"actor">):Promise<{epoch:number;plan:ResolutionPlan}>;
   recordResolution?(review:{epoch:number;plan:ResolutionPlan}):Promise<unknown>;
 }
-export function mountCollaborationPanel(root:HTMLElement,host:CollaborationPanelHost){
+export function mountCollaborationPanel(root:HTMLElement,host:CollaborationPanelHost,initialId?:string){
   const doc=root.ownerDocument;
   const make=(tag:string,text="",parent:HTMLElement=root):HTMLElement=>{
     const e=doc.createElement(tag);if(text)e.textContent=text;parent.appendChild(e);return e;
@@ -29,7 +29,7 @@ export function mountCollaborationPanel(root:HTMLElement,host:CollaborationPanel
   const local=make("button","Refresh local",controls) as HTMLButtonElement;
   const remote=make("button","Review shared branch",controls) as HTMLButtonElement;
   remote.title="Explicit remote observation; may download Git objects without updating refs";
-  const filter=make("input","",controls) as HTMLInputElement;filter.type="search";filter.placeholder="Filter paths, commits, journal";filter.setAttribute("aria-label","Filter collaboration review");
+  const filter=make("input","",controls) as HTMLInputElement;filter.type="search";filter.placeholder="Filter paths, commits, journal";filter.setAttribute("aria-label","Filter collaboration review");if(initialId&&initialId!=="inventory")filter.value=initialId;
   const status=make("p","");status.setAttribute("role","status");
   const detail=make("div");
   const body=make("div");

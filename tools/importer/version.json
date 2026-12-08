@@ -1,6 +1,12 @@
 {
-  "version": "0.20.54",
+  "version": "0.20.55",
   "history": [
+    {
+      "version": "0.20.55",
+      "date": "2026-12-08",
+      "status": "candidate",
+      "summary": "Unified Workbench workspace management panel with readiness, enrollment, leases, findings and contextual review navigation."
+    },
     {
       "version": "0.20.54",
       "date": "2026-12-08",

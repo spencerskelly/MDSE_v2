@@ -1,0 +1,13 @@
+# Workspace management — Workbench
+
+Select **Workspace** at the top of the existing Workbench sidebar/pop-out. The overview is a point-in-time local inspection; it does not reserve the workspace, approve a release or authorize mutation. Refresh explicitly after an operation or administrative intervention. No automatic full journal scan on note selection.
+
+- **Identity / enrollment / coordination:** vault UID, enrollment journal status, current lease owner and operation when readable. Contact an administrator for missing or inconsistent enrollment. See [workspace enrollment](WORKSPACE_ENROLLMENT.md).
+- **Integrity findings:** filter by operation type or ID. Open transaction, import, document or Git investigation directly in the existing Workbench. Enrollment, deployment, private staging and legacy browser import findings show the administrative handoff; no fabricated recovery action.
+- **Local drafts:** see pending or held database saves and inspect retained checkpoint JSON. No automatic restore.
+- **Collaboration:** review local Git state and explicit shared-branch observation; neither commits nor pushes. Existing recovery checks remain enforced.
+- **Installed versions:** manifest observations only; not artifact attestation or compatibility approval.
+
+Select **Workspace overview** to return from a review section; **Engineering** returns to the preserved Workbench model selection, lens and context. Notes and saved canvases still open as artifacts in their own tabs. A command-palette entry opens the same workspace management panel. Transaction and local draft review commands also navigate there.
+
+No new writer, administrative approval, or release capability is introduced. Browser and Testbench remain unchanged in this increment. Large journal scans and installed desktop behavior require qualification. Do not treat the overview as an all-clear for unmanaged writers or external editors.

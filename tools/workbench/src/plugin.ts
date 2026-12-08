@@ -755,16 +755,14 @@ class DocumentLinkScanModal extends obsidian.Modal {
 }
 
 /** Bounded read-only inventory and operation review; no cleanup actions. */
-class TransactionEvidenceModal extends obsidian.Modal {
-  plugin:any;closed=false;
-  constructor(app:any,plugin:any){super(app);this.plugin=plugin;}
-  onClose(){this.closed=true;this.contentEl.empty();}
-  onOpen(){
-    const el=this.contentEl;el.empty();el.createEl("h3",{text:"Engineering transaction recovery review"});
+function mountTransactionEvidence(el:any,plugin:any,initialId=""){
+  let closed=false;
+    el.empty();el.createEl("h3",{text:"Engineering transaction recovery review"});
     el.createEl("p",{text:"Inspect retained intent and current target content. Eligibility is a read-only diagnostic, not recovery approval. Terminal execution is disabled. A managed review observation does not clear the transaction block. Close other writers before inspection; independent writers are not excluded."});
     const refresh=el.createEl("button",{text:"Inspect retained transactions"}),filter=el.createEl("input",{type:"search",placeholder:"Filter transaction ID"});
+    if(initialId)filter.value=initialId;
     const lease=el.createEl("p",{text:"Workspace lease not yet inspected"}),leaseButton=el.createEl("button",{text:"Inspect workspace lease"});
-    leaseButton.onclick=async()=>{try{const d=await this.plugin.inspectWorkspaceLease();if(!this.closed)lease.textContent=d.state+" · "+(d.record?d.record.actor+" · "+d.record.operation+" · "+d.record.at+" · ":"")+d.detail;}catch(e:any){if(!this.closed)lease.textContent=String(e?.message??e);}};
+    leaseButton.onclick=async()=>{try{const d=await plugin.inspectWorkspaceLease();if(!closed)lease.textContent=d.state+" · "+(d.record?d.record.actor+" · "+d.record.operation+" · "+d.record.at+" · ":"")+d.detail;}catch(e:any){if(!closed)lease.textContent=String(e?.message??e);}};
     const status=el.createEl("p"),body=el.createDiv();let busy=false,rows:any[]=[];
     const draw=()=>{
       body.empty();const selected=rows.filter(r=>r.id.includes(filter.value.trim())).sort((a,b)=>Number(b.state==="review")-Number(a.state==="review")||b.id.localeCompare(a.id));
@@ -772,7 +770,7 @@ class TransactionEvidenceModal extends obsidian.Modal {
         const d=body.createEl("details");d.createEl("summary",{text:row.state+" · "+row.id});d.createEl("p",{text:row.detail});
         const inspect=d.createEl("button",{text:"Compare current targets"}),detail=d.createDiv();
         inspect.onclick=async()=>{if(busy)return;busy=true;inspect.disabled=true;refresh.disabled=true;detail.empty();
-          try{const r=await this.plugin.inspectTransactionEvidence(row.id);if(this.closed)return;
+          try{const r=await plugin.inspectTransactionEvidence(row.id);if(closed)return;
             detail.createEl("p",{text:"Actor: "+r.actor+" · prepared: "+r.at+" · checked: "+r.checkedAt});
             const eligibility=r.eligibility;
             if(eligibility){
@@ -790,23 +788,29 @@ class TransactionEvidenceModal extends obsidian.Modal {
               reason.maxLength=1000;
               const record=detail.createEl("button",{text:"Record observation (does not unblock)"});
               record.onclick=async()=>{if(busy)return;busy=true;record.disabled=true;refresh.disabled=true;
-                try{const result=await this.plugin.recordTransactionReview(row.id,{preparedHash:r.preparedHash,receiptHash:r.receiptHash,targets:r.targets},reason.value);if(!this.closed)detail.createEl("p",{text:"Recorded "+result.disposition+"; transaction remains blocked."});}
-                catch(e:any){if(!this.closed){detail.createEl("p",{text:String(e?.message??e)});record.disabled=false;}}
-                finally{busy=false;if(!this.closed)refresh.disabled=false;}
+                try{const result=await plugin.recordTransactionReview(row.id,{preparedHash:r.preparedHash,receiptHash:r.receiptHash,targets:r.targets},reason.value);if(!closed)detail.createEl("p",{text:"Recorded "+result.disposition+"; transaction remains blocked."});}
+                catch(e:any){if(!closed){detail.createEl("p",{text:String(e?.message??e)});record.disabled=false;}}
+                finally{busy=false;if(!closed)refresh.disabled=false;}
               };
             }
-          }catch(e:any){if(!this.closed)detail.createEl("p",{text:String(e?.message??e)});}finally{busy=false;if(!this.closed){inspect.disabled=false;refresh.disabled=false;}}
+          }catch(e:any){if(!closed)detail.createEl("p",{text:String(e?.message??e)});}finally{busy=false;if(!closed){inspect.disabled=false;refresh.disabled=false;}}
         };
       }
       if(selected.length>200)body.createEl("p",{text:"First 200 records shown; filter by ID."});
     };
     filter.oninput=draw;
     refresh.onclick=async()=>{if(busy)return;busy=true;refresh.disabled=true;status.textContent="Inspecting…";body.empty();
-      try{rows=await this.plugin.inspectTransactionEvidence();if(this.closed)return;status.textContent=rows.length+" records · "+rows.filter(r=>r.state==="review").length+" unresolved";draw();}
-      catch(e:any){if(!this.closed)status.textContent=String(e?.message??e);}finally{busy=false;if(!this.closed)refresh.disabled=false;}
+      try{rows=await plugin.inspectTransactionEvidence();if(closed)return;status.textContent=rows.length+" records · "+rows.filter(r=>r.state==="review").length+" unresolved";draw();}
+      catch(e:any){if(!closed)status.textContent=String(e?.message??e);}finally{busy=false;if(!closed)refresh.disabled=false;}
     };
     refresh.click();
-  }
+  return {destroy(){closed=true;el.empty();}};
+}
+class TransactionEvidenceModal extends obsidian.Modal {
+  plugin:any;mounted:{destroy():void}|null=null;
+  constructor(app:any,plugin:any){super(app);this.plugin=plugin;}
+  onOpen(){this.mounted=mountTransactionEvidence(this.contentEl,this.plugin);}
+  onClose(){this.mounted?.destroy();this.mounted=null;}
 }
 class DocumentInventoryReviewModal extends obsidian.Modal {
   plugin:any;closed=false;
@@ -914,34 +918,72 @@ function hostFor(plugin: any): any {
   };
 }
 
+function mountWorkspaceDocuments(el:any,plugin:any,initialId=""){
+  let closed=false,busy=false;el.empty();el.createEl("h3",{text:"Managed document history"});
+  el.createEl("p",{text:"Inspect file content and note associations. Historical completion is distinct from current state. No automatic replay or terminal recovery."});
+  const refresh=el.createEl("button",{text:"Inspect document operations"}),filter=el.createEl("input",{type:"search",placeholder:"Filter document or operation ID"}),status=el.createEl("p"),body=el.createDiv();filter.value=initialId||"";
+  let rows:any[]=[],limit=50;
+  const draw=()=>{if(closed)return;body.empty();const q=filter.value.trim().toLowerCase(),matching=rows.filter(r=>[r.id,r.file,r.notePath,r.detail].join(" ").toLowerCase().includes(q));
+    status.textContent=matching.length+" matching operations · "+rows.filter(r=>r.state==="review").length+" requiring review";
+    for(const r of matching.slice(0,limit)){
+      const group=body.createEl("details");group.createEl("summary",{text:r.state+" · "+r.id});
+      group.createEl("p",{text:r.file+" · file "+r.fileState});group.createEl("p",{text:r.notePath+" · association "+r.noteState});group.createEl("p",{text:r.detail});
+      const f=plugin.app.vault.getAbstractFileByPath(r.notePath);if(f?.extension==="md"){const open=group.createEl("button",{text:"Open associated note"});open.onclick=()=>void openArtifact(plugin.app,f);}
+    }
+    if(matching.length>limit){const more=body.createEl("button",{text:"Show more"});more.onclick=()=>{limit+=50;draw();};}
+  };
+  filter.oninput=()=>{limit=50;draw();};
+  refresh.onclick=async()=>{if(closed||busy)return;busy=true;refresh.disabled=true;body.empty();status.textContent="Inspecting document history…";
+    try{rows=await plugin.reviewManagedDocuments();draw();}catch(e){if(!closed)status.textContent=e instanceof Error?e.message:String(e);}finally{busy=false;if(!closed)refresh.disabled=false;}};
+  refresh.click();return {destroy(){closed=true;el.empty();}};
+}
+function mountWorkspaceDrafts(el:any,app:any){
+  let closed=false;el.empty();const area=el.createDiv();
+  void (async()=>{try{const a=app.vault.adapter,SQL=await initSqlJs({wasmBinary:WB.base64Bytes(SQLJS_WASM_B64)});if(closed)return;
+    await WB.renderLocalDbRecovery(area,{list:async(root:string)=>(await a.exists(root))?a.list(root):{files:[],folders:[]},read:async(path:string)=>(await a.exists(path))?new Uint8Array(await a.readBinary(path)):null},WB.WB_DB_PATH,(bytes:Uint8Array)=>WB.openWorkbenchDb(SQL,bytes));
+  }catch(e){if(!closed)area.createEl("p",{text:"Recovery inspection held: "+(e instanceof Error?e.message:String(e))});}})();
+  return {destroy(){closed=true;el.empty();}};
+}
 class PanelView extends obsidian.ItemView {
-  plugin: any; app_: any = null; syncLabel: HTMLElement | null = null; syncListener: (()=>void)|null=null; collaboration_: {destroy():void}|null=null; importReview_: {destroy():void}|null=null;
-  constructor(leaf: any, plugin: any) { super(leaf); this.plugin = plugin; }
-  getViewType() { return PANEL; }
-  getDisplayText() { return "MDSE Workbench"; }
-  getIcon() { return "network"; }
-  async onOpen() {
-    this.contentEl.empty(); this.contentEl.style.padding = "0"; this.contentEl.style.height = "100%";
+  plugin:any;app_:any=null;syncLabel:HTMLElement|null=null;syncListener:(()=>void)|null=null;
+  private switchWorkspace:((section:string,id?:string)=>void)|null=null;
+  private workspaceMounted:{destroy():void}|null=null;
+  constructor(leaf:any,plugin:any){super(leaf);this.plugin=plugin;}
+  getViewType(){return PANEL;}
+  getDisplayText(){return "MDSE Workbench";}
+  getIcon(){return "network";}
+  showWorkspace(section="overview",id?:string){this.switchWorkspace?.(section,id);}
+  async onOpen(){
+    this.contentEl.empty();this.contentEl.style.padding="0";this.contentEl.style.height="100%";
     this.contentEl.style.display="flex";this.contentEl.style.flexDirection="column";
-    const bar=this.contentEl.createDiv();bar.style.padding="4px 8px";bar.style.display="flex";bar.style.gap="8px";bar.style.alignItems="center";
+    const bar=this.contentEl.createDiv();bar.style.padding="4px 8px";bar.style.display="flex";bar.style.gap="6px";bar.style.alignItems="center";bar.style.flexWrap="wrap";
     const label:HTMLElement=bar.createEl("span");this.syncLabel=label;label.style.flex="1";label.style.fontSize="var(--font-ui-smaller)";
-    const button=bar.createEl("button",{text:"Check Git"});button.onclick=()=>void this.plugin.checkSync();
-    const update=()=>{const s=this.plugin.syncStatus; if(this.syncLabel){this.syncLabel.textContent="Git: "+s.phase;this.syncLabel.title=s.detail+(s.checkedAt?" · "+s.checkedAt:"");}};
+    const update=()=>{const status=this.plugin.syncStatus;if(this.syncLabel){this.syncLabel.textContent="Git: "+status.phase;this.syncLabel.title=status.detail+(status.checkedAt?" · "+status.checkedAt:"");}};
     this.syncListener=update;this.plugin.syncListeners.add(update);update();
+    const workspace=bar.createEl("button",{text:"Workspace"}),back=bar.createEl("button",{text:"Engineering"});back.hidden=true;
+    workspace.setAttribute("aria-expanded","false");
     const body=this.contentEl.createDiv();body.style.flex="1";body.style.minHeight="0";body.style.overflow="hidden";
-    this.app_ = WB.mountPanel(body, hostFor(this.plugin), { mode: "panel" });
+    this.app_=WB.mountPanel(body,hostFor(this.plugin),{mode:"panel"});
     const review=this.contentEl.createDiv();review.style.flex="1";review.style.minHeight="0";review.style.overflow="auto";review.style.padding="8px";review.style.display="none";
-    const reviewButton=bar.createEl("button",{text:"Collaboration"});reviewButton.setAttribute("aria-expanded","false");
-    const importButton=bar.createEl("button",{text:"Import review"});
-    importButton.onclick=()=>{
-      if(this.importReview_){this.importReview_.destroy();this.importReview_=null;review.style.display="none";body.style.display="";importButton.textContent="Import review";reviewButton.disabled=false;return;}
-      body.style.display="none";review.style.display="";importButton.textContent="Back";reviewButton.disabled=true;
-      this.importReview_=WB.mountImportReview(review,{preview:(pack:any)=>this.plugin.previewImportPackage(pack),apply:(pack:any)=>this.plugin.decideImportPackage(pack,true),deny:(pack:any)=>this.plugin.decideImportPackage(pack,false),history:()=>this.plugin.importHistory(),inspect:(fingerprint:string)=>this.plugin.inspectImport(fingerprint),recover:(fingerprint:string,reason:string)=>this.plugin.recoverImport(fingerprint,reason)});
-    };
-    reviewButton.onclick=()=>{
-      if(this.collaboration_){this.collaboration_.destroy();this.collaboration_=null;review.style.display="none";body.style.display="";reviewButton.textContent="Collaboration";reviewButton.setAttribute("aria-expanded","false");importButton.disabled=false;return;}
-      body.style.display="none";review.style.display="";reviewButton.textContent="Back";reviewButton.setAttribute("aria-expanded","true");importButton.disabled=true;
-      this.collaboration_=WB.mountCollaborationPanel(review,{review:(remote:boolean)=>this.plugin.reviewCollaboration(remote),compare:(path:string,kind:"index"|"history",heads?:{local:string;comparison:string})=>this.plugin.compareCollaboration(path,kind,heads),previewRecovery:(id:string)=>this.plugin.previewRecovery(id),recordRecovery:(plan:any)=>this.plugin.recordRecovery(plan),previewResolution:(request:any)=>this.plugin.previewEngineeringResolution(request),recordResolution:(review:any)=>this.plugin.recordEngineeringResolution(review),openExisting:(path:string)=>{
+    this.switchWorkspace=(section:string,id?:string)=>{
+      this.workspaceMounted?.destroy();this.workspaceMounted=null;review.empty();
+      const engineering=section==="engineering";
+      body.style.display=engineering?"":"none";review.style.display=engineering?"none":"";
+      workspace.setAttribute("aria-expanded",engineering?"false":"true");back.hidden=engineering;
+      if(engineering)return;
+      if(section!=="overview"){
+        const nav=review.createDiv(),button=nav.createEl("button",{text:"← Workspace overview"});
+        button.onclick=()=>this.showWorkspace();
+      }
+      const area=review.createDiv();
+      if(section==="overview")this.workspaceMounted=WB.mountWorkspacePanel(area,{inspect:()=>this.plugin.workspaceOverview(),open:(next:string,target?:string)=>this.showWorkspace(next,target)});
+      else if(section==="transactions")this.workspaceMounted=mountTransactionEvidence(area,this.plugin,id);
+      else if(section==="documents")this.workspaceMounted=mountWorkspaceDocuments(area,this.plugin,id);
+      else if(section==="drafts")this.workspaceMounted=mountWorkspaceDrafts(area,this.plugin.app);
+      else if(section==="imports"){
+        this.workspaceMounted=WB.mountImportReview(area,{preview:(pack:any)=>this.plugin.previewImportPackage(pack),apply:(pack:any)=>this.plugin.decideImportPackage(pack,true),deny:(pack:any)=>this.plugin.decideImportPackage(pack,false),history:()=>this.plugin.importHistory(),inspect:(fingerprint:string)=>this.plugin.inspectImport(fingerprint),recover:(fingerprint:string,reason:string)=>this.plugin.recoverImport(fingerprint,reason)},id);
+      }else if(section==="collaboration"){
+        this.workspaceMounted=WB.mountCollaborationPanel(area,{review:(remote:boolean)=>this.plugin.reviewCollaboration(remote),compare:(path:string,kind:"index"|"history",heads?:{local:string;comparison:string})=>this.plugin.compareCollaboration(path,kind,heads),previewRecovery:(id:string)=>this.plugin.previewRecovery(id),recordRecovery:(plan:any)=>this.plugin.recordRecovery(plan),previewResolution:(request:any)=>this.plugin.previewEngineeringResolution(request),recordResolution:(review:any)=>this.plugin.recordEngineeringResolution(review),openExisting:(path:string)=>{
         const file=this.plugin.app.vault.getAbstractFileByPath(path);
         if(file?.extension==="md")void openArtifact(this.plugin.app,file);
         else new obsidian.Notice("MDSE: no existing Markdown note at that path");
@@ -950,7 +992,13 @@ class PanelView extends obsidian.ItemView {
     this.plugin.apps.add(this.app_);
     await this.plugin.attachIndex(this.app_);
   }
-  async onClose() { this.importReview_?.destroy();this.importReview_=null;this.collaboration_?.destroy();this.collaboration_=null;if(this.syncListener)this.plugin.syncListeners.delete(this.syncListener);this.syncLabel=null;this.syncListener=null;this.plugin.apps.delete(this.app_); this.app_?.destroy(); }
+  async onClose() { this.importReview_?.destroy();this.importReview_=null;this.collaboration_?.destroy();this.collaboration_=null;if(this.syncListener)this.plugin.syncListeners.delete(this.syncListener);this.syncLabel=null;this.syncListener=null;this.plugin.apps.delete(this.app_); this.app_?.destroy(,id);
+      }else area.createEl("p",{text:"Unknown workspace section"});
+    };
+    workspace.onclick=()=>this.showWorkspace();back.onclick=()=>this.showWorkspace("engineering");
+    this.plugin.apps.add(this.app_);await this.plugin.attachIndex(this.app_);
+  }
+  async onClose(){this.workspaceMounted?.destroy();this.workspaceMounted=null;this.switchWorkspace=null;if(this.syncListener)this.plugin.syncListeners.delete(this.syncListener);this.syncLabel=null;this.syncListener=null;this.plugin.apps.delete(this.app_);this.app_?.destroy();}
 }
 
 class TableView extends obsidian.ItemView {
@@ -1079,13 +1127,14 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   async reviewCollaboration(observe:boolean){
     const {runner,root,fs}=this.makeGitRunner(), epoch=this.syncEpoch;
     const policy=WB.parseCollaborationPolicy(this.settings.syncRoots,this.settings.syncExtensions),store=this.gitJournalStore(runner,root,fs);
-    const result=await this.coordinateWorkspace("collaboration-review",()=>WB.collaborationReview(runner,{remote:this.settings.syncRemote,branch:this.settings.syncBranch},this.syncGate,policy,store,observe));
+    const inspect=()=>WB.collaborationReview(runner,{remote:this.settings.syncRemote,branch:this.settings.syncBranch},this.syncGate,policy,store,observe);
+    const result=await (observe?this.coordinateWorkspace("collaboration-review",inspect):inspect());
     if(epoch!==this.syncEpoch)throw Error("Collaboration settings changed; refresh review");
     return result;
   }
   async compareCollaboration(path:string,kind:"index"|"history",heads?:{local:string;comparison:string}){
     const {runner}=this.makeGitRunner(),epoch=this.syncEpoch;
-    const result=await this.coordinateWorkspace("conflict-review",()=>WB.compareConflict(runner,{remote:this.settings.syncRemote,branch:this.settings.syncBranch},this.syncGate,path,kind,heads));
+    const result=await WB.compareConflict(runner,{remote:this.settings.syncRemote,branch:this.settings.syncBranch},this.syncGate,path,kind,heads);
     if(epoch!==this.syncEpoch)throw Error("Collaboration settings changed; refresh");
     return result;
   }
@@ -1288,6 +1337,25 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       if(typeof a.getBasePath==="function")await WB.assertWorkspaceJournalReady(require("fs"),require("path"),a.getBasePath(),()=>require("child_process"));
       return fn();
     });
+  }
+  async workspaceOverview(){
+    const a=this.app.vault.adapter,vault=String(this.app.vault.getName?.()??"Current vault");
+    let uid:string|null=null,inspectionError="",journal:any=null,lease:any={state:"review",detail:"Desktop workspace required",record:null},enrollment:any={state:"unknown",detail:"Desktop enrollment inspection unavailable"};
+    try{uid=WB.workspaceVaultUid(await a.read(".vault.yaml"));}catch{/* identity unavailable */}
+    if(typeof a.getBasePath==="function"){
+      try{const fs=require("fs"),path=require("path"),root=a.getBasePath();const coord=WB.workspaceCoordination(fs,path,root);
+        lease=await coord.diagnose();try{const record=await coord.store.read();if(record)lease={...lease,record};}catch(e){lease={...lease,state:"review",detail:lease.detail+"; lease inspection held: "+(e instanceof Error?e.message:String(e))};}
+        const h=WB.inspectWorkspaceEnrollmentJournal(fs,path,root);enrollment={state:h.state,detail:h.detail};
+      }catch(e){lease={state:"review",detail:e instanceof Error?e.message:String(e),record:null};}
+      try{journal=await this.reviewWorkspaceHolds();}catch(e){inspectionError=e instanceof Error?e.message:String(e);}
+    }else inspectionError="Desktop filesystem required for full workspace inspection.";
+    const drafts=!this.flowDb||!this.localDbCheckpoint?{state:"unavailable",detail:"Local database unavailable; inspect retained checkpoints."}:this.localDbSaveError?{state:"save held",detail:this.localDbSaveError}:this.flowDb.dirty?{state:"unsaved",detail:"Local database changes are not yet persisted."}:{state:"no pending save",detail:"No unsaved local database change reported."};
+    const versions=[["Workbench","mdse-workbench"],["Testbench","mdse-testbench"],["Bootstrap","mdse-bootstrap"]].map(([name,id])=>({name,version:String(id==="mdse-workbench"?this.manifest?.version??"unknown":this.app.plugins?.manifests?.[id]?.version??"not observed")}));
+    return {checkedAt:new Date().toISOString(),vault,uid,lease,enrollment,journal,inspectionError,drafts,git:{...this.syncStatus},versions};
+  }
+  async openWorkspaceManagement(section="overview",id?:string){
+    await this.openPanel();const panel=this.app.workspace.getLeavesOfType(PANEL).find((l:any)=>typeof l.view?.showWorkspace==="function");
+    if(!panel)throw Error("Workbench workspace management panel unavailable");panel.view.showWorkspace(section,id);
   }
   async reviewWorkspaceHolds(){
     const a=this.app.vault.adapter;
@@ -1950,7 +2018,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const panel = panels.find((leaf: any) => leaf.view?.app_?.setWorkflow);
     if (!panel) throw new Error("MDSE Workbench panel could not be opened.");
     if (selected && !this.ix?.notes.has(selected)) throw new Error("The selected engineering item is not in the model.");
-    panel.view.app_.setWorkflow(area, lens, selected);
+    panel.view.showWorkspace?.("engineering");panel.view.app_.setWorkflow(area, lens, selected);
     this.app.workspace.revealLeaf(panel);
   }
   async openTable(lens: string) {
@@ -2395,9 +2463,9 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     this.addCommand({ id: "scan-documents-part", name: "Scan drawings and documents — current part", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => new DocumentLinkScanModal(this.app, this, "part", f.path).open()) });
     this.addCommand({ id: "scan-documents-eco", name: "Scan drawings and documents — parts in current ECO", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => new DocumentLinkScanModal(this.app, this, "eco", f.path).open()) });
     this.addCommand({id:"document-inventory-review",name:"Review document fingerprints and duplicates",callback:()=>new DocumentInventoryReviewModal(this.app,this).open()});
-    this.addCommand({id:"review-transaction-evidence",name:"Review interrupted engineering transactions",callback:()=>new TransactionEvidenceModal(this.app,this).open()});
-    this.addCommand({id:"local-db-recovery",name:"Inspect local database recovery checkpoints",callback:()=>new WorkbenchLocalRecoveryModal(this.app).open()});
-    this.addCommand({id:"workspace-integrity-holds",name:"Review workspace integrity holds (read-only)",callback:async()=>{try{const r=await this.reviewWorkspaceHolds();new obsidian.Notice(r.holds.length?r.holds.map((h:any)=>h.kind+" "+h.id+": "+h.detail).slice(0,8).join("\n"):"No unresolved journal records observed; "+r.legacyImports.length+" legacy import decisions. Not write authorization.",15000);}catch(e){new obsidian.Notice("Integrity inspection held: "+(e instanceof Error?e.message:String(e)),15000);}}});
+    this.addCommand({id:"review-transaction-evidence",name:"Review interrupted engineering transactions",callback:()=>void this.openWorkspaceManagement("transactions").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
+    this.addCommand({id:"local-db-recovery",name:"Inspect local database recovery checkpoints",callback:()=>void this.openWorkspaceManagement("drafts").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
+    this.addCommand({id:"workspace-integrity-holds",name:"Open workspace management and integrity review",callback:()=>void this.openWorkspaceManagement().catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
     this.addCommand({id:"import-managed-document",name:"Import a managed document and link to current note",checkCallback:(chk:boolean)=>noteOpen(chk,(f:any)=>new ManagedDocumentModal(this.app,this,f.path).open())});
     this.addCommand({ id: "add-drawing", name: "Find and add a drawing to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "drawing"); }) });
     this.addCommand({ id: "add-datasheet", name: "Find and add a datasheet to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "datasheet"); }) });

@@ -27,7 +27,7 @@ export async function validateImportReview(pack:ImportPackage,marker:string,file
 }
 import type {ImportHistoryEntry,ImportIntent,ImportReconciliationRecord,ImportParentEligibility} from "../../core/src/import_history.ts";
 interface ImportReviewHost{recover(fingerprint:string,reason:string):Promise<string>;history():Promise<ImportHistoryEntry[]>;inspect(fingerprint:string):Promise<{intent:ImportIntent;current:ImportReconciliationRecord;historical:ImportReconciliationRecord|null;parentEligibility?:ImportParentEligibility}>;preview(pack:ImportPackage):Promise<string[]>;apply(pack:ImportPackage):Promise<string>;deny(pack:ImportPackage):Promise<string>}
-export function mountImportReview(root:HTMLElement,host:ImportReviewHost){
+export function mountImportReview(root:HTMLElement,host:ImportReviewHost,initialId?:string){
  const doc=root.ownerDocument;
  const add=(tag:string,text="",parent=root)=>{const e=doc.createElement(tag);e.textContent=text;parent.appendChild(e);return e;};
  root.replaceChildren();add("h3","Engineering import package review");add("p","Review a dependency-closed group exported by the Importer. BOM decisions remain in the Importer; EA changes use the existing merge planner. No file deletions or release approval.");
@@ -40,6 +40,7 @@ export function mountImportReview(root:HTMLElement,host:ImportReviewHost){
    const records=await host.history();if(disposed||request!==epoch)return;
    status.textContent=records.length+" import package(s), "+records.filter(r=>r.state==="unresolved").length+" unresolved operations. Historical reconciliation is not a guarantee of current state.";
    for(const r of records){
+    if(initialId&&initialId!=="inventory"&&r.fingerprint!==initialId&&r.txId!==initialId)continue;
     const section=add("details","",historyBody);add("summary",r.state+" · "+(r.source||r.fingerprint.slice(0,16))+" · "+r.at,section);
     add("p",r.decision+" · "+r.actor+" · "+r.targetCount+" proposed targets · "+r.detail,section);
     if(r.counts)add("p",Object.entries(r.counts).map(([k,n])=>k+": "+n).join(" · "),section);
@@ -122,5 +123,6 @@ export function mountImportReview(root:HTMLElement,host:ImportReviewHost){
    apply.onclick=()=>void confirm(true);deny.onclick=()=>void confirm(false);
   }catch(e){if(!disposed&&id===epoch)status.textContent=e instanceof Error?e.message:"Invalid import package";}
  };
+ if(initialId)history.click();
  return {destroy(){disposed=true;++epoch;root.replaceChildren();}};
 }
