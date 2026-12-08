@@ -1,6 +1,12 @@
 {
-  "version": "0.20.56",
+  "version": "0.20.57",
   "history": [
+    {
+      "version": "0.20.57",
+      "date": "2026-12-08",
+      "status": "candidate",
+      "summary": "Testbench unfinished-run workspace, baseline-aware resumption, selective checkpoint recovery and evidence readback."
+    },
     {
       "version": "0.20.56",
       "date": "2026-12-08",

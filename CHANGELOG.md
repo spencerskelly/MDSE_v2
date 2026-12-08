@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.57 — Testbench unfinished runs
+
+- Testbench 0.2.26 adds Local runs with progress, current save status, saved in-progress report access, first unfinished step resumption, explicit local save and selective missing-run checkpoint recovery. Exact report baseline guards changes; retained measurements and evidence references are never replaced automatically. Evidence readback before report save and checkpoint recovery; submitted reports remain immutable. No full-database restoration.
+
 ### Candidate 0.20.56 — Personal engineering drafts
 
 - Workbench 0.17.48 lists all private flow drafts, including local edits to submitted flows, supports filtering, explicit save, resume and selective restore of an eligible missing row from verified checkpoints. Exact shared-flow baseline hash guards resume and submission; stale/legacy submitted drafts are preserved instead of silently deleted. Immediate local SQLite capture with coalesced disk saves; no whole-database replacement or engineering publication during recovery.

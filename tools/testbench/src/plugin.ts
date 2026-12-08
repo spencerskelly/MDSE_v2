@@ -51,18 +51,45 @@ class TestbenchSettingTab extends obsidian.PluginSettingTab {
 }
 
 class TestbenchLocalRecoveryModal extends obsidian.Modal {
-  constructor(app:any){super(app);}
+  plugin:any;closed=false;
+  constructor(app:any,plugin:any){super(app);this.plugin=plugin;}
   async onOpen(){
-    this.contentEl.empty();
+    this.closed=false;const el=this.contentEl;el.empty();el.createEl("h3",{text:"Recover individual test runs"});el.createEl("p",{text:"Verified checkpoints can restore missing compatible local runs. Submitted reports and existing drafts are never overwritten."});
     try{
       const a=this.app.vault.adapter,SQL=await initSqlJs({wasmBinary:TB.base64Bytes(SQLJS_WASM_B64)});
-      await TB.renderLocalDbRecovery(this.contentEl,{
-        list:async(root:string)=>(await a.exists(root))?a.list(root):{files:[],folders:[]},
-        read:async(path:string)=>(await a.exists(path))?new Uint8Array(await a.readBinary(path)):null
-      },TB.TB_DB_PATH,(bytes:Uint8Array)=>TB.openTestbenchDb(SQL,bytes));
-    }catch(e){this.contentEl.createEl("p",{text:"Recovery inspection held: "+(e instanceof Error?e.message:String(e))});}
+      const host={list:async(root:string)=>(await a.exists(root))?a.list(root):{files:[],folders:[]},read:async(p:string)=>(await a.exists(p))?new Uint8Array(await a.readBinary(p)):null};
+      const inventory=await TB.listLocalDbCheckpoints(host,TB.TB_DB_PATH);if(this.closed)return;
+      el.createEl("p",{text:inventory.candidates.length+" checkpoints · "+inventory.held.length+" held entries. Names identify content, not time."});
+      if(inventory.held.length)el.createEl("p",{text:inventory.held.slice(0,50).join("; ")});if(!inventory.candidates.length)return;
+      const select=el.createEl("select");for(const rel of inventory.candidates)select.createEl("option",{text:rel.split("/").at(-1),value:rel});
+      const inspect=el.createEl("button",{text:"Inspect checkpoint"}),body=el.createDiv();let serial=0,busy=false;
+      const read=(rel:string)=>TB.inspectLocalDbCheckpoint(host,TB.TB_DB_PATH,rel,(bytes:Uint8Array)=>TB.openTestbenchDb(SQL,bytes));
+      select.onchange=()=>{++serial;body.empty();};
+      inspect.onclick=async()=>{if(busy||this.closed)return;const request=++serial,rel=select.value;busy=true;inspect.disabled=true;body.empty();
+        try{const report=await read(rel);if(this.closed||request!==serial)return;const rows=report.result.tables.find((t:any)=>t.name==="drafts")?.rows??[];
+          for(const row of rows){
+            const r=TB.inspectRunDraft(row,this.plugin.files,this.plugin.author),box=body.createEl("details");box.createEl("summary",{text:r.state+" · "+r.runId+" · "+r.title});box.createEl("p",{text:r.progress+" · "+r.detail});
+            const raw=box.createEl("textarea");raw.readOnly=true;raw.rows=8;raw.style.width="100%";raw.value=r.raw;
+            const db=this.plugin.db,exists=db?.one("SELECT guid FROM drafts WHERE guid = ?",[r.guid]);
+            if(exists)box.createEl("p",{text:"Existing local draft preserved; compare manually."});
+            if(!exists&&db&&this.plugin.localDbCheckpoint&&r.state!=="review"&&r.run){
+              const restore=box.createEl("button",{text:"Restore this missing run"});
+              restore.onclick=async()=>{if(busy||this.closed||request!==serial)return;busy=true;restore.disabled=true;
+                try{const next=await read(rel);if(this.closed||request!==serial)return;const found=next.result.tables.find((t:any)=>t.name==="drafts")?.rows.filter((x:any)=>x.guid===row.guid)??[];
+                  if(found.length!==1||JSON.stringify(found[0])!==JSON.stringify(row))throw Error("Checkpoint row changed");
+                  if([...this.plugin.views].some((v:any)=>v.ui?.activeRunGuid()===r.guid))throw Error("Close the active run before restoring");
+                  if(!this.plugin.db||!this.plugin.localDbCheckpoint)throw Error("Local database unavailable");
+                  await this.plugin.verifyRunEvidence(r.run);if(this.closed||request!==serial)return;
+                  TB.restoreRunDraft(this.plugin.db,found[0],this.plugin.files,this.plugin.author);await this.plugin.saveDb();
+                  if(!this.closed)box.createEl("p",{text:"Local run restored and save verified."});this.plugin.views.forEach((v:any)=>v.ui?.refresh());
+                }catch(e){if(!this.closed)box.createEl("p",{text:"Recovery or save held: "+(e instanceof Error?e.message:String(e))+". Inspect current drafts before retrying."});}finally{busy=false;}};
+            }
+          }
+          const exportBox=body.createEl("details");exportBox.createEl("summary",{text:"Full verified checkpoint JSON"});const out=exportBox.createEl("textarea");out.readOnly=true;out.rows=12;out.value=report.json;out.style.width="100%";
+        }catch(e){if(!this.closed&&request===serial)body.createEl("p",{text:e instanceof Error?e.message:String(e)});}finally{busy=false;if(!this.closed)inspect.disabled=false;}};
+    }catch(e){if(!this.closed)el.createEl("p",{text:"Recovery inspection held: "+(e instanceof Error?e.message:String(e))});}
   }
-  onClose(){this.contentEl.empty();}
+  onClose(){this.closed=true;this.contentEl.empty();}
 }
 module.exports = class MdseTestbench extends obsidian.Plugin {
   settings: any = { ...DEFAULTS }; files: Map<string, string> = new Map(); ix: any = null; db: any = null; author = ""; selected = "";
@@ -73,8 +100,9 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
     this.registerView(VIEW, (leaf: any) => new TestbenchView(leaf, this));
     this.addRibbonIcon("flask-conical", "Open MDSE Testbench", () => this.open());
     this.addCommand({ id: "open", name: "Open Testbench", callback: () => this.open() });
-    this.addCommand({id:"local-db-recovery",name:"Inspect local database recovery checkpoints",callback:()=>new TestbenchLocalRecoveryModal(this.app).open()});
+    this.addCommand({id:"local-db-recovery",name:"Inspect local database recovery checkpoints",callback:()=>new TestbenchLocalRecoveryModal(this.app,this).open()});
     this.addCommand({id:"workspace-integrity-holds",name:"Review workspace integrity holds (read-only)",callback:async()=>{try{const r=await this.reviewWorkspaceHolds();new obsidian.Notice(r.holds.length?r.holds.map((h:any)=>h.kind+" "+h.id+": "+h.detail).slice(0,8).join("\n"):"No unresolved journal records observed; "+r.legacyImports.length+" legacy import decisions. Not write authorization.",15000);}catch(e){new obsidian.Notice("Integrity inspection held: "+(e instanceof Error?e.message:String(e)),15000);}}});
+    this.addCommand({id:"local-runs",name:"Manage unfinished test runs",callback:()=>void this.open().then((v:any)=>v?.ui?.showDrafts())});
     this.addCommand({ id: "open-report", name: "Open this test report in Testbench", checkCallback: (chk: boolean) => {
       const f = this.app.workspace.getActiveFile?.(); const ok = !!f && /\.md$/.test(f.path) && String(this.files.get(f.path) ?? "").includes("```mdse-run");
       if (ok && !chk) this.open().then((v: any) => { const err = v?.ui?.openRun(f.path); if (err) new obsidian.Notice("MDSE: " + err); });
@@ -315,6 +343,14 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
   }
   qr(text: string): string { const q = qrcode(0, "M"); q.addData(text); q.make(); return q.createDataURL(6, 2); }
 
+  async verifyRunEvidence(run:any){
+    const a=this.app.vault.adapter;
+    for(const entry of run.attachments){
+      if(!TB.documentSafeRelative(entry.file)||!entry.file.startsWith(run.folder+"/"+run.runId+"/")||!Number.isSafeInteger(entry.bytes)||entry.bytes<=0||entry.bytes>64*1024*1024||!/^[a-f0-9]{64}$/.test(entry.sha256))throw Error("Unsafe or oversized evidence reference: "+entry.file);
+      const st=await a.stat(entry.file);if(!st||st.type!=="file"||st.size!==entry.bytes)throw Error("Evidence missing or size changed: "+entry.file);
+      const bytes=new Uint8Array(await a.readBinary(entry.file));if(bytes.length!==entry.bytes||await TB.documentContentHash(bytes)!==entry.sha256)throw Error("Evidence content differs: "+entry.file);
+    }
+  }
   host() {
     const p = this;
     return {
@@ -324,6 +360,8 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
       writeEvidence: (path: string, bytes: Uint8Array) => p.writeEvidence(path, bytes),
       sha256: async (bytes: Uint8Array) => TB.documentContentHash(bytes),
       saveDbLater: () => p.saveDbLater(),
+      saveDbNow:()=>p.saveDb(),draftSaveStatus:()=>!p.db?"Local database unavailable":p.localDbSaveError?"Save held: "+p.localDbSaveError:p.db.dirty?"Unsaved database changes":"No pending database save",
+      recoverDrafts:()=>new TestbenchLocalRecoveryModal(p.app,p).open(),verifyRunEvidence:(run:any)=>p.verifyRunEvidence(run),
       inbox: (since: number) => p.inbox(since), inboxRead: (f: any) => p.inboxRead(f),
       pair: (label: string, onFile: any) => p.pair(label, onFile), qr: (t: string) => p.qr(t),
       resourceUrl: (path: string) => p.app.vault.adapter.getResourcePath?.(path) ?? "",

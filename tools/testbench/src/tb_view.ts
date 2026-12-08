@@ -23,6 +23,10 @@ export interface TbHost {
   writeEvidence(path: string, bytes: Uint8Array): Promise<string>;
   sha256(bytes: Uint8Array): Promise<string>;
   saveDbLater(): void;
+  saveDbNow?():Promise<void>;
+  draftSaveStatus?():string;
+  recoverDrafts?():void;
+  verifyRunEvidence?(run:R.RunRecord):Promise<void>;
   /** files in the capture inbox newer than `since` (ms); null when no inbox is set or it cannot be read */
   inbox(since: number): Promise<InboxFile[] | null>;
   inboxRead(f: InboxFile): Promise<Uint8Array>;
@@ -62,30 +66,31 @@ export const TB_STYLE = `
 .mdtb .pri{background:var(--acc);color:#fff;border:0;font-weight:600}.mdtb .bar{position:sticky;top:0;z-index:2;background:var(--background-primary,#fff);padding:6px 0;border-bottom:1px solid var(--line)}
 `;
 
-type Mode = "plan" | "run";
+type Mode = "plan" | "run" | "drafts";
 interface State { mode: Mode; run: R.RunRecord | null; step: number; all: boolean; msg: string; undo: (() => Promise<string>) | null; filter: string; evq: string; pair: PairSession | null; pairStep: number; inbox: InboxFile[] | null; inboxSince: number; ignored: Set<string>; busy: boolean; planFlow: boolean }
 
-export function mountTestbench(root: HTMLElement, host: TbHost): { refresh(): void; openRun(path: string): string; destroy(): void } {
+export function mountTestbench(root: HTMLElement, host: TbHost): { refresh(): void; openRun(path: string): string; showDrafts():void; activeRunGuid():string|null; destroy(): void } {
   const S: State = { mode: "plan", run: null, step: 1, all: false, msg: "", undo: null, filter: "", evq: "", pair: null, pairStep: 0, inbox: null, inboxSince: Date.now(), ignored: new Set(), busy: false, planFlow: false };
   const style = h("style"); style.textContent = TB_STYLE + FU.FLOW_STYLE;
   const wrap = h("div", { class: "mdtb" });
   root.replaceChildren(style, wrap);
-  let draftTimer: ReturnType<typeof setTimeout> | null = null, inboxTimer: ReturnType<typeof setInterval> | null = null, flowEl: HTMLElement | null = null;
+  let baseline:string|null=null,disposed=false,capturing=0,draftFilter="",draftLimit=50;
+  let inboxTimer: ReturnType<typeof setInterval> | null = null, flowEl: HTMLElement | null = null;
 
   const say = (m: string, u: (() => Promise<string>) | null = null): void => { S.msg = m; S.undo = u; draw(); };
   const touched = (): void => {
-    const db = host.db(), run = S.run; if (!db || !run) return;
-    if (draftTimer) clearTimeout(draftTimer);
-    draftTimer = setTimeout(() => { draftTimer = null; D.saveRunDraft(db, run); host.saveDbLater(); }, 600);
+    const db=host.db(),run=S.run;if(!db||!run||run.status!=="in progress")return;
+    try{D.saveRunDraft(db,run,new Date(),baseline);host.saveDbLater();}catch(e){S.msg="Local draft capture failed: "+(e instanceof Error?e.message:String(e));}
   };
   const scrollKeep = (fn: () => void): void => { let e: HTMLElement | null = wrap.parentElement; while (e && e.scrollHeight <= e.clientHeight) e = e.parentElement; const t = e?.scrollTop ?? 0; fn(); if (e) e.scrollTop = t; };
-  function draw(): void { scrollKeep(() => wrap.replaceChildren(...[top(), S.msg ? msgBar() : null, S.mode === "plan" ? planView() : runView()].filter((x): x is HTMLElement => !!x))); }
+  function draw(): void { if(disposed)return;scrollKeep(() => wrap.replaceChildren(...[top(), S.msg ? msgBar() : null, S.mode === "plan" ? planView() : S.mode==="drafts"?draftView():runView()].filter((x): x is HTMLElement => !!x)));wrap.inert=S.busy; }
   // Typing never rebuilds the screen (that would lose focus or swallow the next click); buttons and menus redraw.
 
   function top(): HTMLElement {
     return h("div", { class: "top" }, h("h2", {}, "Testbench"),
       h("button", { class: "tab", "aria-pressed": S.mode === "plan" ? "true" : "false", onclick: () => { S.mode = "plan"; draw(); } }, "Plan"),
       h("button", { class: "tab", "aria-pressed": S.mode === "run" ? "true" : "false", onclick: () => { S.mode = "run"; draw(); } }, S.run ? `Run ${S.run.runId}` : "Run"),
+      h("button",{class:"tab","aria-pressed":S.mode==="drafts"?"true":"false",onclick:()=>{S.mode="drafts";draw();}},"Local runs"),
       h("span", { class: "mut" }, host.db() ? "" : "Database unavailable: runs are not kept between sessions until it loads."));
   }
   function msgBar(): HTMLElement {
@@ -104,11 +109,9 @@ export function mountTestbench(root: HTMLElement, host: TbHost): { refresh(): vo
         h("button", { onclick: () => { const err = FU.beginFlow("TPL", ix, host.selected(), flowHost()); if (err) say(err); else { S.planFlow = true; flowEl = null; draw(); } } }, "New test plan"),
         ...FU.flowMenu(host.files()).open.filter((o) => o.label.startsWith("TPL-")).slice(0, 6).map((o) => h("button", { onclick: () => { const err = FU.openFlowRecord(o.path, flowHost()); if (err) say(err); else { S.planFlow = true; flowEl = null; draw(); } } }, o.label))),
       S.planFlow && FU.currentFlow() ? (flowEl ??= FU.flowView({ getIx: () => host.ix(), host: flowHost(), open: (p) => host.open(p), done: (m, u) => { if (!FU.currentFlow()) { S.planFlow = false; flowEl = null; } say(m, u); } })) : null));
-    // runs in progress on this computer
-    const drafts = db ? D.draftRuns(db) : [];
-    if (drafts.length) out.append(h("div", { class: "card" }, h("h3", {}, "Runs in progress on this computer"), h("table", {}, h("tbody", {}, ...drafts.map((d) => h("tr", {},
-      h("td", {}, h("b", {}, d.run_id)), h("td", {}, d.case_title), h("td", { class: "mut" }, `saved ${d.saved_at.slice(0, 16).replace("T", " ")}${d.saved ? "" : " · not yet in the vault"}`),
-      h("td", {}, h("button", { class: "pri", onclick: () => { const r = D.loadRunDraft(db!, d.guid); if (r) { setRun(r.run); } } }, "Resume"))))))));
+    // Local runs and saved in-progress reports are available independently of the case catalog.
+    const draftCount=db?D.draftRuns(db).length:0;
+    out.append(h("div",{class:"card"},h("h3",{},"Unfinished testing"),h("p",{},draftCount+" local run(s). Resume measurements or review retained evidence."),h("button",{class:"pri",onclick:()=>{S.mode="drafts";draw();}},"Manage unfinished runs")));
     // test cases
     const stats = db ? D.caseStats(db) : new Map<string, D.CaseStats>();
     const q = S.filter.toLowerCase(), cases = R.testCases(ix).filter(({ note, requirements }) => !q || [note.title, note.id, note.subtype, ...requirements.map((r) => r.id + " " + r.title)].join(" ").toLowerCase().includes(q));
@@ -134,16 +137,50 @@ export function mountTestbench(root: HTMLElement, host: TbHost): { refresh(): vo
     }
     return out;
   }
+  function draftView():HTMLElement{
+    const out=h("div",{class:"card"},h("h3",{},"Unfinished test runs"),h("p",{},"Local drafts are separate from submitted reports. Resume the original measurements and steps; changed report baselines require review."),h("p",{class:"mut"},host.draftSaveStatus?.()??(host.db()?"Local database available":"Local database unavailable")));
+    const filter=h("input",{type:"search",placeholder:"Filter run, case or status; press Enter","aria-label":"Filter unfinished runs"}) as HTMLInputElement;filter.value=draftFilter;filter.onchange=()=>{draftFilter=filter.value;draftLimit=50;draw();};out.append(filter);
+    const db=host.db(),rows=db?D.reviewRunDrafts(db,host.files(),host.author()):[],q=draftFilter.trim().toLowerCase();
+    if(host.saveDbNow)out.append(h("button",{onclick:async()=>{if(S.busy)return;S.busy=true;draw();try{await host.saveDbNow!();S.msg="Local database save verified.";}catch(e){S.msg="Local save held: "+(e instanceof Error?e.message:String(e));}finally{S.busy=false;draw();}}},"Save local runs now"));
+    if(host.recoverDrafts)out.append(h("button",{onclick:()=>host.recoverDrafts!()},"Recover from checkpoint"));
+    const matches=rows.filter(r=>[r.runId,r.title,r.state,r.detail].join(" ").toLowerCase().includes(q));
+    out.append(h("p",{},matches.length+" local run(s) · "+rows.filter(r=>r.state==="review").length+" require review"));
+    for(const r of matches.slice(0,draftLimit)){
+      const details=h("details",{},h("summary",{},(r.state==="new"?"Local only":r.state==="resume"?"Local changes":"Needs review")+" · "+r.runId+" · "+r.title),h("p",{},r.progress+" · "+r.savedAt),h("p",{},r.detail));
+      const raw=h("textarea",{readonly:"","aria-label":"Retained run data"}) as HTMLTextAreaElement;raw.value=r.raw;raw.rows=8;raw.style.width="100%";details.append(h("details",{},h("summary",{},"Inspect retained results"),raw));
+      if(r.state!=="review")details.append(h("button",{class:"pri",onclick:()=>{const fresh=db?D.reviewRunDrafts(db,host.files(),host.author()).find(x=>x.guid===r.guid):null;if(!fresh||fresh.state==="review"||!fresh.run){say(fresh?.detail??"Draft no longer available");return;}try{setRun(fresh.run,fresh.baseline);}catch(e){say(e instanceof Error?e.message:String(e));}}},"Resume"));
+      out.append(details);
+    }
+    if(matches.length>draftLimit)out.append(h("button",{onclick:()=>{draftLimit+=50;draw();}},"Show more local runs"));
+    const local=new Set(rows.map(r=>r.guid)),shared=R.listRuns(host.files()).filter(x=>x.run.status==="in progress"&&!local.has(x.run.guid)&&[x.run.runId,x.run.caseTitle].join(" ").toLowerCase().includes(q));
+    out.append(h("h3",{},"Saved in-progress reports"),h("p",{},shared.length+" reports without a local draft"));
+    for(const r of shared.slice(0,draftLimit))out.append(h("div",{},r.run.runId+" · "+r.run.caseTitle+" ",h("button",{onclick:()=>{const err=openReport(r.path);if(err)say(err);}},"Resume report")));
+    if(shared.length>draftLimit)out.append(h("button",{onclick:()=>{draftLimit+=50;draw();}},"Show more reports"));
+    return out;
+  }
   function flowHost(): FU.FlowHost { const fh: FU.FlowHost = { files: () => host.files(), author: () => host.author(), applyPlan: (p) => host.applyPlan(p) }; if (host.openGuide) fh.openGuide = host.openGuide; return fh; }
   function startRun(c: Note): void {
     const author = host.author(); if (!author) { say("Register your author code first: a run is signed with it."); return; }
     const runs = R.listRuns(host.files()).map((x) => x.run), db = host.db();
-    const inDb = db ? D.draftRuns(db).map((d) => ({ runId: d.run_id })) : [];
+    const inDb = db ? D.draftRuns(db).map((d) => ({ runId: d.run_id,guid:d.guid })) : [];
     const testedBy = host.settings().testedBy || authorName(host.files(), author);
     const run = R.startRun(host.ix(), c.path, author, new Date(), [...runs, ...inDb as R.RunRecord[]], host.settings().reportFolder, testedBy,host.files());
-    setRun(run); touched();
+    try{setRun(run,null);touched();}catch(e){say(e instanceof Error?e.message:String(e));}
   }
-  function setRun(run: R.RunRecord): void { S.run = run; S.mode = "run"; S.step = 1; S.inboxSince = Date.now() - 10 * 60_000; S.ignored.clear(); void closePair(); draw(); pollInbox(); }
+  function setRun(run:R.RunRecord,source:string|null):void{
+    if(S.busy||capturing)throw Error("Finish the active save or evidence capture before switching runs");
+    S.run=run;baseline=source;S.mode="run";S.step=run.steps.find(s=>!s.result)?.n??-1;S.all=false;S.inboxSince=Date.now()-10*60_000;S.ignored.clear();void closePair();draw();void pollInbox();
+  }
+  function openReport(path:string):string{
+    const t=host.files().get(path),r=t?R.parseReport(t):null;
+    if(!r||!t)return path+" is not a Testbench report.";
+    if(R.runReportPath(r)!==path)return "Report location differs from its retained identity.";
+    if(r.status==="submitted"){host.open(path);return "";}
+    if(r.author!==host.author())return "Saved run belongs to another author; open the report as evidence.";
+    const db=host.db(),d=db?D.reviewRunDrafts(db,host.files(),host.author()).find(x=>x.guid===r.guid):null;
+    if(d&&(d.state==="review"||!d.run))return "Local draft needs review; preserve both records.";
+    try{setRun(d?.run??r,d?d.baseline:D.runDraftBaseline(t));return "";}catch(e){return e instanceof Error?e.message:String(e);}
+  }
 
   /* ---- Run ---- */
   function runView(): HTMLElement {
@@ -151,6 +188,10 @@ export function mountTestbench(root: HTMLElement, host: TbHost): { refresh(): vo
     if (!run) { out.append(h("div", { class: "card" }, "No run open. Start one from a test case in Plan, or resume a run in progress.")); return out; }
     const stored=host.files().get(R.runReportPath(run));if(stored&&R.parseReport(stored)?.status==="submitted")return h("div",{class:"card"},h("h3",{},run.runId+" — submitted report"),"This report is preserved. Open it as evidence or start a new run.",h("button",{onclick:()=>host.open(R.runReportPath(run))},"Open original report"),h("button",{onclick:()=>{S.run=null;S.mode="plan";draw();}},"Back to Plan"));
     const c = R.stepCounts(run), probs = R.runProblems(run, today()), saved = host.files().has(R.runReportPath(run));
+    const changed=D.runDraftBaseline(stored??null)!==baseline;
+    if(changed)out.append(h("div",{class:"card err"},"Shared report changed; local measurements retained. Save/submit is blocked until reviewed."));
+    const currentCase=host.files().get(run.casePath);
+    if(!run.caseSnapshot||currentCase===undefined||D.runDraftBaseline(currentCase)!==run.caseSnapshot.sha256)out.append(h("div",{class:"card"},"Original case snapshot is missing or differs from current case. Retained procedure and results are not automatically updated."));
     out.append(h("div", { class: "bar" },
       h("div", { style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" }, h("b", { style: "font-size:17px" }, run.runId), h("a", { href: "#", onclick: (e: Event) => { e.preventDefault(); host.open(run.casePath); } }, run.caseTitle || "(no case)"),
         h("span", { class: "mut" }, `${run.status} · ${c.pass} pass · ${c.fail} fail · ${c.na} n/a · ${c.open} to do · ${run.attachments.length} evidence file${run.attachments.length === 1 ? "" : "s"}`),
@@ -158,7 +199,7 @@ export function mountTestbench(root: HTMLElement, host: TbHost): { refresh(): vo
         saved ? h("button", { onclick: () => host.open(R.runReportPath(run)) }, "Open report") : null,
         h("button", { onclick: () => void save("saved") }, "Save to vault"),
         h("button", { class: "pri", title: probs.length ? probs.join(" ") : "Write the report note", onclick: () => void save("submitted") }, run.status === "submitted" ? "Submit again" : "Submit report"),
-        h("button", { onclick: () => { void closePair(); S.run = null; S.mode = "plan"; draw(); } }, "Close")),
+        h("button", { onclick: () => { if(S.busy||capturing){say("Finish the active operation before closing");return;}void closePair(); S.run = null; S.mode = "drafts"; draw(); } }, "Close")),
       h("div", { class: "chips" }, h("button", { class: "chip" + (S.step === 0 ? " cur" : ""), onclick: () => { S.step = 0; S.all = false; draw(); } }, "Setup"),
         ...run.steps.map((s) => h("button", { class: `chip ${s.result === "N/A" ? "NA" : s.result}` + (S.step === s.n && !S.all ? " cur" : ""), title: s.action, onclick: () => { S.step = s.n; S.all = false; draw(); } }, String(s.n))),
         h("button", { class: "chip" + (S.step === -1 ? " cur" : ""), onclick: () => { S.step = -1; S.all = false; draw(); } }, "Conclusion"),
@@ -249,7 +290,7 @@ export function mountTestbench(root: HTMLElement, host: TbHost): { refresh(): vo
   }
   function thumb(run: R.RunRecord, a: R.RunAttachment): HTMLElement {
     const cap = h("input", { type: "text", placeholder: "Caption", "aria-label": "Caption" }) as HTMLInputElement; cap.value = a.caption;
-    cap.addEventListener("change", () => { a.caption = cap.value; touched(); });
+    cap.addEventListener("input", () => { a.caption = cap.value; touched(); });
     const src = a.kind === "image" && host.resourceUrl ? host.resourceUrl(a.file) : "";
     return h("div", { class: "thumb" },
       src ? h("img", { src, alt: a.caption || a.name, loading: "lazy" }) : h("div", { class: "ic" }, a.kind === "csv" ? "📈" : "📄"),
@@ -259,7 +300,9 @@ export function mountTestbench(root: HTMLElement, host: TbHost): { refresh(): vo
         h("button", { title: "Remove from the run. The file stays in the run folder.", onclick: () => { run.attachments.splice(run.attachments.indexOf(a), 1); touched(); say(`Removed ${a.name} from the run; the file stays in ${R.runDir(run)}.`); } }, "Remove")));
   }
   async function attach(bytes: Uint8Array, name: string, type: string, step: number, source: R.RunAttachment["source"], caption = ""): Promise<string> {
-    const run = S.run; if (!run) throw new Error("No run is open.");
+    const run=S.run;if(!run||disposed||S.busy||run.status!=="in progress")throw Error("No writable run is open");
+    if(D.runDraftBaseline(host.files().get(R.runReportPath(run))??null)!==baseline)throw Error("Shared report changed; evidence capture held");
+    capturing++;try{
     let b = bytes, n = name, t = type;
     if (R.kindOf(name, type) === "image" && !host.settings().keepOriginals) ({ bytes: b, name: n, type: t } = await shrink(bytes, name, type));
     const taken = new Set([...host.files().keys(), ...run.attachments.map((x) => x.file)]);
@@ -268,13 +311,15 @@ export function mountTestbench(root: HTMLElement, host: TbHost): { refresh(): vo
     let summary = null;
     if (kind === "csv" || /\.(csv|tsv|txt)$/i.test(n)) { try { const s = summarizeCsv(new TextDecoder().decode(b)); if (s.columns.length) summary = s; } catch { /* not a table */ } }
     run.attachments.push({ file: path, name, kind: summary ? "csv" : kind, step, caption, sha256: await host.sha256(b), bytes: b.length, added: new Date().toISOString(), by: host.author(), source, summary });
-    touched();
+    // Bind capture to the original run even if the panel was closed during the write.
+    const db=host.db();if(db){D.saveRunDraft(db,run,new Date(),baseline);host.saveDbLater();}
     return path;
+    }finally{capturing--;}
   }
   async function addFiles(fl: File[], step: number, source: R.RunAttachment["source"]): Promise<void> {
-    let n = 0;
-    for (const f of fl) { try { await attach(new Uint8Array(await f.arrayBuffer()), f.name || "pasted.png", f.type, step, source); n++; } catch (e) { say(`Could not add ${f.name}: ${String((e as Error)?.message ?? e)}`); return; } }
-    say(`Added ${n} file${n === 1 ? "" : "s"} to ${step ? "step " + step : "the setup"}.`);
+    const run=S.run;capturing++;try{let n=0;
+    for(const f of fl){try{const bytes=new Uint8Array(await f.arrayBuffer());if(S.run!==run||disposed)throw Error("Run changed during capture");await attach(bytes,f.name||"pasted.png",f.type,step,source);n++;}catch(e){say("Could not add "+f.name+": "+(e instanceof Error?e.message:String(e)));return;}}
+    say("Added "+n+" evidence file(s).");}finally{capturing--;}
   }
   /** Shrink a photo to 2000 px on its long side as JPEG; anything that cannot be decoded is kept as it is. */
   async function shrink(bytes: Uint8Array, name: string, type: string): Promise<{ bytes: Uint8Array; name: string; type: string }> {
@@ -291,14 +336,14 @@ export function mountTestbench(root: HTMLElement, host: TbHost): { refresh(): vo
 
   /* ---- phone ---- */
   async function openPair(step: number): Promise<void> {
-    const run = S.run; if (!run || !host.pair) return;
+    const run=S.run;if(!run||!host.pair||S.busy||capturing||disposed)return;
     if (S.pair && S.pairStep === step) { draw(); return; }
     await closePair();
     try {
       S.pair = await host.pair(`${run.runId} · ${run.caseTitle} · ${step ? "Step " + step : "Setup"}`, async (u) => {
-        const p = await attach(u.bytes, u.name, u.type, S.pairStep, "phone", u.caption); draw(); return p;
+        if(S.run!==run||disposed)throw Error("Original run no longer active");const p=await attach(u.bytes,u.name,u.type,step,"phone",u.caption);draw();return p;
       });
-      S.pairStep = step; draw();
+      if(S.run!==run||disposed){await closePair();return;}S.pairStep = step; draw();
     } catch (e) { say("Could not start phone capture: " + String((e as Error)?.message ?? e) + ". Check that this computer allows incoming connections, or use the capture inbox."); }
   }
   async function closePair(): Promise<void> { const p = S.pair; S.pair = null; if (p) await p.close().catch(() => {}); }
@@ -330,35 +375,36 @@ export function mountTestbench(root: HTMLElement, host: TbHost): { refresh(): vo
     if (!files.length) return null;
     return h("table", { style: "margin-top:8px" }, h("tbody", {}, ...files.slice(0, 12).map((f) => h("tr", {},
       h("td", {}, "📥 ", f.name), h("td", { class: "mut" }, `${new Date(f.mtime).toLocaleTimeString()} · ${Math.max(1, Math.round(f.size / 1024))} KB`),
-      h("td", {}, h("button", { class: "pri", onclick: async () => { try { await attach(await host.inboxRead(f), f.name, "", step, "inbox"); say(`Attached ${f.name} to ${step ? "step " + step : "the setup"}.`); } catch (e) { say(`Could not attach ${f.name}: ${String((e as Error)?.message ?? e)}`); } } }, `Attach to ${step ? "step " + step : "setup"}`)),
+      h("td", {}, h("button", { class: "pri", onclick: async () => { try { const selected=S.run;const bytes=await host.inboxRead(f);if(S.run!==selected||disposed)throw Error("Run changed during inbox read");await attach(bytes, f.name, "", step, "inbox"); say(`Attached ${f.name} to ${step ? "step " + step : "the setup"}.`); } catch (e) { say(`Could not attach ${f.name}: ${String((e as Error)?.message ?? e)}`); } } }, `Attach to ${step ? "step " + step : "setup"}`)),
       h("td", {}, h("button", { onclick: () => { S.ignored.add(f.path); draw(); } }, "Ignore"))))));
   }
 
   /* ---- save and submit ---- */
   async function save(how: "saved" | "submitted"): Promise<void> {
-    const run = S.run; if (!run || S.busy) return;
+    const run=S.run;if(!run||S.busy||disposed)return;
+    if(capturing){say("Finish evidence capture before saving the report");return;}
+    if(run.author!==host.author()||D.runDraftBaseline(host.files().get(R.runReportPath(run))??null)!==baseline){say("Report baseline or author differs; preserve local draft for review");return;}
     const m = R.markRun(run, how, host.author(), new Date());
     if ("error" in m) { say(m.error); return; }
     const plan = R.planSaveReport(m.run, host.files());
     if (plan.problems.length) { say(plan.problems[0]!); return; }
-    S.busy = true;
+    S.busy=true;draw();
     try {
+      await closePair();if(host.verifyRunEvidence)await host.verifyRunEvidence(run);
       const res = await host.applyPlan(plan);
-      S.run = m.run; const db = host.db(); if (db) { D.saveRunDraft(db, m.run); if (how === "submitted") D.removeRunDraft(db, m.run.guid); host.saveDbLater(); }
-      say(`${res.message} ${how === "submitted" ? "Report submitted." : "Saved; the run stays in progress."}`, how==="submitted"?null:res.undo);
+      S.run=m.run;baseline=D.runDraftBaseline(plan.writes[0]!.after);const db=host.db();if(db){if(how==="submitted")D.removeRunDraft(db,m.run.guid);else D.saveRunDraft(db,m.run,new Date(),baseline);host.saveDbLater();}
+      say(`${res.message} ${how === "submitted" ? "Report submitted." : "Saved; the run stays in progress."}`, null);
     } catch (e) { say("Could not save: " + String((e as Error)?.message ?? e)); }
-    finally { S.busy = false; }
+    finally { S.busy=false;draw(); }
   }
 
   inboxTimer = setInterval(() => { if (S.mode === "run" && S.run) void pollInbox(); }, 4000);
   draw();
   return {
     refresh: () => { draw(); },
-    openRun(path: string): string {
-      const t = host.files().get(path), r = t ? R.parseReport(t) : null; if (!r) return `${path} is not a Testbench report.`;
-      const db = host.db(), d = db ? D.loadRunDraft(db, r.guid) : null;
-      setRun(d && d.savedAt > (r.events[r.events.length - 1]?.at ?? "") ? d.run : r); return "";
-    },
-    destroy: () => { if (inboxTimer) clearInterval(inboxTimer); if (draftTimer) clearTimeout(draftTimer); void closePair(); },
+    openRun:openReport,
+    showDrafts(){S.mode="drafts";draw();},
+    activeRunGuid(){return S.run?.guid??null;},
+    destroy:()=>{disposed=true;if(inboxTimer)clearInterval(inboxTimer);void closePair();},
   };
 }
