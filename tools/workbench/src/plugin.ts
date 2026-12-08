@@ -1357,24 +1357,43 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const guarded=()=>this.withSyncTransaction(execute);const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});await run;
   }
   /* ---- D-0170: this computer's flow database, .mdse/workbench.db (never committed; rebuilt from _ops/Flows) ---- */
+  localDbCheckpoint:any=null;
+  localDbSaveError="";
   async loadFlowDb() {
     try {
-      const SQL = await initSqlJs({ wasmBinary: WB.base64Bytes(SQLJS_WASM_B64) });
-      const a = this.app.vault.adapter, p = WB.WB_DB_PATH;
-      const bytes = (await a.exists(p)) ? new Uint8Array(await a.readBinary(p)) : null;
-      this.flowDb = WB.openWorkbenchDb(SQL, bytes);
-      if (this.flowDb.opened === "reset") new obsidian.Notice("MDSE: the flow database could not be read and was started again. Flow records in _ops/Flows are unaffected; unsaved drafts on this computer were lost.");
+      const SQL=await initSqlJs({wasmBinary:WB.base64Bytes(SQLJS_WASM_B64)}),a=this.app.vault.adapter,p=WB.WB_DB_PATH,recovery=WB.localDbRecoveryRoot(p);
+      const read=async(rel:string):Promise<Uint8Array|null>=>(await a.exists(rel))?new Uint8Array(await a.readBinary(rel)):null;
+      const bytes=await read(p);
+      if(bytes===null&&await a.exists(recovery))throw Error("Primary database missing with retained checkpoints; explicit recovery required");
+      this.flowDb=WB.openWorkbenchDb(SQL,bytes);
+      const write=async(rel:string,b:Uint8Array)=>{const dir=rel.slice(0,rel.lastIndexOf("/"));let current="";for(const part of dir.split("/")){current=current?current+"/"+part:part;if(!await a.exists(current))await a.mkdir(current);}await a.writeBinary(rel,new Uint8Array(b).buffer);};
+      this.localDbCheckpoint=WB.localDbSnapshots({read,write,retain:async(rel:string,b:Uint8Array)=>{if(await a.exists(rel))throw Error("Local checkpoint appeared; review");await write(rel,b);}},p,bytes,this.flowDb.keptState());
       this.reindexFlows();
-    } catch (e) { console.error("MDSE flow database unavailable", e); this.flowDb = null; }
+    } catch(e) {
+      this.flowDb=null;this.localDbCheckpoint=null;
+      const detail=e instanceof Error?e.message:String(e);
+      new obsidian.Notice("MDSE Workbench: local database unavailable. Original files retained; unsaved draft persistence is unavailable. "+detail,15000);
+      console.error("MDSE Workbench local database held",e);
+    }
   }
   /** Rebuild the flow index from _ops/Flows (a no-op when no record changed) and save the file only if it changed. */
   reindexFlows() { if (!this.flowDb || !this.ix) return; try { WB.rebuildFlowIndex(this.flowDb, this.files); if (this.flowDb.dirty) this.saveFlowDbLater(); } catch (e) { console.error(e); } }
   saveFlowDbLater(ms = 1500) { clearTimeout(this.flowDbTimer); this.flowDbTimer = setTimeout(() => { this.saveFlowDb().catch((e: unknown) => console.error(e)); }, ms); }
   async saveFlowDb() {
     const db = this.flowDb; if (!db || !db.dirty) return;
-    const a = this.app.vault.adapter, p = WB.WB_DB_PATH, dir = p.slice(0, p.lastIndexOf("/"));
     // ADP-004: the database counts as saved only after the write succeeds; saves run one at a time
-    await WB.saveDbFile(db, async (b: Uint8Array) => this.coordinateWorkspace("flow-db-save",async()=>{ if (!(await a.exists(dir))) await a.mkdir(dir); await a.writeBinary(p, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }));
+    if(!this.localDbCheckpoint)throw Error("Local database checkpoint unavailable");
+    try{
+      await WB.saveDbFile(db,async(b:Uint8Array)=>{
+        const kept=db.keptState();
+        return this.coordinateWorkspace("flow-db-save",()=>this.localDbCheckpoint.save(b,kept));
+      });
+      this.localDbSaveError="";
+    }catch(e){
+      const detail=e instanceof Error?e.message:String(e);
+      if(this.localDbSaveError!==detail){this.localDbSaveError=detail;new obsidian.Notice("MDSE Workbench: unsaved local database changes; original/checkpoint files preserved. "+detail,15000);}
+      throw e;
+    }
   }
   /** D-0171: write the flow's guide note if it is missing or an out-of-date generated copy, then open it in its own tab. */
   async openFlowGuide(def: any, heading?: string) {

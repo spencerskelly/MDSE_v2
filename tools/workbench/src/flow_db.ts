@@ -23,7 +23,7 @@ export const WB_DB_SCHEMA: DbSchema = {
   indexes: ["CREATE INDEX IF NOT EXISTS claims_element ON claims (element)", "CREATE INDEX IF NOT EXISTS approvals_who ON approvals (who)"],
 };
 
-export function openWorkbenchDb(SQL: SqlStatic, bytes?: Uint8Array | null): MdseDb { return new MdseDb(SQL, WB_DB_SCHEMA, bytes); }
+export function openWorkbenchDb(SQL: SqlStatic, bytes?: Uint8Array | null): MdseDb { return new MdseDb(SQL, WB_DB_SCHEMA, bytes, true); }
 
 /** Rebuild every derived table from the flow records in the working tree. Returns the number of flows indexed.
  * Skipped (nothing written, the file not marked for saving) when no record changed since this database's last rebuild. */

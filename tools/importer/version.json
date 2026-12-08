@@ -1,6 +1,12 @@
 {
-  "version": "0.20.35",
+  "version": "0.20.36",
   "history": [
+    {
+      "version": "0.20.36",
+      "date": "2026-12-07",
+      "status": "candidate",
+      "summary": "Protect draft-bearing local database opens and verify retained checkpoints before primary writes."
+    },
     {
       "version": "0.20.35",
       "date": "2026-12-07",

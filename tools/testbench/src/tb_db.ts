@@ -21,7 +21,7 @@ export const TB_DB_SCHEMA: DbSchema = {
   ],
   indexes: ["CREATE INDEX IF NOT EXISTS runs_case ON runs (case_path)", "CREATE INDEX IF NOT EXISTS runs_unit ON runs (unit_serial)", "CREATE INDEX IF NOT EXISTS att_sha ON attachments (sha256)"],
 };
-export function openTestbenchDb(SQL: SqlStatic, bytes?: Uint8Array | null): MdseDb { return new MdseDb(SQL, TB_DB_SCHEMA, bytes); }
+export function openTestbenchDb(SQL: SqlStatic, bytes?: Uint8Array | null): MdseDb { return new MdseDb(SQL, TB_DB_SCHEMA, bytes, true); }
 
 /** Rebuild the derived tables from the reports. Skipped (nothing written) when no report changed since this
  * database's last rebuild. */

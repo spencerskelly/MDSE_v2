@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.36 — Recoverable local database drafts
+
+- Workbench and Testbench reject unreadable, empty, foreign or incompatible local draft-bearing databases rather than resetting. Retain verified private content-addressed snapshots on first save and kept-row changes; compare primary baseline and verify readback, with visible save holds. Derived-only saves do not generate additional checkpoints. Workbench 0.17.30; Testbench 0.2.10. No production authorization.
+
 ### Candidate 0.20.35 — Managed binary document integration
 
 - Workbench new managed document and approved EA attachment copies use shared retained binary creation; preserve existing document and import evidence, verify native file identity on reads and recheck binary content after note association. Workbench 0.17.29; Testbench 0.2.9 unchanged. No production authorization.

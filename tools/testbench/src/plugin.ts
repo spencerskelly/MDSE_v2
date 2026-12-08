@@ -123,15 +123,25 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
   }
 
   /* ---- this computer's database ---- */
+  localDbCheckpoint:any=null;
+  localDbSaveError="";
   async loadDb() {
     try {
-      const SQL = await initSqlJs({ wasmBinary: TB.base64Bytes(SQLJS_WASM_B64) });
-      const a = this.app.vault.adapter, p = TB.TB_DB_PATH;
-      this.db = TB.openTestbenchDb(SQL, (await a.exists(p)) ? new Uint8Array(await a.readBinary(p)) : null);
-      if (this.db.opened === "reset") new obsidian.Notice("MDSE Testbench: the local database could not be read and was started again. Reports in the vault are unaffected; runs that were never saved to the vault were lost.");
+      const SQL=await initSqlJs({wasmBinary:TB.base64Bytes(SQLJS_WASM_B64)}),a=this.app.vault.adapter,p=TB.TB_DB_PATH,recovery=TB.localDbRecoveryRoot(p);
+      const read=async(rel:string):Promise<Uint8Array|null>=>(await a.exists(rel))?new Uint8Array(await a.readBinary(rel)):null;
+      const bytes=await read(p);
+      if(bytes===null&&await a.exists(recovery))throw Error("Primary database missing with retained checkpoints; explicit recovery required");
+      this.db=TB.openTestbenchDb(SQL,bytes);
+      const write=async(rel:string,b:Uint8Array)=>{const dir=rel.slice(0,rel.lastIndexOf("/"));let current="";for(const part of dir.split("/")){current=current?current+"/"+part:part;if(!await a.exists(current))await a.mkdir(current);}await a.writeBinary(rel,new Uint8Array(b).buffer);};
+      this.localDbCheckpoint=TB.localDbSnapshots({read,write,retain:async(rel:string,b:Uint8Array)=>{if(await a.exists(rel))throw Error("Local checkpoint appeared; review");await write(rel,b);}},p,bytes,this.db.keptState());
       this.reindexRuns();
       this.views.forEach((v) => v.ui?.refresh());
-    } catch (e) { console.error("MDSE Testbench database unavailable", e); this.db = null; }
+    } catch(e) {
+      this.db=null;this.localDbCheckpoint=null;
+      const detail=e instanceof Error?e.message:String(e);
+      new obsidian.Notice("MDSE Testbench: local database unavailable. Original files retained; unsaved draft persistence is unavailable. "+detail,15000);
+      console.error("MDSE Testbench local database held",e);
+    }
   }
   saveDbLater(ms = 1200) { clearTimeout(this.dbTimer); this.dbTimer = setTimeout(() => { this.saveDb().catch((e: unknown) => console.error(e)); }, ms); }
   async coordinateWorkspace<T>(operation:string,fn:()=>Promise<T>):Promise<T>{
@@ -146,9 +156,19 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
   }
   async saveDb() {
     const db = this.db; if (!db || !db.dirty) return;
-    const a = this.app.vault.adapter, p = TB.TB_DB_PATH, dir = p.slice(0, p.lastIndexOf("/"));
     // ADP-004: the database counts as saved only after the write succeeds; saves run one at a time
-    await TB.saveDbFile(db, async (b: Uint8Array) => this.coordinateWorkspace("test-db-save",async()=>{ if (!(await a.exists(dir))) await a.mkdir(dir); await a.writeBinary(p, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }));
+    if(!this.localDbCheckpoint)throw Error("Local database checkpoint unavailable");
+    try{
+      await TB.saveDbFile(db,async(b:Uint8Array)=>{
+        const kept=db.keptState();
+        return this.coordinateWorkspace("test-db-save",()=>this.localDbCheckpoint.save(b,kept));
+      });
+      this.localDbSaveError="";
+    }catch(e){
+      const detail=e instanceof Error?e.message:String(e);
+      if(this.localDbSaveError!==detail){this.localDbSaveError=detail;new obsidian.Notice("MDSE Testbench: unsaved local database changes; original/checkpoint files preserved. "+detail,15000);}
+      throw e;
+    }
   }
 
   /* ---- writes ---- */

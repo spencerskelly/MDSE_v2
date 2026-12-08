@@ -41,16 +41,37 @@ export class MdseDb {
   /** what happened when the file was opened: new, opened, migrated (kept rows carried over), or reset (unreadable file) */
   readonly opened: "new" | "opened" | "migrated" | "reset";
 
-  constructor(SQL: SqlStatic, schema: DbSchema, bytes?: Uint8Array | null) {
+  constructor(SQL: SqlStatic, schema: DbSchema, bytes?: Uint8Array | null, protectKept = false) {
     this.SQL = SQL; this.schema = schema;
     let db: SqlDatabase | null = null, opened: MdseDb["opened"] = "new";
-    if (bytes && bytes.length) {
-      try { db = new SQL.Database(bytes); db.exec("SELECT count(*) FROM sqlite_master"); opened = "opened"; }
-      catch { db = null; opened = "reset"; }
+    if (bytes !== null && bytes !== undefined && (bytes.length || protectKept)) {
+      try {
+        if(!bytes.length)throw Error("Empty database");
+        db = new SQL.Database(bytes); db.exec("SELECT count(*) FROM sqlite_master");
+        if(protectKept){
+          const check=db.exec("PRAGMA integrity_check");
+          if(check.length!==1||check[0]?.values.length!==1||check[0]?.values[0]?.[0]!=="ok")throw Error("Database integrity check failed");
+        }
+        opened = "opened";
+      }
+      catch(e) {
+        db?.close();db=null;
+        if(protectKept)throw Error("Local database held; original bytes preserved: "+(e instanceof Error?e.message:String(e)));
+        opened = "reset";
+      }
     }
     if (db && opened === "opened") {
       const v = MdseDb.metaOf(db, "schema_version"), n = MdseDb.metaOf(db, "schema_name");
-      if (n !== schema.name || Number(v) !== schema.version) { db = this.migrate(db); opened = "migrated"; }
+      if(protectKept){
+        try{
+          if(n!==schema.name||v!==String(schema.version))throw Error("Schema identity/version mismatch; explicit migration review required");
+          for(const t of schema.tables.filter(t=>t.kept)){
+            const columns=db.exec("PRAGMA table_info("+t.name+")")[0]?.values.map(r=>r[1])??[];
+            if(JSON.stringify(columns)!==JSON.stringify(t.columns.map(colName)))throw Error("Kept table schema mismatch: "+t.name);
+            db.exec("SELECT * FROM "+t.name);
+          }
+        }catch(e){db.close();throw Error("Local database held; original bytes preserved: "+(e instanceof Error?e.message:String(e)));}
+      }else if (n !== schema.name || Number(v) !== schema.version) { db = this.migrate(db); opened = "migrated"; }
     }
     if (!db) { db = new SQL.Database(); this.create(db); this.touch(); }
     this.db = db;
@@ -105,6 +126,11 @@ export class MdseDb {
     this.db.run("BEGIN");
     try { const r = fn(); this.db.run("COMMIT"); this.touch(); return r; }
     catch (e) { this.db.run("ROLLBACK"); throw e; }
+  }
+  /** Canonical kept-row content, independent of rebuildable index changes.
+   * Current kept schemas contain scalar fields only. No automatic migration. */
+  keptState(): string {
+    return JSON.stringify(this.schema.tables.filter(t=>t.kept).map(t=>[t.name,this.all("SELECT * FROM "+t.name).map(r=>JSON.stringify(t.columns.map(c=>r[colName(c)]??null))).sort()]));
   }
   /** Empty every derived table (before a rebuild from the vault). */
   clearDerived(): void { for (const t of this.schema.tables.filter((x) => !x.kept)) this.db.run(`DELETE FROM ${t.name}`); this.touch(); }

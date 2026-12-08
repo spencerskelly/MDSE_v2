@@ -93,3 +93,22 @@ test("ADP-004: overlapping saves run one at a time and a change made during a sa
   assert.equal(db.dirty, false);
   assert.deepEqual(new MdseDb(SQL, v1, second).all("SELECT id FROM items ORDER BY id"), [{ id: "a" }, { id: "b" }]);
 });
+
+test("protected draft database refuses corrupt, empty, foreign or version-mismatched bytes",()=>{
+ assert.throws(()=>new MdseDb(SQL,v1,new Uint8Array(),true),/original bytes preserved/);
+ assert.throws(()=>new MdseDb(SQL,v1,new TextEncoder().encode("bad"),true),/original bytes preserved/);
+ const d=new MdseDb(SQL,v1);d.put("drafts",{id:"d",json:"{}",gone:"keep"});const bytes=d.export();
+ assert.throws(()=>new MdseDb(SQL,v2,bytes,true),/migration review/);
+ assert.throws(()=>new MdseDb(SQL,{...v1,name:"foreign"},bytes,true),/identity/);
+ const reopened=new MdseDb(SQL,v1,bytes,true);
+ assert.equal(reopened.all("SELECT * FROM drafts")[0].gone,"keep");
+});
+test("protected database refuses missing kept table even with matching metadata",()=>{
+ const d=new MdseDb(SQL,v1);d.run("DROP TABLE drafts");
+ assert.throws(()=>new MdseDb(SQL,v1,d.export(),true),/Kept table schema mismatch/);
+});
+test("kept state excludes derived changes but includes draft modifications",()=>{
+ const d=new MdseDb(SQL,v1,null,true),before=d.keptState();
+ d.put("items",{id:"x",label:"X"});assert.equal(d.keptState(),before);
+ d.put("drafts",{id:"d",json:"draft"});assert.notEqual(d.keptState(),before);
+});
