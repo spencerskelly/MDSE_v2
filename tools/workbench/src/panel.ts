@@ -169,6 +169,9 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
   root.replaceChildren(style, wrap);
   let ix: ModelIndex | null = null, sel = opt.selected ?? "", lens: V.Lens = opt.lens ?? "dashboard", loading = "Reading notes…", msg = "", undo: (() => Promise<string>) | null = null;
   let workArea: "document" | "define" | "structure" | "verify" = opt.area ?? "document", reviewReturn: V.Lens = "note", searchText = "", discoveryAll = false;
+  let searchGeneration=0,searchTimer:ReturnType<typeof setTimeout>|null=null,searchDisposed=false;
+  let searchMemo:{index:ModelIndex;query:string;hits:Note[]}|null=null;
+  let dashboardMemo:{index:ModelIndex;value:ReturnType<typeof V.dashboard>}|null=null;
   const searchPicked = new Set<string>(); // Persistent across global-search filters; independent of the active workflow/Canvas
   let table: "relationships" | "usages" | "bom" | "where-used" = "bom", text = "", spec: Partial<V.ViewSpec> = {}, revFilter = "", pinned = !!opt.fixedContext, inherit: V.InheritFrom[] = [];   // D-0101
 
@@ -452,7 +455,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
 
   /* ---- lenses ---- */
   function dashboardView(): HTMLElement {
-    const d = V.dashboard(ix!), pct = (a: number, b: number): string => (b ? Math.round((100 * a) / b) + "%" : "n/a");
+    const d=dashboardMemo?.index===ix?dashboardMemo!.value:V.dashboard(ix!);dashboardMemo={index:ix!,value:d};const pct = (a: number, b: number): string => (b ? Math.round((100 * a) / b) + "%" : "n/a");
     const card = (k: string, v: string, sub = ""): HTMLElement => h("div", { class: "card" }, h("b", {}, v), h("span", { class: "mut" }, k), sub ? h("div", { class: "mut", style: "font-size:11px" }, sub) : null);
     const bars = (title: string, rows: Array<[string, number]>): HTMLElement => { const max = Math.max(1, ...rows.map((r) => r[1])); return h("div", {}, h("h3", {}, title), ...rows.slice(0, compact ? 8 : 20).map(([k, n]) => h("div", { style: "display:grid;grid-template-columns:minmax(80px,1fr) 2fr 36px;gap:6px;align-items:center;font-size:12.5px" }, h("span", {}, k), h("div", { class: "bar" }, h("i", { style: `width:${(100 * n) / max}%` })), h("span", { style: "text-align:right" }, String(n))))); };
     return h("div", {}, h("div", { class: "cards" }, card("notes", String(d.notes), `${d.blocks} with SysML`), card("requirements satisfied", pct(d.requirements.satisfied, d.requirements.total), `${d.requirements.satisfied} of ${d.requirements.total}`), card("requirements verified", pct(d.requirements.verified, d.requirements.total), `${d.requirements.verified} of ${d.requirements.total}`),
@@ -909,12 +912,14 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
           draw();
         } }, lens === "review" ? "Back from Review" : "Review"));
     if (host.edit) {                                                                            // D-0169, WKB-076
-      const fm = FU.flowMenu(host.edit.files(), host.edit.store), cur = FU.currentFlow();
+      const fm = host.openWorkspaceSection?FU.flowMenu(null):FU.flowMenu(host.edit.files(), host.edit.store), cur = FU.currentFlow();
       const flowSel = h("select", { "aria-label": "Flow", class: lens === "flow" ? "cur" : "",
         title: "Start a flow on the selected note, or reopen a saved one. A flow is a guided form, section by section; submitting a section saves it in " + "_ops/Flows.",
         onchange: (e: Event) => {
           const pick = e.target as HTMLSelectElement, v = pick.value; pick.value = "";
           if (!v) return;
+          if(v==="@work"||v==="@drafts"){host.openWorkspaceSection?.(v==="@work"?"work":"drafts");return;}
+          if(!permitNavigation()){draw();return;}
           let err = "";
           if (v === "@current") err = "";
           else if (v.startsWith("open:")) err = FU.openFlowRecord(v.slice(5), host.edit!);
@@ -925,6 +930,8 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
         } },
         h("option", { value: "", selected: true }, cur ? `Flow: ${cur.rec.flowId} ▾` : "Flow…"),
         cur ? h("option", { value: "@current" }, `Back to ${cur.rec.flowId} ${cur.def.name}`) : null,
+        host.openWorkspaceSection?h("option",{value:"@work"},"Find saved flows in My work"):null,
+        host.openWorkspaceSection?h("option",{value:"@drafts"},"Resume from Local drafts"):null,
         ...fm.start.map((g) => h("optgroup", { label: "Start: " + g.group }, ...g.items.map((it) => h("option", { value: "start:" + it.id }, it.label)))),
         fm.open.length ? h("optgroup", { label: "Open a saved flow" }, ...fm.open.map((o) => h("option", { value: "open:" + o.path }, o.label))) : null,
         fm.drafts.length ? h("optgroup", { label: "Drafts on this computer" }, ...fm.drafts.map((o) => h("option", { value: "draft:" + o.guid }, o.label))) : null);
@@ -951,19 +958,12 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
     }, "Numbers"));
     // Reuse the existing ranked model-note search for this first navigation increment.
     // Full search unification, structured result metadata and performance tests remain separate passes.
-    const searchInput = h("input", { type: "search", "aria-label": "Search engineering information",
-      placeholder: "Search names, aliases, IDs, part numbers or note text…", value: searchText,
-      oninput: (e: Event) => {
-        const inp = e.target as HTMLInputElement, pos = inp.selectionStart;
-        searchText = inp.value;
-        draw();
-        const next = wrap.querySelector(".globalsearch input") as HTMLInputElement | null;
-        next?.focus(); if (pos !== null) {try{next?.setSelectionRange(pos,pos);}catch{}}
-      }
-    });
-    const searchBox = h("div", { class: "globalsearch" }, searchInput);
-    if (ix && searchText.trim()) {
-      const found = V.search(ix, searchText, 21), limited = found.slice(0, 20);
+    const searchInput = h("input",{type:"search","aria-label":"Search engineering information",placeholder:"Search names, aliases, IDs, part numbers or note text…",value:searchText,oninput:(e:Event)=>{searchText=(e.target as HTMLInputElement).value;scheduleSearch(true);}});
+    const searchResults=h("div",{"aria-live":"polite"});
+    const searchBox=h("div",{class:"globalsearch"},searchInput,searchResults);
+    function renderHits(found:Note[]){
+      searchResults.replaceChildren();
+      const limited=found.slice(0,20);
       const target = host.activeCanvasPath?.() ?? null;
       const picked = (): string[] => [...searchPicked].filter((p) => ix!.notes.has(p));
       // The Canvas can be switched or closed while search remains visible. Never silently
@@ -1009,13 +1009,27 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
       if (found.length > limited.length) hits.append(h("div", { class: "mut", style: "padding:7px" }, "Showing first 20 matches; refine the search for more."));
       const actions = h("div", { class: "search-actions" },
         h("button", { class: "sm", type: "button", disabled: !limited.length || undefined,
-          onclick: () => { for (const hit of limited) searchPicked.add(hit.path); draw(); } }, "Select shown"),
+          onclick: () => { for (const hit of limited) searchPicked.add(hit.path); renderHits(found); } }, "Select shown"),
         h("button", { class: "sm", type: "button", disabled: !picked().length || undefined,
-          onclick: () => { searchPicked.clear(); draw(); } }, "Clear selection"),
+          onclick: () => { searchPicked.clear(); renderHits(found); } }, "Clear selection"),
         count, host.addToCanvas ? addSelected : null);
-      searchBox.append(h("div", { class: "mut search-target" },
+      searchResults.append(h("div", { class: "mut search-target" },
         target ? `Target Canvas: ${target}` : "No open Canvas — open a Canvas tab to add search results."), hits, actions);
     }
+    function scheduleSearch(debounce:boolean){
+      const generation=++searchGeneration,source=ix,q=searchText,normalized=q.trim().toLowerCase();
+      if(searchTimer!==null){clearTimeout(searchTimer);searchTimer=null;}
+      searchResults.replaceChildren();
+      if(!source||!normalized)return;
+      if(searchMemo?.index===source&&searchMemo.query===normalized){renderHits(searchMemo.hits);return;}
+      searchResults.append(h("div",{class:"mut"},"Searching…"));
+      const cancelled=()=>searchDisposed||generation!==searchGeneration||source!==ix||q!==searchText;
+      searchTimer=setTimeout(()=>{searchTimer=null;void V.searchAsync(source,q,21,cancelled,()=>new Promise<void>(r=>setTimeout(r,0))).then(found=>{
+        if(found===null||cancelled())return;
+        searchMemo={index:source,query:normalized,hits:found};renderHits(found);
+      }).catch(e=>{if(!cancelled())searchResults.replaceChildren(h("div",{class:"mut"},"Search unavailable: "+String(e?.message??e)));});},debounce?150:0);
+    }
+    scheduleSearch(false);
     const toolbar = h("div", { class: "fnrow" }, fnSelect);
     if (compact && ix) toolbar.append(h("button", { class: "sm", title: "Create a contextual table: BOM, where used, relationships or usages", onclick: () => { lens = "tables"; table = "bom"; draw(); } }, "Create table"));
     const acts = h("div", { class: "acts" });
@@ -1103,7 +1117,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
   draw();
 
   return {
-    setIndex(i, l = "") { if (i !== ix) { termCatalog = null; termSource = null; termBuilding = null; termProgress = 0; termCommon = []; termTypes = []; } ix = i; loading = l || (i ? "" : "Reading notes…"); if(ix&&initialRestore){initialRestore=false;if(remembered?.pinned){const target=panelContextPath(ix,remembered);if(target){sel=target;workArea=remembered.area;lens=remembered.lens;table=remembered.table;pinned=true;}else msg="Previous pinned context unavailable; choose an element.";}} if (ix && sel && !ix.notes.has(sel)&&lens!=="edit"&&lens!=="flow") sel = ""; if (!ix&&lens!=="edit") editEl = null; if (lens === "edit" && editEl && ix) { editRefresh(editEl); return; } draw(); },
+    setIndex(i, l = "") { if (i !== ix) { searchMemo=null;dashboardMemo=null; termCatalog = null; termSource = null; termBuilding = null; termProgress = 0; termCommon = []; termTypes = []; } ix = i; loading = l || (i ? "" : "Reading notes…"); if(ix&&initialRestore){initialRestore=false;if(remembered?.pinned){const target=panelContextPath(ix,remembered);if(target){sel=target;workArea=remembered.area;lens=remembered.lens;table=remembered.table;pinned=true;}else msg="Previous pinned context unavailable; choose an element.";}} if (ix && sel && !ix.notes.has(sel)&&lens!=="edit"&&lens!=="flow") sel = ""; if (!ix&&lens!=="edit") editEl = null; if (lens === "edit" && editEl && ix) { editRefresh(editEl); return; } draw(); },
     editRelationship(ref) { openEditor(ref); },
     focusContext,
     suspendFollow(suspended){followSuspended=suspended;},
@@ -1135,6 +1149,6 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
       if (!membershipDirty && !membershipApplying) loadIncluded(lens + "|" + sel, true);
     },
     lens: () => lens, selected: () => sel,
-    destroy() { termDestroyed = true; termBuilding = null; termCatalog = null; wrap.remove(); style.remove(); },
+    destroy() { searchDisposed=true;++searchGeneration;if(searchTimer!==null)clearTimeout(searchTimer);searchMemo=null;dashboardMemo=null;termDestroyed = true; termBuilding = null; termCatalog = null; wrap.remove(); style.remove(); },
   };
 }

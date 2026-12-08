@@ -280,3 +280,8 @@ Workbench engineering import intake: domain source guidance, bounded original-fi
 ## Candidate 0.20.62 — Contextual navigation
 
 Investigate search result in panel versus open artifact; explicit focus overrides pin; bounded UID-backed read-only context history; contextual Actions and related work; suspend Follow during workspace review; avoid normal-command relocation; refuse relocation while editing/reviewing. Common explicit editor leave confirmation; no automatic editor or review preview restoration. Runtime/generated builds pending. Main/live unchanged. Next: performance and integrated build qualification.
+
+
+## Candidate 0.20.63 — Large-vault responsiveness
+
+Bounded top-K search preserving original score/title/tie ordering; cancellable batched search, 150 ms debounce, search-only DOM update, same-index last-query memo. Flow menu routes to existing work/drafts instead of repeated full vault scan. Dashboard cached by index; graph resolution yields but re-resolves all edges. Ordered initial read results and fewer redundant redraws. Synthetic extracted algorithm ranking comparison six queries/100,000 notes passed; no runtime benchmark or full regression. Generated builds and integrated qualification remain pending. Main/live unchanged. Next: feature freeze, integrated build and targeted repair of build blockers.

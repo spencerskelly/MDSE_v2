@@ -64,7 +64,8 @@ async function readVault(app: any, onProgress?: (d: number, t: number) => void):
   const files = new Map<string, string>();
   const list = app.vault.getMarkdownFiles();
   for (let i = 0; i < list.length; i += 50) {
-    await Promise.all(list.slice(i, i + 50).map(async (f: any) => { files.set(f.path, await app.vault.cachedRead(f)); }));
+    const batch=await Promise.all(list.slice(i,i+50).map(async(f:any)=>[f.path,await app.vault.cachedRead(f)] as const));
+    for(const [p,t] of batch)files.set(p,t);
     onProgress?.(Math.min(i + 50, list.length), list.length);
     await tick();
   }
@@ -1527,9 +1528,9 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   /* ---- the one shared index ---- */
   /** A view that opens after the index exists is handed it at once (it used to wait for the next rebuild and sat on "Reading notes…"); a failed read shows the reason instead of waiting for ever. */
   async attachIndex(app_: any): Promise<void> {
-    if (this.ix) app_.setIndex(this.ix);
+    const initial=this.ix;if(initial)app_.setIndex(initial);
     try { await this.ensureIndex(); } catch (e: any) { app_.setIndex(null, "Could not read the vault: " + String(e?.message ?? e)); return; }
-    if (this.ix) app_.setIndex(this.ix);
+    if (this.ix&&this.ix!==initial) app_.setIndex(this.ix);
     this.syncSelection();
   }
   ensureIndex(): Promise<void> {
@@ -1965,8 +1966,8 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     // files (parser report, schemas) still rebuild as before.
     if (WB.isIndexedPath(path) && !WB.isGovernedText(before) && !WB.isGovernedText(after) && !this.rebuildTimer && !this.rebuilding) {
       this.ix.skipped += (after !== undefined ? 1 : 0) - (before !== undefined ? 1 : 0);
-      if (path.startsWith("_ops/Flows/")) this.reindexFlows();
-      this.apps.forEach((a: any) => a.refresh?.());
+      if(path.startsWith("_ops/Flows/")){this.reindexFlows();this.apps.forEach((a:any)=>{if(a.lens?.()==="review")a.refresh?.();});}
+      // Plain-note changes cannot alter model search or relationship tables.
       return;
     }
     this.laterRebuild();

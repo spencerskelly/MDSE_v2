@@ -1,6 +1,12 @@
 {
-  "version": "0.20.62",
+  "version": "0.20.63",
   "history": [
+    {
+      "version": "0.20.63",
+      "date": "2026-12-08",
+      "status": "candidate",
+      "summary": "Bounded cancellable search, isolated search rendering, yielding graph resolution and reduced flow menu scans."
+    },
     {
       "version": "0.20.62",
       "date": "2026-12-08",

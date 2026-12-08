@@ -67,7 +67,7 @@ function link(ix: ModelIndex, e: Edge): void {
   if (e.to) (ix.inn.get(e.to) ?? ix.inn.set(e.to, []).get(e.to)!).push(e);
 }
 
-function resolveAll(ix: ModelIndex): void {
+function* resolveNotes(ix: ModelIndex):Generator<void,void,unknown> {
   const sym = (s: string): string | null => ix.bySymbol.get(s) ?? null;
   for (const n of ix.notes.values()) {
     const d = n.def;
@@ -110,7 +110,13 @@ function resolveAll(ix: ModelIndex): void {
       if (t && said.has(l.field + "\u0000" + t)) continue;
       link(ix, { from: n.path, to: t, toSymbol: l.target, kind: l.field, label: "", via: "yaml", detail: "" });
     }
+    yield;
   }
+}
+function resolveAll(ix:ModelIndex):void{for(const _ of resolveNotes(ix)){/* preserve registration order */}}
+async function resolveAllAsync(ix:ModelIndex,o:BuildOptions):Promise<void>{
+ let i=0;const every=Math.max(1,Math.floor(o.yieldEvery??200));
+ for(const _ of resolveNotes(ix))if(++i%every===0&&o.yieldFn)await o.yieldFn();
 }
 
 function newIndex(): ModelIndex {
@@ -126,7 +132,9 @@ function register(ix: ModelIndex, n: Note): void {
 }
 
 function finish(ix: ModelIndex, o: BuildOptions, t0: number): ModelIndex {
-  resolveAll(ix);
+  resolveAll(ix);return finishMetadata(ix,o,t0);
+}
+function finishMetadata(ix:ModelIndex,o:BuildOptions,t0:number):ModelIndex{
   const st = /Status:\s*\*\*([A-Z -]+)\*\*/.exec(o.parserReport ?? "")?.[1]?.trim().toLowerCase();
   ix.parser = st === "passed" || st === "pass" ? "passed" : st === "failed" || st === "fail" ? "failed" : "not-run";
   ix.parserText = o.parserReport ?? "";
@@ -158,7 +166,7 @@ export async function buildIndexAsync(files: Map<string, string>, o: BuildOption
     if (isNote(p)) { const n = readNote(p, t, o); if (n) register(ix, n); else ix.skipped++; }
     if (i % every === 0) { onProgress?.(i, total); if (o.yieldFn) await o.yieldFn(); }
   }
-  return finish(ix, o, t0);
+  await resolveAllAsync(ix,o);return finishMetadata(ix,o,t0);
 }
 
 export const outgoing = (ix: ModelIndex, path: string): Edge[] => ix.out.get(path) ?? [];
@@ -193,7 +201,7 @@ export function createIndexParseCache(){
     if(++i%every===0){onProgress?.(i,snapshot.size);if(o.yieldFn)await o.yieldFn();}
    }
    const resolvedAt=performance.now();
-   finish(ix,o,t0);
+   await resolveAllAsync(ix,o);finishMetadata(ix,o,t0);
    const end=performance.now();
    // Cache only a complete successful build. Removed paths disappear.
    cache=next;schema=key;

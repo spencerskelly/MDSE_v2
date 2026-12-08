@@ -1,0 +1,7 @@
+# Large-vault responsiveness
+
+Search retains the same exact/prefix/title/alias/symbol/body ranking and stable tie order. For the global panel's 21-result query, a bounded heap holds only the best 21 candidates; full text is not permanently duplicated. Search still scans the model, yields every 512 notes, cancels superseded input/index generations and debounces typing 150 ms. Only the search results region is rebuilt for query changes. Reuse the last query result for the same index. No approximate search or discarded matches.
+
+The flow menu in Workbench starts new flows and links to My work and Local drafts instead of scanning all vault paths and querying SQLite every redraw. Standalone hosts retain the existing list. Dashboard summaries reuse the same model snapshot. Initial vault reads preserve source enumeration order independent of completion timing. The existing exact-source parse cache remains; relationship resolution continues to rebuild every edge, with periodic yields in asynchronous builds. No relaxed identity, baseline, journal or publication checks. No new persistent index.
+
+Synthetic ranking comparison of six queries over 100,000 generated notes passed using the extracted search algorithm. This is not an Obsidian benchmark or a measured speedup. The full production model, large individual notes, high-degree relationships, BOM traversal, checkpoint scans, database indexing, and peak memory still need real workload measurement. Integrate and qualify the complete build next; stop feature expansion.

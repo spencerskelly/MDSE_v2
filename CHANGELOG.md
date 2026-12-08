@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.63 — Large-vault responsiveness
+
+- Workbench 0.17.53 uses bounded top-K search with unchanged ranking, cancellable batched asynchronous search, 150 ms input debounce and search-only DOM refresh. Flow menu uses My work/Local drafts instead of scanning all notes on every draw. Dashboard reused for unchanged model index, relationship resolution yields while retaining complete edge rebuild, initial reads preserve enumeration order, and plain-note changes avoid unnecessary panel refreshes.
+
 ### Candidate 0.20.62 — Contextual navigation
 
 - Workbench 0.17.52 separates investigation from artifact opening, restores recent read-only contexts by unique UID, remembers pinned context locally, adds contextual actions, suspends selection during workspace review and prevents ordinary-command panel relocation. Common explicit navigation protects active editor forms. No new shared data writes.
