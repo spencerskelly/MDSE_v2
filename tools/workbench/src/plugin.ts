@@ -1521,7 +1521,18 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     };
     const read=async(rel:string):Promise<Uint8Array|null>=>{
       const path=await resolve(rel);if(path===null)return null;
-      try{const st=await fs.promises.lstat(path);if(!st.isFile()||st.isSymbolicLink()||st.size>WB.MANAGED_DOCUMENT_LIMIT)throw Error("Unsafe or oversized document");return new Uint8Array(await fs.promises.readFile(path));}catch(e:any){if(e?.code==="ENOENT")return null;throw e;}
+      let before:any;
+      try{before=await fs.promises.lstat(path,{bigint:true});}catch(e:any){if(e?.code==="ENOENT")return null;throw e;}
+      const safe=(s:any)=>s.isFile()&&!s.isSymbolicLink()&&s.ino!==0n&&s.nlink===1n&&s.size<=BigInt(WB.MANAGED_DOCUMENT_LIMIT);
+      const same=(a:any,b:any)=>safe(a)&&safe(b)&&a.dev===b.dev&&a.ino===b.ino&&a.size===b.size&&a.mtimeNs===b.mtimeNs&&a.ctimeNs===b.ctimeNs;
+      if(!safe(before))throw Error("Unsafe or oversized document");
+      const fd=await fs.promises.open(path,"r");
+      try{
+        const opened=await fd.stat({bigint:true});if(!same(before,opened))throw Error("Document changed before read");
+        const bytes=new Uint8Array(await fd.readFile()),after=await fd.stat({bigint:true}),live=await fs.promises.lstat(path,{bigint:true});
+        if(!same(opened,after)||!same(after,live)||BigInt(bytes.length)!==after.size)throw Error("Document changed during read");
+        return bytes;
+      }finally{await fd.close();}
     };
     const exclusive=async(rel:string,bytes:Uint8Array)=>{
       WB.assertDirectoryDurability(fs,root);
@@ -1540,7 +1551,22 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const host={
       note:async(rel:string)=>{const path=await resolve(rel);if(!path)return null;const file=this.app.vault.getAbstractFileByPath(rel);return file?.extension==="md"?await this.app.vault.read(file):null;},
       bucket:async(hash:string)=>{const rel=WB.MANAGED_DOCUMENT_ROOT+"/"+hash,path=await resolve(rel);if(!path)return [];try{const st=await fs.promises.lstat(path);if(!st.isDirectory()||st.isSymbolicLink())throw Error("Unsafe document bucket");const names:string[]=await fs.promises.readdir(path);return names.map(n=>rel+"/"+n);}catch(e:any){if(e?.code==="ENOENT")return [];throw e;}},
-      read,create:exclusive,
+      read,create:async(rel:string,bytes:Uint8Array)=>{
+        // Shared binary retention for new managed copies and reviewed EA
+        // attachments. The outer document/import record retains association
+        // context; this transaction protects publication of the actual bytes.
+        if(!WB.publicationPathAllowed(rel,policy))throw Error("Binary destination outside configured scope");
+        const evidence=await this.managedTransactionEvidence();
+        if(!evidence)throw Error("Managed desktop evidence required");
+        const actor=this.settings.dbOwner;
+        if(!/^[A-Za-z0-9_-]{3,80}$/.test(actor))throw Error("Explicit document actor required");
+        const id="TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join("");
+        await WB.retainedBinaryCreate({
+          read,create:exclusive,
+          retain:async(path:string,data:Uint8Array)=>evidence.create(path,data),
+          record:async(path:string,value:unknown)=>evidence.create(path,new TextEncoder().encode(JSON.stringify(value)))
+        },{id,actor,context:"Managed binary copy: "+rel,capability:"Managed retained binary evidence; native exclusive creation and directory flush; no cross-host CAS",at:new Date().toISOString()},rel,bytes);
+      },
       intent:async(id:string,plan:any)=>{
         const dir=await resolve(journal);if(dir){try{const names:string[]=await fs.promises.readdir(dir);for(const name of names.filter(n=>n.endsWith(".intent.json"))){const prior=name.slice(0,-12),out=await read(journal+"/"+prior+".outcome.json");if(!out||JSON.parse(new TextDecoder().decode(out)).state!=="verified")throw Error("Unresolved document operation: "+prior);}}catch(e:any){if(e?.code!=="ENOENT")throw e;}}
         await writeJournal(id,"intent",plan);

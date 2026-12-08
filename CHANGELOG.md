@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.35 — Managed binary document integration
+
+- Workbench new managed document and approved EA attachment copies use shared retained binary creation; preserve existing document and import evidence, verify native file identity on reads and recheck binary content after note association. Workbench 0.17.29; Testbench 0.2.9 unchanged. No production authorization.
+
 ### Candidate 0.20.34 — Retained binary test evidence
 
 - Testbench evidence creation uses a shared binary hold transaction, retaining and verifying the full binary image before target creation. Desktop evidence inspection detects missing or corrupt retained images. Browser oracle host updated to simulate desktop reads, without a production bypass. Candidate build runs rebuilt browser/fixture oracles. Workbench 0.17.28; Testbench 0.2.9. No production authorization.

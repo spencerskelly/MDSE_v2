@@ -66,16 +66,21 @@ export async function prepareManagedDocument(host:ManagedDocumentHost,notePath:s
 /** Caller owns common workspace lease. Preserve verified binary on link failure. */
 export async function applyManagedDocument(host:ManagedDocumentHost,approved:ManagedDocumentPlan,source:ManagedDocumentSource,policy:PublicationPolicy,id:string){
  if(!/^[A-Za-z0-9_-]{12,100}$/.test(id))throw Error("Invalid document operation identity");
- const fresh=await prepareManagedDocument(host,approved.notePath,source,policy,approved.actor,approved.at);
+ // Copy approved source bytes before any asynchronous work, so the
+ // reviewed image is not changed by a caller retaining the input buffer.
+ const retainedSource={...source,bytes:new Uint8Array(source.bytes)};
+ const fresh=await prepareManagedDocument(host,approved.notePath,retainedSource,policy,approved.actor,approved.at);
  if(JSON.stringify(fresh)!==JSON.stringify(approved))throw Error("Document proposal stale; review again");
  await host.intent(id,fresh);
  try{
-  if(fresh.action==="create")await host.create(fresh.ref.file,source.bytes);
+  if(fresh.action==="create")await host.create(fresh.ref.file,retainedSource.bytes);
   const bytes=await host.read(fresh.ref.file);
   if(bytes===null||bytes.length!==fresh.ref.size||await managedDocumentHash(bytes)!==fresh.sha256)throw Error("Managed document readback failed");
   if(await host.note(fresh.notePath)!==fresh.before)throw Error("Note changed; preserve verified document");
   if(fresh.after!==fresh.before)await host.link(fresh);
   if(await host.note(fresh.notePath)!==fresh.after)throw Error("Note link readback failed");
+  const finalBytes=await host.read(fresh.ref.file);
+  if(finalBytes===null||finalBytes.length!==fresh.ref.size||await managedDocumentHash(finalBytes)!==fresh.sha256)throw Error("Document changed during association; preserve current content");
   await host.outcome(id,{state:"verified",detail:"Document and association verified"});
   return {id,action:fresh.action,file:fresh.ref.file};
  }catch(e){try{await host.outcome(id,{state:"review",detail:"Preserve existing file and inspect association: "+(e instanceof Error?e.message:String(e))});}catch{/* original intent retained */}throw Error("Document operation "+id+" requires review; no automatic document deletion");}
