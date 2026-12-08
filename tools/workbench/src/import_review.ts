@@ -61,7 +61,7 @@ export function mountImportReview(root:HTMLElement,host:ImportReviewHost,initial
  if(host.openDocuments){const actions=add("details");add("summary","Document and drawing intake",actions);for(const [mode,label] of [["vault","Scan vault-wide"],["part","Scan selected part"],["eco","Scan selected ECO"],["managed","Import managed document to selected note"],["inventory","Review document inventory / duplicates"],["history","Document reconciliation history"]] as const){const b=add("button",label,actions);b.onclick=()=>{if(!busy&&!disposed)host.openDocuments!(mode);};}}
  add("h4","2 · Select exported package");
  const input=add("input") as HTMLInputElement;input.type="file";input.accept=".json,application/json";
- const status=add("p");status.setAttribute("role","status");const history=add("button","Import history and reconciliation");const historyBody=add("div");const body=add("div");let disposed=false,epoch=0,busy=false;
+ const status=add("p");status.setAttribute("role","status");const history=add("button","Import history and reconciliation") as HTMLButtonElement;const historyBody=add("div");const body=add("div");let disposed=false,epoch=0,busy=false;
  history.onclick=async()=>{
   if(disposed||busy)return;
   const request=++epoch;body.replaceChildren();historyBody.replaceChildren();status.textContent="Reading import evidence…";
@@ -166,7 +166,7 @@ export function mountImportReview(root:HTMLElement,host:ImportReviewHost,initial
    }else if(pack.eaEvidence){add("p",pack.eaEvidence.records.length+" EA ledger records · "+pack.eaEvidence.attachments.length+" binary attachment witnesses",body);for(const f of pack.eaEvidence.attachments.slice(0,100))add("p",f.path+" · "+f.size+" bytes · "+f.sha256,body);}
    else add("p","Legacy package: no structured source-row evidence.",body);
    if(report.projection){
-    const coverage=add("details","",body);coverage.open=true;add("summary","Projected source reconciliation — not executed",coverage);
+    const coverage=add("details","",body) as HTMLDetailsElement;coverage.open=true;add("summary","Projected source reconciliation — not executed",coverage);
     add("p","Counts compare current snapshot with the proposed note writes in memory. They do not verify all source cells, binary evidence, test applicability or completed import.",coverage);
     const table=add("table","",coverage),header=add("tr","",table);for(const x of ["Source result","Current","If applied"])add("th",x,header);
     const p=report.projection;

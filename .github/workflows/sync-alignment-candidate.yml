@@ -1,5 +1,6 @@
 name: Synchronize approved alignment candidate
 # Feature freeze: integrated build qualification for 0.20.63+.
+# Retry after correcting import review DOM element types (first diagnostic run 48045370363).
 # The candidate branch is the only destination; do not publish to main.
 on:
   push:
