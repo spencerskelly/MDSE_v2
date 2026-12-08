@@ -157,7 +157,7 @@ test("Canvas search action adds multiple notes to the named Canvas without repla
 
 test("Canvas tab changes refresh search destination without resetting an active edit form", () => {
   assert.match(pluginSource, /workspace\.on\("active-leaf-change"/);
-  assert.match(pluginSource, /panel\.lens\?\.\(\) !== "edit"/);
+  assert.match(pluginSource, /if\(!\["edit","flow"\]\.includes\(panel\.lens\?\.\(\)\)\)panel\.refresh\?\.\(\)/);
   assert.match(pluginSource, /panel\.refresh\?\.\(\)/);
 });
 

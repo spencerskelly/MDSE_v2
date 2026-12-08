@@ -301,10 +301,10 @@
       "id": "IM-02",
       "component": "Importer",
       "source": "tools/importer/src/importer.template.html",
-      "anchor": "$(\"updApply\").addEventListener",
+      "anchor": "bindOperation(\"updApply\",\"click\", async () => {",
       "disposition": "block-until-migrated",
       "domain": "control",
-      "observed": "Legacy deployment hold transaction, full pre/postimages, compatibility check and terminal receipt; managed browser apply blocked.",
+      "observed": "Legacy deployment hold transaction, full pre/postimages, compatibility check and terminal receipt; managed browser apply blocked. In 0.20.65 the same apply handler is registered via bindOperation; its busy lock is not durability or authorization. Anchor-only correction inspected at 83dd24b1f2f74accab2875605e70eda1862db438; full route review pin unchanged.",
       "target": "Dedicated deployment transaction; reject stale compensation; do not mix plugin updates with engineering baseline",
       "status": "legacy-only",
       "gaps": [

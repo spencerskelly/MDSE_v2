@@ -55,23 +55,32 @@ test("drafts survive a rebuild and a reopened file; a never-submitted flow is li
   assert.deepEqual(D.unsavedDrafts(again), [], "once a record exists, the draft is not listed as unsaved");
 });
 
-test("reopening a record restores newer unsaved edits from this computer, and drops older ones", () => {
+test("reopening restores a matching-baseline draft and retains stale or unbound drafts for review", () => {
   const f = files(), ix = buildIndex(f, { classes }), db = D.openWorkbenchDb(SQL);
   const d = def("ISS"), rec = submitted(d, F.startFlow(d, ix, "P/SCR-1.md", AUTHOR, NOW, []));
   save(f, d, rec);
+  const path = F.flowPath(rec.flowId), baseline = F.flowDraftBaseline(f.get(path)!);
   const store: FU.FlowStore = {
-    saveDraft: (x) => D.saveDraft(db, x, new Date(NOW.getTime() + 60_000)), loadDraft: (g) => D.loadDraft(db, g), removeDraft: (g) => D.removeDraft(db, g),
+    saveDraft: (x, base) => D.saveDraft(db, x, new Date(NOW.getTime() + 60_000), base), loadDraft: (g) => D.loadDraft(db, g), removeDraft: (g) => D.removeDraft(db, g),
     unsaved: () => D.unsavedDrafts(db), openOn: (e, x) => D.openFlowsOn(db, e, x),
   };
   const host = { files: () => f, author: () => AUTHOR, applyPlan: async () => ({ message: "", undo: async () => "" }), store };
   const edited: F.FlowRecord = JSON.parse(JSON.stringify(rec)); edited.vals["d.title"] = "Edited after the submit";
-  store.saveDraft(edited);
-  assert.equal(FU.openFlowRecord(F.flowPath(rec.flowId), host), "");
+  store.saveDraft(edited, baseline);
+  assert.equal(FU.openFlowRecord(path, host), "");
   assert.equal(FU.currentFlow()!.rec.vals["d.title"], "Edited after the submit");
-  D.saveDraft(db, edited, new Date(NOW.getTime() - 60_000));            // older than the record's last event
-  assert.equal(FU.openFlowRecord(F.flowPath(rec.flowId), host), "");
-  assert.equal(FU.currentFlow()!.rec.vals["d.title"] ?? "", "");
-  assert.equal(D.loadDraft(db, rec.guid), null, "a stale draft is removed");
+  FU.closeFlow();
+  const changed: F.FlowRecord = JSON.parse(JSON.stringify(rec)); changed.vals["d.title"] = "Changed by another session";
+  save(f, d, changed);
+  assert.notEqual(F.flowDraftBaseline(f.get(path)!), baseline);
+  assert.match(FU.openFlowRecord(path, host), /requires review/);
+  assert.equal(D.loadDraft(db, rec.guid)!.rec.vals["d.title"], "Edited after the submit");
+  D.saveDraft(db, edited, new Date(NOW.getTime() - 60_000)); // legacy draft without exact baseline
+  assert.match(FU.openFlowRecord(path, host), /requires review/);
+  assert.equal(D.loadDraft(db, rec.guid)!.rec.vals["d.title"], "Edited after the submit");
+  store.removeDraft(rec.guid); // explicit removal, not automatic discard
+  assert.equal(FU.openFlowRecord(path, host), "");
+  assert.equal(FU.currentFlow()!.rec.vals["d.title"], "Changed by another session");
   FU.closeFlow();
 });
 

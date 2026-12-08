@@ -13,6 +13,41 @@ The active [product definition and foundation plan](product-definition/README.md
 3. Inspect the exact source branch and SHA. Do not assume the source, committed `dist/` artifacts, installed plugin and historical `MDSE_v2_live` snapshot are synchronized.
 4. Validate independently: unit tests, committed build consistency, parser/synthetic checks, real-vault index integrity, Obsidian runtime interaction and approval/release.
 
+## Current handoff gate — 2026-12-08
+
+**For engineering and AI collaborators:** use [draft PR #59](https://github.com/spencerskelly/MDSE_v2/pull/59) as the development review surface, not as a production release. At the inspected source pin `83dd24b1f2f74accab2875605e70eda1862db438`, main was the earlier 0.20.0 baseline; candidate source was 0.20.65. Do not mix files from those branches or from the paused MDSE_v2_live repository.
+
+### Read in this order
+
+| Need | Authoritative starting point |
+| --- | --- |
+| Project orientation and contribution rules | [README](../README.md), [AGENTS](../AGENTS.md), [CONTRIBUTING](../CONTRIBUTING.md) |
+| Product intent and workflows | [Active product definition](product-definition/README.md) |
+| Model and policy contracts | [Governance](../governance/README.md), [decisions](../governance/DECISIONS.md), [rules](../governance/RULESET.md), [schemas](../governance/schemas/) |
+| Candidate implementation and unresolved decisions | [Development checkpoint](DEVELOPMENT_CHECKPOINT_2026-12-08.md), [open decisions](../governance/OPEN_DECISIONS.md) |
+| Build, installation and verification | [Toolset update](TOOLSET_UPDATE.md), [deployment](TOOLSET_DEPLOYMENT.md), [acceptance register](../testing/acceptance/register.json) |
+
+### Stabilization queue (evidence at the inspected pin, not current test results)
+
+| ID | Observed finding / evidence | Required exit |
+| --- | --- | --- |
+| H-01 | [Native Windows](https://github.com/spencerskelly/MDSE_v2/actions/runs/48125965657/job/147688912571) and [macOS](https://github.com/spencerskelly/MDSE_v2/actions/runs/48125965657/job/147688913147) stop at stale IM-02 route anchor after vault-first event binding. | Match actual handler, retain all gap and pending acceptance records, rerun native jobs. |
+| H-02 | [Workbench tests](https://github.com/spencerskelly/MDSE_v2/actions/runs/48125965730/job/147689356162): 307 passed, 2 failed. Old draft test expects timestamp-only restore and automatic discard, conflicting with exact baseline and retained-review policy; navigation test expects edit-only guard while flow is now guarded too. | Test matching baseline, conflict/legacy retention, edit/flow protection; rerun unit and integration jobs. |
+| H-03 | [Browser oracles](https://github.com/spencerskelly/MDSE_v2/actions/runs/48125965730/job/147689356283): 14 failed, 47 passed. Importer vault-first/maintenance/second-BOM, Testbench checkpoint, Workbench flow menu and recovery UI paths need investigation. | Exercise the current visible UI and verify actual writes, no-write failures, retained evidence and recovery. Do not skip assertions or use longer timeouts as a substitute for diagnosis. |
+| H-04 | Independent parser skipped; 26 acceptance gates remain pending. | Pin source and generated artifact; gather parser, private desktop/source reconciliation, native durability, privacy and authority evidence using existing acceptance register. |
+| H-05 | D-0191/BOM-079 persistent BOM discrepancy register is approved but unimplemented. | Implement and test retention for pending/denied and zero-write imports without changing authoritative data. |
+| H-06 | Classification concern: inspected candidate still maps final BOM role directly to product, even without confirmed commercial evidence; existing note paths stay fixed. | Review proposal below, decide governing change, then implement and test separately; do not silently move existing records. |
+
+H-01 and H-02 have targeted test/inventory corrections in this handoff increment; these are not passed checks until rerun. H-03 through H-06 remain open. Do not promote, merge or distribute as production merely because some jobs pass.
+
+### Pending classification proposal — not a governing decision
+
+Distinguish observed BOM position from object type. Product requires positive commercial system/kit evidence, not root status or spare sales; Assembly requires a controlled physical BOM unless Product; Part is an individual item; incomplete/conflicting evidence goes to Review. Use existing part-master and revision identity, existing vault evidence, optional source classification, a Workbench-managed product view and retained review decisions. Keep approved classifications until explicit change. Separate document/administrative links from physical composition. Resolve overlapping level/objectType and category fields through governance before implementation. Relocation must preserve UID, revision pins, links and recoverability, and require reviewed changes. No mass moves or source BOM edits before representative private-data audit.
+
+### What may be handed to others
+
+Share the pinned source, governance, synthetic fixtures, test commands and known gaps for review and development. For a pilot use isolated disposable or private staging data only after exact artifact checks and the applicable pilot gates. Never add company BOMs, names, identifiers or private evidence to this public repository. A review handoff is not a qualified engineering rollout. Maintain a single authoritative definition; mark proposals separately and link to decisions rather than copying rules.
+
 ## Repositories and authority
 
 | Repository | Responsibility |
