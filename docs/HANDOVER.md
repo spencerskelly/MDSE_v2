@@ -1,5 +1,7 @@
 # MDSE toolchain handover
 
+**Current review branch — 2026-12-08:** Read [development checkpoint](DEVELOPMENT_CHECKPOINT_2026-12-08.md) and [current capabilities](product-definition/CURRENT_CAPABILITIES.md) first. The November handover below is historical orientation, not the as-built status of the 0.20.65 candidate. For managed/Git vaults use [offline deployment](TOOLSET_DEPLOYMENT.md), not the older browser Step 4 procedure.
+
 **Orientation — 2026-11-26 (toolset 0.13.x).** This describes the as-built toolset on `MDSE_v2/main` and distinguishes source implementation, distributable output and live-vault runtime acceptance. Everything below is merged source with automated tests; none of it has passed real-Obsidian or real-data acceptance yet. Original decisions and milestones remain in governance.
 
 ## Start here
