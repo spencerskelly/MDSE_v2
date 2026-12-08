@@ -1,5 +1,7 @@
 # MDSE — Markdown Systems Engineering
 
+**December 8 development checkpoint:** [Current implementation, decisions, evidence and open gates](docs/DEVELOPMENT_CHECKPOINT_2026-12-08.md). This review branch carries source candidate 0.20.65 (draft PR #59), not a qualified or merged release. The status table below is the earlier main baseline; use the checkpoint and current capabilities for candidate status.
+
 MDSE is one linked engineering model kept as plain Markdown and YAML in an Obsidian vault. SysML v2 text in each note is the authoritative definition of structure and relationships. The files work without any tool; the tools are importers and views over those files.
 
 This repository holds the rules, schemas and every tool that builds and serves an MDSE vault. It also holds the active human-readable MDSE product definition, but does **not** hold a real engineering model. Real engineering data never enters it ([DAT-002](governance/RULESET.md#dat--data-and-security)).
