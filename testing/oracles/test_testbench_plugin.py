@@ -64,7 +64,7 @@ package V1 {
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
 EXTRA = r"""
 window.__app.vault.createBinary = async (p, b) => { if (p in window.__files) throw new Error('exists ' + p); window.__files[p] = new Uint8Array(b); return { path: p }; };
-window.__app.vault.adapter.list = async (d) => ({ files: Object.keys(window.__files).filter((f) => f.slice(0, f.lastIndexOf('/')) === d), folders: [] });
+window.__app.vault.adapter.list = async (d) => ({ files: [...new Set([...Object.keys(window.__files), ...Object.keys(window.__bin || {})])].filter((f) => f.slice(0, f.lastIndexOf('/')) === d), folders: [] });
 window.__mtimes = {};
 window.__app.vault.adapter.stat = async (p) => { const t = (window.__mtimes[p] ||= Date.now()); return { type: 'file', size: (window.__files[p] || '').length, mtime: t, ctime: t }; };
 window.__app.vault.adapter.getResourcePath = (p) => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -164,6 +164,17 @@ class TestbenchPlugin(unittest.TestCase):
             # back in Plan, the case shows its last result
             pg.get_by_role("button", name="Plan", exact=True).click()
             pg.wait_for_selector(".mdtb >> text=Pass · ")
+            # The read-only command verifies a retained checkpoint and exposes kept rows only.
+            pg.evaluate("window.__cmds['local-db-recovery'].callback()")
+            pg.wait_for_selector("select[aria-label='Retained database checkpoint']")
+            pg.get_by_role("button", name="Inspect selected checkpoint").click()
+            pg.wait_for_selector("textarea[aria-label='Verified draft recovery JSON']", state="visible")
+            export = pg.locator("textarea[aria-label='Verified draft recovery JSON']").input_value()
+            import json
+            recovered = json.loads(export)
+            self.assertEqual(recovered["database"], ".mdse/testbench.db")
+            self.assertEqual([t["name"] for t in recovered["tables"]], ["drafts"])
+            self.assertRegex(recovered["sha256"], r"^[a-f0-9]{64}$")
             b.close()
         self.assertEqual(errors, [])
 

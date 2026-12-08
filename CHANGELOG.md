@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.37 — Read-only local database recovery
+
+- Local checkpoint hashing uses the existing incremental SHA-256 implementation, without a WebCrypto secure-context dependency. Workbench and Testbench add a command to inspect verified local checkpoints and copy kept-row JSON without restoring or modifying primary data. Workbench 0.17.31; Testbench 0.2.11. No production authorization.
+
 ### Candidate 0.20.36 — Recoverable local database drafts
 
 - Workbench and Testbench reject unreadable, empty, foreign or incompatible local draft-bearing databases rather than resetting. Retain verified private content-addressed snapshots on first save and kept-row changes; compare primary baseline and verify readback, with visible save holds. Derived-only saves do not generate additional checkpoints. Workbench 0.17.30; Testbench 0.2.10. No production authorization.

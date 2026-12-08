@@ -1,6 +1,12 @@
 {
-  "version": "0.20.36",
+  "version": "0.20.37",
   "history": [
+    {
+      "version": "0.20.37",
+      "date": "2026-12-07",
+      "status": "candidate",
+      "summary": "Correct checkpoint hash portability and add verified read-only draft recovery inspection/export."
+    },
     {
       "version": "0.20.36",
       "date": "2026-12-07",

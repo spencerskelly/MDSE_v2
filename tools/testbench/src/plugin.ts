@@ -50,6 +50,20 @@ class TestbenchSettingTab extends obsidian.PluginSettingTab {
   }
 }
 
+class TestbenchLocalRecoveryModal extends obsidian.Modal {
+  constructor(app:any){super(app);}
+  async onOpen(){
+    this.contentEl.empty();
+    try{
+      const a=this.app.vault.adapter,SQL=await initSqlJs({wasmBinary:TB.base64Bytes(SQLJS_WASM_B64)});
+      await TB.renderLocalDbRecovery(this.contentEl,{
+        list:async(root:string)=>(await a.exists(root))?a.list(root):{files:[],folders:[]},
+        read:async(path:string)=>(await a.exists(path))?new Uint8Array(await a.readBinary(path)):null
+      },TB.TB_DB_PATH,(bytes:Uint8Array)=>TB.openTestbenchDb(SQL,bytes));
+    }catch(e){this.contentEl.createEl("p",{text:"Recovery inspection held: "+(e instanceof Error?e.message:String(e))});}
+  }
+  onClose(){this.contentEl.empty();}
+}
 module.exports = class MdseTestbench extends obsidian.Plugin {
   settings: any = { ...DEFAULTS }; files: Map<string, string> = new Map(); ix: any = null; db: any = null; author = ""; selected = "";
   views: Set<any> = new Set(); rebuildTimer: any = null; dbTimer: any = null; pairSession: any = null; rebuilding = false;
@@ -59,6 +73,7 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
     this.registerView(VIEW, (leaf: any) => new TestbenchView(leaf, this));
     this.addRibbonIcon("flask-conical", "Open MDSE Testbench", () => this.open());
     this.addCommand({ id: "open", name: "Open Testbench", callback: () => this.open() });
+    this.addCommand({id:"local-db-recovery",name:"Inspect local database recovery checkpoints",callback:()=>new TestbenchLocalRecoveryModal(this.app).open()});
     this.addCommand({ id: "open-report", name: "Open this test report in Testbench", checkCallback: (chk: boolean) => {
       const f = this.app.workspace.getActiveFile?.(); const ok = !!f && /\.md$/.test(f.path) && String(this.files.get(f.path) ?? "").includes("```mdse-run");
       if (ok && !chk) this.open().then((v: any) => { const err = v?.ui?.openRun(f.path); if (err) new obsidian.Notice("MDSE: " + err); });

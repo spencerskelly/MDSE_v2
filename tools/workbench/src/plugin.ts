@@ -963,6 +963,20 @@ class TableView extends obsidian.ItemView {
   async onClose() { this.plugin.apps.delete(this.app_); this.app_?.destroy(); }
 }
 
+class WorkbenchLocalRecoveryModal extends obsidian.Modal {
+  constructor(app:any){super(app);}
+  async onOpen(){
+    this.contentEl.empty();
+    try{
+      const a=this.app.vault.adapter,SQL=await initSqlJs({wasmBinary:WB.base64Bytes(SQLJS_WASM_B64)});
+      await WB.renderLocalDbRecovery(this.contentEl,{
+        list:async(root:string)=>(await a.exists(root))?a.list(root):{files:[],folders:[]},
+        read:async(path:string)=>(await a.exists(path))?new Uint8Array(await a.readBinary(path)):null
+      },WB.WB_DB_PATH,(bytes:Uint8Array)=>WB.openWorkbenchDb(SQL,bytes));
+    }catch(e){this.contentEl.createEl("p",{text:"Recovery inspection held: "+(e instanceof Error?e.message:String(e))});}
+  }
+  onClose(){this.contentEl.empty();}
+}
 module.exports = class MdseWorkbench extends obsidian.Plugin {
   files: Map<string, string> = new Map(); ix: any = null; building: Promise<void> | null = null; apps: Set<any> = new Set(); selected = ""; rebuildTimer: any = null;
   preview: { path: string; fileName: string; edgeIds: Set<string>; saveFolder?: string; discovery?: { workflow: "document" | "define" | "structure" | "verify"; all: boolean } } | null = null; previews: Map<string, { path: string; fileName: string; edgeIds: Set<string>; saveFolder?: string; discovery?: { workflow: "document" | "define" | "structure" | "verify"; all: boolean } }> = new Map(); previewSeq = 0; settings: { defaultFolder: string; lastFolder: string; popout: boolean; extRoots: any[]; dbOwner:string; syncRemote:string; syncBranch:string; syncSeconds:number; syncEnabled:boolean; syncRoots:string; syncExtensions:string } = { defaultFolder: "", lastFolder: "", popout: false, extRoots: [],dbOwner:"",syncRemote:"origin",syncBranch:"",syncSeconds:60,syncEnabled:false,syncRoots:"",syncExtensions:"" };
@@ -2325,6 +2339,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     this.addCommand({ id: "scan-documents-eco", name: "Scan drawings and documents — parts in current ECO", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => new DocumentLinkScanModal(this.app, this, "eco", f.path).open()) });
     this.addCommand({id:"document-inventory-review",name:"Review document fingerprints and duplicates",callback:()=>new DocumentInventoryReviewModal(this.app,this).open()});
     this.addCommand({id:"review-transaction-evidence",name:"Review interrupted engineering transactions",callback:()=>new TransactionEvidenceModal(this.app,this).open()});
+    this.addCommand({id:"local-db-recovery",name:"Inspect local database recovery checkpoints",callback:()=>new WorkbenchLocalRecoveryModal(this.app).open()});
     this.addCommand({id:"import-managed-document",name:"Import a managed document and link to current note",checkCallback:(chk:boolean)=>noteOpen(chk,(f:any)=>new ManagedDocumentModal(this.app,this,f.path).open())});
     this.addCommand({ id: "add-drawing", name: "Find and add a drawing to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "drawing"); }) });
     this.addCommand({ id: "add-datasheet", name: "Find and add a datasheet to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "datasheet"); }) });
