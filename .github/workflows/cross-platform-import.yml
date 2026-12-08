@@ -90,3 +90,16 @@ jobs:
         run: |
           npm run check:importer
           npm run check:workbench
+
+  windows-addon-spike:
+    name: Windows Node-API addon build and load (synthetic)
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - name: Build and load synthetic-only addon
+        shell: pwsh
+        run: ./scripts/experimental/windows-node-api.test.ps1

@@ -92,6 +92,12 @@ At review head 60970e00b8bc7113aa16f7772535709ea772d69c, [Windows job 1478064291
 
 [Windows provider packaging evaluation](WINDOWS_PROVIDER_PACKAGING.md) records the preferred Node-API addon experiment, trusted artifact requirements and compatibility verification boundaries. No production provider, no version bump, no acceptance or merge approval.
 
+### Native-to-Core evidence verified; addon build spike
+
+At exact review head 212429e9403a613eceea99804aae31ae03988985, [Windows CI job 147812610378](https://github.com/spencerskelly/MDSE_v2/actions/runs/48160845899/job/147812610378) passed all 13 Core evidence cases, including corrupt-receipt diagnostic inspection while held. Provider source SHA-256 fadeec4d45fbe1f80af441506dac7ad5adc7648fd78b149db8104811e38510bc; observer 30e9ae0e0239adaab9ebd080a88aecd2557a8f2c00173611ec4905f496ea6ee2. Prior 14 provider and six termination cases reran before this matrix; 33 synthetic cases passed. The job reached the existing native Core suite and still failed 19 tests. 14/16 checks passed and parser skipped. No production qualification.
+
+Added separate Windows CI job for a minimal synthetic Node-API addon build/load experiment. It accepts no vault paths and ships no binary. See [packaging evaluation](WINDOWS_PROVIDER_PACKAGING.md). New code not yet verified; no production integration or acceptance changes.
+
 ### Pending classification proposal — not a governing decision
 
 Distinguish observed BOM position from object type. Product requires positive commercial system/kit evidence, not root status or spare sales; Assembly requires a controlled physical BOM unless Product; Part is an individual item; incomplete/conflicting evidence goes to Review. Use existing part-master and revision identity, existing vault evidence, optional source classification, a Workbench-managed product view and retained review decisions. Keep approved classifications until explicit change. Separate document/administrative links from physical composition. Resolve overlapping level/objectType and category fields through governance before implementation. Relocation must preserve UID, revision pins, links and recoverability, and require reviewed changes. No mass moves or source BOM edits before representative private-data audit.

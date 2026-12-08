@@ -1,0 +1,153 @@
+// Build/load spike only. No caller-selected paths, vault writes or production API.
+#include <node_api.h>
+#include <windows.h>
+#include <objbase.h>
+#include <filesystem>
+#include <string>
+#include <cwchar>
+#include <stdexcept>
+
+namespace {
+constexpr uint32_t kContract = 1;
+void require(bool ok, const char* message) {
+    if (!ok) throw std::runtime_error(message);
+}
+void win(bool ok, const char* operation) {
+    if (!ok) { DWORD error = GetLastError(); throw std::runtime_error(std::string(operation)+" Win32="+std::to_string(error)); }
+}
+struct Handle {
+    HANDLE h;
+    explicit Handle(HANDLE value) : h(value) {}
+    ~Handle() { if (h != INVALID_HANDLE_VALUE) CloseHandle(h); }
+    Handle(const Handle&) = delete;
+};
+void ordinaryAncestors(std::filesystem::path p) {
+    for (;;) {
+        DWORD a = GetFileAttributesW(p.c_str());
+        win(a != INVALID_FILE_ATTRIBUTES, "ancestor attributes");
+        require((a & FILE_ATTRIBUTE_DIRECTORY) && !(a & FILE_ATTRIBUTE_REPARSE_POINT), "unsafe temporary ancestor");
+        auto parent = p.parent_path();
+        if (parent.empty() || parent == p) break;
+        p = parent;
+    }
+}
+std::wstring finalPath(HANDLE h) {
+    wchar_t buf[32768];
+    DWORD n = GetFinalPathNameByHandleW(h, buf, 32768, FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+    win(n != 0, "final path");
+    require(n < 32768, "path overflow");
+    return std::wstring(buf,n);
+}
+FILE_ID_INFO identity(HANDLE h) {
+    FILE_ATTRIBUTE_TAG_INFO attrs{};
+    win(GetFileInformationByHandleEx(h, FileAttributeTagInfo, &attrs, sizeof(attrs)) != 0, "attributes");
+    require((attrs.FileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+        !(attrs.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT), "unsafe directory");
+    FILE_ID_INFO id{};
+    win(GetFileInformationByHandleEx(h, FileIdInfo, &id, sizeof(id)) != 0, "file id");
+    bool nonzero = false;
+    for (auto b : id.FileId.Identifier) nonzero = nonzero || b != 0;
+    require(nonzero, "invalid file id");
+    return id;
+}
+bool same(const FILE_ID_INFO& a,const FILE_ID_INFO& b) {
+    return a.VolumeSerialNumber == b.VolumeSerialNumber &&
+        memcmp(a.FileId.Identifier,b.FileId.Identifier,16)==0;
+}
+HANDLE openDir(const std::wstring& p,bool write) {
+    auto h=CreateFileW(p.c_str(), FILE_READ_ATTRIBUTES | (write?GENERIC_WRITE:0),
+        FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_EXISTING,
+        FILE_FLAG_BACKUP_SEMANTICS|FILE_FLAG_OPEN_REPARSE_POINT|(write?FILE_FLAG_WRITE_THROUGH:0),nullptr);
+    win(h!=INVALID_HANDLE_VALUE,"directory open");
+    return h;
+}
+void selfTest() {
+    wchar_t temp[32768],vol[32768],format[32];
+    DWORD n=GetTempPathW(32768,temp);
+    win(n!=0,"temp path");
+    require(n<32768,"temp path overflow");
+    std::filesystem::path base(temp);
+    ordinaryAncestors(base);
+    win(GetVolumePathNameW(temp,vol,32768)!=0,"volume path");
+    require(GetDriveTypeW(vol)==DRIVE_FIXED,"fixed volume required");
+    win(GetVolumeInformationW(vol,nullptr,0,nullptr,nullptr,nullptr,format,32)!=0,"filesystem");
+    require(wcscmp(format,L"NTFS")==0,"NTFS required");
+    GUID id{};
+    require(SUCCEEDED(CoCreateGuid(&id)),"GUID creation");
+    wchar_t guid[40];
+    require(StringFromGUID2(id,guid,40)>0,"GUID format");
+    std::wstring root=(base / (std::wstring(L"mdse-addon-spike-")+guid)).wstring();
+    win(CreateDirectoryW(root.c_str(),nullptr)!=0,"exclusive fixture create");
+    try {
+        Handle original(openDir(root,false));
+        auto expected=identity(original.h);
+        auto expectedPath=finalPath(original.h);
+        Handle writer(openDir(root,true));
+        require(same(identity(writer.h),expected)&&finalPath(writer.h)==expectedPath,"before identity mismatch");
+        win(FlushFileBuffers(writer.h)!=0,"native directory flush");
+        Handle live(openDir(root,false));
+        require(same(identity(live.h),expected)&&same(identity(writer.h),expected)&&
+            finalPath(live.h)==expectedPath&&finalPath(writer.h)==expectedPath,"after identity mismatch");
+    } catch (...) {
+        // Remove only the empty directory exclusively created by this call.
+        if (!RemoveDirectoryW(root.c_str())) throw std::runtime_error("fixture cleanup failed after probe failure");
+        throw;
+    }
+    win(RemoveDirectoryW(root.c_str())!=0,"fixture cleanup");
+}
+void checked(napi_status s) { require(s==napi_ok,"Node-API operation failed"); }
+void noArgs(napi_env env,napi_callback_info info) {
+    size_t count=1; napi_value argv[1];
+    checked(napi_get_cb_info(env,info,&count,argv,nullptr,nullptr));
+    require(count==0,"no arguments accepted");
+}
+void setBool(napi_env env,napi_value o,const char* key,bool b) {
+    napi_value value; checked(napi_get_boolean(env,b,&value)); checked(napi_set_named_property(env,o,key,value));
+}
+void setNumber(napi_env env,napi_value o,const char* key,uint32_t n) {
+    napi_value value; checked(napi_create_uint32(env,n,&value)); checked(napi_set_named_property(env,o,key,value));
+}
+void setString(napi_env env,napi_value o,const char* key,const char* s) {
+    napi_value value; checked(napi_create_string_utf8(env,s,NAPI_AUTO_LENGTH,&value)); checked(napi_set_named_property(env,o,key,value));
+}
+napi_value info(napi_env env,napi_callback_info cb) {
+    try {
+        noArgs(env,cb);
+        napi_value o; checked(napi_create_object(env,&o));
+        uint32_t runtime; checked(napi_get_version(env,&runtime));
+        setNumber(env,o,"contractVersion",kContract);
+        setNumber(env,o,"minimumNapi",NAPI_VERSION); setNumber(env,o,"runtimeNapi",runtime);
+        setString(env,o,"platform","win32");
+#if defined(_M_X64)
+        setString(env,o,"arch","x64");
+#elif defined(_M_ARM64)
+        setString(env,o,"arch","arm64");
+#else
+        setString(env,o,"arch","unsupported");
+#endif
+        setBool(env,o,"syntheticOnly",true); setBool(env,o,"authorizesWrite",false);
+        return o;
+    } catch (const std::exception& e) { napi_throw_error(env,nullptr,e.what()); return nullptr; }
+}
+napi_value probe(napi_env env,napi_callback_info cb) {
+    try {
+        noArgs(env,cb); selfTest();
+        napi_value o; checked(napi_create_object(env,&o));
+        setBool(env,o,"flushSucceeded",true); setBool(env,o,"identityMatched",true);
+        setBool(env,o,"cleanupSucceeded",true); setBool(env,o,"syntheticOnly",true);
+        setBool(env,o,"productionQualified",false); setBool(env,o,"powerLossQualified",false);
+        return o;
+    } catch (const std::exception& e) { napi_throw_error(env,nullptr,e.what()); return nullptr; }
+}
+napi_value init(napi_env env,napi_value exports) {
+    napi_property_descriptor methods[]={
+        {"info",nullptr,info,nullptr,nullptr,nullptr,napi_default,nullptr},
+        {"probe",nullptr,probe,nullptr,nullptr,nullptr,napi_default,nullptr}
+    };
+    if (napi_define_properties(env,exports,2,methods)!=napi_ok) {
+        napi_throw_error(env,nullptr,"addon initialization failed"); return nullptr;
+    }
+    return exports;
+}
+}
+NAPI_MODULE(NODE_GYP_MODULE_NAME,init)
