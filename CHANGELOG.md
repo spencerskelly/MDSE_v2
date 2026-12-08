@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.34 — Retained binary test evidence
+
+- Testbench evidence creation uses a shared binary hold transaction, retaining and verifying the full binary image before target creation. Desktop evidence inspection detects missing or corrupt retained images. Browser oracle host updated to simulate desktop reads, without a production bypass. Candidate build runs rebuilt browser/fixture oracles. Workbench 0.17.28; Testbench 0.2.9. No production authorization.
+
 ### Candidate 0.20.33 — Shared desktop mutation holds
 
 - Workbench desktop note and shared review database transactions preserve unresolved intent on failure, matching Testbench. Shared evidence gate covers coordinated report, evidence, guide and saved-Canvas changes; legacy desktop checks pending intent without claiming durability. Local drafts and read-only/recovery inspection remain separate. Workbench 0.17.27; Testbench 0.2.8. Existing managed Windows restrictions remain. No production authorization.

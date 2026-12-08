@@ -167,8 +167,8 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
   /** Shared text transaction, with hold-on-failure rather than ad hoc rollback.
    * Existing managed evidence restrictions remain; legacy desktop workspaces
    * retain explicitly weaker readback-only evidence and no durability claim. */
-  async runReportTransaction(summary:string,writes:Array<{path:string;before:string|null;after:string|null}>){
-    const a=this.app.vault.adapter,vault=this.app.vault;
+  async reportEvidenceContext(){
+    const a=this.app.vault.adapter;
     if(typeof a.getBasePath!=="function")throw Error("Desktop filesystem workspace required for report transactions");
     const fs=require("fs"),path=require("path"),root=fs.realpathSync(a.getBasePath()),coord=TB.workspaceCoordination(fs,path,root),managed=coord.managed();
     const evidence=TB.assertApplicationWriteReady(fs,path,root,managed);
@@ -184,6 +184,10 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
     const actor=this.author;
     if(!actor)throw Error("Register an author code before writing reports");
     const id="TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join(""),journal="_ops/Transactions/"+id;
+    return {managed,evidence,actor,id,journal};
+  }
+  async runReportTransaction(summary:string,writes:Array<{path:string;before:string|null;after:string|null}>){
+    const {managed,evidence,actor,id,journal}=await this.reportEvidenceContext(),vault=this.app.vault;
     const read=async(p:string):Promise<string|null>=>{const f=vault.getAbstractFileByPath(p);return f?await vault.read(f):null;};
     const create=async(p:string,value:unknown)=>{
       const text=JSON.stringify(value,null,2);
@@ -199,7 +203,7 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
         const f=vault.getAbstractFileByPath(p);
         if(expected===null){if(next===null)return;await ensureFolder(this.app,p.slice(0,p.lastIndexOf("/")));if(vault.getAbstractFileByPath(p))throw Error("Target appeared: "+p);await vault.create(p,next);}
         else if(next===null){if(!f||await vault.read(f)!==expected)throw Error("Delete baseline changed: "+p);await vault.delete(f);}
-        else{if(!f)throw Error("Target missing: "+p);await vault.process(f,(cur:string)=>{if(cur!==expected)throw Error("Target changed: "+p);return next;});}
+        else{if(!f)throw Error("Target missing: "+p);await vault.process(f,(cur:string)=>{if(cur!==expected)throw Error(p+" changed since it was read. Try again.");return next;});}
       },
       prepare:(meta:unknown,operations:unknown)=>create(journal+"/prepared.json",{meta,operations}),
       finish:(receipt:unknown)=>create(journal+"/receipt.json",receipt)
@@ -215,13 +219,23 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
   }
   async writeEvidenceUnlocked(path: string, bytes: Uint8Array): Promise<string> {
     if(!TB.documentSafeRelative(path)||!bytes.length)throw Error("Unsafe or empty evidence file");
-    const identity={sha256:await TB.documentContentHash(bytes),size:bytes.length};
-    const a = this.app.vault.adapter, dot = path.lastIndexOf("."), stem = dot > path.lastIndexOf("/") ? path.slice(0, dot) : path, ext = dot > path.lastIndexOf("/") ? path.slice(dot) : "";
-    let p = path, i = 2; while (await a.exists(p)) p = `${stem}-${i++}${ext}`;
-    await ensureFolder(this.app, p.slice(0, p.lastIndexOf("/")));
-    if(await a.exists(p))throw Error("Evidence destination appeared; preserve existing file");
-    await this.app.vault.createBinary(p, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
-    if(!await TB.verifyDocumentBytes(new Uint8Array(await a.readBinary(p)),identity))throw Error("Evidence readback failed; preserve file for review: "+p);
+    const {managed,evidence,actor,id}=await this.reportEvidenceContext(),a=this.app.vault.adapter,vault=this.app.vault;
+    const dot=path.lastIndexOf("."),stem=dot>path.lastIndexOf("/")?path.slice(0,dot):path,ext=dot>path.lastIndexOf("/")?path.slice(dot):"";
+    let p=path,i=2;while(await a.exists(p)){if(i>10000)throw Error("Evidence name limit exceeded");p=stem+"-"+(i++)+ext;}
+    const read=async(rel:string):Promise<Uint8Array|null>=>(await a.exists(rel))?new Uint8Array(await a.readBinary(rel)):null;
+    const create=async(rel:string,b:Uint8Array)=>{
+      await ensureFolder(this.app,rel.slice(0,rel.lastIndexOf("/")));
+      if(await a.exists(rel))throw Error("Evidence destination appeared; preserve existing file");
+      await vault.createBinary(rel,new Uint8Array(b).buffer);
+    };
+    const retain=async(rel:string,b:Uint8Array)=>{if(managed)evidence.create(rel,b);else await create(rel,b);};
+    const record=async(rel:string,value:unknown)=>{
+      const text=JSON.stringify(value,null,2);
+      if(managed){evidence.create(rel,new TextEncoder().encode(text));return;}
+      await ensureFolder(this.app,rel.slice(0,rel.lastIndexOf("/")));if(await a.exists(rel))throw Error("Evidence record exists");
+      const file=await vault.create(rel,text);if(await vault.read(file)!==text)throw Error("Evidence record readback failed");
+    };
+    await TB.retainedBinaryCreate({read,create,retain,record},{id,actor,context:"Capture test evidence",capability:managed?"Managed file evidence; guarded binary create; no cross-host CAS":"Legacy readback evidence only; no durability guarantee",at:new Date().toISOString()},p,bytes);
     return p;
   }
 

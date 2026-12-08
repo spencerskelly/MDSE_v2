@@ -63,7 +63,7 @@ window.__app = {
   },
 };
 window.__leaves = leaves;
-window.__run = async (code) => { const module = { exports: {} }; const O = { ItemView, Plugin, PluginSettingTab, Setting, FuzzySuggestModal, Modal, Notice }; new Function('module', 'require', code)(module, (id) => id === 'obsidian' ? O : {}); const P = module.exports; window.__plugin = new P(window.__app); await window.__plugin.onload(); };
+window.__run = async (code) => { const module = { exports: {} }; const O = { ItemView, Plugin, PluginSettingTab, Setting, FuzzySuggestModal, Modal, Notice }; new Function('module', 'require', code)(module, (id) => id === 'obsidian' ? O : (window.__hostModules?.[id] ?? {})); const P = module.exports; window.__plugin = new P(window.__app); await window.__plugin.onload(); };
 undefined;
 """
 

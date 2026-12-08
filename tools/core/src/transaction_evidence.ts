@@ -2,6 +2,8 @@
  * No journal cleanup or replay. A missing, malformed or conflict receipt blocks
  * another managed mutation. Trusted filesystem; no guarantee against external writers. */
 import {assertDirectoryDurability} from "./workspace_coordination.ts";
+import {Sha256} from "../../importer/src/sha256.ts";
+import {documentSafeRelative} from "./document_identity.ts";
 type EvidenceFs=typeof import("node:fs");
 type EvidencePath=typeof import("node:path");
 export interface TransactionTargetReview {path:string;state:"before"|"after"|"both"|"other"|"held";detail:string}
@@ -40,6 +42,7 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
     if(!evidenceId.test(id))throw Error("Unrecognized transaction directory");
     const prepared=json(base+"/"+id+"/prepared.json"),receipt=json(base+"/"+id+"/receipt.json");
     if(!prepared||prepared.meta?.id!==id)throw Error("Prepared intent missing or invalid");
+    if(prepared.kind==="binary-create-v1")validateBinaryArchive(id,prepared);
     if(!receipt||receipt.id!==id||!["completed","recovered","conflict"].includes(receipt.state)||!Array.isArray(receipt.attempted)||!Array.isArray(receipt.verified)||!Array.isArray(receipt.conflicts))throw Error("Terminal receipt missing or invalid");
     if(receipt.state==="conflict"||receipt.conflicts.length)throw Error("Unresolved transaction conflict");
     const operations=Array.isArray(prepared.operations)?prepared.operations.map((w:{path:string})=>w.path):typeof prepared.path==="string"?[prepared.path]:null;
@@ -48,6 +51,12 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
     if(receipt.state==="completed"&&(JSON.stringify(receipt.verified)!==JSON.stringify(operations)||JSON.stringify(receipt.attempted)!==JSON.stringify(operations)))throw Error("Incomplete completion evidence");
     return {id,state:receipt.state as "completed"|"recovered",detail:"Terminal evidence present"};
    }catch(e){return {id,state:"review" as const,detail:e instanceof Error?e.message:String(e)};}
+ }
+ function validateBinaryArchive(id:string,p:any){
+  const expected=base+"/"+id+"/after.bin";
+  if(typeof p.path!=="string"||!documentSafeRelative(p.path)||p.path.normalize("NFKC").toLowerCase().startsWith("_ops/transactions/")||p.beforeHash!==null||!/^[a-f0-9]{64}$/.test(p.afterHash??"")||p.afterArchive!==expected||!Number.isSafeInteger(p.afterSize)||p.afterSize<1||p.afterSize>25*1024*1024)throw Error("Invalid retained binary intent");
+  const bytes=read(expected);
+  if(bytes===null||bytes.length!==p.afterSize||new Sha256().update(bytes).hex()!==p.afterHash)throw Error("Missing or corrupt retained binary image");
  }
  function inspect(){return list().map(inspectOne);}
  // Read-only inspection of a retained plan. Never synthesize a terminal receipt.
@@ -58,9 +67,10 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
   if(!prepared||prepared.meta?.id!==id)throw Error("Prepared transaction missing or invalid");
   const historical=inspectOne(id);
   const targets:TransactionTargetReview[]=[];
-  const current= (rel:string):Uint8Array|null=>{
+  const current= (rel:string,binary=false):Uint8Array|null=>{
    if(!rel||rel.startsWith("/")||rel.includes("\\")||/[<>:"|?*\x00-\x1f\x7f]/.test(rel)||rel.split("/").some(p=>!p||p.startsWith(".")||p.endsWith(".")||p.endsWith(" "))||rel.toLowerCase().startsWith("_ops/transactions/"))throw Error("Unsafe target path");
-   if(!/\.(md|json|db)$/i.test(rel))throw Error("Unsupported target type");
+   if(!binary&&!/\.(md|json|db)$/i.test(rel))throw Error("Unsupported target type");
+   if(binary&&!documentSafeRelative(rel))throw Error("Unsafe binary target");
    let at=root;
    for(const [i,part] of rel.split("/").entries()){
     if(fs.readdirSync(at).some(n=>n!==part&&n.normalize("NFKC").toLowerCase()===part.normalize("NFKC").toLowerCase()))throw Error("Target path alias");
@@ -81,7 +91,7 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
     catch(e){targets.push({path:w.path,state:"held",detail:e instanceof Error?e.message:String(e)});}
    }
   }else if(typeof prepared.path==="string"&&/^[a-f0-9]{64}$/.test(prepared.afterHash??"")&&(prepared.beforeHash===null||/^[a-f0-9]{64}$/.test(prepared.beforeHash??""))){
-   try{const bytes=current(prepared.path),hash=bytes===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(bytes))),b=>b.toString(16).padStart(2,"0")).join("");targets.push(result(prepared.path,hash===prepared.beforeHash,hash===prepared.afterHash));}
+   try{if(prepared.kind==="binary-create-v1")validateBinaryArchive(id,prepared);const bytes=current(prepared.path,prepared.kind==="binary-create-v1"),hash=bytes===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(bytes))),b=>b.toString(16).padStart(2,"0")).join("");targets.push(result(prepared.path,hash===prepared.beforeHash,hash===prepared.afterHash));}
    catch(e){targets.push({path:prepared.path,state:"held",detail:e instanceof Error?e.message:String(e)});}
   }else throw Error("Unsupported prepared intent format");
   const hash=async(b:Uint8Array|null)=>b===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(b))),v=>v.toString(16).padStart(2,"0")).join("");
@@ -107,7 +117,7 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
  }
  function assertClear(){const pending=inspect().filter(r=>r.state==="review");if(pending.length)throw Error("Unresolved transaction evidence: "+pending.map(r=>r.id).slice(0,5).join(", "));}
  function create(rel:string,bytes:Uint8Array){
-  if(!/^_ops\/Transactions\/TX-\d+-[a-f0-9]{16}(?:[a-f0-9]{16})?\/(prepared\.json|receipt\.json|review\.json|before\.db)$/.test(rel)||bytes.length>max)throw Error("Invalid evidence destination or size");
+  if(!/^_ops\/Transactions\/TX-\d+-[a-f0-9]{16}(?:[a-f0-9]{16})?\/(prepared\.json|receipt\.json|review\.json|before\.db|after\.bin)$/.test(rel)||bytes.length>max)throw Error("Invalid evidence destination or size");
   assertWritable(); // fail before creating any transaction folder or record
   const dest=resolve(rel,true);if(!dest)throw Error("Evidence destination unavailable");
   syncDir(path.dirname(dest));const fd=fs.openSync(dest,"wx",0o600);

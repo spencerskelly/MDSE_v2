@@ -105,3 +105,15 @@ test("shared gate permits a consistent prior receipt without claiming legacy dur
  fs.writeFileSync(path.join(dir,"receipt.json"),encode({id,state:"completed",attempted:["Parts/A.md"],verified:["Parts/A.md"],conflicts:[]}));
  assert.equal(assertApplicationWriteReady(fs,path,root,false).inspect()[0].state,"completed");
 });
+
+test("retained binary journal verifies full archive and reviews non-text evidence",async t=>{
+ const {root,store}=fixture(t),dir=path.join(root,base);fs.mkdirSync(dir,{recursive:true});fs.mkdirSync(path.join(root,"Reports"));
+ const bytes=new Uint8Array([1,2,3]),afterHash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
+ fs.writeFileSync(path.join(dir,"after.bin"),bytes);
+ fs.writeFileSync(path.join(dir,"prepared.json"),encode({meta:{id},kind:"binary-create-v1",path:"Reports/evidence.png",beforeHash:null,afterHash,afterSize:3,afterArchive:base+"/after.bin"}));
+ assert.equal((await store.review(id)).targets[0].state,"before");
+ fs.writeFileSync(path.join(root,"Reports/evidence.png"),bytes);assert.equal((await store.review(id)).targets[0].state,"after");
+ fs.writeFileSync(path.join(dir,"receipt.json"),encode({id,state:"completed",attempted:["Reports/evidence.png"],verified:["Reports/evidence.png"],conflicts:[]}));store.assertClear();
+ fs.writeFileSync(path.join(dir,"after.bin"),new Uint8Array([9,9,9]));
+ assert.throws(()=>store.assertClear(),/Unresolved/);assert.equal((await store.review(id)).targets[0].state,"held");
+});

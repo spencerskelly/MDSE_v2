@@ -1,4 +1,5 @@
 name: Synchronize approved alignment candidate
+# Candidate 0.20.34: retained binary evidence and rebuilt browser oracle verification.
 # Candidate 0.20.33: shared desktop mutation hold and Workbench transaction alignment.
 # Candidate 0.20.32: shared transaction hold policy and Testbench report integration.
 # Candidate 0.20.31: native filesystem identity and fail-closed directory durability preflight; expose helpers in both plugin bundles; rebuild after adding native journal investigation.
@@ -56,6 +57,15 @@ jobs:
       - run: npm run test:core && npm run test:workbench && npm run test:testbench && npm run test:importer && npm run test:bootstrap
       - run: npm run benchmark:index -- 10000
       - run: npm run check:workbench && npm run check:testbench && npm run check:importer
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify rebuilt candidate browser and fixture oracles
+        run: |
+          pip install -r testing/requirements.txt
+          python -m playwright install --with-deps chromium
+          npm run test:oracles
+          npm run test:fixtures
       - name: Commit generated files on the review branch only
         run: |
           set -euo pipefail
