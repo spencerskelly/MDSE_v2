@@ -576,7 +576,14 @@
         "AC-016",
         "AC-025"
       ],
-      "status": "open"
+      "status": "open",
+      "progress": {
+        "candidate": "0.20.44",
+        "source": "846a86e71a7563193819ca435a1bba3e1925d194",
+        "artifact": "3cf138d912a3dcaaa01fe3b451b57cc12ce35feb",
+        "candidateRun": 47974013033,
+        "summary": "Exact-state terminal contract and read-only eligibility verified in candidate; synthetic controlled execution host added, verification pending. No production authority."
+      }
     },
     {
       "id": "IG-02",
@@ -744,7 +751,7 @@
     "candidateResult": "success",
     "nativeRun": 47972027260,
     "macOS": "success",
-    "windowsHost": "in-progress-at-review; earlier candidates failed directory durability",
+    "windowsHost": "failed; native host filesystem test 47972027260",
     "windowsExperimental": "passed",
     "integrationRun": 47972027293,
     "integrationResult": "success",

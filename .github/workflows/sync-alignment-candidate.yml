@@ -1,4 +1,5 @@
 name: Synchronize approved alignment candidate
+# Candidate 0.20.44 verification extension: synthetic controlled recovery host.
 # Candidate 0.20.44: read-only terminal eligibility in Workbench.
 # Candidate 0.20.43: exact-state reviewed terminal recovery contract.
 # Candidate 0.20.42: controlled Git mutation readiness.
@@ -61,6 +62,7 @@ jobs:
           node-version-file: .nvmrc
       - run: npm ci
       - run: node --test scripts/git-collaboration-preflight.test.mjs
+      - run: node --no-warnings --test scripts/experimental/controlled-recovery-host.test.mjs
       - run: npm run check:rules
       - run: npm run check:types
       - run: npm run build

@@ -39,3 +39,8 @@ Start IG-01 with the existing transaction evidence review, not another experimen
 ## Qualification discipline
 
 No application code or component version changed in this documentation increment. Run `node scripts/check-application-write-paths.mjs` for source anchors and trace consistency; it does not enforce runtime writes. Maintain the 26 gate outcomes separately; no promotion based on green candidate CI. Record exact candidate and artifact versions when desktop qualification begins. Keep all work on review branch; no live data or main writes.
+
+
+### IG-01 progress: candidate 0.20.44
+
+Exact-state terminal disposition contract and read-only Workbench eligibility are implemented and rebuilt verified (47974013033, artifact 3cf138d9); macOS passed and Windows native host failed. Added a synthetic-only execution host binding one-use approval, exact preview, private evidence paths and cooperative lease ownership to a new disposable Git fixture. New tests await verification. This does not qualify managed recovery or change the original 26 pending gates. Continue with parent import/document recovery and actual authority/host integration.

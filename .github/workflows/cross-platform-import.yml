@@ -36,6 +36,8 @@ jobs:
           node-version-file: .nvmrc
       - name: Reviewed application mutation route anchors
         run: node scripts/check-application-write-paths.mjs
+      - name: Controlled recovery execution host (synthetic only)
+        run: node --no-warnings --test scripts/experimental/controlled-recovery-host.test.mjs
       - name: Read-only recovery contract regression
         run: node --test scripts/experimental/recovery-ledger.test.mjs
       - name: Persistent native journal prototype (synthetic only)
