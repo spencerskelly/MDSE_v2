@@ -9,6 +9,8 @@ Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
+using System.Security.Principal;
+using System.ComponentModel;
 public static class MdseWinCapability {
     [DllImport("kernel32.dll", CharSet=CharSet.Unicode, ExactSpelling=true, SetLastError=true)]
     private static extern bool CreateDirectoryW(string path, IntPtr security);
@@ -19,6 +21,73 @@ public static class MdseWinCapability {
     private static extern bool FlushFileBuffers(SafeFileHandle handle);
     [DllImport("kernel32.dll", CharSet=CharSet.Unicode, ExactSpelling=true, SetLastError=true)]
     private static extern bool MoveFileExW(string source, string destination, uint flags);
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SidAndAttributes {
+        public IntPtr Sid;
+        public uint Attributes;
+    }
+    [DllImport("advapi32.dll", SetLastError=true)]
+    private static extern bool CreateRestrictedToken(
+        SafeAccessTokenHandle existing, uint flags, uint disableCount,
+        [In] SidAndAttributes[] disableSids, uint deleteCount, IntPtr deletePrivileges,
+        uint restrictCount, IntPtr restrictSids, out SafeAccessTokenHandle restricted);
+    public sealed class RestrictedResult {
+        public bool TokenCreated { get; set; }
+        public bool AdministratorToken { get; set; }
+        public bool SameUser { get; set; }
+        public int TokenError { get; set; }
+        public string Status { get; set; }
+        public int[] DirectoryWrite { get; set; }
+        public int[] DirectoryReadWriteThrough { get; set; }
+        public int[] FileWrite { get; set; }
+    }
+    // This is a controlled privilege-reduction experiment using the same user,
+    // NOT evidence of a separate standard-user login or production qualification.
+    public static RestrictedResult ProbeRestricted(string directory, string file) {
+        var result = new RestrictedResult { Status = "not-run" };
+        var sid = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+        byte[] bytes = new byte[sid.BinaryLength];
+        sid.GetBinaryForm(bytes, 0);
+        IntPtr mem = Marshal.AllocHGlobal(bytes.Length);
+        try {
+            Marshal.Copy(bytes, 0, mem, bytes.Length);
+            using (WindowsIdentity original = WindowsIdentity.GetCurrent(TokenAccessLevels.MaximumAllowed)) {
+                SafeAccessTokenHandle restricted;
+                if (!CreateRestrictedToken(original.AccessToken, 1u, 1,
+                    new SidAndAttributes[] { new SidAndAttributes { Sid=mem, Attributes=0 } },
+                    0, IntPtr.Zero, 0, IntPtr.Zero, out restricted)) {
+                    result.TokenError=Marshal.GetLastWin32Error();
+                    if (restricted != null) restricted.Dispose();
+                    result.Status="token-unavailable";
+                    return result;
+                }
+                using (restricted) {
+                    result.TokenCreated=true;
+                    WindowsIdentity.RunImpersonated(restricted, () => {
+                        using (WindowsIdentity effective = WindowsIdentity.GetCurrent()) {
+                            result.AdministratorToken = new WindowsPrincipal(effective)
+                                .IsInRole(WindowsBuiltInRole.Administrator);
+                            result.SameUser = original.User.Equals(effective.User);
+                            if (result.AdministratorToken || !result.SameUser) {
+                                result.Status="unexpected-effective-identity";
+                                return;
+                            }
+                            result.DirectoryWrite=OpenAndFlush(directory, 0x40000000u, true, false);
+                            result.DirectoryReadWriteThrough=OpenAndFlush(directory, 0xC0000000u, true, true);
+                            result.FileWrite=OpenAndFlush(file, 0x40000000u, false, false);
+                            result.Status="measured-restricted-token";
+                        }
+                    });
+                }
+            }
+        } catch (Win32Exception e) {
+            result.Status="token-or-impersonation-unavailable";
+            result.TokenError=e.NativeErrorCode;
+        } finally {
+            Marshal.FreeHGlobal(mem);
+        }
+        return result;
+    }
     public static int CreateDirectoryExclusive(string path) {
         return CreateDirectoryW(path, IntPtr.Zero) ? 0 : Marshal.GetLastWin32Error();
     }
@@ -117,6 +186,13 @@ try {
     Assert-Content $a 'original'
     $report.fileFlush += @(Measure-Flush $a $false 'original-file')
     $report.directoryFlush += @(Measure-Flush $dir $true 'after-file-create')
+    # Same synthetic objects and user, with Administrators SID deny-only
+    # and maximum privileges disabled. Do not change process elevation or ACLs.
+    $report.restrictedToken = [MdseWinCapability]::ProbeRestricted($dir,$a)
+    if ($report.restrictedToken.Status -eq 'unexpected-effective-identity') {
+        throw 'Restricted token did not produce the expected non-admin effective identity'
+    }
+    Assert-Content $a 'original'
     $exclusiveRefused = $false
     try { Write-Exclusive $a 'must-not-overwrite' }
     catch [IO.IOException] {

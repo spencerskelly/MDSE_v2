@@ -29,3 +29,37 @@ The [probe](../scripts/experimental/windows-durability-probe.ps1) is a synthetic
 It measures CreateFileW/FlushFileBuffers results for directory and file handles with read, write and read-write access, with and without WRITE_THROUGH, after directory creation, exclusive file creation and replacement. It checks duplicate-create refusal, occupied destination without replacement, sharing-locked destination, and same-directory MoveFileExW WRITE_THROUGH replacement. Exact readback is required. Failed capabilities are recorded as numeric Win32 errors, not converted to production success. Unexpected conflict behavior fails the probe. All results explicitly carry authorizesWrite=false, productionQualified=false and powerLossQualified=false. No claim of crash or namespace persistence from API success alone. See Microsoft [directory handles](https://learn.microsoft.com/en-us/windows/win32/fileio/obtaining-a-handle-to-a-directory), [FlushFileBuffers](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-flushfilebuffers), and [MoveFileExW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-movefileexw). Next: inspect actual CI JSON, repeat as ordinary user if runner elevated, and choose architecture only after reviewing evidence. This increment does not implement an adapter or change managed-write gates.
 
 At prior pin 51364dfa3d4cdc109437af239d49bec78bba3487, browser regression completed 61/61 plus four subtests, macOS native passed, and Windows remained failed (19 core failures: eight isolated Git staging and eleven transaction evidence). See the [exact commit checks](https://github.com/spencerskelly/MDSE_v2/commit/51364dfa3d4cdc109437af239d49bec78bba3487/checks) for the new results.
+
+## Increment 8 — native capability evidence and selected investigation path
+
+Evidence: [Windows CI job 147762538395](https://github.com/spencerskelly/MDSE_v2/actions/runs/48146708609/job/147762538395), review head 0bab6e7c56b6d1ae557ce47cc6d014e4d31c752f, actual PR merge test f1a076706312a0da9e5603791c3d3367238bf5f2. Windows Server 2025 (10.0.26100), fixed NTFS, Node v22.23.5, PowerShell 7.6.10; administrative token true. No power-loss qualification.
+
+| Operation | Result |
+| --- | --- |
+| Directory read handles | 0/8 flushes succeeded; all opened, flush error 5 |
+| Directory write handles | 8/8 flushes succeeded |
+| Directory read/write handles | 8/8 flushes succeeded |
+| File read handles | 0/4 flushes succeeded |
+| File write and read/write handles | 8/8 flushes succeeded |
+| Exclusive create on existing target | Refused, original preserved |
+| Occupied no-replace move | Error 183, both images preserved |
+| Locked-target replacement | Error 5, both images preserved |
+| Write-through same-directory replace | Error 0; exact intended bytes verified, stage absent |
+
+All 14 other passing CI checks retained; Windows production-path regression still 19 failures and independent SysML parser skipped. These are API/readback results only.
+
+**Preferred next design investigation:** keep the existing transaction evidence format, Markdown/SysML source authority, cooperative lease and guarded mutation ordering. Replace neither the authority model nor the journal architecture solely because the POSIX-style Node directory flush does not work. Investigate a single native Windows directory flush provider using write-capable directory handles with reparse/path identity checks. Do not simply change Node open flags, require administrator rights or silently retry with weaker durability. Existing SQLite service remains the alternative if the provider cannot qualify. This is an engineering recommendation, not an approved architecture change.
+
+### Bounded follow-up
+
+The probe now also uses CreateRestrictedToken with DISABLE_MAX_PRIVILEGE and the Administrators SID disabled (deny-only); impersonation is scoped to the native calls against the existing disposable fixture, with no ACL or account changes. It records effective admin membership, same-user check, token creation error, and three open/flush results. This does not represent a separate ordinary-user login or prove the fixture's creation and replacement under such an identity. If unavailable, report the limitation; don't count it as a pass.
+
+For a genuine standard-user test, use a trusted checkout of the exact candidate on a Windows desktop with local NTFS and a non-admin account; open PowerShell 7 normally, verify Node 22+, and run from the toolset repository: pwsh -NoProfile -File scripts/experimental/windows-durability-probe.ps1. The script generates only its own disposable temporary folder. Save the JSON from stdout privately with source SHA, OS, filesystem and token status. Require administratorToken=false; repeat on the actual intended supported storage type. Do not pass a vault path or use a live vault.
+
+### Integration boundary (not implementation)
+
+- tools/core/src/workspace_coordination.ts: shared assertDirectoryDurability is the first adapter boundary; retain fail-closed refusal and actual-root preflight.
+- tools/core/src/transaction_evidence.ts: journal creation and parent flush use the shared boundary; preserve exclusive create, exact images, file flush, parent flush and readback.
+- scripts/isolated-stage-host.mjs: separate local syncDir calls still use read-only directory open; unify these calls rather than fix only the preflight. Keep Git private-index preparation distinct from live index mutation.
+- Existing application write-route inventory tracks the Windows backend gap. Before implementation, inventory all remaining direct directory flushes (including enrollment/deployment) and establish one provider contract for Node and Obsidian/Electron. Test provider absence, invalid binary/version, invalid path identity, blocked directory flush and locked targets before any side effect. Preserve native macOS behavior and browser managed-write hold.
+- Evaluate packaging choices (small signed native helper vs persistent local service / native addon) against runtime compatibility, installation burden, verified artifact identity, call latency and failure reporting. No production provider selected or shipped. AC-001/002 and all other gates remain pending.
