@@ -1577,6 +1577,8 @@ function engineeringNoteReview(base       ,first       ,second       ,choices   
                                                                    
                      
                                                                                
+                                       
+                                                                               
                                                                               
                                                      
  
@@ -1609,6 +1611,7 @@ function engineeringResolution(host               ,gate         ,policy         
   const release=gate.tryAcquire("sync");if(!release)throw Error("Another transaction or Git operation is active");
   try{
    if(stage&&!host.canStage())throw Error("Staging requires an independently quiescent workspace and compare-and-stage capability");
+   if(stage)await host.assertWorkspaceReady();
    const fresh=await inspect(approved);
    if(JSON.stringify(fresh)!==JSON.stringify(approved))throw Error("Resolution plan is stale or modified");
    const id=host.operationId();
@@ -1617,6 +1620,7 @@ function engineeringResolution(host               ,gate         ,policy         
    if(JSON.stringify(await host.readArchive(id))!==JSON.stringify(fresh))throw Error("Resolution archive readback failed");
    if(!stage)return {id,state:"recorded"         };
    if(!host.canStage()||JSON.stringify(await inspect(approved))!==JSON.stringify(fresh))throw Error("Resolution archived but staging blocked by changed state");
+   await host.assertWorkspaceReady();
    try{await host.compareAndStage(fresh);}catch{throw Error("Resolution "+id+" archived; staging outcome uncertain, inspect before retrying");}
    return {id,state:"staged"         };
   }finally{release();}
