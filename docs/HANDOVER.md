@@ -116,6 +116,12 @@ At exact review head 6ecb19128806b8b982bcd4c0f2722735ae05ecf9, [Node CI job 1479
 
 Ported the bounded directory binding and 14 identity cases into the C++ addon; both hosts now require the new matrix. New code pending CI. No actual Obsidian compatibility or production integration yet. See [packaging evaluation](WINDOWS_PROVIDER_PACKAGING.md).
 
+### Native C++ identity verification and combined interruption test
+
+At exact review head 120443eafa78e2071d8eddd9db940c1910527b6e, [Node CI job 147903599513](https://github.com/spencerskelly/MDSE_v2/actions/runs/48186721980/job/147903599513) and [Electron CI job 147904412336](https://github.com/spencerskelly/MDSE_v2/actions/runs/48186721980/job/147904412336) passed nine verification groups, including all fourteen C++ identity cases in each host. Both loaded SHA-256 3fa9835806019dacfb4a0d822b6b4419c1340e92dad3d5e900c4ef73b2275732. The [native Windows production-path job](https://github.com/spencerskelly/MDSE_v2/actions/runs/48186721980/job/147903599412) still failed 19 core tests. One benchmark check showed inconsistent in_progress/success metadata when inspected; no new all-check completion claim.
+
+Added six native-worker termination cases with actual Core-format journal records and read-only Core recovery inspection in a single experiment. No actual production writer, no vault input or recovery authority. New tests pending CI; existing Electron identity matrix remains. See [packaging evaluation](WINDOWS_PROVIDER_PACKAGING.md).
+
 ### Pending classification proposal — not a governing decision
 
 Distinguish observed BOM position from object type. Product requires positive commercial system/kit evidence, not root status or spare sales; Assembly requires a controlled physical BOM unless Product; Part is an individual item; incomplete/conflicting evidence goes to Review. Use existing part-master and revision identity, existing vault evidence, optional source classification, a Workbench-managed product view and retained review decisions. Keep approved classifications until explicit change. Separate document/administrative links from physical composition. Resolve overlapping level/objectType and category fields through governance before implementation. Relocation must preserve UID, revision pins, links and recoverability, and require reviewed changes. No mass moves or source BOM edits before representative private-data audit.

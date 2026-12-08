@@ -30,6 +30,8 @@ try {
     $hash = (Get-FileHash -LiteralPath $binary -Algorithm SHA256).Hash.ToLowerInvariant()
     & $node (Join-Path $src 'load.test.mjs') $binary $hash
     if ($LASTEXITCODE -ne 0) { throw "Native load or probe failed: $LASTEXITCODE" }
+    & $node --no-warnings (Join-Path $src 'crash-core.test.mjs') $binary $hash
+    if ($LASTEXITCODE -ne 0) { throw "Native interruption or Core inspection failed: $LASTEXITCODE" }
     # Retain only the tested binary for the dependent same-run CI job.
     # Not a release artifact. Local invocations keep no binary.
     if ($env:GITHUB_ACTIONS -eq 'true') {

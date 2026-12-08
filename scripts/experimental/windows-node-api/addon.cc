@@ -241,6 +241,73 @@ std::vector<std::string> runIdentityMatrix() {
     cleanup();return cases;
 }
 
+
+// Synthetic transaction worker. The only input is a fixed boundary index.
+// Every path and all source/intent/receipt bytes are constructed here.
+void writeNewBytes(const std::wstring& path,const std::string& bytes) {
+    Handle h(CreateFileW(path.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr));
+    win(h.h!=INVALID_HANDLE_VALUE,"exclusive fixture file create");
+    DWORD written=0;win(WriteFile(h.h,bytes.data(),static_cast<DWORD>(bytes.size()),&written,nullptr)!=0,"fixture write");
+    require(written==bytes.size(),"short fixture write");
+    win(FlushFileBuffers(h.h)!=0,"fixture file flush");
+}
+std::string readFixtureBytes(const std::wstring& path) {
+    Handle h(CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr));
+    win(h.h!=INVALID_HANDLE_VALUE,"fixture file open");
+    FILE_ATTRIBUTE_TAG_INFO a{};
+    win(GetFileInformationByHandleEx(h.h,FileAttributeTagInfo,&a,sizeof(a))!=0,"fixture file attributes");
+    require(!(a.FileAttributes&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT)),"unsafe fixture file");
+    char data[4096]{};DWORD count=0;
+    win(ReadFile(h.h,data,sizeof(data),&count,nullptr)!=0,"fixture file read");
+    require(count<sizeof(data),"fixture file exceeds bound");
+    return std::string(data,count);
+}
+std::wstring createChildDir(const std::wstring& parent,const std::wstring& name,const BoundDirectory& binding) {
+    auto child=(std::filesystem::path(parent)/name).wstring();
+    win(CreateDirectoryW(child.c_str(),nullptr)!=0,"exclusive fixture directory create");
+    binding.flush(L".",binding.binding(),binding.binding());
+    return child;
+}
+std::wstring crashFixture(unsigned phase) {
+    require(phase<6,"invalid crash boundary");
+    const std::string before="before",after="after";
+    const std::string intent=R"({"meta":{"id":"TX-123-0123456789abcdef","actor":"fixture","context":"Synthetic native interruption","capability":"fixture only","at":"2026-12-08T00:00:00Z"},"operations":[{"path":"Parts/A.md","before":"before","after":"after"}]})";
+    const std::string receipt=R"({"id":"TX-123-0123456789abcdef","state":"completed","attempted":["Parts/A.md"],"verified":["Parts/A.md"],"conflicts":[]})";
+    auto root=newFixtureRoot();
+    // Failed fixtures are retained in the disposable CI temp area for diagnosis.
+    BoundDirectory rootBinding(root);
+    auto ops=createChildDir(root,L"_ops",rootBinding);
+    BoundDirectory opsBinding(ops);
+    auto transactions=createChildDir(ops,L"Transactions",opsBinding);
+    BoundDirectory transactionBinding(transactions);
+    auto parts=createChildDir(root,L"Parts",rootBinding);
+    BoundDirectory partsBinding(parts);
+    auto target=parts+L"\\A.md",stage=parts+L"\\stage.tmp";
+    writeNewBytes(target,before);
+    partsBinding.flush(L".",partsBinding.binding(),partsBinding.binding());
+    require(readFixtureBytes(target)==before,"initial fixture readback");
+    if(phase==0)return root;
+    auto tx=createChildDir(transactions,L"TX-123-0123456789abcdef",transactionBinding);
+    BoundDirectory txBinding(tx);
+    writeNewBytes(tx+L"\\prepared.json",intent);
+    txBinding.flush(L".",txBinding.binding(),txBinding.binding());
+    require(readFixtureBytes(tx+L"\\prepared.json")==intent,"intent readback");
+    if(phase==1)return root;
+    writeNewBytes(stage,after);
+    partsBinding.flush(L".",partsBinding.binding(),partsBinding.binding());
+    require(readFixtureBytes(stage)==after&&readFixtureBytes(target)==before,"stage or baseline mismatch");
+    if(phase==2)return root;
+    win(MoveFileExW(stage.c_str(),target.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)!=0,"synthetic replacement");
+    if(phase==3)return root;
+    partsBinding.flush(L".",partsBinding.binding(),partsBinding.binding());
+    require(readFixtureBytes(target)==after,"target readback");
+    if(phase==4)return root;
+    writeNewBytes(tx+L"\\receipt.json",receipt);
+    txBinding.flush(L".",txBinding.binding(),txBinding.binding());
+    require(readFixtureBytes(tx+L"\\receipt.json")==receipt,"receipt readback");
+    return root;
+}
+
 void checked(napi_status s) { require(s==napi_ok,"Node-API operation failed"); }
 void noArgs(napi_env env,napi_callback_info info) {
     size_t count=1; napi_value argv[1];
@@ -297,13 +364,28 @@ napi_value identityMatrix(napi_env env,napi_callback_info cb) {
         return result;
     } catch(const std::exception& e) {napi_throw_error(env,nullptr,e.what());return nullptr;}
 }
+napi_value crashBoundary(napi_env env,napi_callback_info cb) {
+    try {
+        size_t count=2;napi_value argv[2];
+        checked(napi_get_cb_info(env,cb,&count,argv,nullptr,nullptr));
+        require(count==1,"one boundary index required");
+        napi_valuetype type;checked(napi_typeof(env,argv[0],&type));
+        require(type==napi_number,"invalid crash boundary");
+        double number;checked(napi_get_value_double(env,argv[0],&number));
+        require(number>=0&&number<6&&number==static_cast<unsigned>(number),"invalid crash boundary");
+        auto root=crashFixture(static_cast<unsigned>(number));
+        napi_value result;checked(napi_create_string_utf16(env,reinterpret_cast<const char16_t*>(root.c_str()),root.size(),&result));
+        return result;
+    } catch(const std::exception& e){napi_throw_error(env,nullptr,e.what());return nullptr;}
+}
 napi_value init(napi_env env,napi_value exports) {
     napi_property_descriptor methods[]={
         {"info",nullptr,info,nullptr,nullptr,nullptr,napi_default,nullptr},
         {"probe",nullptr,probe,nullptr,nullptr,nullptr,napi_default,nullptr},
-        {"identityMatrix",nullptr,identityMatrix,nullptr,nullptr,nullptr,napi_default,nullptr}
+        {"identityMatrix",nullptr,identityMatrix,nullptr,nullptr,nullptr,napi_default,nullptr},
+        {"crashBoundary",nullptr,crashBoundary,nullptr,nullptr,nullptr,napi_default,nullptr}
     };
-    if (napi_define_properties(env,exports,3,methods)!=napi_ok) {
+    if (napi_define_properties(env,exports,4,methods)!=napi_ok) {
         napi_throw_error(env,nullptr,"addon initialization failed"); return nullptr;
     }
     return exports;
