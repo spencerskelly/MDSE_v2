@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.41 — Bootstrap repair protection
+
+- Bootstrap 0.1.1 verifies the complete locked release before mutation, rejects malformed settings, recognizes pending deployment evidence, and blocks managed/occupied repair until a coordinated host exists. Read-only release inspection remains available. Guard settings and author identity baseline/readback; no automatic disable of already enabled plugins. Workbench and Testbench source versions unchanged. No production authorization.
+
 ### Candidate 0.20.40 — Controlled configuration update
 
 - Replace legacy browser vault update rollback with retained deployment intent and hold-on-failure; replan and reject newer installed components or malformed governed configuration; verify full bundled configuration before completion. Desktop and browser import preflights recognize unresolved deployment journals. Managed browser writes remain disabled. Workbench 0.17.34; Testbench 0.2.14. No production authorization.

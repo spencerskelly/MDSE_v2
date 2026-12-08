@@ -1,6 +1,12 @@
 {
-  "version": "0.20.40",
+  "version": "0.20.41",
   "history": [
+    {
+      "version": "0.20.41",
+      "date": "2026-12-07",
+      "status": "candidate",
+      "summary": "Bootstrap full release preflight, deployment hold recognition and guarded legacy settings/author repair."
+    },
     {
       "version": "0.20.40",
       "date": "2026-12-07",

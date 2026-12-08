@@ -121,8 +121,10 @@ export function buildBaseVault(o: BaseVaultOptions): Record<string, string> {
 .obsidian/cache
 # Per-user plugin settings and caches. Controlled settings live in plugin-lock.yaml, never in data.json.
 .obsidian/plugins/*/data.json
-# Each user's local MDSE databases (D-0170): rebuilt from the vault, never shared.
+# Each user's local MDSE databases and recovery/deployment evidence stay local.
 .mdse/
+# Private transaction recovery evidence; never publish.
+_ops/Transactions/
 # Temporary Workbench views (one scratch canvas). Saved views in 99_System/23_Saved_Views ARE committed.
 99_System/22_Views/*
 !99_System/22_Views/README.md

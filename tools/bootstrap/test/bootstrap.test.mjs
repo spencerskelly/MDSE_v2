@@ -23,7 +23,7 @@ const BS = require("../src/main.js");
 function fakeApp(files, enabled = []) {
   const f = new Map(Object.entries(files)), en = new Set(enabled), core = new Set(["file-explorer", "templates"]);
   return { f, en, app: {
-    vault: { adapter: { exists: async (p) => f.has(p), read: async (p) => f.get(p), write: async (p, t) => { f.set(p, t); }, mkdir: async () => {} } },
+    vault: { adapter: { exists: async (p) => f.has(p)||[...f.keys()].some(k=>k.startsWith(p+"/")), read: async (p) => f.get(p), write: async (p, t) => { f.set(p, t); }, mkdir: async () => {}, list:async(p)=>({files:[...f.keys()].filter(k=>k.startsWith(p+"/")&&!k.slice(p.length+1).includes("/")),folders:[]}),stat:async(p)=>f.has(p)?{type:"file",size:Buffer.byteLength(f.get(p))}:null } },
     workspace: { onLayoutReady: (fn) => fn() },
     plugins: { enabledPlugins: en, enablePluginAndSave: async (id) => { en.add(id); } },
     internalPlugins: { getPluginById: () => ({}), getEnabledPluginById: (id) => core.has(id), enablePlugin: async (id) => { core.add(id); }, disablePlugin: async (id) => { core.delete(id); } } }, core };
@@ -61,22 +61,50 @@ test("governed keys win, the person's other keys stay", () => {
   assert.equal(h.mergeGoverned({ a: 1 }, { a: 1 }).changed, false);
 });
 
-test("run: enables verified plugins, applies governed settings, fixes core plugins, skips a tampered plugin", async () => {
-  Module._load = origLoad;
-  Module._load = function (req, ...r) { return req === "obsidian" ? { Plugin, Notice: class { constructor(m) { Notice.log.push(m); } }, Modal: class {}, Setting: class {} } : origLoad.call(this, req, ...r); };
-  delete require.cache[require.resolve("../src/main.js")];
-  const Mdse = require("../src/main.js"), files = { ...base, ".obsidian/plugins/obsidian-git/main.js": "tampered", ".obsidian/plugins/templater-obsidian/data.json": JSON.stringify({ templates_folder: "wrong", mine: 5 }) };
-  const { app, en, f, core } = fakeApp(files, ["mdse-bootstrap"]);
-  const p = new Mdse(app, { id: "mdse-bootstrap" }); Notice.log = [];
-  await p.run(true);
-  assert.ok(en.has("mdse-workbench") && en.has("templater-obsidian") && en.has("advanced-canvas") && en.has("inkling"));
-  assert.ok(!en.has("obsidian-git"), "tampered plugin stays off");
-  assert.match(Notice.log.join("\n"), /obsidian-git: not enabled, main\.js differs/);
-  const t = JSON.parse(f.get(".obsidian/plugins/templater-obsidian/data.json"));
-  assert.equal(t.templates_folder, "99_System/05_Templates"); assert.equal(t.mine, 5);
-  assert.ok(!core.has("templates") && core.has("file-explorer"));
-  await p.run(true); Notice.log = []; await p.run(true);
-  assert.match(Notice.log.join("\n"), /obsidian-git: not enabled/);   // still reported, nothing else to say
+test("run: complete release verification blocks repair when any locked plugin differs", async () => {
+  const files={...base,".obsidian/plugins/obsidian-git/main.js":"tampered",".obsidian/plugins/templater-obsidian/data.json":JSON.stringify({templates_folder:"wrong",mine:5})};
+  const {app,en,f,core}=fakeApp(files,["mdse-bootstrap"]);Notice.log=[];
+  await new BS(app,{id:"mdse-bootstrap"}).run(true);
+  assert.deepEqual([...en],["mdse-bootstrap"]);
+  assert.deepEqual(Object.fromEntries(f),files);assert.ok(core.has("templates"));
+  assert.match(Notice.log.join("\n"),/obsidian-git: main\.js differs/);
+});
+test("run: verified legacy release repairs governed keys and preserves user settings",async()=>{
+ const files={...base,".obsidian/plugins/templater-obsidian/data.json":JSON.stringify({templates_folder:"wrong",mine:5})};
+ const {app,en,f,core}=fakeApp(files,["mdse-bootstrap"]);Notice.log=[];
+ await new BS(app,{id:"mdse-bootstrap"}).run(true);
+ assert.ok(en.has("mdse-workbench")&&en.has("obsidian-git")&&en.has("templater-obsidian"));
+ const t=JSON.parse(f.get(".obsidian/plugins/templater-obsidian/data.json"));assert.equal(t.mine,5);assert.equal(t.templates_folder,"99_System/05_Templates");
+ assert.ok(!core.has("templates"));
+});
+test("managed marker, lease and pending deployment block all repair side effects",async()=>{
+ const id="TX-123-0123456789abcdef",op={path:".obsidian/app.json",before:"old",after:"new"};
+ for(const extra of [{".mdse/workspace-coordination.json":"{}"},{".mdse/workspace-lease.json":"{}"},{[".mdse/deployment-journal/"+id+".intent.json"]:JSON.stringify({schema:1,kind:"vault-update",meta:{id,actor:"fixture"},operations:[op]})}]){
+  const files={...base,...extra}, {app,en,f,core}=fakeApp(files,["mdse-bootstrap"]);Notice.log=[];
+  await new BS(app,{id:"mdse-bootstrap"}).run(true);
+  assert.deepEqual(Object.fromEntries(f),files);assert.deepEqual([...en],["mdse-bootstrap"]);assert.ok(core.has("templates"));assert.match(Notice.log.join("\n"),/held/);
+ }
+});
+test("terminal deployment evidence permits legacy repair; malformed settings hold before mutation",async()=>{
+ const id="TX-123-0123456789abcdef",root=".mdse/deployment-journal/"+id,op={path:".obsidian/app.json",before:"old",after:"new"};
+ const extra={[root+".intent.json"]:JSON.stringify({schema:1,kind:"vault-update",meta:{id,actor:"fixture"},operations:[op]}),[root+".receipt.json"]:JSON.stringify({id,state:"completed",attempted:[op.path],verified:[op.path],conflicts:[]})};
+ const {app,en}=fakeApp({...base,...extra},["mdse-bootstrap"]);
+ await new BS(app,{id:"mdse-bootstrap"}).run(true);assert.ok(en.has("mdse-workbench"));
+ const files={...base,...extra,".obsidian/plugins/templater-obsidian/data.json":"{invalid"};
+ const bad=fakeApp(files,["mdse-bootstrap"]);Notice.log=[];
+ await new BS(bad.app,{id:"mdse-bootstrap"}).run(true);
+ assert.deepEqual(Object.fromEntries(bad.f),files);assert.deepEqual([...bad.en],["mdse-bootstrap"]);assert.match(Notice.log.join("\n"),/Malformed plugin settings preserved/);
+});
+test("read-only release inspection never repairs even in a managed vault",async()=>{
+ const files={...base,".mdse/workspace-coordination.json":"{}"},f=fakeApp(files,["mdse-bootstrap"]);Notice.log=[];
+ await new BS(f.app,{id:"mdse-bootstrap"}).run(true,true);
+ assert.deepEqual(Object.fromEntries(f.f),files);assert.deepEqual([...f.en],["mdse-bootstrap"]);assert.match(Notice.log.join("\n"),/Locked plugin files verified/);
+});
+test("strict lock rejects missing hashes, duplicate fields and unsafe author paths",()=>{
+ const h=H(),lock=base[".obsidian/plugin-lock.yaml"];
+ assert.throws(()=>h.parseLock(lock.replace(/^      main\.js: [a-f0-9]{64}\n/m,"")),/Incomplete/);
+ assert.throws(()=>h.parseLock(lock.replace("schema: 2","schema: 2\nschema: 2")),/Duplicate/);
+ for(const name of ["../Outside","A/B","CON","Bad:Name"])assert.throws(()=>h.bootstrapPersonPath(name),/Unsafe/);
 });
 
 test("run: an author already in .vault.yaml is left alone", async () => {

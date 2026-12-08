@@ -26,3 +26,8 @@ Downloading or updating plugins, model content, engineering edits, Workbench beh
 ## Prior art (archive, read-only)
 
 `Test_Vault_` at commit `4a2b154`: `100_Archive/V1/13_Bootstrap/` (Definition, Tools, Testing).
+
+
+## Candidate 0.1.1 — repair readiness
+
+Verify the complete locked plugin set (including Bootstrap) and manifest identities before any mutation. Strict lock validation rejects malformed or incomplete metadata. Read-only release inspection remains available. Automatic/manual legacy repair requires no managed marker or lease, no unresolved deployment journal, and valid governed settings. Managed workspace repair is deliberately blocked until coordinated deployment/activation is implemented. Guard settings baselines and readbacks, recheck lock and deployment readiness at mutation boundaries, and protect author registration against stale identity and unsafe names. Already enabled plugins are not disabled automatically on failed verification. Legacy activation APIs are not transactional; interrupted repair still requires manual review. Do not use Bootstrap to repair an unresolved deployment.

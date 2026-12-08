@@ -1,4 +1,4 @@
-/* MDSE Bootstrap 0.1.0. Runs when the vault opens, after the person has chosen "Trust author and enable plugins".
+/* MDSE Bootstrap 0.1.1. Runs when the vault opens, after the person has chosen "Trust author and enable plugins".
  * It cannot grant that trust (Obsidian keeps it outside the vault). What it does once it runs:
  *   1. read .obsidian/plugin-lock.yaml and check each shipped plugin's files against the recorded SHA-256;
  *   2. enable every locked plugin that passes (a plugin that fails stays off and is reported);
@@ -18,23 +18,82 @@ function deriveAuthorCode(name) {
 
 /** Reads the lock written by the base vault: {requiredCorePlugins, disabledCorePlugins, plugins: {id: {version, settings, sha256: {file: hex}}}}. */
 function parseLock(text) {
-  const out = { requiredCorePlugins: [], disabledCorePlugins: [], plugins: {} };
+  const out = { requiredCorePlugins: [], disabledCorePlugins: [], plugins: Object.create(null) };
   let cur = null, inHash = false;
-  const list = (v) => v.replace(/^\[|\]$/g, "").split(",").map((s) => s.trim()).filter(Boolean);
-  for (const raw of text.replace(/\r/g, "").split("\n")) {
-    if (/^\s*#/.test(raw) || !raw.trim()) continue;
+  const top = new Set(), fields = new Set(), pluginIds = new Set();
+  const safeId = s => /^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$/.test(s) && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(s) && !s.endsWith(".");
+  const once = (set,key) => { if(set.has(key)) throw Error("Duplicate lock field: "+key);set.add(key); };
+  const list = v => {
+    if(!/^\[[^\[\]]*\]$/.test(v))throw Error("Invalid core plugin list");
+    const a=v.slice(1,-1).split(",").map(s=>s.trim()).filter(Boolean);
+    if(a.some(s=>!safeId(s))||new Set(a).size!==a.length)throw Error("Unsafe or duplicate core plugin ID");
+    return a;
+  };
+  for(const raw of text.replace(/\r\n/g,"\n").split("\n")){
+    if(/^\s*#/.test(raw)||!raw.trim())continue;
     let m;
-    if ((m = /^requiredCorePlugins:\s*(.*)$/.exec(raw))) { out.requiredCorePlugins = list(m[1]); continue; }
-    if ((m = /^disabledCorePlugins:\s*(.*)$/.exec(raw))) { out.disabledCorePlugins = list(m[1]); continue; }
-    if ((m = /^  ([A-Za-z0-9_.-]+):\s*$/.exec(raw))) { cur = out.plugins[m[1]] = { version: "", settings: null, sha256: {} }; inHash = false; continue; }
-    if (!cur) continue;
-    if ((m = /^    version:\s*"?([^"]+)"?\s*$/.exec(raw))) { cur.version = m[1]; inHash = false; continue; }
-    if ((m = /^    settings:\s*(.*)$/.exec(raw))) { inHash = false; try { cur.settings = m[1].trim() === "default" ? null : JSON.parse(m[1]); } catch (_) { cur.settings = null; } continue; }
-    if (/^    sha256:\s*$/.test(raw)) { inHash = true; continue; }
-    if (inHash && (m = /^      ([A-Za-z0-9_.-]+):\s*([0-9a-f]{64})\s*$/.exec(raw))) { cur.sha256[m[1]] = m[2]; continue; }
-    if (/^    \S/.test(raw)) inHash = false;
+    if((m=/^schema:\s*(\d+)$/.exec(raw))&&!cur){once(top,"schema");if(m[1]!=="2")throw Error("Unsupported lock schema");continue;}
+    if((m=/^obsidianMinVersion:\s*"([0-9]+\.[0-9]+\.[0-9]+)"$/.exec(raw))&&!cur){once(top,"obsidianMinVersion");out.obsidianMinVersion=m[1];continue;}
+    if((m=/^(requiredCorePlugins|disabledCorePlugins):\s*(.*)$/.exec(raw))&&!cur){once(top,m[1]);out[m[1]]=list(m[2]);continue;}
+    if(raw==="plugins:"&&!cur){once(top,"plugins");continue;}
+    if((m=/^  ([A-Za-z0-9_.-]+):\s*$/.exec(raw))&&top.has("plugins")){
+      if(!safeId(m[1]))throw Error("Unsafe plugin ID");once(pluginIds,m[1]);fields.clear();
+      cur=out.plugins[m[1]]={version:"",settings:null,sha256:Object.create(null)};inHash=false;continue;
+    }
+    if(!cur)throw Error("Unrecognized lock field");
+    if((m=/^    version:\s*"([^"]+)"\s*$/.exec(raw))){once(fields,"version");if(!/^\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?$/.test(m[1]))throw Error("Invalid plugin version");cur.version=m[1];inHash=false;continue;}
+    if((m=/^    (source|license):\s*"[^"]*"\s*$/.exec(raw))){once(fields,m[1]);inHash=false;continue;}
+    if((m=/^    settings:\s*(.*)$/.exec(raw))){
+      once(fields,"settings");inHash=false;
+      if(m[1].trim()==="default")cur.settings=null;
+      else{const value=JSON.parse(m[1]);if(!value||typeof value!=="object"||Array.isArray(value)||Object.keys(value).some(k=>["__proto__","constructor","prototype"].includes(k)))throw Error("Invalid governed plugin settings");cur.settings=value;}
+      continue;
+    }
+    if(raw==="    sha256:"){once(fields,"sha256");inHash=true;continue;}
+    if(inHash&&(m=/^      (main\.js|manifest\.json|styles\.css):\s*([a-f0-9]{64})$/.exec(raw))){once(fields,m[1]);cur.sha256[m[1]]=m[2];continue;}
+    throw Error("Unrecognized or malformed plugin-lock entry");
   }
+  if(!["schema","obsidianMinVersion","requiredCorePlugins","disabledCorePlugins","plugins"].every(k=>top.has(k))||!Object.keys(out.plugins).length||out.requiredCorePlugins.some(x=>out.disabledCorePlugins.includes(x)))throw Error("Incomplete or contradictory plugin lock");
+  for(const [id,e] of Object.entries(out.plugins))if(!e.version||Object.keys(e.sha256).length!==3)throw Error("Incomplete locked plugin: "+id);
   return out;
+}
+
+/** Bootstrap is a standalone plugin shipped as plain JS. This conservative
+ * legacy preflight mirrors deployment-journal v1 terminal checks. Managed
+ * repairs require an integrated coordinated host, not this adapter. */
+async function assertBootstrapWritable(a){
+  for(const p of [".mdse/workspace-coordination.json",".mdse/workspace-lease.json"])
+    if(await a.exists(p))throw Error("Managed or occupied workspace: Bootstrap repair blocked; read-only release verification remains available");
+  const root=".mdse/deployment-journal";
+  if(!await a.exists(root))return;
+  const entries=await a.list(root);
+  if(entries.folders.length||entries.files.length>2000)throw Error("Deployment journal inventory held");
+  const ids=new Set(),paths=new Set();
+  for(const p of entries.files){
+    const m=/^\.mdse\/deployment-journal\/(TX-\d+-[a-f0-9]{16})\.(intent|receipt)\.json$/.exec(p);
+    if(!m||paths.has(p))throw Error("Unexpected deployment journal record");paths.add(p);ids.add(m[1]);
+  }
+  const read=async p=>{
+    if(!paths.has(p)||!await a.exists(p))return null;
+    const st=await a.stat(p);
+    if(!st||st.type!=="file"||st.size>64*1024*1024)throw Error("Unsafe deployment journal record");
+    return JSON.parse(await a.read(p));
+  };
+  for(const id of ids){
+    const p=await read(root+"/"+id+".intent.json"),r=await read(root+"/"+id+".receipt.json");
+    if(!p||p.schema!==1||p.kind!=="vault-update"||p.meta?.id!==id||!p.meta.actor||!Array.isArray(p.operations)||!p.operations.length||p.operations.length>2000)throw Error("Unresolved deployment evidence: "+id);
+    const seen=new Set(),targets=[];
+    for(const w of p.operations){
+      if(!w||typeof w.path!=="string"||!w.path||w.path.startsWith("/")||w.path.includes("\\")||w.path.split("/").some(s=>!s||s==="."||s===".."||/[<>:"|?*\x00-\x1f]/.test(s))||w.path.normalize("NFKC").toLowerCase().startsWith(".mdse/")||!(w.before===null||typeof w.before==="string")||typeof w.after!=="string"||w.before===w.after)throw Error("Invalid deployment intent: "+id);
+      const k=w.path.normalize("NFC").toLowerCase();if(seen.has(k))throw Error("Duplicate deployment target");seen.add(k);targets.push(w.path);
+    }
+    if(!r||r.id!==id||r.state!=="completed"||JSON.stringify(r.attempted)!==JSON.stringify(targets)||JSON.stringify(r.verified)!==JSON.stringify(targets)||!Array.isArray(r.conflicts)||r.conflicts.length)throw Error("Unresolved deployment evidence: "+id);
+  }
+}
+
+function bootstrapPersonPath(name){
+  if(!name||name.length>120||name.startsWith(".")||name.endsWith(".")||name.endsWith(" ")||/[\\\/<>:"|?*\x00-\x1f\x7f]/.test(name)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name))throw Error("Unsafe person note filename");
+  return "99_System/04_People/"+name+".md";
 }
 
 async function sha256Hex(bytes) {
@@ -52,6 +111,10 @@ async function verifyPlugin(readText, id, entry) {
     if (text === null || text === undefined) { bad.push(`${file} missing`); continue; }
     if ((await sha256Hex(encode(norm(text)))) !== want) bad.push(`${file} differs`);
   }
+  if(!bad.length){
+    try{const m=JSON.parse(await readText(`.obsidian/plugins/${id}/manifest.json`));if(m.id!==id||m.version!==entry.version)bad.push("manifest identity/version differs");}
+    catch(_){bad.push("manifest unreadable");}
+  }
   return bad;
 }
 
@@ -66,7 +129,7 @@ function personNote(name, code, tz) {
   return `---\nname: ${JSON.stringify(name)}\nauthorCode: ${code}\ntimezone: ${tz}\npreviousCodes: []\neaNames: []\ntags: [person]\n---\n# ${name}\n`;
 }
 
-if (typeof module !== "undefined") module.exports = { deriveAuthorCode, parseLock, verifyPlugin, mergeGoverned, personNote, sha256Hex };
+if (typeof module !== "undefined") module.exports = { deriveAuthorCode, parseLock, verifyPlugin, mergeGoverned, personNote, sha256Hex, assertBootstrapWritable, bootstrapPersonPath };
 
 let obsidian = null; try { obsidian = require("obsidian"); } catch (_) { /* tests run without Obsidian */ }
 if (obsidian) {
@@ -93,57 +156,101 @@ if (obsidian) {
     async onload() {
       this.unloaded = false; this.running = false;
       this.addCommand({ id: "check-vault", name: "Check and repair this vault", callback: () => this.run(true) });
+      this.addCommand({ id: "inspect-release", name: "Inspect locked release (read-only)", callback: () => this.run(true,true) });
       this.app.workspace.onLayoutReady(() => { setTimeout(() => { if (!this.unloaded) this.run(false); }, 1500); });
     }
     onunload() { this.unloaded = true; }
     async readText(p) { const a = this.app.vault.adapter; return (await a.exists(p)) ? a.read(p) : null; }
-    async run(manual) {
-      if (this.running) return; this.running = true;
-      const report = [];
-      try {
-        const a = this.app.vault.adapter, lockText = await this.readText(".obsidian/plugin-lock.yaml");
-        if (lockText === null) { new Notice("MDSE Bootstrap: .obsidian/plugin-lock.yaml is missing; nothing was checked."); return; }
-        const lock = parseLock(lockText), plugins = this.app.plugins;
-        // 1-3: verify, apply governed settings, enable
-        for (const [id, entry] of Object.entries(lock.plugins)) {
-          if (id === this.manifest.id) continue;
-          const bad = await verifyPlugin((p) => this.readText(p), id, entry);
-          if (bad.length) { report.push(`${id}: not enabled, ${bad.join(", ")}`); continue; }
-          if (entry.settings) {
-            const path = `.obsidian/plugins/${id}/data.json`; let cur = {};
-            try { const t = await this.readText(path); if (t) cur = JSON.parse(t); } catch (_) { cur = {}; }
-            const m = mergeGoverned(cur, entry.settings);
-            if (m.changed) { await a.write(path, JSON.stringify(m.next, null, 2) + "\n"); if (plugins.enabledPlugins.has(id)) report.push(`${id}: settings updated; reload the plugin to apply`); }
+    async run(manual,readOnly=false) {
+      if(this.running)return;this.running=true;
+      const report=[];
+      try{
+        const a=this.app.vault.adapter,lockText=await this.readText(".obsidian/plugin-lock.yaml");
+        if(lockText===null)throw Error("Plugin lock missing");
+        const lock=parseLock(lockText),plugins=this.app.plugins;
+        if(!lock.plugins[this.manifest.id])throw Error("Bootstrap missing from lock");
+        if(obsidian.requireApiVersion&&!obsidian.requireApiVersion(lock.obsidianMinVersion))throw Error("Obsidian version below locked minimum");
+        // Verify the entire locked set (including Bootstrap) before ANY repair.
+        for(const [id,entry] of Object.entries(lock.plugins)){
+          const bad=await verifyPlugin(p=>this.readText(p),id,entry);
+          if(bad.length)report.push(id+": "+bad.join(", "));
+        }
+        if(report.length)throw Error("Release verification failed; no repair performed. Existing enabled state unchanged.");
+        if(readOnly){report.push("Locked plugin files verified; no repair performed.");return;}
+        await assertBootstrapWritable(a);
+        const settings=[];
+        for(const [id,entry] of Object.entries(lock.plugins)){
+          if(!entry.settings)continue;
+          const path=".obsidian/plugins/"+id+"/data.json",before=await this.readText(path);
+          let cur={};
+          if(before!==null){
+            try{cur=JSON.parse(before);}catch(_){throw Error("Malformed plugin settings preserved: "+path);}
+            if(!cur||typeof cur!=="object"||Array.isArray(cur))throw Error("Malformed plugin settings preserved: "+path);
           }
-          if (!plugins.enabledPlugins.has(id)) {
-            try { await plugins.enablePluginAndSave(id); report.push(`${id}: enabled`); } catch (e) { report.push(`${id}: could not enable (${e && e.message ? e.message : e})`); }
+          const m=mergeGoverned(cur,entry.settings);
+          if(m.changed)settings.push({path,before,after:JSON.stringify(m.next,null,2)+"\n",id});
+        }
+        const guard=async()=>{
+          if(this.unloaded)throw Error("Bootstrap unloaded");
+          await assertBootstrapWritable(a);
+          if(await this.readText(".obsidian/plugin-lock.yaml")!==lockText)throw Error("Plugin lock changed; inspect again");
+        };
+        for(const s of settings){
+          await guard();
+          if(await this.readText(s.path)!==s.before)throw Error("Plugin settings changed; preserve current content: "+s.path);
+          await a.write(s.path,s.after);
+          if(await this.readText(s.path)!==s.after)throw Error("Plugin settings readback failed: "+s.path);
+          report.push(s.id+": settings updated"+(plugins.enabledPlugins.has(s.id)?"; reload only after review":""));
+        }
+        for(const [id,entry] of Object.entries(lock.plugins)){
+          if(id===this.manifest.id||plugins.enabledPlugins.has(id))continue;
+          await guard();
+          if((await verifyPlugin(p=>this.readText(p),id,entry)).length)throw Error("Locked plugin changed before activation: "+id);
+          await plugins.enablePluginAndSave(id);
+          if(!plugins.enabledPlugins.has(id))throw Error("Plugin activation not verified: "+id);
+          report.push(id+": enabled");
+        }
+        const core=this.app.internalPlugins;
+        if(core&&core.getPluginById){
+          for(const id of lock.requiredCorePlugins){
+            if(core.getPluginById(id)&&!core.getEnabledPluginById(id)){await guard();await core.enablePlugin(id);if(!core.getEnabledPluginById(id))throw Error("Core activation not verified: "+id);report.push("core "+id+": enabled");}
+          }
+          for(const id of lock.disabledCorePlugins){
+            if(core.getEnabledPluginById(id)){await guard();await core.disablePlugin(id);if(core.getEnabledPluginById(id))throw Error("Core disable not verified: "+id);report.push("core "+id+": turned off");}
           }
         }
-        // 4: core plugins
-        const core = this.app.internalPlugins;
-        if (core && core.getPluginById) {
-          for (const id of lock.requiredCorePlugins) { const p = core.getPluginById(id); if (p && !core.getEnabledPluginById(id)) { try { await core.enablePlugin(id); report.push(`core ${id}: enabled`); } catch (_) { report.push(`core ${id}: could not enable`); } } }
-          for (const id of lock.disabledCorePlugins) { if (core.getEnabledPluginById && core.getEnabledPluginById(id)) { try { await core.disablePlugin(id); report.push(`core ${id}: turned off`); } catch (_) { /* leave */ } } }
-        }
-        // 5: author
-        await this.ensureAuthor();
-      } catch (e) { report.push("failed: " + (e && e.message ? e.message : e)); }
-      finally { this.running = false; }
-      if (report.length) new Notice("MDSE Bootstrap\n" + report.join("\n"), 10000);
-      else if (manual) new Notice("MDSE Bootstrap: everything is in order.");
+        await guard();await this.ensureAuthor(guard);
+      }catch(e){report.push("held: "+(e instanceof Error?e.message:String(e)));}
+      finally{
+        this.running=false;
+        if(report.length)new Notice("MDSE Bootstrap\n"+report.join("\n"),15000);
+        else if(manual)new Notice("MDSE Bootstrap: everything is in order.");
+      }
     }
-    async ensureAuthor() {
+    async ensureAuthor(guard=()=>assertBootstrapWritable(this.app.vault.adapter)) {
       const y = await this.readText(".vault.yaml"); if (y === null) return;
       const m = /^author:\s*(\S*)\s*$/m.exec(y);
       if (m && m[1] && m[1] !== "UNINITIALIZED") return;
       const name = await new Promise((res) => { const mo = new NameModal(this.app, res); mo.onClose = () => { mo.contentEl.empty(); res(null); }; mo.open(); });
       if (!name) return;
-      const code = deriveAuthorCode(name), a = this.app.vault.adapter;
-      await a.write(".vault.yaml", m ? y.replace(/^author:.*$/m, `author: ${code}`) : y.replace(/\n?$/, `\nauthor: ${code}\n`));
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Los_Angeles", dir = "99_System/04_People";
-      if (!(await a.exists(dir))) await a.mkdir(dir);
-      const p = `${dir}/${name}.md`; if (!(await a.exists(p))) await a.write(p, personNote(name, code, tz));
-      new Notice(`MDSE: author code ${code} saved.`);
+      const code=deriveAuthorCode(name),a=this.app.vault.adapter,p=bootstrapPersonPath(name),dir="99_System/04_People";
+      await guard();
+      if(await this.readText(".vault.yaml")!==y)throw Error("Vault identity changed during author prompt; preserve it");
+      const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||"America/Los_Angeles",person=personNote(name,code,tz);
+      const previous=await this.readText(p);
+      if(previous!==null&&!previous.split(/\r?\n/).includes("authorCode: "+code))throw Error("Existing person note conflicts; preserve it");
+      if(previous===null){
+        if(!await a.exists(dir))await a.mkdir(dir);
+        await guard();if(await this.readText(p)!==null)throw Error("Person note appeared; inspect");
+        await a.write(p,person);
+        if(await this.readText(p)!==person)throw Error("Person note readback failed");
+      }
+      await guard();
+      if(await this.readText(".vault.yaml")!==y)throw Error("Vault identity changed; preserve person note for review");
+      const next=m?y.replace(/^author:.*$/m,"author: "+code):y.replace(/\n?$/,"\nauthor: "+code+"\n");
+      await a.write(".vault.yaml",next);
+      if(await this.readText(".vault.yaml")!==next)throw Error("Vault identity readback failed");
+      new Notice("MDSE: author code "+code+" saved.");
     }
   };
 }
