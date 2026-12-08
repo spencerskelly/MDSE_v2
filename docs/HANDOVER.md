@@ -70,6 +70,10 @@ At head 0bab6e7c56b6d1ae557ce47cc6d014e4d31c752f the Win32 synthetic test succee
 
 At 93bf17197de57398b946e9c9ba1b9828c2683e38, restricted token with Administrators disabled successfully opened and flushed two directory handles and one file handle (all open/flush error pairs 0/0). Full standard-user workflow and power-loss tests remain pending. Native Windows remains failed; all other prior passing checks passed. [Windows provider proposal](WINDOWS_DURABILITY_PROVIDER.md) and [targeted route overlay](../testing/acceptance/windows-durability-routes.json) identify the shared boundary, four direct bypasses and lease durability gap. No runtime changes or authority inferred. Use the existing acceptance register, not the proposal, to decide qualification.
 
+### Native directory provider prototype
+
+A bounded C# provider and PowerShell test now exercise native handle identity, root binding, exact paths, actual directory substitution, reparse rejection, missing-provider refusal and native directory flush. See [provider contract](WINDOWS_DURABILITY_PROVIDER.md). Added to Windows CI; new code has not yet been compiled or run on Windows at this increment. This is not a production adapter, and no write permissions, release status or acceptance gates changed.
+
 ### Pending classification proposal — not a governing decision
 
 Distinguish observed BOM position from object type. Product requires positive commercial system/kit evidence, not root status or spare sales; Assembly requires a controlled physical BOM unless Product; Part is an individual item; incomplete/conflicting evidence goes to Review. Use existing part-master and revision identity, existing vault evidence, optional source classification, a Workbench-managed product view and retained review decisions. Keep approved classifications until explicit change. Separate document/administrative links from physical composition. Resolve overlapping level/objectType and category fields through governance before implementation. Relocation must preserve UID, revision pins, links and recoverability, and require reviewed changes. No mass moves or source BOM edits before representative private-data audit.

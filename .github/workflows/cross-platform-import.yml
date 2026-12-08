@@ -38,6 +38,10 @@ jobs:
         if: matrix.os == 'windows-2025'
         shell: pwsh
         run: ./scripts/experimental/windows-durability-probe.ps1
+      - name: Synthetic native directory identity and flush provider
+        if: matrix.os == 'windows-2025'
+        shell: pwsh
+        run: ./scripts/experimental/windows-directory-provider.test.ps1
       - name: Reviewed application mutation route anchors
         run: node scripts/check-application-write-paths.mjs
       - name: Controlled recovery execution host (synthetic only)
