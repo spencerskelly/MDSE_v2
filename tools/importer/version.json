@@ -1,6 +1,12 @@
 {
-  "version": "0.20.51",
+  "version": "0.20.52",
   "history": [
+    {
+      "version": "0.20.52",
+      "date": "2026-12-07",
+      "status": "candidate",
+      "summary": "Legacy browser import journals participate in shared desktop and browser preflight; native evidence requires desktop handoff."
+    },
     {
       "version": "0.20.51",
       "date": "2026-12-07",

@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.52 — Cross-tool legacy import holds
+
+- Shared browser import journal reader checks historical prepared/receipt pairs without claiming durability or current content verification. Desktop and browser outer write gates hold incomplete/conflicting records. Browser direct Apply and deployment require desktop handoff when native journal evidence exists, even without a coordination marker. Workbench 0.17.44; Testbench 0.2.23. No production authorization.
+
 ### Candidate 0.20.51 — Private staging in shared integrity gate
 
 - Workbench 0.17.43 and Testbench 0.2.22 inspect private Git staging history at existing outer managed desktop operation boundaries. Native read-only Git verifies retained index entries and reviewed evidence; unresolved, corrupt or unsupported metadata holds. No new recovery action, installation, automatic deletion or production authorization.

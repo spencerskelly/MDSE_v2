@@ -34,3 +34,47 @@ export async function browserDeploymentReady(root:Pick<FileSystemDirectoryHandle
  const holds=await inspectDeploymentJournal({list,read});
  if(holds.length)throw Error("Unresolved deployment evidence: "+holds.slice(0,5).map(h=>h.id+" "+h.detail).join("; "));
 }
+
+
+import {inspectLegacyBrowserImports,LEGACY_BROWSER_IMPORT_ROOT,LEGACY_BROWSER_RECORD_LIMIT} from "../../core/src/legacy_import_journal.ts";
+type BrowserGuardDirectory=Pick<FileSystemDirectoryHandle,"getDirectoryHandle">;
+async function browserGuardFolder(root:BrowserGuardDirectory,parts:string[]):Promise<FileSystemDirectoryHandle|null>{
+ let dir=root;
+ try{for(const part of parts)dir=await dir.getDirectoryHandle(part);return dir as FileSystemDirectoryHandle;}
+ catch(e){if((e as DOMException).name==="NotFoundError")return null;throw Error("Cannot establish browser journal safety: "+parts.join("/"));}
+}
+/** Native journal presence is an explicit desktop handoff even if a managed
+ * marker is missing. Browser cannot validate native binary/Git evidence.
+ * Empty native directories are permitted; a linked Git marker is held. */
+export async function browserNativeJournalReady(root:BrowserGuardDirectory):Promise<void>{
+ for(const parts of [["_ops","Transactions"],["_ops","ImportReceipts"],[".mdse","document-operations"],[".mdse","sync-journal"],[".git","mdse-private-stage"]]){
+  const dir=await browserGuardFolder(root,parts);
+  if(!dir)continue;
+  for await(const _entry of (dir as unknown as {entries():AsyncIterable<[string,FileSystemHandle]>}).entries())throw Error("Desktop journal evidence present: "+parts.join("/")+". Direct browser writes disabled; preview/export and use desktop review.");
+ }
+}
+/** Outer boundary only, before a new browser journal is created. */
+export async function browserAllJournalsReady(root:BrowserGuardDirectory):Promise<void>{
+ await browserWorkspaceWritable(root);
+ await browserNativeJournalReady(root);
+ await browserDeploymentReady(root);
+ const dir=await browserGuardFolder(root,LEGACY_BROWSER_IMPORT_ROOT.split("/"));
+ if(!dir)return;
+ const result=await inspectLegacyBrowserImports({
+  list:async()=>{
+   const entries:{name:string;kind:"file"|"directory"}[]=[];
+   for await(const [name,h] of (dir as unknown as {entries():AsyncIterable<[string,FileSystemHandle]>}).entries()){
+    entries.push({name,kind:h.kind});if(entries.length>10000)throw Error("Legacy import inventory exceeds inspection limit");
+   }
+   return entries;
+  },
+  read:async(folder,name)=>{
+   try{
+    const file=await (await (await dir.getDirectoryHandle(folder)).getFileHandle(name)).getFile();
+    if(file.size>LEGACY_BROWSER_RECORD_LIMIT)throw Error("Browser import record oversized");
+    return new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+   }catch(e){if((e as DOMException).name==="NotFoundError")return null;throw e;}
+  }
+ });
+ if(result.holds.length)throw Error("Unresolved browser import evidence: "+result.holds.slice(0,5).map(h=>h.id+" "+h.detail).join("; "));
+}

@@ -89,3 +89,22 @@ test("linked Git metadata without a qualified reader is held rather than silentl
  const f=fixture(t);fs.writeFileSync(path.join(f.root,".git"),"gitdir: ../external\n");
  assert.equal((await f.inspect()).holds[0].kind,"private-stage");
 });
+
+test("interrupted legacy browser import holds desktop mutations; terminal evidence permits ordinary writes",async t=>{
+ const f=fixture(t),id="TX-123-1111111111111111",folder="99_System/11_Import/Import 2026-12-07 12.00 "+id,rel="Parts/A.md";
+ const intent={meta:{id,actor:"engineer",context:"Importer guarded write",at:"2026-12-07T00:00:00Z"},operations:[{path:rel,beforeHash:null,afterHash:"a".repeat(64),beforeArchive:null}]};
+ f.put(folder+"/prepared.json",intent);
+ assert.deepEqual((await f.inspect()).holds.map(h=>h.kind),["browser-import"]);
+ await assert.rejects(f.ready(),/browser-import/);
+ f.put(folder+"/receipt.json",{id,state:"completed",attempted:[rel],verified:[rel],conflicts:[]});
+ await f.ready();
+ f.put(folder+"/receipt.json",{id,state:"completed",attempted:[rel],verified:[],conflicts:[]});
+ await assert.rejects(f.ready(),/receipt does not match/);
+});
+test("partial legacy archive creation remains held; unrelated import check reports are ignored",async t=>{
+ const f=fixture(t);
+ f.put("99_System/11_Import/Import Check 2026.md",{});
+ await f.ready();
+ f.put("99_System/11_Import/Import 2026 TX-123-1111111111111111/Replaced/Parts/A.md",{});
+ assert.equal((await f.inspect()).holds[0].kind,"browser-import");
+});

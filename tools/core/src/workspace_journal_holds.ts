@@ -10,9 +10,10 @@ import {validateDocumentParentResolution} from "./document_parent_recovery.ts";
 import {inspectDeploymentJournal,DEPLOYMENT_JOURNAL_ROOT} from "./deployment_journal.ts";
 import {inspectPrivateStageHistory} from "./private_stage_history.ts";
 import type {PrivateStageNative} from "./private_stage_history.ts";
+import {inspectLegacyBrowserImports,LEGACY_BROWSER_IMPORT_ROOT,LEGACY_BROWSER_RECORD_LIMIT} from "./legacy_import_journal.ts";
 type HoldFs=typeof import("node:fs");
 type HoldPath=typeof import("node:path");
-export interface WorkspaceJournalHold {kind:"transaction"|"import"|"document"|"git"|"deployment"|"private-stage";id:string;detail:string}
+export interface WorkspaceJournalHold {kind:"transaction"|"import"|"document"|"git"|"deployment"|"private-stage"|"browser-import";id:string;detail:string}
 const documentJournalRoot=".mdse/document-operations";
 export async function inspectWorkspaceJournalHolds(fs:HoldFs,path:HoldPath,vaultRoot:string,native?:PrivateStageNative){
  const root=fs.realpathSync(vaultRoot),holds:WorkspaceJournalHold[]=[],legacyImports:string[]=[];
@@ -72,6 +73,35 @@ export async function inspectWorkspaceJournalHolds(fs:HoldFs,path:HoldPath,vault
  try{
   for(const h of await inspectPrivateStageHistory(fs,path,root,native))holds.push({kind:"private-stage",...h});
  }catch(e){error("private-stage",e);}
+ try{
+  const legacyFolder=(parts:string[])=>{
+   let at=root;
+   for(const part of parts){
+    if(fs.readdirSync(at).some(n=>n!==part&&n.normalize("NFKC").toLowerCase()===part.normalize("NFKC").toLowerCase()))throw Error("Browser import path alias");
+    at=path.join(at,part);const s=stat(at);if(!s)return null;
+    if(!s.isDirectory()||s.isSymbolicLink())throw Error("Unsafe browser import folder");
+   }
+   return at;
+  };
+  const folder=legacyFolder(LEGACY_BROWSER_IMPORT_ROOT.split("/"));
+  if(folder){
+   const report=await inspectLegacyBrowserImports({
+    list:async()=>fs.readdirSync(folder).map(name=>{
+     const s=stat(path.join(folder,name));
+     if(!s)throw Error("Browser import inventory changed");
+     return {name,kind:s.isDirectory()&&!s.isSymbolicLink()?"directory" as const:"file" as const};
+    }),
+    read:async(name,record)=>{
+     const dir=legacyFolder([...LEGACY_BROWSER_IMPORT_ROOT.split("/"),name]);if(!dir)return null;
+     if(fs.readdirSync(dir).some(n=>n!==record&&n.normalize("NFKC").toLowerCase()===record.toLowerCase()))throw Error("Browser import record alias");
+     const p=path.join(dir,record),s=stat(p);if(!s)return null;
+     if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size>LEGACY_BROWSER_RECORD_LIMIT)throw Error("Unsafe or oversized browser import record");
+     return new TextDecoder("utf-8",{fatal:true}).decode(fs.readFileSync(p));
+    }
+   });
+   for(const hold of report.holds)holds.push({kind:"browser-import",...hold});
+  }
+ }catch(e){error("browser-import",e);}
  return {state:holds.length?"held" as const:"clear" as const,holds,legacyImports,authorizesWrite:false as const};
 }
 export async function assertWorkspaceJournalReady(fs:HoldFs,path:HoldPath,root:string,native?:PrivateStageNative){

@@ -567,8 +567,7 @@ const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i
  * Recovery archives are intentionally left in place even after successful Apply. */
 let lastWrittenPaths = [];
 async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) {
-  await browserWorkspaceWritable(vaultHandle);
-  await browserDeploymentReady(vaultHandle);
+  await browserAllJournalsReady(vaultHandle);
   lastWrittenPaths = [];
   const paths = badPaths(files);
   if (paths.length) throw new Error("Unsafe Windows/macOS output: " + paths.slice(0, 3).join("; "));
@@ -653,7 +652,7 @@ async function runImportCheck({ eaRun, withBom, written, afterWrite }) {
   let saved = "";
   if (afterWrite) {
     let path = importCheckPath(label), n = 2; while (await existingVaultFile(path)) path = importCheckPath(`${label} (${n++})`);
-    try { await writeFile(vaultHandle, path, text); saved = path; } catch (e) { saved = ""; log("import check report not written: " + (e.message || e)); }
+    try { await browserAllJournalsReady(vaultHandle); await writeFile(vaultHandle, path, text); saved = path; } catch (e) { saved = ""; log("import check report not written: " + (e.message || e)); }
   }
   const ok = checks.every((c) => c.complete), url = URL.createObjectURL(new Blob([text], { type: "text/markdown" }));
   $("checkOut").innerHTML = `<h3>Import check</h3><p class="${ok ? "ok" : "bad"}">${ok ? "Complete: every record of the source is in the vault, or was left out by a rule." : "Not complete: some records of the source are not in the vault as the source has them."}</p>` +
@@ -804,13 +803,12 @@ $("updApply").addEventListener("click", async () => {
   pendingUpdate=null;$("updApply").disabled=true;
   let id=null;
   try{
-    await browserWorkspaceWritable(root);
-    await browserDeploymentReady(root);
+    await browserAllJournalsReady(root);
     await assertFreshUpdate(pending);
     if(!confirm(`Write ${res.files.length} file(s) into "${root.name}"? Close Obsidian and stop Git/sync writers first. Existing files are retained; an interrupted update must be reviewed before reloading.`)){
       $("updStatus").textContent="Cancelled.";return;
     }
-    await browserWorkspaceWritable(root);await browserDeploymentReady(root);await assertFreshUpdate(pending);
+    await browserAllJournalsReady(root);await assertFreshUpdate(pending);
     id="TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join("");
     const read=path=>readVaultFile(path,root);
     const checkRoot=()=>{if(vaultHandle!==root)throw Error("Selected vault changed; preserve deployment evidence");};
