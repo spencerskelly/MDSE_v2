@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.53 — Workspace enrollment and downgrade protection
+
+- Git-backed desktop workspaces require a local managed coordination marker. Optional shared enrollment policy binds schema-2 marker to stable vault UID; missing/conflicting witnesses hold. Browser/Bootstrap cannot mutate Git-backed or policy-managed vaults; non-Git legacy compatibility remains. Desktop local draft checkpoint route stays separate and honors the shared lease; import and document history use read-only inspection. Workbench 0.17.45; Testbench 0.2.24; Bootstrap 0.1.3. No production authorization.
+
 ### Candidate 0.20.52 — Cross-tool legacy import holds
 
 - Shared browser import journal reader checks historical prepared/receipt pairs without claiming durability or current content verification. Desktop and browser outer write gates hold incomplete/conflicting records. Browser direct Apply and deployment require desktop handoff when native journal evidence exists, even without a coordination marker. Workbench 0.17.44; Testbench 0.2.23. No production authorization.

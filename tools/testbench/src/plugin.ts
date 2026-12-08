@@ -162,8 +162,9 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
   saveDbLater(ms = 1200) { clearTimeout(this.dbTimer); this.dbTimer = setTimeout(() => { this.saveDb().catch((e: unknown) => console.error(e)); }, ms); }
   async coordinateWorkspace<T>(operation:string,fn:()=>Promise<T>):Promise<T>{
     const a=this.app.vault.adapter;
-    if(typeof a.getBasePath!=="function"){if(await a.exists(".mdse/workspace-coordination.json")||await a.exists(".mdse/workspace-lease.json"))throw Error("Managed workspace requires desktop coordination");return fn();}
+    if(typeof a.getBasePath!=="function"){if(await a.exists(".mdse-workspace.json")||await a.exists(".git")||await a.exists(".mdse/workspace-coordination.json")||await a.exists(".mdse/workspace-lease.json"))throw Error("Managed workspace requires desktop coordination");return fn();}
     const fs=require("fs"),root=a.getBasePath(),coord=TB.workspaceCoordination(fs,require("path"),root);
+    if(operation==="test-db-save"){if(coord.requiresCoordination())TB.assertDirectoryDurability(fs,root);return coord.runLocalDraft("testbench-local",operation,fn);}
     if(coord.managed())TB.assertDirectoryDurability(fs,root);
     return coord.run("testbench-local",operation,async()=>{
       if(["test-report-transaction","test-report-undo","test-evidence-write","test-guide-write"].includes(operation)){

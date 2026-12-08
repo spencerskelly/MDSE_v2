@@ -1176,8 +1176,8 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     for(let i=0;i<list.length;i+=50){await Promise.all(list.slice(i,i+50).map(async(f:any)=>files.set(f.path,await this.app.vault.read(f))));await tick();}
     return files;
   }
-  async importHistory(){return this.withSyncTransaction(()=>WB.inspectImportHistory(this.importHistoryStore()));}
-  async inspectImport(fingerprint:string){return this.withSyncTransaction(async()=>{
+  async importHistory(){return this.withReadOnlyTransaction(()=>WB.inspectImportHistory(this.importHistoryStore()));}
+  async inspectImport(fingerprint:string){return this.withReadOnlyTransaction(async()=>{
     const store=this.importHistoryStore(),files=await this.readImportNoteSnapshot(),snapshot=await WB.reviewImportHistory(store,fingerprint,files,new Date().toISOString());
     const states=await this.importAttachmentStates(snapshot.intent);if(states)snapshot.current.attachmentStates=states;
     const a=this.app.vault.adapter;
@@ -1189,7 +1189,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   });}
   async importAttachmentStates(intent:any){
     const witnesses=intent.eaEvidence?.attachments??[];if(!witnesses.length)return undefined;
-    const {host}=this.managedDocumentService(),result=[];
+    const {host}=this.managedDocumentService(true),result=[];
     for(const w of witnesses){try{const bytes=await host.read(w.path);result.push({path:w.path,state:bytes===null?"missing":await WB.verifyDocumentBytes(bytes,w)?"present":"differs"});}catch{result.push({path:w.path,state:"held"});}}
     return result;
   }
@@ -1261,8 +1261,9 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   async checkSync(){if(!this.syncController){new obsidian.Notice("MDSE: "+this.syncStatus.detail,8000);return;}const s=await this.syncController.checkNow();new obsidian.Notice("MDSE Git: "+s.detail,8000);}
   async coordinateWorkspace<T>(operation:string,fn:()=>Promise<T>):Promise<T>{
     const a=this.app.vault.adapter;
-    if(typeof a.getBasePath!=="function"){if(await a.exists(".mdse/workspace-coordination.json")||await a.exists(".mdse/workspace-lease.json"))throw Error("Managed workspace requires desktop coordination");return fn();}
+    if(typeof a.getBasePath!=="function"){if(await a.exists(".mdse-workspace.json")||await a.exists(".git")||await a.exists(".mdse/workspace-coordination.json")||await a.exists(".mdse/workspace-lease.json"))throw Error("Managed workspace requires desktop coordination");return fn();}
     const fs=require("fs"),path=require("path"),root=a.getBasePath(),coord=WB.workspaceCoordination(fs,path,root);
+    if(operation==="flow-db-save")return coord.runLocalDraft("workbench-local",operation,fn);
     return coord.run("workbench-local",operation,async()=>{
       if(["save-canvas","canvas-edit","guide-write"].includes(operation)){
         await WB.assertWorkspaceJournalReady(fs,path,root,()=>require("child_process"));
@@ -1274,6 +1275,11 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   async withSyncTransaction<T>(fn:()=>Promise<T>):Promise<T>{
     const release=this.syncGate.tryAcquire("transaction");if(!release)throw Error("Git check in progress; no changes written. Retry when the check finishes.");
     try{return await this.coordinateWorkspace("engineering-transaction",fn);}finally{release();}
+  }
+
+  async withReadOnlyTransaction<T>(fn:()=>Promise<T>):Promise<T>{
+    const release=this.syncGate.tryAcquire("transaction");if(!release)throw Error("Another operation is active; retry inspection");
+    try{return await fn();}finally{release();}
   }
 
   async withEngineeringMutation<T>(fn:()=>Promise<T>):Promise<T>{
@@ -1573,11 +1579,11 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     if (!this.files.has(path)) { const f = this.app.vault.getAbstractFileByPath(path); if (f) this.files.set(path, await this.app.vault.read(f)); }
     return this.files.get(path);
   }
-  managedDocumentService(){
+  managedDocumentService(reviewOnly=false){
     const a=this.app.vault.adapter;
     if(typeof a.getBasePath!=="function")throw Error("Managed desktop vault required");
     const fs=require("fs"),p=require("path"),root=fs.realpathSync(a.getBasePath());
-    if(!WB.workspaceCoordination(fs,p,root).managed())throw Error("Managed workspace required");
+    if(!reviewOnly&&!WB.workspaceCoordination(fs,p,root).managed())throw Error("Managed workspace required");
     const policy=WB.parseCollaborationPolicy(this.settings.syncRoots,this.settings.syncExtensions);
     if(!policy)throw Error("Configure explicit publication scope for the note and document folder");
     const journal=".mdse/document-operations";
@@ -1610,6 +1616,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       }finally{await fd.close();}
     };
     const exclusive=async(rel:string,bytes:Uint8Array)=>{
+      if(reviewOnly)throw Error("Read-only document inspection");
       WB.assertDirectoryDurability(fs,root);
       const path=await resolve(rel,true);if(!path)throw Error("Cannot resolve destination");
       await syncDir(p.dirname(path));const fd=await fs.promises.open(path,"wx",0o600);
@@ -1627,6 +1634,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       note:async(rel:string)=>{const path=await resolve(rel);if(!path)return null;const file=this.app.vault.getAbstractFileByPath(rel);return file?.extension==="md"?await this.app.vault.read(file):null;},
       bucket:async(hash:string)=>{const rel=WB.MANAGED_DOCUMENT_ROOT+"/"+hash,path=await resolve(rel);if(!path)return [];try{const st=await fs.promises.lstat(path);if(!st.isDirectory()||st.isSymbolicLink())throw Error("Unsafe document bucket");const names:string[]=await fs.promises.readdir(path);return names.map(n=>rel+"/"+n);}catch(e:any){if(e?.code==="ENOENT")return [];throw e;}},
       read,create:async(rel:string,bytes:Uint8Array,txId?:string)=>{
+        if(reviewOnly)throw Error("Read-only document inspection");
         // Shared binary retention for new managed copies and reviewed EA
         // attachments. The outer document/import record retains association
         // context; this transaction protects publication of the actual bytes.
@@ -1649,13 +1657,13 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
         await writeJournal(id,"intent",plan);
       },
       outcome:(id:string,value:any)=>writeJournal(id,"outcome",value),
-      link:(plan:any,txId?:string)=>this.runNoteTransaction("Managed document "+plan.sha256+" linked by "+plan.actor,[{path:plan.notePath,before:plan.before,after:plan.after}],txId?{id:txId,actor:plan.actor}:undefined)
+      link:(plan:any,txId?:string)=>{if(reviewOnly)throw Error("Read-only document inspection");return this.runNoteTransaction("Managed document "+plan.sha256+" linked by "+plan.actor,[{path:plan.notePath,before:plan.before,after:plan.after}],txId?{id:txId,actor:plan.actor}:undefined);}
     };
     return {host,policy,resolve,read,exclusive,writeJournal,journal};
   }
   async reviewManagedDocuments(){
-    return this.withSyncTransaction(async()=>{
-      const {host,resolve,read,journal}=this.managedDocumentService(),fs=require("fs");
+    return this.withReadOnlyTransaction(async()=>{
+      const {host,resolve,read,journal}=this.managedDocumentService(true),fs=require("fs");
       return WB.inspectDocumentOperations({list:async()=>{const dir=await resolve(journal);if(!dir)return [];try{return await fs.promises.readdir(dir);}catch(e:any){if(e?.code==="ENOENT")return [];throw e;}},record:async(name:string)=>{const bytes=await read(journal+"/"+name);return bytes?JSON.parse(new TextDecoder().decode(bytes)):null;},note:host.note,read,rawRecord:async(name:string)=>{const bytes=await read(journal+"/"+name);return bytes===null?null:new TextDecoder("utf-8",{fatal:true}).decode(bytes);},inspectHistoricalChild:(id:string)=>Promise.resolve(WB.transactionEvidenceStore(fs,require("path"),this.app.vault.adapter.getBasePath()).inspectHistoricalCompletedChild(id)),inspectChild:(id:string)=>WB.transactionEvidenceStore(fs,require("path"),this.app.vault.adapter.getBasePath()).inspectCompletedChild(id)});
     });
   }

@@ -86,7 +86,7 @@ export function isolatedStageHost(root,{planPath,validate}){
   const workspaceFingerprint=await validate(archived);
   return {head,branch,mergeHeads,index,worktreeText,workspaceFingerprint};
  };
- const lease=workspaceCoordination(fs,pathModule,root).store;
+ const coordination=workspaceCoordination(fs,pathModule,root),lease=coordination.store;
  // Private-stage reconciliation is NOT installation, Git approval, or live
  // workspace recovery. Only an intact candidate with an unchanged reviewed
  // live snapshot can be accepted; incomplete/missing indexes remain held.
@@ -143,8 +143,9 @@ export function isolatedStageHost(root,{planPath,validate}){
  }
  async function recordRecovery(approved,actor,reason,recoveryLease,assertRecoveryAuthority){
   if(!approved||!validId(approved.id)||!stageActor(actor)||!stageReason(reason)||typeof assertRecoveryAuthority!=="function"||recoveryLease?.actor!==actor||recoveryLease?.operation!=="review-private-stage")throw Error("Explicit recovery authority, actor, reason and matching lease required");
+  if(!coordination.managed())throw Error("Managed workspace enrollment required for private-stage recovery");
   return withWorkspaceLease(lease,recoveryLease,async assertOwned=>{
-   await assertOwned();await assertRecoveryAuthority();
+   await assertOwned();if(!coordination.managed())throw Error("Managed workspace enrollment required");await assertRecoveryAuthority();
    const first=await previewRecovery(approved.id);
    if(!sameStage(first,approved))throw Error("Private staging recovery preview stale");
    await assertOwned();await assertRecoveryAuthority();
@@ -160,7 +161,7 @@ export function isolatedStageHost(root,{planPath,validate}){
   });
  }
  return {
-  lease,assertWorkspaceReady:async()=>{await assertWorkspaceJournalReady(fs,pathModule,root,()=>({execFileSync}));},snapshot,validate:async plan=>validate(plan),readPlan:async()=>readJson(planPath),
+  lease,assertWorkspaceReady:async()=>{if(!coordination.managed())throw Error("Managed workspace enrollment required for private staging");await assertWorkspaceJournalReady(fs,pathModule,root,()=>({execFileSync}));},snapshot,validate:async plan=>validate(plan),readPlan:async()=>readJson(planPath),
   hashBlob:async text=>git(["hash-object","--no-filters","--stdin"],{input:text}).trim(),
   prepare:async intent=>{for(const id of stageInventory()){try{if(!await stageHistory(id))throw Error("Missing terminal evidence");}catch(e){throw Error("Unresolved private staging operation: "+id+" — "+e.message);}}
    mkdirSync(opDir(intent.id),{mode:0o700});syncDir(base);exclusive(record(intent.id,"intent"),JSON.stringify(intent));},

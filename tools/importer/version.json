@@ -1,6 +1,12 @@
 {
-  "version": "0.20.52",
+  "version": "0.20.53",
   "history": [
+    {
+      "version": "0.20.53",
+      "date": "2026-12-07",
+      "status": "candidate",
+      "summary": "Git-backed workspace enrollment required; shared policy binds vault UID to local marker; separate draft-only path and read-only investigation."
+    },
     {
       "version": "0.20.52",
       "date": "2026-12-07",

@@ -27,6 +27,7 @@ async function fixture(t){
  const validate=async()=>gitScopeFingerprint({file:readFileSync(join(root,path),"utf8"),other:readFileSync(join(root,"Engineering/Unrelated.md"),"utf8")});
  const data={schema:1,path,actor:"engineer-a",reason:"Reviewed conflict",choices,expectedOids:versions.map(v=>v.oid),versions,candidate,validationFingerprint:await validate()};
  const plan={...data,fingerprint:await gitScopeFingerprint(data)},planPath=join(root,".git","plan.json");writeFileSync(planPath,JSON.stringify(plan));
+ fs.mkdirSync(join(root,".mdse"),{recursive:true});fs.writeFileSync(join(root,".mdse","workspace-coordination.json"),JSON.stringify({schema:1,mode:"managed"}));
  const host=isolatedStageHost(root,{planPath,validate});
  let serial=0;const lease=()=>({schema:1,id:"private-stage-"+String(++serial).padStart(6,"0"),actor:plan.actor,operation:"prepare-stage",at:"2026-12-06T00:00:00Z"});
  return {root,git,plan,host,lease,base};

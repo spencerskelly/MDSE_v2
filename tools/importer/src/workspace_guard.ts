@@ -1,7 +1,11 @@
 /* File System Access API cannot guarantee exclusive creation across Node writers.
  * Managed vaults are preview/export only in the browser. Never create a lock
  * using getFileHandle({create:true}) — it is not create-exclusive. */
-export async function browserWorkspaceWritable(root:Pick<FileSystemDirectoryHandle,"getDirectoryHandle">):Promise<void>{
+export async function browserWorkspaceWritable(root:Pick<FileSystemDirectoryHandle,"getDirectoryHandle"|"getFileHandle">):Promise<void>{
+ try{await root.getFileHandle(".mdse-workspace.json");throw Error("Shared workspace enrollment present: direct browser writes disabled.");}
+ catch(e){if((e as DOMException).name!=="NotFoundError")throw e;}
+ try{await root.getDirectoryHandle(".git");throw Error("Git-backed workspace requires desktop enrollment: direct browser writes disabled.");}
+ catch(e){if((e as DOMException).name==="TypeMismatchError")throw Error("Cannot establish browser journal safety for linked Git workspace; direct browser writes disabled.");if((e as DOMException).name!=="NotFoundError")throw e;}
  let dir:FileSystemDirectoryHandle;
  try{dir=await root.getDirectoryHandle(".mdse");}catch(e){if((e as DOMException).name==="NotFoundError")return;throw Error("Cannot inspect workspace coordination directory");}
  for(const name of ["workspace-coordination.json","workspace-lease.json"]){
@@ -37,7 +41,7 @@ export async function browserDeploymentReady(root:Pick<FileSystemDirectoryHandle
 
 
 import {inspectLegacyBrowserImports,LEGACY_BROWSER_IMPORT_ROOT,LEGACY_BROWSER_RECORD_LIMIT} from "../../core/src/legacy_import_journal.ts";
-type BrowserGuardDirectory=Pick<FileSystemDirectoryHandle,"getDirectoryHandle">;
+type BrowserGuardDirectory=Pick<FileSystemDirectoryHandle,"getDirectoryHandle"|"getFileHandle">;
 async function browserGuardFolder(root:BrowserGuardDirectory,parts:string[]):Promise<FileSystemDirectoryHandle|null>{
  let dir=root;
  try{for(const part of parts)dir=await dir.getDirectoryHandle(part);return dir as FileSystemDirectoryHandle;}

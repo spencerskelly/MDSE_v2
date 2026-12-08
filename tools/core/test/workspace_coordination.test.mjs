@@ -50,3 +50,36 @@ test("lease diagnostics never acquire or remove a lease and identify malformed e
  });
  fs.writeFileSync(f.lock,"{partial");assert.equal((await f.a.diagnose()).state,"review");assert.equal(fs.readFileSync(f.lock,"utf8"),"{partial");
 });
+
+test("Git-backed workspace cannot silently downgrade when the local marker disappears",async t=>{
+ const f=fixture(t);fs.mkdirSync(path.join(f.root,".git"));
+ assert.equal(f.a.managed(),true);
+ fs.unlinkSync(path.join(f.root,WORKSPACE_COORDINATION_MARKER));
+ await assert.rejects(f.b.run("engineer","write",async()=>assert.fail()),/enrollment required/);
+ assert.equal((await f.b.diagnose()).state,"review");assert.equal(fs.existsSync(f.lock),false);
+});
+test("shared enrollment binds vault UID and local marker, and either missing witness holds",async t=>{
+ const f=fixture(t,false),uid="20261207000000000aaaaaaaaaaaaa",policy=path.join(f.root,".mdse-workspace.json"),marker=path.join(f.root,WORKSPACE_COORDINATION_MARKER);
+ const p={schema:1,mode:"managed",vaultUid:uid,enrollmentId:"enrollment-000001"};
+ fs.writeFileSync(path.join(f.root,".vault.yaml"),"vault_uid: "+uid+"\n");fs.writeFileSync(policy,JSON.stringify(p));
+ assert.throws(()=>f.a.managed(),/local managed marker missing/);
+ fs.writeFileSync(marker,JSON.stringify({...p,schema:2}));assert.equal(f.a.managed(),true);
+ fs.writeFileSync(path.join(f.root,".vault.yaml"),"vault_uid: "+uid+"\nvault_uid: "+uid+"\n");
+ assert.throws(()=>f.a.managed(),/UID differs/);
+ fs.writeFileSync(path.join(f.root,".vault.yaml"),"vault_uid: "+uid+"\n");
+ fs.unlinkSync(policy);assert.throws(()=>f.a.managed(),/policy missing/);
+});
+test("local draft checkpoint route is isolated from missing enrollment but honors existing lease",async t=>{
+ const f=fixture(t,false);fs.mkdirSync(path.join(f.root,".git"));
+ assert.equal(await f.a.runLocalDraft("workbench-local","flow-db-save",async()=>{
+  await assert.rejects(f.b.runLocalDraft("testbench-local","test-db-save",async()=>assert.fail()),/lease occupied/);
+  return "retained draft";
+ }),"retained draft");
+ await assert.rejects(f.a.run("engineer","write",async()=>assert.fail()),/enrollment required/);
+ await assert.rejects(f.a.runLocalDraft("engineer","note-write",async()=>assert.fail()),/Unsupported local draft/);
+});
+test("enrollment change while coordinated operation runs is not reported as success",async t=>{
+ const f=fixture(t);
+ await assert.rejects(f.a.run("engineer","note-write",async()=>fs.unlinkSync(path.join(f.root,WORKSPACE_COORDINATION_MARKER))),/enrollment changed/);
+ assert.equal(fs.existsSync(f.lock),false);
+});
