@@ -1356,17 +1356,25 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   async publishReviewObservation(path:string,uid:string,text:string){
     const owner=WB.userDbOwner(this.settings.dbOwner), SQL=await this.sharedDbEngine(), a=this.app.vault.adapter;
     const execute=async()=>{
-      const file=WB.userDbPath("review-observation",owner), id="TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join(""), root="_ops/Transactions/"+id;
+      const id="TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");
       const read=async(p:string):Promise<Uint8Array|null>=>(await a.exists(p))?new Uint8Array(await a.readBinary(p)):null;
       const equal=(x:Uint8Array,y:Uint8Array)=>x.length===y.length&&x.every((v,i)=>v===y[i]);
       const evidence=await this.managedTransactionEvidence();
-      const before=await read(file), after=WB.userDbAppend(SQL,"review-observation",owner,before,{id,targetUid:uid,notePath:path,text,at:new Date().toISOString(),author:owner}) as Uint8Array;
-      const create=async(p:string,b:Uint8Array)=>{if(evidence){evidence.create(p,b);return;}await ensureFolder(this.app,p.slice(0,p.lastIndexOf("/")));if(await a.exists(p))throw Error("Recovery path exists: "+p);await a.writeBinary(p,b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));const got=await read(p);if(!got||!equal(got,b))throw Error("Recovery readback failed: "+p);};
-      const encode=(o:any)=>new TextEncoder().encode(JSON.stringify(o,null,2)), hash=async(b:Uint8Array|null)=>b===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(b))),v=>v.toString(16).padStart(2,"0")).join("");
-      const adapter={read,equal,compareWrite:async(p:string,e:Uint8Array|null,n:Uint8Array|null)=>{await ensureFolder(this.app,p.slice(0,p.lastIndexOf("/")));const got=await read(p);if(e===null?got!==null:got===null||!equal(got,e))throw Error("Database changed since read: "+p);if(n===null)await a.remove(p);else await a.writeBinary(p,n.buffer.slice(n.byteOffset,n.byteOffset+n.byteLength));},
-        prepare:async(meta:any)=>{if(before)await create(root+"/before.db",before);await create(root+"/prepared.json",encode({meta,path:file,beforeHash:await hash(before),afterHash:await hash(after),beforeArchive:before?root+"/before.db":null}));},
-        finish:async(receipt:any)=>create(root+"/receipt.json",encode(receipt))};
-      await WB.txExecute(adapter,{id,actor:owner,context:"Publish review observation",capability:"Guarded binary read/write; no cross-host CAS",at:new Date().toISOString()},[{path:file,before,after}],"hold");
+      const retain=async(p:string,b:Uint8Array)=>{
+        if(evidence){evidence.create(p,b);return;}
+        await ensureFolder(this.app,p.slice(0,p.lastIndexOf("/")));
+        if(await a.exists(p))throw Error("Recovery path exists: "+p);
+        await a.writeBinary(p,new Uint8Array(b).buffer);
+        const got=await read(p);if(!got||!equal(got,b))throw Error("Recovery readback failed: "+p);
+      };
+      const compareWrite=async(p:string,e:Uint8Array|null,n:Uint8Array)=>{
+        await ensureFolder(this.app,p.slice(0,p.lastIndexOf("/")));
+        const got=await read(p);
+        if(e===null?got!==null:got===null||!equal(got,e))throw Error("Database changed since read: "+p);
+        await a.writeBinary(p,new Uint8Array(n).buffer);
+      };
+      const at=new Date().toISOString();
+      await WB.userDbAppendTransaction(SQL,{read,retain,record:async(p:string,value:unknown)=>retain(p,new TextEncoder().encode(JSON.stringify(value,null,2))),compareWrite},"review-observation",owner,{id,actor:owner,context:"Publish review observation",capability:evidence?"Managed retained shard images; guarded binary write; no cross-host CAS":"Legacy readback-only evidence; no durability guarantee",at},{id,targetUid:uid,notePath:path,text,at,author:owner});
     };
     const guarded=()=>this.withSyncTransaction(execute);const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});await run;
   }

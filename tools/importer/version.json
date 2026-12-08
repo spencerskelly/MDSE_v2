@@ -1,6 +1,12 @@
 {
-  "version": "0.20.37",
+  "version": "0.20.38",
   "history": [
+    {
+      "version": "0.20.38",
+      "date": "2026-12-07",
+      "status": "candidate",
+      "summary": "Retain and verify complete shared per-owner database pre/postimages before append; common evidence gate validates both."
+    },
     {
       "version": "0.20.37",
       "date": "2026-12-07",

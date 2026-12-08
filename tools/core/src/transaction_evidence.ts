@@ -42,7 +42,7 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
     if(!evidenceId.test(id))throw Error("Unrecognized transaction directory");
     const prepared=json(base+"/"+id+"/prepared.json"),receipt=json(base+"/"+id+"/receipt.json");
     if(!prepared||prepared.meta?.id!==id)throw Error("Prepared intent missing or invalid");
-    if(prepared.kind==="binary-create-v1")validateBinaryArchive(id,prepared);
+    if(prepared.kind==="binary-create-v1"||prepared.kind==="user-db-append-v1")validateBinaryArchive(id,prepared);
     if(!receipt||receipt.id!==id||!["completed","recovered","conflict"].includes(receipt.state)||!Array.isArray(receipt.attempted)||!Array.isArray(receipt.verified)||!Array.isArray(receipt.conflicts))throw Error("Terminal receipt missing or invalid");
     if(receipt.state==="conflict"||receipt.conflicts.length)throw Error("Unresolved transaction conflict");
     const operations=Array.isArray(prepared.operations)?prepared.operations.map((w:{path:string})=>w.path):typeof prepared.path==="string"?[prepared.path]:null;
@@ -54,9 +54,24 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
  }
  function validateBinaryArchive(id:string,p:any){
   const expected=base+"/"+id+"/after.bin";
-  if(typeof p.path!=="string"||!documentSafeRelative(p.path)||p.path.normalize("NFKC").toLowerCase().startsWith("_ops/transactions/")||p.beforeHash!==null||!/^[a-f0-9]{64}$/.test(p.afterHash??"")||p.afterArchive!==expected||!Number.isSafeInteger(p.afterSize)||p.afterSize<1||p.afterSize>25*1024*1024)throw Error("Invalid retained binary intent");
-  const bytes=read(expected);
-  if(bytes===null||bytes.length!==p.afterSize||new Sha256().update(bytes).hex()!==p.afterHash)throw Error("Missing or corrupt retained binary image");
+  const validHash=(v:unknown)=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
+  const validSize=(v:unknown)=>typeof v==="number"&&Number.isSafeInteger(v)&&v>0&&v<=25*1024*1024;
+  const verify=(rel:string,size:number,hash:string)=>{
+   const bytes=read(rel);
+   if(bytes===null||bytes.length!==size||new Sha256().update(bytes).hex()!==hash)throw Error("Missing or corrupt retained binary image: "+rel);
+  };
+  if(typeof p.path!=="string"||!documentSafeRelative(p.path)||p.path.normalize("NFKC").toLowerCase().startsWith("_ops/transactions/")||!validHash(p.afterHash)||p.afterArchive!==expected||!validSize(p.afterSize))throw Error("Invalid retained binary intent");
+  if(p.kind==="user-db-append-v1"){
+   if(p.dataType!=="review-observation"||typeof p.owner!=="string"||!/^[a-z0-9][a-z0-9_-]{2,39}$/.test(p.owner)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/.test(p.owner)||p.meta.actor!==p.owner||p.path!=="_ops/Databases/"+p.dataType+"/"+p.owner+".db")throw Error("Invalid retained shard owner or scope");
+   if(p.beforeHash===null){
+    if(p.beforeArchive!==null||p.beforeSize!==null)throw Error("Invalid absent shard baseline");
+   }else{
+    const prior=base+"/"+id+"/before.db";
+    if(!validHash(p.beforeHash)||!validSize(p.beforeSize)||p.beforeArchive!==prior||p.beforeHash===p.afterHash)throw Error("Invalid retained shard baseline");
+    verify(prior,p.beforeSize,p.beforeHash);
+   }
+  }else if(p.beforeHash!==null)throw Error("Invalid retained binary creation baseline");
+  verify(expected,p.afterSize,p.afterHash);
  }
  function inspect(){return list().map(inspectOne);}
  // Read-only inspection of a retained plan. Never synthesize a terminal receipt.
@@ -91,7 +106,7 @@ export function transactionEvidenceStore(fs:EvidenceFs,path:EvidencePath,vaultRo
     catch(e){targets.push({path:w.path,state:"held",detail:e instanceof Error?e.message:String(e)});}
    }
   }else if(typeof prepared.path==="string"&&/^[a-f0-9]{64}$/.test(prepared.afterHash??"")&&(prepared.beforeHash===null||/^[a-f0-9]{64}$/.test(prepared.beforeHash??""))){
-   try{if(prepared.kind==="binary-create-v1")validateBinaryArchive(id,prepared);const bytes=current(prepared.path,prepared.kind==="binary-create-v1"),hash=bytes===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(bytes))),b=>b.toString(16).padStart(2,"0")).join("");targets.push(result(prepared.path,hash===prepared.beforeHash,hash===prepared.afterHash));}
+   try{if(prepared.kind==="binary-create-v1"||prepared.kind==="user-db-append-v1")validateBinaryArchive(id,prepared);const bytes=current(prepared.path,prepared.kind==="binary-create-v1"),hash=bytes===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(bytes))),b=>b.toString(16).padStart(2,"0")).join("");targets.push(result(prepared.path,hash===prepared.beforeHash,hash===prepared.afterHash));}
    catch(e){targets.push({path:prepared.path,state:"held",detail:e instanceof Error?e.message:String(e)});}
   }else throw Error("Unsupported prepared intent format");
   const hash=async(b:Uint8Array|null)=>b===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(b))),v=>v.toString(16).padStart(2,"0")).join("");

@@ -117,3 +117,20 @@ test("retained binary journal verifies full archive and reviews non-text evidenc
  fs.writeFileSync(path.join(dir,"after.bin"),new Uint8Array([9,9,9]));
  assert.throws(()=>store.assertClear(),/Unresolved/);assert.equal((await store.review(id)).targets[0].state,"held");
 });
+
+test("shared shard evidence verifies both images, owner scope and actual target",async t=>{
+ const {root,store}=fixture(t),dir=path.join(root,base),rel="_ops/Databases/review-observation/owner-a.db";
+ fs.mkdirSync(dir,{recursive:true});fs.mkdirSync(path.dirname(path.join(root,rel)),{recursive:true});
+ const before=new Uint8Array([1,2,3]),after=new Uint8Array([4,5,6]);
+ const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
+ const p={meta:{id,actor:"owner-a"},kind:"user-db-append-v1",path:rel,owner:"owner-a",dataType:"review-observation",beforeHash:await hash(before),beforeArchive:base+"/before.db",beforeSize:3,afterHash:await hash(after),afterArchive:base+"/after.bin",afterSize:3};
+ const prepared=path.join(dir,"prepared.json");
+ fs.writeFileSync(prepared,encode(p));fs.writeFileSync(path.join(dir,"before.db"),before);fs.writeFileSync(path.join(dir,"after.bin"),after);fs.writeFileSync(path.join(root,rel),before);
+ assert.equal((await store.review(id)).targets[0].state,"before");
+ fs.writeFileSync(path.join(root,rel),after);assert.equal((await store.review(id)).targets[0].state,"after");
+ fs.writeFileSync(path.join(dir,"receipt.json"),encode({id,state:"completed",attempted:[rel],verified:[rel],conflicts:[]}));store.assertClear();
+ fs.writeFileSync(path.join(dir,"before.db"),after);assert.throws(()=>store.assertClear(),/Unresolved/);
+ fs.writeFileSync(path.join(dir,"before.db"),before);store.assertClear();
+ fs.writeFileSync(path.join(dir,"after.bin"),before);assert.throws(()=>store.assertClear(),/Unresolved/);
+ fs.writeFileSync(path.join(dir,"after.bin"),after);fs.writeFileSync(prepared,encode({...p,owner:"owner-b"}));assert.throws(()=>store.assertClear(),/Unresolved/);
+});

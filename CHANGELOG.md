@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.38 — Shared per-user database evidence
+
+- Shared observation append transactions retain complete before and after shard images, preserve explicit absence for creation, and verify both archives in the common desktop gate. Existing owner/type paths and append-only query/conflict behavior remain. Existing unreadable/empty shards are not reset. Workbench 0.17.32; Testbench 0.2.12. No production authorization.
+
 ### Candidate 0.20.37 — Read-only local database recovery
 
 - Local checkpoint hashing uses the existing incremental SHA-256 implementation, without a WebCrypto secure-context dependency. Workbench and Testbench add a command to inspect verified local checkpoints and copy kept-row JSON without restoring or modifying primary data. Workbench 0.17.31; Testbench 0.2.11. No production authorization.

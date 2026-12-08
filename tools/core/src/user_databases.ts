@@ -1,5 +1,8 @@
 /* Explicitly shared, per-owner/type operational records. Never auto-reset or migrate. */
 import type { SqlStatic, SqlDatabase } from "./mdse_db.ts";
+import {txExecute} from "./transaction.ts";
+import type {TxMeta} from "./transaction.ts";
+import {Sha256} from "../../importer/src/sha256.ts";
 export const USER_DB_ROOT="_ops/Databases";
 export const USER_DB_TYPES=["review-observation"] as const;
 export type UserDbType=(typeof USER_DB_TYPES)[number];
@@ -17,6 +20,7 @@ export function userDbPath(type:UserDbType,owner:string):string{
 }
 function userDbOpen(SQL:SqlStatic,type:UserDbType,owner:string,bytes:Uint8Array|null):SqlDatabase{
  userDbPath(type,owner);
+ if(bytes!==null&&!bytes.length)throw Error("Empty existing shard; no reset performed");
  const db=new SQL.Database(bytes??undefined);
  try{
   if(bytes===null){
@@ -24,6 +28,8 @@ function userDbOpen(SQL:SqlStatic,type:UserDbType,owner:string,bytes:Uint8Array|
    db.run("INSERT INTO meta VALUES ('schema_name',?),('schema_version',?),('data_type',?),('owner',?)",["mdse-user-records","1",type,owner]);
    db.run("CREATE TABLE records (id TEXT PRIMARY KEY NOT NULL,target_uid TEXT NOT NULL,note_path TEXT NOT NULL,text TEXT NOT NULL,at TEXT NOT NULL,author TEXT NOT NULL)");
   }else{
+   const integrity=db.exec("PRAGMA integrity_check");
+   if(integrity.length!==1||integrity[0]?.values.length!==1||integrity[0]?.values[0]?.[0]!=="ok")throw Error("Shard integrity check failed; no reset performed");
    const check=(k:string)=>db.exec("SELECT value FROM meta WHERE key = ?",[k])[0]?.values[0]?.[0];
    if(check("schema_name")!=="mdse-user-records"||check("schema_version")!=="1"||check("data_type")!==type||check("owner")!==owner)throw Error("Unrecognized schema version, data type or owner; no migration or reset performed");
   }
@@ -95,4 +101,45 @@ export function userDbCompare(SQL:SqlStatic,type:UserDbType,owner:string,base:Ui
   }
   return {rows,issues,candidateRecords:issues.length?null:[...combined.values()].sort((a,b)=>a.id.localeCompare(b.id))};
  }catch(e){return {rows,issues:[...issues,e instanceof Error?e.message:"Shard comparison failed"],candidateRecords:null};}
+}
+
+/** Append exactly one observation to the caller's own shard. Both complete
+ * images are retained and verified before publication. The host owns the
+ * workspace lease, private journal, guarded write and capability policy. */
+export interface UserDbTransactionHost {
+ read(path:string):Promise<Uint8Array|null>;
+ retain(path:string,bytes:Uint8Array):Promise<void>;
+ record(path:string,value:unknown):Promise<void>;
+ compareWrite(path:string,before:Uint8Array|null,after:Uint8Array):Promise<void>;
+}
+export const USER_DB_IMAGE_LIMIT=25*1024*1024;
+const userDbHash=(bytes:Uint8Array)=>new Sha256().update(bytes).hex();
+const userDbEqual=(a:Uint8Array,b:Uint8Array)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+export async function userDbAppendTransaction(SQL:SqlStatic,host:UserDbTransactionHost,type:UserDbType,owner:string,meta:TxMeta,record:UserDbRecord){
+ const path=userDbPath(type,owner),journal="_ops/Transactions/"+meta.id;
+ if(!/^TX-\d+-[a-f0-9]{16}(?:[a-f0-9]{16})?$/.test(meta.id)||meta.actor!==owner||record.author!==owner||record.id!==meta.id)throw Error("Shared database operation identity or owner mismatch");
+ const captured=await host.read(path),before=captured===null?null:new Uint8Array(captured);
+ if(before!==null&&(!before.length||before.length>USER_DB_IMAGE_LIMIT))throw Error("Existing shared database outside retained image size limit");
+ const after=userDbAppend(SQL,type,owner,before,{...record});
+ if(!after.length||after.length>USER_DB_IMAGE_LIMIT)throw Error("Intended shared database outside retained image size limit");
+ const beforeHash=before===null?null:userDbHash(before),afterHash=userDbHash(after);
+ const beforeArchive=before===null?null:journal+"/before.db",afterArchive=journal+"/after.bin";
+ async function retain(rel:string,bytes:Uint8Array,hash:string){
+  await host.retain(rel,new Uint8Array(bytes));
+  const got=await host.read(rel);
+  if(got===null||got.length!==bytes.length||userDbHash(got)!==hash)throw Error("Retained shared database image readback failed: "+rel);
+ }
+ return txExecute<Uint8Array>({
+  read:p=>host.read(p),equal:userDbEqual,
+  compareWrite:async(p,e,n)=>{
+   if(n===null)throw Error("Shared database deletion not permitted");
+   await host.compareWrite(p,e,new Uint8Array(n));
+  },
+  prepare:async()=>{
+   if(before!==null&&beforeArchive!==null&&beforeHash!==null)await retain(beforeArchive,before,beforeHash);
+   await retain(afterArchive,after,afterHash);
+   await host.record(journal+"/prepared.json",{meta,kind:"user-db-append-v1",path,owner,dataType:type,beforeHash,beforeArchive,beforeSize:before===null?null:before.length,afterHash,afterArchive,afterSize:after.length});
+  },
+  finish:r=>host.record(journal+"/receipt.json",r)
+ },meta,[{path,before,after}],"hold");
 }
