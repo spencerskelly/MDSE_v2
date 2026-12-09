@@ -695,7 +695,8 @@ async function existingVaultFile(path) {
     return await (await dir.getFileHandle(parts.at(-1))).getFile();
   } catch (e) {
     if (e && e.name === "NotFoundError") return null;
-    throw new Error(`Cannot inspect existing target ${path}: ${e && e.message || e}`);
+    const err=new Error(`Cannot inspect existing target ${path}: ${e && e.message || e}`);
+    if(e&&e.name)err.name=e.name;throw err;
   }
 }
 const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
@@ -754,22 +755,24 @@ async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) 
     if (!f || !sameBytes(new Uint8Array(await f.arrayBuffer()), b.bytes))
       throw new Error("Recovery archive could not be verified: " + b.path);
   }
-  const read = async path => { const file=await existingVaultFile(path); return file?new Uint8Array(await file.arrayBuffer()):null; };
+  const refreshHandles=()=>dirCache.delete(vaultHandle);
+  const read = async path => browserReadWithRetry(async()=>{const file=await existingVaultFile(path);return file?new Uint8Array(await file.arrayBuffer()):null;},sleep,refreshHandles);
+  const guarded = async(path,expected,next)=>browserGuardedCompareWrite({
+    path,expected,next,read:()=>read(path),equal:sameBytes,
+    mutate:async()=>{if(next===null)await removeVaultFile(path);else await writeFile(vaultHandle,path,next,false);},
+    pause:sleep,refresh:refreshHandles,onRetry:attempt=>log("Guarded retry "+attempt+" after fresh original-byte comparison: "+path)
+  });
   const hash = async bytes => bytes===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("");
   const journal = async (name,record) => {
     const path=journalRoot+name, data=encode.encode(JSON.stringify(record,null,2));
     if(await existingVaultFile(path))throw Error("Transaction journal already exists: "+path);
-    await writeFile(vaultHandle,path,data,false);const check=await read(path);
+    await guarded(path,null,data);const check=await read(path);
     if(!check||!sameBytes(check,data))throw Error("Transaction journal readback failed: "+path);
   };
   const operations=writes.map(f=>({path:f.path,before:originals.get(f.path),after:f.bytes||encode.encode(f.content)}));
   const adapter={
     read,equal:sameBytes,
-    compareWrite:async(path,expected,next)=>{
-      const cur=await read(path);
-      if(expected===null?cur!==null:cur===null||!sameBytes(cur,expected))throw Error("Target changed: "+path);
-      if(next===null)await removeVaultFile(path);else await writeFile(vaultHandle,path,next,false);
-    },
+    compareWrite:guarded,
     prepare:async(meta,ops)=>{
       // Bound pending crypto work; never enqueue tens of thousands of hashes at once.
       const records=[];
@@ -788,7 +791,7 @@ async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) 
     const receipt=await txExecute(adapter,{id,actor:person.code,context:"Importer guarded write",capability:"Browser compare/read then write; no atomic CAS; no multi-file atomicity",at:new Date().toISOString()},operations);
     lastWrittenPaths=receipt.verified;for(const f of writes)noteWritten(f);
     return receipt.verified.length;
-  }catch(e){lastWrittenPaths=[];try{await rescanVault();}catch(scanError){log("Recovery rescan failed: "+String(scanError.message||scanError));}throw Error(String(e.message||e)+" Recovery evidence: "+journalRoot);}
+  }catch(e){lastWrittenPaths=[];try{await rescanVault();}catch(scanError){log("Recovery rescan failed: "+String(scanError.message||scanError));}throw Object.assign(Error(String(e.message||e)+" Recovery evidence: "+journalRoot),{stage:"guarded transaction"});}
 
 }
 /* ---- D-0175: import check. After every import the vault is read again and every record of the source is looked for
@@ -1111,7 +1114,7 @@ bindOperation("bomApply","click", async () => {
     const scanned = bomScanned; bomScanned = null;
     const n = await safeImportWrite(r.writes, scanned.scanFiles, (done, total) => { $("bomUpdStatus").textContent = `Writing and checking ${done} of ${total}…`; }, { strictNew: true });
     $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").innerHTML = `<span class=ok>Applied ${r.applied.length} change(s); wrote and verified ${n} file(s), including the report in 99_System/11_Import. Recovery copies of replaced notes are in 99_System/11_Import. Scan again to see what is left.</span>`; log(`bom update applied: ${r.applied.length} changes, ${n} files`); await runImportCheck({ eaRun: null, withBom: true, written: lastWrittenPaths, afterWrite: true });   // D-0175
-  } catch (e) { bomScanned=null; $("bomApply").disabled = true; reportFailure(e, "apply BOM changes"); $("bomUpdStatus").innerHTML = `<span class=bad>${esc(e.message || String(e))} Scan again before applying.</span>`; }
+  } catch (e) { bomScanned=null; $("bomApply").disabled = true; reportFailure(e, "apply BOM changes"); $("bomUpdStatus").innerHTML = `<span class=bad>${esc(e.message || String(e))} Preserve recovery evidence. Resolve any unresolved transaction before rescanning and applying.</span>`; }
 });
 /* Every button press is acknowledged: the button dips for a moment and a small note names what was pressed (D-0093). */
 (() => {
