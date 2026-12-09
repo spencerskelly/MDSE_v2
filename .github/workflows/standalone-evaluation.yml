@@ -1,0 +1,27 @@
+name: Standalone evaluation write paths
+on:
+  push:
+    branches: [implementation/approved-alignment-20261206]
+    paths: [.github/workflows/standalone-evaluation.yml, scripts/standalone-evaluation.test.mjs]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  standalone:
+    if: github.repository == 'spencerskelly/MDSE_v2' && github.ref == 'refs/heads/implementation/approved-alignment-20261206'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - name: Existing standalone write and local draft paths (real files, synthetic data)
+        run: node --no-warnings --test scripts/standalone-evaluation.test.mjs
