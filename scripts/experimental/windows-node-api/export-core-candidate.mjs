@@ -79,3 +79,24 @@ assert(JSON.stringify(records).length<=300000,"candidate delta transport too lar
 console.log("MDSE-CANDIDATE-HEADER:"+JSON.stringify(header));
 for(const r of records)console.log("MDSE-CANDIDATE-DELTA:"+JSON.stringify(r));
 console.log("MDSE-CANDIDATE-END:"+base);
+
+
+// Transport full verified bytes as a read-only CI artifact. No Git writes,
+// credentials, commit, deployment, or production-vault data.
+assert.equal(process.env.GITHUB_ACTIONS,"true");
+assert(process.env.RUNNER_TEMP,"Missing runner temp");
+const artifact=path.join(process.env.RUNNER_TEMP,"mdse-core-candidate-exact");
+assert(!fs.existsSync(artifact),"Candidate artifact directory already exists");
+fs.mkdirSync(artifact);
+const payload=path.join(artifact,"files");
+fs.mkdirSync(payload);
+const manifest={...header,transport:"full-utf8-bytes",records:records.map(({edits,...r})=>r)};
+for(const r of manifest.records){
+ const bytes=fs.readFileSync(r.path);
+ const target=path.join(payload,r.path);
+ fs.mkdirSync(path.dirname(target),{recursive:true});
+ fs.writeFileSync(target,bytes,{flag:"wx"});
+ assert.equal(git(["hash-object","--no-filters","--stdin"],{input:fs.readFileSync(target),encoding:"utf8"}).trim(),r.newSha,r.path);
+}
+fs.writeFileSync(path.join(artifact,"manifest.json"),JSON.stringify(manifest,null,2)+"\n",{flag:"wx"});
+console.log("MDSE-EXACT-BYTE-ARTIFACT: "+manifest.records.length+" verified files; no production qualification");

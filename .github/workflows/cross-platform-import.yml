@@ -108,6 +108,13 @@ jobs:
         id: build
         shell: pwsh
         run: ./scripts/experimental/windows-node-api.test.ps1
+      - name: Transfer exact verified Core candidate (review only, not a release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: mdse-core-candidate-exact
+          path: ${{ runner.temp }}/mdse-core-candidate-exact/
+          if-no-files-found: error
+          retention-days: 7
       - name: Transfer tested binary within this CI run (not a release)
         uses: actions/upload-artifact@v4
         with:
