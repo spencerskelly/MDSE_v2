@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.68 — Record-only BOM observation export
+
+- Record-only description observation export retaining pending and denied before/observed values, source identity and related source cells without engineering writes. First slice only, no integrated cross-import register or automatic resolution. Pending build and regression qualification.
+
 ### Candidate 0.20.67 — BOM classification correction
 
 - Separate commercial Product classification from source BOM position; preserve existing paths and flag disagreements for review. Experimental 0.20.66 Core delta remains separate and is not integrated. Rebuild and verify all paired artifacts before distribution.

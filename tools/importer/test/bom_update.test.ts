@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import MDSE from "../../core/src/mdse_core.js";
 import { buildBom, parseDelimited } from "../src/bom.ts";
 import { bomOwnedHash } from "../../core/src/bom_own.ts";
-import { scanBomUpdate, applyBomUpdate, closeApproval, bomPackageRowEvidence } from "../src/bom_update.ts";
+import { scanBomUpdate, applyBomUpdate, closeApproval, bomPackageRowEvidence, bomDescriptionReviewExport } from "../src/bom_update.ts";
 import { ROOT } from "./harness.ts";
 
 const classes = JSON.parse(readFileSync(ROOT + "tools/core/src/classes.json", "utf8"));
@@ -238,4 +238,19 @@ test("exported BOM row evidence matches actual planner output without assuming e
  assert.deepEqual(actual.map(x=>x.row),evidence.rows.map(x=>x.row));
  assert.ok(actual.some(x=>x.status==="by-rule"));
  assert.deepEqual(evidence.decisions.map(x=>x.id).sort(),[...approved].sort());
+});
+
+
+test("record-only description export preserves denied and pending proposals with zero approved writes",()=>{
+ const vault=vaultFrom(bom(V1)),before=[...vault],rows=V1.map(r=>r.c==="B-200"?{...r,cname:"RENAMED COMPONENT"}:r);
+ const sc=scan(vault,rows),item=sc.items.find(i=>i.category==="DESCRIPTION"&&i.pn==="B-200")!;
+ assert.ok(item);
+ const grid=parseDelimited(bom(rows)),context={sourceName:"synthetic.tsv",sourceSha256:"a".repeat(64),actor:"pilot",at:"2026-12-08T12:00:00Z",vaultFingerprint:"b".repeat(64),importerVersion:"0.20.68"};
+ const pending=bomDescriptionReviewExport(sc,grid,context,new Set(),new Set()),denied=bomDescriptionReviewExport(sc,grid,{...context,at:"2026-12-08T12:01:00Z"},new Set(),new Set([item.id]));
+ const a=pending.observations.find(o=>o.proposalId===item.id)!,b=denied.observations.find(o=>o.proposalId===item.id)!;
+ assert.equal(a.baseline,item.before);assert.equal(a.observed,"RENAMED COMPONENT");assert.equal(a.decision,"pending");assert.equal(b.decision,"denied");
+ assert.equal(a.observationId,b.observationId);assert.notEqual(pending.fingerprint,denied.fingerprint);assert.equal(pending.authorizesWrite,false);
+ assert.deepEqual([...vault],before);
+ const other=bomDescriptionReviewExport(sc,grid,{...context,sourceSha256:"c".repeat(64)},new Set(),new Set());
+ assert.notEqual(other.observations.find(o=>o.proposalId===item.id)!.observationId,a.observationId);
 });

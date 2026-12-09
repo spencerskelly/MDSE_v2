@@ -1,6 +1,12 @@
 {
-  "version": "0.20.67",
+  "version": "0.20.68",
   "history": [
+    {
+      "version": "0.20.68",
+      "date": "2026-12-08",
+      "status": "candidate",
+      "summary": "Record-only description observation export retaining pending and denied before/observed values, source identity and related source cells without engineering writes."
+    },
     {
       "version": "0.20.67",
       "date": "2026-12-08",

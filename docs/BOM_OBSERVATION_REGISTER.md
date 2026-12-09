@@ -48,3 +48,8 @@ Workspace → Imports → Discrepancies (name proposed), with a contextual view 
 - Original source remains private; no credentials or real data in tool repo/CI; no removal or unapproved publication.
 
 Open implementation choices: exact table schema and receipt/package evolution, durable evidence and publication visibility across private clones, source authority/retention policy, and performance of aggregation. User has not approved these details; use the existing architecture and test integrity before expanding scope.
+
+
+## 0.20.68 candidate — first usable evidence export
+
+In the existing BOM reconciliation scan select **Export description observations** even with zero approved writes. It creates a private, fingerprinted JSON file containing description proposals, exact planner before/observed values, source SHA-256, actor/time, vault-marker hash, target UID when resolved, PN/revision scope, original-note hash, disposition and related source grid cell candidates including struck text. Same source/target/value yields a stable observation ID across decisions; export fingerprints preserve decision events. The source cells are related candidates, not proof of the selected value's origin. Retain all export files privately outside the vault and preserve the original workbook. This is record-only, not an apply package. No database persistence, cross-shard aggregation, full held/intra-file conflict coverage, worksheet-level provenance, migration or resolution yet. Those remain D-0191 obligations. CI pending.

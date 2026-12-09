@@ -3,7 +3,8 @@ import type {ImportRowEvidence,ImportRowWitness,ImportRowIdentity} from "../../c
 /* BOM update scan and apply (D-0051). A later BOM import is read against the vault, the differences are listed by category, and only what the owner approves is written.
  * The scan never writes. A note that no longer matches its import stamp (BOM-031) was edited by a person: it is still compared, and its items are marked as edits (D-0054). A note with no stamp is reported and left alone. */
 import MDSE from "../../core/src/mdse_core.js";
-import { buildBom, bomRevCompare, parseBom, bomRowAuditSection } from "./bom.ts";
+import { buildBom, bomRevCompare, parseBom, bomRowAuditSection, detectLayout } from "./bom.ts";
+import { sha256Text } from "./sha256.ts";
 import { bomOwnedHash, bomSplitSysml, bomAttrOf, bomOwnsOf } from "../../core/src/bom_own.ts";
 import type { BomArea } from "../../core/src/bom_own.ts";
 import type { BomOptions, BomResult, Grid } from "./bom.ts";
@@ -553,4 +554,44 @@ export function bomPackageRowEvidence(scan:UpdateScan,approved:ReadonlySet<strin
   try{const m=MDSE.parse(text).meta;for(const key of ["description","partNumber","revision"])if(typeof m[key]==="string"&&m[key])facts.push({path,key,expected:m[key]});}catch{/* no reliable scalar witness */}
  }
  const result={rows,decisions,facts};validateImportRowEvidence(result);return result;
+}
+
+
+/** Record-only private export. First slice: description proposals, including
+ * denied/pending and no approved writes. Related rows are not proof of the
+ * selected value's exact source. Does not cover all held or intra-file conflicts. */
+export function bomDescriptionReviewExport(scan:UpdateScan,grid:Grid,context:{sourceName:string;sourceSha256:string;actor:string;at:string;vaultFingerprint:string;importerVersion:string},approved:ReadonlySet<string>,denied:ReadonlySet<string>){
+ if(scan.result.status!=="WRITE_READY"||!context.sourceName||!/^[a-f0-9]{64}$/.test(context.sourceSha256)||!/^[a-f0-9]{64}$/.test(context.vaultFingerprint)||!/^[A-Za-z0-9_-]{3,80}$/.test(context.actor)||!Number.isFinite(Date.parse(context.at)))throw Error("Invalid description observation context");
+ const layout=detectLayout(grid);
+ if(!layout.layout||layout.missing.length)throw Error("Recognized BOM required");
+ const header=grid[layout.headerRow]??[];
+ const col=(key:string)=>{const hits=header.map((c,i)=>[(c?.v??"").toLowerCase().replace(/[^a-z0-9]/g,""),i] as const).filter(([k])=>k===key);return hits.length===1?hits[0]![1]:-1;};
+ const parentCol=col(layout.layout==="flat"?"parentpartname":"name"),childCol=col(layout.layout==="flat"?"childname":"name");
+ const rowsByPath=new Map<string,Array<{row:number;column:number;side:string;revision:string;disposition:string;cell:{v:string;struck:boolean;runs:Array<{t:string;strike:boolean}>|null}}>>();
+ const relevant=new Set(scan.items.filter(i=>i.category==="DESCRIPTION").map(i=>i.path));
+ function related(p:string|undefined,a:NonNullable<BomResult["rowAudit"]>[number],side:string,revision:string,column:number){
+  if(!p||!relevant.has(p)||column<0)return;
+  const cell=grid[a.row-1]?.[column];if(!cell)return;
+  const rows=rowsByPath.get(p)??[];if(!rowsByPath.has(p))rowsByPath.set(p,rows);
+  rows.push({row:a.row,column:column+1,side,revision,disposition:a.disposition,cell:{v:cell.v,struck:!!cell.struck,runs:cell.runs?cell.runs.map(r=>({t:r.t,strike:r.strike})):null}});
+ }
+ for(const a of scan.result.rowAudit??[]){
+  if(["blank","header","marker","preamble","alternate"].includes(a.disposition))continue;
+  if(layout.layout==="flat"||a.disposition==="root")for(const p of new Set([a.parentMasterTarget,a.target]))related(p,a,"parent",a.parentRevision??"",parentCol);
+  for(const p of new Set([a.childMasterTarget,a.childTarget]))related(p,a,"child",a.childRevision??"",childCol);
+ }
+ const {all,extra}=closeApproval(scan,new Set(approved),denied),dependencies=new Set(extra.map(i=>i.id));
+ const observations=scan.items.filter(i=>i.category==="DESCRIPTION").map(i=>{
+  const old=scan.current.get(i.path),m=old?MDSE.parse(old).meta:null;
+  const uid=m&&/^\d{17}[a-z-]{13}$/.test(m.uid??"")&&m.partNumber===i.pn?m.uid:"";
+  const scope=uid?(m?.revision?"revision":"master"):"unresolved";
+  const sourceRows=rowsByPath.get(i.path)??[];
+  const decision=all.has(i.id)?dependencies.has(i.id)?"dependency":"approved":denied.has(i.id)?"denied":"pending";
+  const identity=[context.vaultFingerprint,context.sourceSha256,uid||i.path,i.pn,m?.revision??"","description",i.after];
+  return {observationId:sha256Text(JSON.stringify(identity)),proposalId:i.id,targetUid:uid||null,path:i.path,partNumber:i.pn,scope,revision:m?.revision??"",property:"description",baseline:i.before,observed:i.after,baselineNoteSha256:old===undefined?null:sha256Text(old),decision,sourceRows,sourceLocation:sourceRows.length?"related-row-candidates":"unresolved"};
+ });
+ const data={schema:1,kind:"bom-description-observation-export",readOnly:true,authorizesWrite:false,scope:"description proposals only; related source rows; not all held or within-file conflicts",...context,layout:layout.layout,observations};
+ const raw=JSON.stringify(data);
+ if(new TextEncoder().encode(raw).length>64*1024*1024)throw Error("Description observation export exceeds 64 MiB; retain original source and review smaller BOM groups");
+ return {...data,fingerprint:sha256Text(raw)};
 }

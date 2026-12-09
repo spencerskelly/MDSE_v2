@@ -51,7 +51,7 @@ try{
  assert(await evaluate("!document.getElementById('bomApply').disabled"),"Seeded old review is enabled before source switch");
  await evaluate("(()=>{const d=new DataTransfer();d.items.add(new File(['Parent Part Number,Child Part Number,Linenumber,Amount,Unit\\nPILOT-200,PILOT-201,10,1,EA\\n'],'second.csv'));const el=document.getElementById('bomFile');el.files=d.files;el.dispatchEvent(new Event('change',{bubbles:true}));return true;})()");
  await until(()=>evaluate("!operationBusy&&bom?.file.name==='second.csv'"),"Second BOM selected");
- assert(await evaluate("vaultHandle===window.__pilotA&&bomScanned===null&&pendingUpdate===null&&document.getElementById('bomApply').disabled&&document.getElementById('bomPackage').disabled"),"New BOM retains vault and invalidates stale decisions");
+ assert(await evaluate("vaultHandle===window.__pilotA&&bomScanned===null&&pendingUpdate===null&&document.getElementById('bomApply').disabled&&document.getElementById('bomPackage').disabled&&document.getElementById('bomObservations').disabled"),"New BOM retains vault and invalidates stale decisions");
  await evaluate("window.showDirectoryPicker=async()=>window.__pilotB;document.getElementById('pickRead').click();true");
  await until(()=>evaluate("!operationBusy&&vaultHandle===window.__pilotB&&vaultReady"),"Read-only vault selected");
  assert(await evaluate("vaultMode==='read'&&document.getElementById('genAdd').disabled&&document.getElementById('bomApply').disabled&&!document.getElementById('checkNow').disabled"),"Read-only cannot inherit prior write authority");
