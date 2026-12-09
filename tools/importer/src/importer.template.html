@@ -608,12 +608,19 @@ function fsBadName(c) {
 }
 const portablePathKey = (p) => p.normalize("NFC").toLowerCase();
 function badPaths(files) {
-  const out = [], seen = new Map();
+  const out = [], seen = new Map(), directories = new Map();
   for (const f of files) {
     const key = portablePathKey(f.path), old = seen.get(key);
     if (old) { out.push(`${f.path} conflicts with ${old} on a case-insensitive/Unicode-normalizing volume`); continue; }
     seen.set(key, f.path);
-    for (const c of f.path.split("/")) {
+    if(directories.has(key))out.push(f.path+": conflicts with a planned directory");
+    const segments=f.path.split("/");
+    for(let i=1;i<segments.length;i++){
+      const dir=segments.slice(0,i).join("/"),k=portablePathKey(dir),prior=directories.get(k);
+      if(seen.has(k)||prior!==undefined&&prior!==dir)out.push(f.path+": conflicting planned directory "+dir);
+      directories.set(k,dir);
+    }
+    for (const c of segments) {
       const why = fsBadName(c); if (why) { out.push(`${f.path} (“${c}” ${why})`); break; }
     }
     // The browser hides the chosen vault root's full OS path. Keep relative paths conservative.
@@ -635,11 +642,12 @@ async function pathNameConflicts(root, paths) {
         entry.names = new Map();
         for await (const [name, h] of dir.entries()) {
           const key = portablePathKey(name);
-          if (!entry.names.has(key)) entry.names.set(key, { name, h });
+          if (!entry.names.has(key)) entry.names.set(key, { name, h }); else entry.names.get(key).ambiguous=true;
         }
       }
       const actual = entry.names.get(portablePathKey(segment));
       if (!actual) break; // Remaining segments will be newly created.
+      if (actual.ambiguous) { errors.push(path+": ambiguous existing directory entry "+segment); break; }
       if (actual.name !== segment) {
         errors.push(`${path}: existing path segment “${actual.name}” differs from requested “${segment}”`);
         break;
@@ -731,7 +739,16 @@ async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) 
   const guarded = async(path,expected,next)=>{
     if(expected===null&&next!==null)return createNew(path,next);
     return browserGuardedCompareWrite({path,expected,next,read:()=>read(path),equal:sameBytes,
-      mutate:async()=>{if(next===null)await removeVaultFile(path);else await writeFile(vaultHandle,path,next,false);},
+      mutate:async()=>{
+        if(next===null){await removeVaultFile(path);return;}
+        const parts=path.split("/"),name=parts.pop();let dir=vaultHandle;
+        await browserWorkspaceWritable(vaultHandle);
+        for(const part of parts)dir=await dir.getDirectoryHandle(part);
+        const h=await dir.getFileHandle(name); // Existing targets must never be recreated if removed concurrently.
+        const current=new Uint8Array(await (await h.getFile()).arrayBuffer());
+        if(!sameBytes(current,expected))throw Error("Existing target changed; preserved: "+path);
+        const w=await h.createWritable();try{await w.write(next);await w.close();}catch(e){try{await w.abort();}catch(_){}throw e;}
+      },
       pause:sleep,refresh:refreshHandles,onRetry:attempt=>log("Guarded retry "+attempt+" after fresh original-byte comparison: "+path)});
   };
   let inspected = 0;
@@ -1114,6 +1131,8 @@ bindOperation("bomApply","click", async () => {
   try {
     if(await readVaultFile(".vault.yaml")!==bomScanned.packageVaultMarker)throw Error("Vault marker changed since scan. Scan again.");
     if(personalProfileUid(bomScanned.packageVaultMarker))requirePersonalPerson(await readPersonalRegistryBrowser(vaultHandle),person.name,person.code);
+    if(await fileSha256(bom.file)!==bomScanned.packageSources[0].sha256||(sales&&await fileSha256(sales.file)!==bomScanned.packageSources[1]?.sha256))throw Error("Source file changed since scan. Reselect and scan again.");
+    await browserAllJournalsReady(vaultHandle);
     invalidateMaintenance();
     const approved = bomApprovedIds(), denied = bomDeniedIds();
     let r; try { r = applyBomUpdate(bomScanned, { approved, denied, sourceName: bom.file.name, runDate: bomScanned.runDate }); } catch (e) { $("bomUpdStatus").textContent = e.message || String(e); return; }
@@ -1124,7 +1143,9 @@ bindOperation("bomApply","click", async () => {
     // check before each write, read-back after it, and rollback if anything fails
     const scanned = bomScanned; bomScanned = null;
     const n = await safeImportWrite(r.writes, scanned.scanFiles, (done, total) => { $("bomUpdStatus").textContent = `Writing and checking ${done} of ${total}…`; }, { strictNew: true });
-    $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").innerHTML = `<span class=ok>Applied ${r.applied.length} change(s); wrote and verified ${n} file(s), including the report in 99_System/11_Import. Recovery copies of replaced notes are in 99_System/11_Import. Scan again to see what is left.</span>`; log(`bom update applied: ${r.applied.length} changes, ${n} files`); await runImportCheck({ eaRun: null, withBom: true, written: lastWrittenPaths, afterWrite: true });   // D-0175
+    $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").innerHTML = `<span class=ok>Applied ${r.applied.length} change(s); wrote and verified ${n} file(s), including the report in 99_System/11_Import. Recovery copies of replaced notes are in 99_System/11_Import. Scan again to see what is left.</span>`; log(`bom update applied: ${r.applied.length} changes, ${n} files`);
+    try{await runImportCheck({ eaRun: null, withBom: true, written: lastWrittenPaths, afterWrite: true });}
+    catch(checkError){log("POST-COMMIT CHECK FAILED: "+(checkError.message||checkError));$("bomUpdStatus").append(document.createTextNode(" Write committed and verified; separate source reconciliation failed. Run Check import before any further changes."));} // D-0175
   } catch (e) { bomScanned=null; $("bomApply").disabled = true; reportFailure(e, "apply BOM changes"); $("bomUpdStatus").innerHTML = `<span class=bad>${esc(e.message || String(e))} Preserve recovery evidence. Resolve any unresolved transaction before rescanning and applying.</span>`; }
 });
 /* Every button press is acknowledged: the button dips for a moment and a small note names what was pressed (D-0093). */
