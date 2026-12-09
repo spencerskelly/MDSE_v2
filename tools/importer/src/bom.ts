@@ -875,7 +875,19 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
   for (const f of sorted) grouped.push(f);
   if (!o.update && o.existing?.hasVault && rulesText === undefined) files.push({ path: CATEGORY_RULES_PATH, content: renderCategoryRules() });
   if (!o.update && o.existing?.hasVault && !termsOf.fromVault) { files.push({ path: COMPANY_TERMS_PATH, content: DEFAULT_COMPANY_TERMS_TEXT }); findings.push({ level: "info", code: "COMPANY_TERMS_WRITTEN", message: `${COMPANY_TERMS_PATH} was missing, so a note with made-up company terms is written there. Replace them with the company's product family words and EA profile names before the next import (D-0174).` }); }
-  files.push({ path: `99_System/11_Import/BOM Findings ${label}.md`, content: `# BOM Findings ${label}\n\nSource \`${o.sourceName}\` (${parsed.layout} layout), SHA-256 \`${o.fingerprint}\`.\n\n| Level | Code | Finding |\n|---|---|---|\n${grouped.map((f) => `| ${f.level} | ${f.code} | ${f.message.replace(/\|/g, "\\|")} |`).join("\n") || "| | | none |"}\n${skippedSection(parsed.skipped)}${bomRowAuditSection(rowAudit)}` });
+  const auditName = "BOM Evidence " + label + ".jsonl";
+  files.push({ path: "99_System/11_Import/" + auditName, content: bomEvidenceJsonl(o.sourceName,o.fingerprint,parsed.layout,rowAudit,grouped,parsed.skipped) });
+  const counts = new Map<string,number>();
+  for(const f of grouped){const key=f.level+" / "+f.code;counts.set(key,(counts.get(key)??0)+1);}
+  const summary = [...counts].sort((a,b)=>b[1]-a[1]).map(([key,n])=> "| "+key.replace(/\|/g,"\\|")+" | "+n+" |").join("\n");
+  files.push({ path: "99_System/11_Import/BOM Findings "+label+".md", content:
+    "# BOM Findings "+label+"\n\nSource: "+o.sourceName+" ("+parsed.layout+" layout), SHA-256: "+o.fingerprint+".\n\n"+
+    "Generation only; this is not a successful write receipt.\n\nFull lossless evidence: [JSON Lines ledger]("+encodeURIComponent(auditName)+"). "+
+    "Retain the original source privately. The ledger records every physical row, finding and skipped record; it is not an authoritative engineering note.\n\n"+
+    "| Finding level / code | Count |\n|---|---:|\n"+(summary||"| none | 0 |")+"\n\n"+
+    "Skipped source rows: "+parsed.skipped.length+". Showing at most 25 findings requiring attention below.\n\n"+
+    grouped.filter(f=>f.level!=="info").slice(0,25).map(f=>"- "+f.level+" "+f.code+": "+f.message.replace(/\r?\n/g," ")).join("\n")+"\n"+
+    "\n## Source row accounting\n\n"+rowAudit.length+" physical rows. "+Object.entries(bomRowAuditCounts(rowAudit)).map(([k,n])=>k+": "+n).join("; ")+". Full details in the evidence ledger."+"\n" });
   const freshParts = newParts.length;
   return { rowAudit, status: "WRITE_READY", files, findings: sorted, problems,
     summary: { layout: parsed.layout, rows: parsed.usages.length, parts: freshParts, usages: usageCount, drawings: drawingCount, alternates, skippedParts: undetermined.size, existing: existingN, conflicts, eaMatched, bomOnly: eaMatched ? partPns.length - eaMatched : 0 } };
@@ -889,4 +901,16 @@ export function bomRowAuditCounts(rows:readonly BomRowAudit[]):Record<string,num
 export function bomRowAuditSection(rows:readonly BomRowAudit[]):string {
  const cell=(v:unknown)=>String(v??"").replace(/\|/g,"&#124;").replace(/\r?\n/g," ");
  return "\n## Source row accounting\n\n"+rows.length+" rows in the selected worksheet grid (including header, preamble and blank rows). Generation outcomes only; not a vault write receipt. "+Object.entries(bomRowAuditCounts(rows)).map(([k,n])=>k+": "+n).join("; ")+".\n\n| Row | Disposition | Parent / revision | Line | Child / revision | Related row | Target | Reason | Source evidence (column numbers) |\n|---|---|---|---|---|---|---|---|---|\n"+rows.map(r=>"| "+[r.row,r.disposition,[r.parent,r.parentRevision].filter(Boolean).join(" "),r.line,[r.child,r.childRevision].filter(Boolean).join(" "),r.relatedRow,r.target,r.reason,r.evidence].map(cell).join(" | ")+" |").join("\n")+"\n";
+}
+
+/** Lossless structured evidence, outside the Markdown note index. Field order is
+ * declared in the first line; undefined optional fields are encoded as null.
+ * No source cells or findings are discarded to reduce Markdown rendering cost. */
+export function bomEvidenceJsonl(source:string,fingerprint:string,layout:string,rows:readonly BomRowAudit[],findings:readonly Finding[],skipped:readonly SkippedRow[]):string {
+ const fields = ["row","disposition","reason","parent","parentRevision","line","child","childRevision","relatedRow","target","evidence","memberName","childTarget","childMasterTarget","parentMasterTarget"] as const;
+ const lines=[JSON.stringify({format:"mdse-bom-evidence",version:1,source,fingerprint,layout,fields,counts:{rows:rows.length,findings:findings.length,skipped:skipped.length},dispositions:bomRowAuditCounts(rows)})];
+ for(const r of rows) lines.push(JSON.stringify(["row",...fields.map(k=>r[k]??null)]));
+ for(const f of findings) lines.push(JSON.stringify(["finding",f.level,f.code,f.message]));
+ for(const r of skipped) lines.push(JSON.stringify(["skipped",r.row,r.code,r.cells]));
+ return lines.join("\n")+"\n";
 }
