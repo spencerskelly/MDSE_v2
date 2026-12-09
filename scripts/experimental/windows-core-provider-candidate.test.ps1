@@ -17,16 +17,20 @@ try {
     Push-Location -LiteralPath $root
     try {
         Invoke-Checked node @('--no-warnings','scripts/experimental/windows-node-api/explicit-core-provider.test.mjs',$Binary,$Sha256)
-        # Build exact candidate source with the repository's existing toolchain.
-        # No release version or distribution claimed from this disposable build.
+        # Prepare the next version in this disposable checkout only.
         Invoke-Checked npm.cmd @('ci','--no-audit','--no-fund')
+        Invoke-Checked node @('scripts/experimental/windows-node-api/version-core-candidate.mjs')
+        Invoke-Checked npm.cmd @('run','bump','--','patch','Explicit host-owned Core directory durability dependency; existing production gates unchanged','--base','HEAD','--no-build')
+        Invoke-Checked node @('-e','const fs=require("node:fs");const p="package-lock.json";const x=JSON.parse(fs.readFileSync(p,"utf8"));const v=JSON.parse(fs.readFileSync("package.json","utf8")).version;x.version=v;x.packages[""].version=v;fs.writeFileSync(p,JSON.stringify(x,null,2)+"\n");')
         Invoke-Checked npm.cmd @('run','check:types')
         Invoke-Checked npm.cmd @('run','build')
         Invoke-Checked npm.cmd @('run','check:workbench')
         Invoke-Checked npm.cmd @('run','check:testbench')
         Invoke-Checked npm.cmd @('run','check:importer')
+        Invoke-Checked node @('scripts/check-application-write-paths.mjs')
         Invoke-Checked git @('diff','--stat')
-        Write-Output 'MDSE-EXPLICIT-CORE-CANDIDATE: test, types and paired generated build passed; disposable only'
+        Invoke-Checked node @('scripts/experimental/windows-node-api/export-core-candidate.mjs')
+        Write-Output 'MDSE-EXPLICIT-CORE-CANDIDATE: test, types and paired generated build passed; versioned delta ready for review; disposable only'
     } finally { Pop-Location }
 } finally {
     Invoke-Checked git @('-C',$repo,'worktree','remove','--force',$root)

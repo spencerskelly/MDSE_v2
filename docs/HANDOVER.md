@@ -140,6 +140,12 @@ At exact review head f018a3bf90f8af3319b16d54b4cc42829f4171dd, [Node CI job 1479
 
 Added an isolated source candidate for explicit directory provider dependency injection in Core and a CI runner that verifies the actual writer, type check and regenerated paired artifacts in a detached worktree. No committed shipped source/artifact change or production loading authority. See [packaging evaluation](WINDOWS_PROVIDER_PACKAGING.md). New tests pending.
 
+### Explicit Core interface and paired build verified
+
+At exact review head 30cf97df34fba76b69541d57e16aebaa5f862083, [Node CI job 147919365890](https://github.com/spencerskelly/MDSE_v2/actions/runs/48191260514/job/147919365890) passed all eight explicit Core provider cases with 20 actual native flushes, SHA-256 3d215e8f15d2e04f97ce8fbed0b180e25fe9a81f3dbd380188f76fd13a196f6c. Disposable Core candidate passed TypeScript and Workbench, Testbench, Importer build and generated checks. Six files changed in that unversioned build. Full source head checks: 16 passed, existing Windows regression failed, independent parser skipped. No distributed code was changed or qualified.
+
+Prepared versioned candidate 0.20.66 (Workbench 0.17.54, Testbench 0.2.27) in disposable CI, with exact Git blob delta export for synchronized source and generated artifact commit. No CI push permission, no distributed changes yet, no native production authorization. Next verify new export and reconstruct exact blobs before landing. See [packaging evaluation](WINDOWS_PROVIDER_PACKAGING.md).
+
 ### Pending classification proposal — not a governing decision
 
 Distinguish observed BOM position from object type. Product requires positive commercial system/kit evidence, not root status or spare sales; Assembly requires a controlled physical BOM unless Product; Part is an individual item; incomplete/conflicting evidence goes to Review. Use existing part-master and revision identity, existing vault evidence, optional source classification, a Workbench-managed product view and retained review decisions. Keep approved classifications until explicit change. Separate document/administrative links from physical composition. Resolve overlapping level/objectType and category fields through governance before implementation. Relocation must preserve UID, revision pins, links and recoverability, and require reviewed changes. No mass moves or source BOM edits before representative private-data audit.
