@@ -518,16 +518,47 @@ export function dashboard(ix: ModelIndex): Dashboard {
     edgeKinds: edgeKinds(ix), dangling: ix.edges.filter((e) => !e.to && e.via === "sysml").length, orphans, noPort: objectsWithoutPort(ix), warnings, parser: ix.parser, skipped: ix.skipped, requirements: { total: t.total, satisfied: t.satisfied, verified: t.verified } };
 }
 
-export function search(ix: ModelIndex, q: string, limit = Infinity): Note[] {
-  const s = q.trim().toLowerCase(); if (!s) return [];
-  const hits: Array<[number, Note]> = [];
-  for (const n of ix.notes.values()) {
-    const id = n.id.toLowerCase(), t = n.title.toLowerCase(), fn = n.name.toLowerCase(), al = String(n.meta.aliases ?? "").toLowerCase(), pn = String(n.meta.partNumber ?? "").toLowerCase();
-    // WKB-028 (D-0068): the file name, the part number and any alias find the note as well as the id and the shown name
-    const score = id === s || fn === s || pn === s ? 0 : id.startsWith(s) || fn.startsWith(s) ? 1 : t === s ? 2 : t.startsWith(s) ? 3 : t.includes(s) ? 4 : al.includes(s) || fn.includes(s) ? 4 : (n.def?.symbol ?? "").toLowerCase().includes(s) ? 5 : n.body.toLowerCase().includes(s) ? 6 : -1;
-    if (score >= 0) hits.push([score, n]);
+/* Retain the exact legacy ranking and insertion-order tie break. Limited
+ * queries retain only the best K hits; body text is never copied into a
+ * second permanent search index. Async search yields and can be cancelled. */
+type RankedSearchHit={score:number;note:Note;order:number};
+const searchCompare=(a:RankedSearchHit,b:RankedSearchHit)=>a.score-b.score||a.note.title.localeCompare(b.note.title)||a.order-b.order;
+function searchRank(n:Note,s:string):number{
+ const id=n.id.toLowerCase(),t=n.title.toLowerCase(),fn=n.name.toLowerCase(),al=String(n.meta.aliases??"").toLowerCase(),pn=String(n.meta.partNumber??"").toLowerCase();
+ return id===s||fn===s||pn===s?0:id.startsWith(s)||fn.startsWith(s)?1:t===s?2:t.startsWith(s)?3:t.includes(s)?4:al.includes(s)||fn.includes(s)?4:(n.def?.symbol??"").toLowerCase().includes(s)?5:n.body.toLowerCase().includes(s)?6:-1;
+}
+function searchCollector(limit:number){
+ const hits:RankedSearchHit[]=[];
+ // Small limits use a max heap. Unbounded and unusual slice limits
+ // retain the original full-sort semantics.
+ const bounded=Number.isSafeInteger(limit)&&limit>=0&&limit<=10000;
+ function add(h:RankedSearchHit){
+  if(!bounded){hits.push(h);return;}
+  if(!limit)return;
+  if(hits.length<limit){
+   let i=hits.length;hits.push(h);
+   while(i>0){const p=(i-1)>>1;if(searchCompare(hits[p]!,hits[i]!)>=0)break;[hits[p],hits[i]]=[hits[i]!,hits[p]!];i=p;}
+  }else if(searchCompare(h,hits[0]!)<0){
+   hits[0]=h;let i=0;
+   while(true){let j=i,l=i*2+1,r=l+1;if(l<hits.length&&searchCompare(hits[l]!,hits[j]!)>0)j=l;if(r<hits.length&&searchCompare(hits[r]!,hits[j]!)>0)j=r;if(j===i)break;[hits[i],hits[j]]=[hits[j]!,hits[i]!];i=j;}
   }
-  return hits.sort((a, b) => a[0] - b[0] || a[1].title.localeCompare(b[1].title)).slice(0, limit).map((h) => h[1]);
+ }
+ return {add,result:()=>hits.sort(searchCompare).slice(0,limit).map(h=>h.note)};
+}
+export function search(ix:ModelIndex,q:string,limit=Infinity):Note[]{
+ const s=q.trim().toLowerCase();if(!s||limit===0)return [];
+ const result=searchCollector(limit);let order=0;
+ for(const note of ix.notes.values()){const score=searchRank(note,s);if(score>=0)result.add({score,note,order});order++;}
+ return result.result();
+}
+export async function searchAsync(ix:ModelIndex,q:string,limit:number,cancel:()=>boolean,yieldFn:()=>Promise<void>,batch=512):Promise<Note[]|null>{
+ const s=q.trim().toLowerCase();if(cancel())return null;if(!s||limit===0)return [];
+ const result=searchCollector(limit);let order=0;const every=Math.max(1,Math.floor(batch)||512);
+ for(const note of ix.notes.values()){
+  const score=searchRank(note,s);if(score>=0)result.add({score,note,order});order++;
+  if(order%every===0){await yieldFn();if(cancel())return null;}
+ }
+ return cancel()?null:result.result();
 }
 
 /** Notes to pick from for a canvas (D-0078): every note whose name, description, id, part number, alias or type holds each word of the text, in name order. `total` counts all matches; `notes` is cut at `limit`. */

@@ -86,3 +86,17 @@ test("the report says complete or not, counts each result, and lists what is not
   assert.match(t, /\| 1000003 \| \[\[BOM\/Parts\/1000003\]\] \| New part \|/);
   assert.match(C.renderImportCheck([ok], { label: "x", runDate: "2026-11-29T18:00:00", afterWrite: false }), /\*\*Complete\.\*\*/);
 });
+
+test("D-0185: reconciliation verifies generated rows against actual relationship and note identities",()=>{
+ const g=grid(ROWS), initial=scanBomUpdate(g,opts(new Map()));
+ assert.equal(initial.rowChecks!.filter(r=>r.status==="missing").length,2);
+ const built=buildBom(g,opts(new Map())), vault=vaultOf(built.files);
+ const full=scanBomUpdate(g,opts(vault));assert.equal(full.rowChecks!.filter(r=>r.status==="present").length,2);
+ const child=[...vault.keys()].find(p=>p.endsWith("/1000002 A.md"))!;
+ const missing=new Map(vault);missing.delete(child);
+ const m=scanBomUpdate(g,opts(missing));assert.ok(m.rowChecks!.some(r=>r.status==="missing"&&r.reason.includes("1000002")));
+ const altered=new Map(vault);const parent=[...vault.keys()].find(p=>p.endsWith("/1000001 A.md"))!;altered.set(parent,altered.get(parent)!.replace(/\[2\]/,"[9]"));
+ const d=scanBomUpdate(g,opts(altered));assert.ok(d.rowChecks!.some(r=>r.status==="differs"));
+ const bad=grid([...ROWS,"\t\t\t\t\t\t30\t\t\t\tNO NUMBER\t\t\t\t\t\t\t\t1\tea\t"]);
+ assert.equal(C.checkBomImport("bom.tsv",scanBomUpdate(bad,opts(vault)),parseBom(bad).skipped,new Set()).complete,false);
+});

@@ -64,10 +64,29 @@ package V1 {
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
 EXTRA = r"""
 window.__app.vault.createBinary = async (p, b) => { if (p in window.__files) throw new Error('exists ' + p); window.__files[p] = new Uint8Array(b); return { path: p }; };
-window.__app.vault.adapter.list = async (d) => ({ files: Object.keys(window.__files).filter((f) => f.slice(0, f.lastIndexOf('/')) === d), folders: [] });
+window.__app.vault.adapter.list = async (d) => ({ files: [...new Set([...Object.keys(window.__files), ...Object.keys(window.__bin || {})])].filter((f) => f.slice(0, f.lastIndexOf('/')) === d), folders: [] });
 window.__mtimes = {};
 window.__app.vault.adapter.stat = async (p) => { const t = (window.__mtimes[p] ||= Date.now()); return { type: 'file', size: (window.__files[p] || '').length, mtime: t, ctime: t }; };
 window.__app.vault.adapter.getResourcePath = (p) => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+// Synthetic legacy desktop filesystem reads for the shared evidence gate.
+// No production capability override and no fake durable write path.
+const root = '/synthetic-desktop-vault';
+window.__app.vault.adapter.getBasePath = () => root;
+const relative = p => { if (p === root) return ''; if (!p.startsWith(root + '/')) throw Error('outside fixture'); return p.slice(root.length+1); };
+const entries = () => [...new Set([...Object.keys(window.__dirs), ...Object.keys(window.__files), ...Object.keys(window.__notes), ...Object.keys(window.__bin || {})])];
+const value = p => window.__notes[p] ?? window.__files[p] ?? window.__bin?.[p];
+const asBytes = v => typeof v === 'string' ? new TextEncoder().encode(v) : new Uint8Array(v);
+const stat = p => {
+ const r = relative(p), isDir = r === '' || r in window.__dirs, v = value(r);
+ if (!isDir && v === undefined) { const e = Error('missing ' + r); e.code = 'ENOENT'; throw e; }
+ return { isDirectory:()=>isDir, isFile:()=>!isDir, isSymbolicLink:()=>false, size:isDir?0:asBytes(v).length };
+};
+window.__hostModules = {
+ path: {join:(...p)=>p.join('/').replace(/\/+/g,'/')},
+ fs: {realpathSync:p=>p, lstatSync:stat,
+      readdirSync:p=>{const r=relative(p),prefix=r?r+'/':'';return [...new Set(entries().filter(x=>x.startsWith(prefix)&&x!==r).map(x=>x.slice(prefix.length).split('/')[0]).filter(Boolean))];},
+      readFileSync:(p,encoding)=>{const r=relative(p),v=value(r);if(v===undefined)throw Error('missing '+r);return encoding==='utf8'?new TextDecoder().decode(asBytes(v)):asBytes(v);}}
+};
 const rb = window.__app.vault.adapter.readBinary;
 window.__app.vault.adapter.readBinary = async (p) => { if (p in window.__files) { const v = window.__files[p]; return typeof v === 'string' ? new TextEncoder().encode(v).buffer : v.buffer; } return rb(p); };
 undefined;
@@ -85,7 +104,8 @@ class TestbenchPlugin(unittest.TestCase):
             pg.on("pageerror", lambda e: errors.append(str(e)))
             pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
             pg.set_default_timeout(10000)
-            pg.set_content("<body></body>")
+            pg.route("https://mdse.test/fixture", lambda r: r.fulfill(status=200, content_type="text/html", body="<body></body>"))
+            pg.goto("https://mdse.test/fixture")
             pg.evaluate("n => { window.__notes = n; }", notes)
             pg.evaluate(FAKE)
             pg.evaluate(EXTRA)
@@ -131,7 +151,9 @@ class TestbenchPlugin(unittest.TestCase):
             pg.locator(".mdtb .card").get_by_role("button", name="Submit report").click()
             path = f"Test Reports/{run_id}/{run_id}.md"
             pg.wait_for_function("p => window.__notes[p]", arg=path)
+            pg.wait_for_function("() => Object.keys(window.__files).filter(p => p.endsWith('/receipt.json')).length === 3")
             report = pg.evaluate("p => window.__notes[p]", path)
+            self.assertEqual(pg.evaluate("Object.keys(window.__files).filter(p => p.endsWith('/after.bin')).length"), 2)
             for text in (f"mdseTestReport: {run_id}", 'result: "Pass"', 'unitSerial: "SN-TEST-001"', "![[Test Reports/", "setup-bench.png|700]]", "| CH1 | 0.1 | 3.3 |", "## Evidence files"):
                 self.assertIn(text, report)
             self.assertNotIn("\nuid:", report.split("\n---")[0])
@@ -142,6 +164,19 @@ class TestbenchPlugin(unittest.TestCase):
             # back in Plan, the case shows its last result
             pg.get_by_role("button", name="Plan", exact=True).click()
             pg.wait_for_selector(".mdtb >> text=Pass · ")
+            # The read-only command verifies a retained checkpoint and exposes kept rows only.
+            pg.evaluate("window.__cmds['local-db-recovery'].callback()")
+            pg.wait_for_selector(".fake-modal select")
+            pg.get_by_role("button", name="Inspect checkpoint", exact=True).click()
+            checkpoint = pg.locator(".fake-modal details").filter(has=pg.locator("summary", has_text="Full verified checkpoint JSON"))
+            checkpoint.locator("summary").click()
+            export = checkpoint.locator("textarea").input_value()
+            self.assertEqual(pg.get_by_role("button", name="Restore this missing run").count(), 0, "submitted run is not restored over its report")
+            import json
+            recovered = json.loads(export)
+            self.assertEqual(recovered["database"], ".mdse/testbench.db")
+            self.assertEqual([t["name"] for t in recovered["tables"]], ["drafts"])
+            self.assertRegex(recovered["sha256"], r"^[a-f0-9]{64}$")
             b.close()
         self.assertEqual(errors, [])
 
@@ -153,7 +188,8 @@ class TestbenchPlugin(unittest.TestCase):
             b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium" if pathlib.Path("/opt/pw-browsers/chromium").is_file() else None)
             pg = b.new_page()
             pg.on("pageerror", lambda e: errors.append(str(e)))
-            pg.set_content("<body></body>")
+            pg.route("https://mdse.test/fixture", lambda r: r.fulfill(status=200, content_type="text/html", body="<body></body>"))
+            pg.goto("https://mdse.test/fixture")
             pg.evaluate("n => { window.__notes = n; }", notes)
             pg.evaluate(FAKE); pg.evaluate(EXTRA)
             pg.evaluate("window.__files['.vault.yaml'] = 'author: skellyspencer'")
@@ -167,6 +203,11 @@ class TestbenchPlugin(unittest.TestCase):
               catch (e) { return String(e.message || e); } finally { v.process = proc; }
             }""")
             self.assertIn("changed since it was read", msg)
+            self.assertEqual(pg.evaluate("Object.keys(window.__files).filter(p => p.endsWith('/prepared.json')).length"), 1)
+            self.assertEqual(pg.evaluate("Object.keys(window.__files).filter(p => p.endsWith('/receipt.json')).length"), 0)
+            blocked = pg.evaluate("""async () => { try { await window.__plugin.applyPlan({summary:'retry',problems:[],writes:[{path:'Test Reports/other.md',before:null,after:'new'}]}); return 'written'; } catch(e){return e.message;} }""")
+            self.assertIn("Workspace integrity held", blocked)
+            self.assertIn("Terminal receipt missing or invalid", blocked)
             self.assertEqual(pg.evaluate("window.__notes['Test Reports/R.md']"), "edited by someone else\n")
             b.close()
         self.assertEqual(errors, [])

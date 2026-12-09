@@ -4,6 +4,8 @@
  * (pinned release files kept under tools/base-vault/vendor, hashed in plugin-lock.yaml). Governed settings come from GOVERNED
  * below: they are seeded into each plugin's data.json and written into plugin-lock.yaml, where Bootstrap re-applies them. */
 import { createHash } from "node:crypto";
+import { stripTypeScriptTypes } from "node:module";
+import { Script } from "node:vm";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { CATEGORY_RULES_PATH, renderCategoryRules } from "../../importer/src/bom_category.ts";
@@ -31,11 +33,31 @@ export function workbenchPayload(root: string): PluginPayload {
     try { files[n] = readFileSync(join(dir, n), "utf8"); } catch { throw new Error(`Workbench plugin not built (${dir}/${n}). Run: npm run build:workbench`); }
   }
   const m = JSON.parse(files["manifest.json"]!);
+  if(m.id!=="mdse-workbench"||m.version!==JSON.parse(readFileSync(join(root,"tools/workbench/manifest.json"),"utf8")).version)throw Error("Workbench artifact version differs; build the complete toolset");
   return { id: m.id, version: m.version, files, source: "this repository (tools/workbench)", license: "MDSE project" };
 }
-/** Bootstrap, from tools/bootstrap (plain JavaScript; no build step). */
+/** Deterministic private closure of the SAME deployment reader used by
+ * Importer and desktop tools. No runtime TS, external require or copied
+ * validation. Only the read-only API leaves the closure. */
+export function bootstrapMain(root:string):string{
+ const template=readFileSync(join(root,"tools/bootstrap/src/main.js"),"utf8").replace(/\r\n/g,"\n");
+ const marker="/* MDSE_SHARED_DEPLOYMENT_READER */ null";
+ if(template.split(marker).length!==2)throw Error("Bootstrap shared reader injection marker missing or repeated");
+ const files=["tools/importer/src/sha256.ts","tools/core/src/transaction.ts","tools/core/src/deployment_journal.ts"];
+ const modules=files.map(file=>{
+  const code=readFileSync(join(root,file),"utf8").replace(/\r\n/g,"\n")
+   .replace(/^import [^;]*;\s*$/gm,"").replace(/^export (?=(async |function|const|class|interface|type))/gm,"");
+  return "/* "+file+" */\n"+stripTypeScriptTypes(code,{mode:"strip"});
+ });
+ const reader="(()=>{\n"+modules.join("\n")+"\nreturn Object.freeze({inspect:inspectDeploymentJournal,limit:DEPLOYMENT_RECORD_LIMIT});\n})()";
+ const built=template.replace(marker,()=>reader);
+ // Parse the exact delivered CommonJS script during every Base Vault build.
+ new Script(built,{filename:"mdse-bootstrap/main.js"});
+ return built;
+}
+/** Bootstrap ships the source shell plus its bundled shared journal reader. */
 export function bootstrapPayload(root: string): PluginPayload {
-  const d = join(root, "tools/bootstrap"), files = { "main.js": readFileSync(join(d, "src/main.js"), "utf8"), "manifest.json": readFileSync(join(d, "manifest.json"), "utf8"), "styles.css": readFileSync(join(d, "src/styles.css"), "utf8") };
+  const d = join(root, "tools/bootstrap"), files = { "main.js": bootstrapMain(root), "manifest.json": readFileSync(join(d, "manifest.json"), "utf8"), "styles.css": readFileSync(join(d, "src/styles.css"), "utf8") };
   const m = JSON.parse(files["manifest.json"]);
   return { id: m.id, version: m.version, files, source: "this repository (tools/bootstrap)", license: "MDSE project" };
 }
@@ -59,7 +81,14 @@ export function vendoredPayloads(root: string): PluginPayload[] {
   });
 }
 /** Every plugin the base vault ships, in activation order: Bootstrap first. */
-export function allPayloads(root: string): PluginPayload[] { return [bootstrapPayload(root), workbenchPayload(root), ...vendoredPayloads(root)]; }
+export function testbenchPayload(root:string):PluginPayload {
+  const dir=join(root,"tools/testbench/dist/plugin"),files:Record<string,string>={};
+  for(const n of ["main.js","manifest.json","styles.css"])files[n]=readFileSync(join(dir,n),"utf8");
+  const m=JSON.parse(files["manifest.json"]!);
+  if(m.id!=="mdse-testbench"||m.version!==JSON.parse(readFileSync(join(root,"tools/testbench/manifest.json"),"utf8")).version)throw Error("Testbench artifact version differs; build the complete toolset");
+  return {id:m.id,version:m.version,files,source:"this repository (tools/testbench)",license:"MDSE project"};
+}
+export function allPayloads(root: string): PluginPayload[] { return [bootstrapPayload(root), workbenchPayload(root), testbenchPayload(root), ...vendoredPayloads(root)]; }
 export const CORE_PLUGINS = ["file-explorer", "global-search", "switcher", "graph", "backlink", "outgoing-link", "tag-pane", "command-palette", "outline", "file-recovery", "canvas", "properties", "bookmarks", "bases"];
 export const REQUIRED_CORE = ["bases", "canvas", "properties", "file-explorer", "command-palette"];
 export const PROHIBITED_CORE = ["templates"];     // Templater replaces it; both would act on the same folder
@@ -121,8 +150,11 @@ export function buildBaseVault(o: BaseVaultOptions): Record<string, string> {
 .obsidian/cache
 # Per-user plugin settings and caches. Controlled settings live in plugin-lock.yaml, never in data.json.
 .obsidian/plugins/*/data.json
-# Each user's local MDSE databases (D-0170): rebuilt from the vault, never shared.
+# Each user's local MDSE databases and recovery/deployment evidence stay local.
 .mdse/
+# Private transaction recovery evidence; never publish.
+_ops/Transactions/
+_ops/ImportReceipts/
 # Temporary Workbench views (one scratch canvas). Saved views in 99_System/23_Saved_Views ARE committed.
 99_System/22_Views/*
 !99_System/22_Views/README.md

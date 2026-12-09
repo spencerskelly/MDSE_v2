@@ -503,11 +503,17 @@ export function editView(c: EditCtx): HTMLElement {
         showPlan(QC.planAssignPartNumber(ix, host.files(), n.path)) }, "Preview assignment of next PN"));
     }
     const pick = (k: string, label: string): HTMLElement => {
-      const vals = PL.PLM_LISTS[k]!, own = cur(k), extra = own && !vals.includes(own) ? [h("option", { value: own, selected: true }, `${own} (not in the list)`)] : [];
-      const s = h("select", { "aria-label": label, onchange: () => showPlan(null) }, h("option", { value: "" }, "(not set)"), ...vals.map((x) => h("option", { value: x, selected: x === own ? true : undefined }, x)), ...extra) as HTMLSelectElement;
+      const own=cur(k);
+      const s=h("select",{"aria-label":label,onchange:()=>showPlan(null)},...PL.plmFieldOptions(k,own).map(x=>h("option",{value:x.value,selected:x.value===own||undefined},x.label))) as HTMLSelectElement;
       sels.set(k, s); return field(label, s);
     };
     if (isPart) v.append(pick("level", "Level"), pick("makeBuy", "Make or buy"), pick("sourcing", "Sourcing"));
+    if (PL.plmIsMaster(n)) {
+      v.append(pick("objectType", "Object type"), pick("partCategory", "Part category"));
+      const method = h("select", {"aria-label":"Control method"}, ...PL.PLM_LISTS.controlMethod!.map(x=>h("option",{value:x,selected:x===(cur("controlMethod")||"review")},x))) as HTMLSelectElement;
+      const reason = h("input",{type:"text","aria-label":"Control method change reason",placeholder:"Reason for control method change"}) as HTMLInputElement;
+      v.append(field("Control method",method),field("Reason",reason),h("button",{class:"sm",onclick:()=>showPlan(PL.planControlMethod(ix,host.files(),n.path,method.value,reason.value))},"Preview control method change"),h("div",{class:"mut"},"Historical revisions remain unchanged. New revision notes require source CL1 evidence; incompatible specifications require a new PN."));
+    }
     v.append(pick("businessLine", "Business line"));
     v.append(h("div", { class: "acts2" }, h("button", { class: "sm pri", onclick: () => { const vals: Record<string, string> = {}; for (const [k, s] of sels) vals[k] = s.value; showPlan(PL.planSetPartFields(ix, host.files(), n.path, vals)); } }, "Preview field changes")));
     const linkEditor = (f: "implements" | "describes", title: string): HTMLElement => {

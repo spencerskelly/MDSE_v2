@@ -1,4 +1,4 @@
-/* BOM part classification (D-0072, D-0122): a level from `bomRole` and a category (the BOM file's `category` column, else the words of the description).
+/* BOM part classification (D-0192): a level from structural and commercial evidence and a category (the BOM file's `category` column, else the words of the description).
  * The two decide the folder `BOM/Parts/<Product|Assembly|Part>/<category>` (BOM-041); `bomCategory`, `bomRole`, `level` and `makeBuy` are the properties a person or a tool queries.
  * Rules are ordered and the first with a word in the description wins. Words are whole words of letters and digits, upper-cased. */
 export interface CategoryRule { category: string; words: string[]; also?: string[] }   // also: other names for the same category (D-0144)
@@ -66,8 +66,8 @@ export const bomRoleOf = (hasChildren: boolean, hasParent: boolean): BomRole => 
 /** BOM-061: `make` and `buy` as read from the source column (case and outer spaces ignored); anything else, or nothing, is `other`. */
 /** BOM-061 (D-0172): `make` and `buy` as read; a blank or `null` value gives none (no `makeBuy` is written); any other value is `other`. */
 export const bomMakeBuyOf = (source: string): MakeBuy | null => { const t = source.trim().toLowerCase(); return t === "buy" || t === "make" ? t : !t || t === "null" ? null : "other"; };
-/** BOM-042: final is product, sub is assembly, part and unused are part. */
-export const bomLevelOf = (role: BomRole): BomLevel => (role === "final" ? "product" : role === "sub" ? "assembly" : "part");
+/** D-0192: structural role alone cannot establish a sold product. */
+export const bomLevelOf = (role: BomRole, productEvidence = false): BomLevel => productEvidence ? "product" : role === "final" || role === "sub" ? "assembly" : "part";
 const LEVEL_FOLDER: Record<BomLevel, string> = { product: "Product", assembly: "Assembly", part: "Part" };
 /** BOM-062 (D-0141): the category a BOM file names. The table's spelling when it has the category (case ignored); otherwise the name as written, trimmed and made safe for a folder name, with the first spelling met kept for every later case variant (`seen`). Empty gives null. "Uncategorized" is accepted. */
 export function bomNamedCategory(named: string, rules: CategoryRule[], seen?: Map<string, string>): string | null {
@@ -122,4 +122,26 @@ export function parseCategoryRules(text: string): { rules: CategoryRule[] | null
   });
   if (!rules.length && !problems.length) problems.push("no rule lines found");
   return { rules: problems.length ? null : rules, problems };
+}
+
+/** D-0180: conservative first-pass classification. Keep the old fine-grained
+ * BOM category as source context; an unfamiliar label is Review, not General.
+ * Make/buy is not evidence of specification vs revision control. */
+export function bomMasterClassification(level: BomLevel, category: string): Array<[string,string]> {
+  const objectType = LEVEL_FOLDER[level];
+  const key = category.trim().toLowerCase();
+  const groups: Record<string, string[]> = {
+    Electronics: ["electronics", "pcba", "pcb", "igbt", "capacitor", "sensor", "display", "firmware"],
+    Electrical: ["electrical", "transformer", "inductor", "magnetics", "bus bar", "fuse", "fuse holder", "switch", "contactor", "power supply"],
+    Interconnects: ["interconnects", "terminal block", "cable asm", "cable mgmt", "wire", "connector", "lug", "crimp"],
+    Mechanical: ["mechanical", "me part", "bracket", "panel", "lid", "door", "gasket", "fitting", "bushing"],
+    Hardware: ["hardware", "nut", "washer", "bolt", "stud", "spacer", "rivet", "screw"],
+    Thermal: ["thermal", "fan", "heatsink"],
+    Materials: ["materials", "adhesive", "tubing", "packaging"],
+    Identification: ["identification", "label"],
+  };
+  const partCategory = level === "product"
+    ? new Map([["charger","Charger"],["bmid","BMID"],["kit","Kit"]]).get(key) ?? "Review"
+    : Object.keys(groups).find(g => groups[g]!.includes(key)) ?? "Review";
+  return [["objectType",objectType],["partCategory",partCategory],["controlMethod","review"]];
 }

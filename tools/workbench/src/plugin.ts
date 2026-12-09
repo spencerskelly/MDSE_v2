@@ -16,7 +16,7 @@ declare const MDSE: any;
 declare const WB: {
   /** the rest of the generated API (build.mjs `api`), untyped here */
   [name: string]: any;
-  mountPanel: (root: HTMLElement, host: unknown, opt: { mode: "panel" | "main"; lens?: string; area?: string; selected?: string; fixedContext?: boolean }) => any;
+  mountPanel: (root: HTMLElement, host: unknown, opt: { mode: "panel" | "main"; lens?: string; area?: string; selected?: string; fixedContext?: boolean; savedContext?:unknown }) => any;
   WORKFLOW_ENTRY_LENS: Record<"document" | "define" | "structure" | "verify", string>;
   quickTemplate: (id: string) => { id: string; label: string; area: string; kind: "plain" | "governed"; type?: string; subtype?: string } | undefined;
   planReplacePart: (ix: any, files: Map<string, string>, classes: any, source: string, options: any) => any;
@@ -64,7 +64,8 @@ async function readVault(app: any, onProgress?: (d: number, t: number) => void):
   const files = new Map<string, string>();
   const list = app.vault.getMarkdownFiles();
   for (let i = 0; i < list.length; i += 50) {
-    await Promise.all(list.slice(i, i + 50).map(async (f: any) => { files.set(f.path, await app.vault.cachedRead(f)); }));
+    const batch=await Promise.all(list.slice(i,i+50).map(async(f:any)=>[f.path,await app.vault.cachedRead(f)] as const));
+    for(const [p,t] of batch)files.set(p,t);
     onProgress?.(Math.min(i + 50, list.length), list.length);
     await tick();
   }
@@ -119,7 +120,6 @@ async function writePreview(plugin: any, r: { doc: unknown; fileName: string; no
 async function savePreview(plugin: any, folder: string): Promise<string> {
   const app = plugin.app, rec = plugin.targetPreview(), src = rec ? app.vault.getAbstractFileByPath(rec.path) : null;
   if (!src || !rec) throw new Error("No preview to save. Open a canvas preview first.");
-  await ensureFolder(app, folder);
   const base = rec.fileName.replace(/\.canvas$/, "");
   let path = `${folder}/${base}.canvas`;
   for (let i = 2; app.vault.getAbstractFileByPath(path); i++) path = `${folder}/${base} (${i}).canvas`;
@@ -129,7 +129,7 @@ async function savePreview(plugin: any, folder: string): Promise<string> {
   catch { throw new Error("Cannot save an invalid Canvas preview."); }
   // Never publish discovery candidates: retain kept card positions and other Canvas metadata.
   const cleaned = WB.clearDiscovery(doc);
-  const saved = await app.vault.create(path, JSON.stringify({ ...doc, nodes: cleaned.nodes, edges: cleaned.edges }, null, 2));
+  const saved = await plugin.coordinateWorkspace("save-canvas",async()=>{await ensureFolder(app,folder);if(app.vault.getAbstractFileByPath(path))throw Error("Canvas destination appeared; preview again");return app.vault.create(path, JSON.stringify({ ...doc, nodes: cleaned.nodes, edges: cleaned.edges }, null, 2));});
   plugin.settings.lastFolder = folder; await plugin.saveSettings();
   await openArtifact(app, saved);
   return `Saved to ${path}`;
@@ -520,6 +520,19 @@ class MdseSettingTab extends obsidian.PluginSettingTab {
     new obsidian.Setting(this.containerEl).setName("Open Workbench in a pop-out window")
       .setDesc("Use a separate Obsidian window for the Workbench. The regular command follows this preference; the explicit pop-out command always requests a window.")
       .addToggle((t: any) => t.setValue(this.plugin.settings.popout).onChange(async (v: boolean) => { this.plugin.settings.popout = v; await this.plugin.saveSettings(); }));
+    new obsidian.Setting(this.containerEl).setName("Personal database owner code").setDesc("Use a unique personal lowercase code. Stored in local plugin settings; not authenticated. Never share a code with another engineer.")
+      .addText((t:any)=>t.setPlaceholder("engineer-code").setValue(this.plugin.settings.dbOwner).onChange(async(v:string)=>{this.plugin.settings.dbOwner=v.trim();await this.plugin.saveSettings();}));
+    new obsidian.Setting(this.containerEl).setName("Git collaboration monitor").setHeading();
+    let remote=this.plugin.settings.syncRemote, branch=this.plugin.settings.syncBranch, seconds=String(this.plugin.settings.syncSeconds), enabled=this.plugin.settings.syncEnabled, publicationRoots=this.plugin.settings.syncRoots, extensions=this.plugin.settings.syncExtensions;
+    new obsidian.Setting(this.containerEl).setName("Git remote name").setDesc("Use a trusted configured remote, not a URL.").addText((t:any)=>t.setValue(remote).onChange((v:string)=>{remote=v.trim();}));
+    new obsidian.Setting(this.containerEl).setName("Shared Git branch").setDesc("Exact branch name; never inferred.").addText((t:any)=>t.setValue(branch).onChange((v:string)=>{branch=v.trim();}));
+    new obsidian.Setting(this.containerEl).setName("Check interval (seconds)").addText((t:any)=>t.setValue(seconds).onChange((v:string)=>{seconds=v;}));
+    new obsidian.Setting(this.containerEl).setName("Periodic read-only checks").setDesc("Opt in to remote observation; no automatic commit, pull or push.").addToggle((t:any)=>t.setValue(enabled).onChange((v:boolean)=>{enabled=v;}));
+    new obsidian.Setting(this.containerEl).setName("Review publication roots").setDesc("Explicit vault-relative folders, separated by semicolons. No roots are assumed.").addText((t:any)=>t.setValue(publicationRoots).onChange((v:string)=>{publicationRoots=v;}));
+    new obsidian.Setting(this.containerEl).setName("Review publication extensions").setDesc("Explicit extensions separated by commas, for example .md,.pdf. Scope checks do not scan file contents.").addText((t:any)=>t.setValue(extensions).onChange((v:string)=>{extensions=v;}));
+    new obsidian.Setting(this.containerEl).setName("Apply collaboration settings").addButton((b:any)=>b.setButtonText("Apply").onClick(async()=>{
+      try{await this.plugin.setSyncSettings(remote,branch,Number(seconds),enabled,publicationRoots,extensions);new obsidian.Notice("MDSE: collaboration settings saved.");}catch(e:any){new obsidian.Notice("MDSE: "+String(e?.message??e),8000);}
+    }));
     // D-0173: the folders on this computer where drawings and datasheets are kept. Kept in this plugin's settings, which Git ignores.
     new obsidian.Setting(this.containerEl).setName("External file folders").setHeading();
     this.containerEl.createEl("p", { cls: "setting-item-description", text: "Drawings and datasheets stay in these folders and are shown in the notes, never copied into the vault. Notes refer to a folder by its name, so give the same folder the same name on every computer. Desktop only." });
@@ -617,14 +630,16 @@ class ExtFileModal extends obsidian.Modal {
       const root = roots.find((r: any) => r.name === hit.root), abs = extAbs(root.path, hit.file); let st: any = null; try { st = abs ? fs.statSync(abs) : null; } catch { /* gone */ }
       const tr = tbl.createEl("tr");
       tr.createEl("td", { text: `${hit.root}: ${hit.file}` });
-      tr.createEl("td", { text: hit.rev ? (rev && hit.rev !== rev.toUpperCase() ? `${hit.rev} (differs)` : hit.rev) : "—" });
+      tr.createEl("td", { text: hit.rev ? (rev && !WB.drawingRevisionMatches(rev,hit.rev) ? `${hit.rev} (differs)` : hit.rev) : "—" });
       tr.createEl("td", { text: st ? `${Math.round(st.size / 1024).toLocaleString()} KB · ${new Date(st.mtimeMs).toISOString().slice(0, 10)}` : "not readable" });
-      const b = tr.createEl("td").createEl("button", { text: "Add" }); b.disabled = !st;
+      const redline=this.kind==="drawing" && WB.isRedlineName(hit.file);
+      const b = tr.createEl("td").createEl("button", { text: redline ? "Link redline to baseline" : "Add" }); b.disabled = !st || (this.kind==="drawing" && !!target.rev && !WB.drawingRevisionMatches(target.rev,hit.rev)) || (redline && !target.rev);
       b.onclick = async () => {
         b.disabled = true; b.setText("Checking…");
         try {
           const ref: any = { kind: this.kind, root: hit.root, file: hit.file, rev: hit.rev, sha256: await sha256File(abs!), size: st.size, mtime: Math.round(st.mtimeMs), added: new Date().toISOString().slice(0, 19), by: this.plugin.author || "unknown" };
           if (this.o.flowId) ref.flow = this.o.flowId;
+          if (redline) { ref.drawingRole="redline"; ref.baseline=target.rev; }
           const plan = WB.planAddExtRef(this.plugin.files, this.notePath, ref);
           if (plan.problems.length) throw new Error(plan.problems[0]);
           if (!plan.writes.length) { new obsidian.Notice("MDSE: that file is already on the note."); this.result = ref; this.close(); return; }
@@ -638,68 +653,219 @@ class ExtFileModal extends obsidian.Modal {
 }
 
 
-/** A single preview/apply surface for vault, selected-part and ECO document linking. */
-class DocumentLinkScanModal extends obsidian.Modal {
-  plugin: any; mode: "vault" | "part" | "eco"; current: string; prepared: any[] = []; busy = false;
-  constructor(app: any, plugin: any, mode: "vault" | "part" | "eco", current = "") {
-    super(app); this.plugin = plugin; this.mode = mode; this.current = current;
+/** Explicitly shared review records, distinct from private drafts and governed notes. */
+class SharedReviewModal extends obsidian.Modal{
+  plugin:any; path:string; uid:string; result:any=null; busy=false; shown=100;
+  constructor(app:any,plugin:any,path="",uid=""){super(app);this.plugin=plugin;this.path=path;this.uid=uid;}
+  onOpen(){void this.draw();}
+  async draw(){
+    const el=this.contentEl;el.empty();el.createEl("h3",{text:"Shared review observations"});
+    el.createEl("p",{text:"Reads every available personal review database in this private vault. Observations are not approval decisions or changes to engineering definitions."});
+    const status=el.createDiv({text:"Reading available databases…"});
+    if(this.uid){
+      el.createEl("p",{text:"Target: "+this.path+" · "+this.uid});
+      const input=el.createEl("textarea",{placeholder:"Record a review observation"});input.style.width="100%";
+      const publish=el.createEl("button",{text:"Publish to my database"});publish.onclick=async()=>{
+        if(this.busy||!input.value.trim())return;
+        if(!window.confirm("Publish this observation for other users of this private vault?"))return;
+        this.busy=true;publish.disabled=true;
+        try{await this.plugin.publishReviewObservation(this.path,this.uid,input.value.trim());await this.draw();}
+        catch(e:any){status.setText("Publish failed: "+String(e?.message??e));}
+        finally{this.busy=false;publish.disabled=false;}
+      };
+    }
+    const search=el.createEl("input",{type:"text",placeholder:"Filter by target, owner or text"}), refresh=el.createEl("button",{text:"Refresh databases"}), list=el.createDiv();
+    refresh.onclick=()=>{void this.draw();};
+    try{
+      this.result=await this.plugin.sharedDbQuery();
+      status.setText(this.result.sources+" database(s); "+this.result.rows.length+" observations; "+this.result.issues.length+" unreadable or incompatible source(s). Snapshot of files available here, not proof of synchronization.");
+      for(const issue of this.result.issues)el.createDiv({text:issue,cls:"setting-item-description"});
+      const render=()=>{
+        list.empty();const q=search.value.trim().toLowerCase(), matches=this.result.rows.filter((r:any)=>[r.targetUid,r.notePath,r.author,r.text].join(" ").toLowerCase().includes(q));
+        list.createDiv({text:matches.length+" matching observations"});
+        for(const r of matches.slice(0,this.shown)){const row=list.createDiv();row.createEl("strong",{text:r.author+" · "+r.at+" · "+r.notePath});row.createDiv({text:r.text});row.createDiv({cls:"setting-item-description",text:r.targetUid+" · "+r.source+(r.duplicateId?" · duplicate ID: review":"")+(r.duplicateObservation?" · repeated observation: review":"")});}
+        if(matches.length>this.shown){const more=list.createEl("button",{text:"Show next 100"});more.onclick=()=>{this.shown+=100;render();};}
+      };search.oninput=()=>{this.shown=100;render();};render();
+    }catch(e:any){status.setText("Database query failed: "+String(e?.message??e));}
   }
-  onOpen() {
-    const el = this.contentEl; el.empty();
-    el.createEl("h3", { text: this.mode === "vault" ? "Link documents across vault" : this.mode === "eco" ? "Link documents for ECO parts" : "Link documents for this part" });
+}
+
+/** A single preview/apply surface for vault, selected-part and ECO document linking. */
+function mountDocumentLinkScan(el:any,plugin:any,mode:"vault"|"part"|"eco",current=""){
+  let prepared:any[]=[],busy=false,closed=false;
+    el.empty();
+    el.createEl("h3", { text: mode === "vault" ? "Link documents across vault" : mode === "eco" ? "Link documents for ECO parts" : "Link documents for this part" });
     const status = el.createDiv({ cls: "setting-item-description", text: "Scan filenames and preview proposed links before any note is changed." });
     const controls = el.createDiv({ cls: "mdse-ext-row" }), refresh = controls.createEl("button", { text: "Rescan folders" }), apply = controls.createEl("button", { text: "Apply reviewed links" });
     apply.disabled = true;
     const results = el.createDiv();
     const prepare = async (force = false) => {
-      if (this.busy) return;
-      this.busy = true; apply.disabled = true; refresh.disabled = true; results.empty();
+      if (busy||closed) return;
+      busy = true; apply.disabled = true; refresh.disabled = true; results.empty();
       try {
-        const out = await this.plugin.documentLinkCandidates(this.mode, this.current, force, (m: string) => status.setText(m));
-        this.prepared = out.additions;
-        const total = this.prepared.reduce((n: number, x: any) => n + x.entries.length, 0);
-        status.setText(out.files + " files indexed; " + this.prepared.length + " notes, " + total + " proposed links; " +
+        const out = await plugin.documentLinkCandidates(mode, current, force, (m: string) => status.setText(m));
+        if(closed)return;prepared = out.additions;
+        const total = prepared.reduce((n: number, x: any) => n + x.entries.length, 0);
+        status.setText(out.files + " files indexed; " + prepared.length + " notes, " + total + " proposed links; " +
           out.skipped + " possible matches need manual review." + (out.warnings.length ? " " + out.warnings.join("; ") : ""));
         const list = results.createEl("div");
-        for (const a of this.prepared.slice(0, 100)) {
+        for (const a of prepared.slice(0, 100)) {
           const row = list.createDiv();
           row.createEl("strong", { text: a.path + " (" + a.entries.length + ")" });
           row.createEl("div", { cls: "setting-item-description", text: a.entries.slice(0, 5).map((e: any) => e.root + ":" + e.file).join("; ") +
             (a.entries.length > 5 ? " …" : "") });
         }
-        if (this.prepared.length > 100) results.createDiv({ cls: "setting-item-description", text: "Showing first 100 affected notes; all proposed notes are included in Apply." });
+        if (prepared.length > 100) results.createDiv({ cls: "setting-item-description", text: "Showing first 100 affected notes; all proposed notes are included in Apply." });
         apply.disabled = !total || !!out.warnings.length;
       } catch (e: any) { status.setText("Scan failed: " + String(e?.message ?? e)); }
-      finally { this.busy = false; refresh.disabled = false; }
+      finally { busy = false; refresh.disabled = false; }
     };
     refresh.onclick = () => { void prepare(true); };
     apply.onclick = async () => {
-      if (this.busy) return;
-      this.busy = true; apply.disabled = true;
+      if (busy||closed) return;
+      busy = true; apply.disabled = true;
       try {
         const refs: any[] = [];
-        for (const a of this.prepared) {
+        for (const a of prepared) {
           const selected: any[] = [];
           for (const entry of a.entries) {
-            const abs = entry.root === "vault" ? extAbs(this.plugin.app.vault.adapter.basePath, entry.file) :
-              extAbs(this.plugin.extRootOf({ root: entry.root })?.path ?? "", entry.file);
+            const abs = entry.root === "vault" ? extAbs(plugin.app.vault.adapter.basePath, entry.file) :
+              extAbs(plugin.extRootOf({ root: entry.root })?.path ?? "", entry.file);
             if (!abs) throw new Error("Cannot resolve " + entry.root + ":" + entry.file);
             const stat = await require("fs").promises.stat(abs);
             selected.push({ kind: entry.kind, root: entry.root, file: entry.file, rev: entry.rev, sha256: await sha256File(abs),
-              size: stat.size, mtime: Math.round(stat.mtimeMs), added: new Date().toISOString().slice(0, 19), by: this.plugin.author || "unknown" });
+              size: stat.size, mtime: Math.round(stat.mtimeMs), added: new Date().toISOString().slice(0, 19), by: plugin.author || "unknown" });
           }
           refs.push({ path: a.path, refs: selected });
         }
-        const plan = WB.planAddExtRefs(this.plugin.files, refs);
+        const plan = WB.planAddExtRefs(plugin.files, refs);
         if (plan.problems.length) throw new Error(plan.problems[0]);
         if (!plan.writes.length) { status.setText("No changes: these documents are already linked."); return; }
-        const result = await this.plugin.applyPlan(plan);
+        if(closed)return;const result = await plugin.applyPlan(plan);
         undoNotice(result.message, result.undo);
-        this.close();
+        if(!closed){status.setText(result.message);results.empty();prepared=[];apply.disabled=true;}
       } catch (e: any) { status.setText("Could not apply: " + String(e?.message ?? e)); apply.disabled = false; }
-      finally { this.busy = false; }
+      finally { busy = false; }
     };
     void prepare();
+  return {destroy(){closed=true;el.empty();}};
+}
+class DocumentLinkScanModal extends obsidian.Modal {
+  plugin:any;mode:"vault"|"part"|"eco";current:string;mounted:{destroy():void}|null=null;
+  constructor(app:any,plugin:any,mode:"vault"|"part"|"eco",current=""){super(app);this.plugin=plugin;this.mode=mode;this.current=current;}
+  onOpen(){this.mounted=mountDocumentLinkScan(this.contentEl,this.plugin,this.mode,this.current);}
+  onClose(){this.mounted?.destroy();this.mounted=null;}
+}
+
+/** Bounded read-only inventory and operation review; no cleanup actions. */
+function mountTransactionEvidence(el:any,plugin:any,initialId=""){
+  let closed=false;
+    el.empty();el.createEl("h3",{text:"Engineering transaction recovery review"});
+    el.createEl("p",{text:"Inspect retained intent and current target content. Eligibility is a read-only diagnostic, not recovery approval. Terminal execution is disabled. A managed review observation does not clear the transaction block. Close other writers before inspection; independent writers are not excluded."});
+    const refresh=el.createEl("button",{text:"Inspect retained transactions"}),filter=el.createEl("input",{type:"search",placeholder:"Filter transaction ID"});
+    if(initialId)filter.value=initialId;
+    const lease=el.createEl("p",{text:"Workspace lease not yet inspected"}),leaseButton=el.createEl("button",{text:"Inspect workspace lease"});
+    leaseButton.onclick=async()=>{try{const d=await plugin.inspectWorkspaceLease();if(!closed)lease.textContent=d.state+" · "+(d.record?d.record.actor+" · "+d.record.operation+" · "+d.record.at+" · ":"")+d.detail;}catch(e:any){if(!closed)lease.textContent=String(e?.message??e);}};
+    const status=el.createEl("p"),body=el.createDiv();let busy=false,rows:any[]=[];
+    const draw=()=>{
+      body.empty();const selected=rows.filter(r=>r.id.includes(filter.value.trim())).sort((a,b)=>Number(b.state==="review")-Number(a.state==="review")||b.id.localeCompare(a.id));
+      for(const row of selected.slice(0,200)){
+        const d=body.createEl("details");d.createEl("summary",{text:row.state+" · "+row.id});d.createEl("p",{text:row.detail});
+        const inspect=d.createEl("button",{text:"Compare current targets"}),detail=d.createDiv();
+        inspect.onclick=async()=>{if(busy)return;busy=true;inspect.disabled=true;refresh.disabled=true;detail.empty();
+          try{const r=await plugin.inspectTransactionEvidence(row.id);if(closed)return;
+            detail.createEl("p",{text:"Actor: "+r.actor+" · prepared: "+r.at+" · checked: "+r.checkedAt});
+            const eligibility=r.eligibility;
+            if(eligibility){
+              const headline=eligibility.state==="eligible"?(eligibility.disposition==="accept-before"?"Recovery eligibility: original state matches":"Recovery eligibility: intended state matches"):eligibility.state==="terminal"?"Recovery eligibility: historical terminal record":"Recovery eligibility: held";
+              detail.createEl("h4",{text:headline});
+              detail.createEl("p",{text:eligibility.detail});
+              detail.createEl("p",{text:"Read-only inspection. Terminal recovery execution disabled; no authority or release approval implied. Other workspace holds are independent."});
+            }
+            detail.createEl("p",{text:["before","after","both","other","held"].map(s=>s+": "+r.targets.filter((t:any)=>t.state===s).length).join(" · ")});
+            for(const t of r.targets.slice(0,250))detail.createEl("p",{text:t.state+" · "+t.path+" · "+t.detail});
+            if(r.targets.length>250)detail.createEl("p",{text:"First 250 targets shown; retained intent remains available locally."});
+            if(r.dispositionPresent){detail.createEl("p",{text:r.disposition?"Recorded observation: "+r.disposition.disposition+" · "+r.disposition.actor+" · "+r.disposition.at+" · "+r.disposition.reason:"Retained review evidence differs from current journal; preserve for investigation."});}
+            else if(r.historical.state==="review"){
+              const reason=detail.createEl("input",{type:"text",placeholder:"Reason for recovery disposition"});
+              reason.maxLength=1000;
+              const record=detail.createEl("button",{text:"Record observation (does not unblock)"});
+              record.onclick=async()=>{if(busy)return;busy=true;record.disabled=true;refresh.disabled=true;
+                try{const result=await plugin.recordTransactionReview(row.id,{preparedHash:r.preparedHash,receiptHash:r.receiptHash,targets:r.targets},reason.value);if(!closed)detail.createEl("p",{text:"Recorded "+result.disposition+"; transaction remains blocked."});}
+                catch(e:any){if(!closed){detail.createEl("p",{text:String(e?.message??e)});record.disabled=false;}}
+                finally{busy=false;if(!closed)refresh.disabled=false;}
+              };
+            }
+          }catch(e:any){if(!closed)detail.createEl("p",{text:String(e?.message??e)});}finally{busy=false;if(!closed){inspect.disabled=false;refresh.disabled=false;}}
+        };
+      }
+      if(selected.length>200)body.createEl("p",{text:"First 200 records shown; filter by ID."});
+    };
+    filter.oninput=draw;
+    refresh.onclick=async()=>{if(busy)return;busy=true;refresh.disabled=true;status.textContent="Inspecting…";body.empty();
+      try{rows=await plugin.inspectTransactionEvidence();if(closed)return;status.textContent=rows.length+" records · "+rows.filter(r=>r.state==="review").length+" unresolved";draw();}
+      catch(e:any){if(!closed)status.textContent=String(e?.message??e);}finally{busy=false;if(!closed)refresh.disabled=false;}
+    };
+    refresh.click();
+  return {destroy(){closed=true;el.empty();}};
+}
+class TransactionEvidenceModal extends obsidian.Modal {
+  plugin:any;mounted:{destroy():void}|null=null;
+  constructor(app:any,plugin:any){super(app);this.plugin=plugin;}
+  onOpen(){this.mounted=mountTransactionEvidence(this.contentEl,this.plugin);}
+  onClose(){this.mounted?.destroy();this.mounted=null;}
+}
+class DocumentInventoryReviewModal extends obsidian.Modal {
+  plugin:any;closed=false;
+  constructor(app:any,plugin:any){super(app);this.plugin=plugin;}
+  onClose(){this.closed=true;this.contentEl.empty();}
+  onOpen(){
+    const el=this.contentEl;el.empty();el.createEl("h3",{text:"Document inventory and recovery review"});
+    el.createEl("p",{text:"Scan vault and configured external roots for identical bytes. Never delete or relocate copies. Narrow large libraries by filename or root (max 10,000 files per scan)."});
+    const root=el.createEl("select");root.createEl("option",{value:"",text:"All configured roots"});root.createEl("option",{value:"vault",text:"Vault"});for(const r of this.plugin.settings.extRoots)if(r.path)root.createEl("option",{value:r.name,text:r.name});
+    const filter=el.createEl("input",{type:"search",placeholder:"Filter path / filename"});
+    const scan=el.createEl("button",{text:"Fingerprint inventory"}),history=el.createEl("button",{text:"Inspect managed document operations"});
+    const status=el.createEl("p"),body=el.createDiv();let busy=false;
+    const run=async(fn:()=>Promise<void>)=>{if(busy)return;busy=true;scan.disabled=history.disabled=true;body.empty();try{await fn();}catch(e:any){if(!this.closed)status.textContent=e?.message??String(e);}finally{busy=false;if(!this.closed)scan.disabled=history.disabled=false;}};
+    scan.onclick=()=>void run(async()=>{
+      const result=await this.plugin.fingerprintDocuments(root.value,filter.value,(s:string)=>{if(!this.closed)status.textContent=s;});
+      if(this.closed)return;const held=result.rows.filter((r:any)=>r.state==="held");
+      status.textContent=result.rows.length+" inspected · "+result.groups.length+" duplicate groups · "+held.length+" held. "+result.warnings.join("; ");
+      for(const group of result.groups.slice(0,200)){
+        const d=body.createEl("details");d.createEl("summary",{text:group.length+" copies · "+group[0].sha256+" · "+group[0].size+" bytes"});
+        for(const r of group)d.createEl("p",{text:r.root+":"+r.file});
+      }
+      for(const r of held.slice(0,100))body.createEl("p",{text:"Held: "+r.root+":"+r.file+" · "+r.reason});
+      if(result.groups.length>200||held.length>100)body.createEl("p",{text:"Display capped; narrow the filter to inspect remaining results."});
+      const save=body.createEl("button",{text:"Export inventory JSON"});save.onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="MDSE-document-inventory.json";a.click();URL.revokeObjectURL(url);};
+    });
+    history.onclick=()=>void run(async()=>{
+      const rows=await this.plugin.reviewManagedDocuments();if(this.closed)return;status.textContent=rows.length+" retained operations; historical outcome is separate from current evidence.";
+      for(const r of rows){const d=body.createEl("details");d.createEl("summary",{text:r.state+" · "+r.id});d.createEl("p",{text:r.file+" · "+r.fileState});d.createEl("p",{text:r.notePath+" · "+r.noteState});d.createEl("p",{text:r.detail});}
+    });
+  }
+}
+/** Explicit managed copy, distinct from linking a PDM-owned external file. */
+class ManagedDocumentModal extends obsidian.Modal {
+  plugin:any;notePath:string;closed=false;
+  constructor(app:any,plugin:any,notePath:string){super(app);this.plugin=plugin;this.notePath=notePath;}
+  onClose(){this.closed=true;this.contentEl.empty();}
+  onOpen(){
+    const el=this.contentEl;el.empty();el.createEl("h3",{text:"Import managed document"});
+    el.createEl("p",{text:"Creates an immutable content-addressed copy (or reuses an identical file) and adds the existing document reference to "+this.notePath+". PDM-owned originals stay external."});
+    const input=el.createEl("input",{type:"file"});input.accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.docx,.xlsx,.txt,.csv";
+    const kind=el.createEl("select");for(const k of ["document","drawing","datasheet"])kind.createEl("option",{value:k,text:k});
+    const prepare=el.createEl("button",{text:"Review copy and association"}),apply=el.createEl("button",{text:"Confirm import"});apply.disabled=true;
+    const status=el.createEl("p"),detail=el.createEl("pre");detail.style.whiteSpace="pre-wrap";let proposal:any=null,source:any=null,serial=0,busy=false;
+    const clear=()=>{++serial;proposal=source=null;apply.disabled=true;detail.textContent="";};input.onchange=kind.onchange=clear;
+    prepare.onclick=async()=>{
+      if(busy)return;clear();const req=serial,file=input.files?.[0];if(!file){status.textContent="Choose a file.";return;}
+      busy=true;prepare.disabled=true;
+      try{if(file.size>WB.MANAGED_DOCUMENT_LIMIT)throw Error("File exceeds 25 MiB");const selected={name:file.name,bytes:new Uint8Array(await file.arrayBuffer()),kind:kind.value};const plan=await this.plugin.previewManagedDocument(this.notePath,selected);
+        if(this.closed||req!==serial)return;proposal=plan;source=selected;detail.textContent=plan.action+" · "+plan.ref.file+"\nSHA-256: "+plan.sha256+"\nRevision: "+(plan.ref.rev||"not specified")+"\n"+(plan.before===plan.after?"Association already exists":"Add document association");status.textContent="Review the document identity and target. No files written.";apply.disabled=false;
+      }catch(e:any){if(!this.closed)status.textContent=e?.message??String(e);}finally{busy=false;if(!this.closed)prepare.disabled=false;}
+    };
+    apply.onclick=async()=>{if(busy||!proposal||!source)return;busy=true;input.disabled=kind.disabled=prepare.disabled=apply.disabled=true;try{const r=await this.plugin.confirmManagedDocument(proposal,source);if(!this.closed){status.textContent="Verified "+r.action+": "+r.file;detail.textContent="Operation "+r.id;}}catch(e:any){if(!this.closed)status.textContent=e?.message??String(e);}finally{busy=false;if(!this.closed){input.disabled=kind.disabled=prepare.disabled=false;proposal=source=null;}}};
   }
 }
 
@@ -711,11 +877,14 @@ function hostFor(plugin: any): any {
       if (file) void openArtifact(app, file); else void app.workspace.openLinkText(p, "", "tab");
     },
     openTable: (lens: string) => plugin.openTable(lens),
+    openWorkspaceSection:(section:string,id?:string)=>void plugin.openWorkspaceManagement(section,id).catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e))),
     currentSelection: () => plugin.selected || null,
     openWorkflow: (area: string, lens: string, selected: string) => plugin.showWorkflowInPanel(area, lens, selected),
     quickCreate: (templateId: string, selectedPath: string) => plugin.openQuickCreate(templateId, selectedPath),
     openNumbering: () => new NumberingModal(plugin).open(),
-    openCanvas: (lens: string, spec: unknown) => plugin.openCanvas(lens, spec),
+    openCanvas: (lens: string, spec: unknown, selectedPath: string) => plugin.openCanvas(lens, spec, selectedPath),
+    sharedReviewQuery: () => plugin.sharedDbQuery(),
+    publishReview: (path:string,uid:string,text:string) => plugin.publishReviewObservation(path,uid,text),
     openMemberCanvas: (owner: string, key: string) => plugin.openMemberCanvas(owner, key),
     addToCanvas: (anchor: string, paths: string[], expectedCanvasPath?: string) => plugin.addToCanvasPreview(anchor, paths, true, false, null, expectedCanvasPath),
     activeCanvasPath: () => plugin.canvasTarget()?.path ?? null,
@@ -748,24 +917,152 @@ function hostFor(plugin: any): any {
       get store() { return plugin.flowStore(); },
       openGuide: (def: any, heading?: string) => plugin.openFlowGuide(def, heading),
       attachExternal: (notePath: string, kind: string, o: any) => plugin.attachExternal(notePath, kind, o),
+      createRedlineCopy: (rec:any,ref:any,expectedNote:string)=>plugin.confirmRedlineCopy(rec,ref,expectedNote),
+      openRedlineCopy: (rec:any)=>plugin.openRedlineCopy(rec),
       openExternal: (ref: any) => plugin.openExternal(ref),
     },
   };
 }
 
+function mountWorkspaceDocuments(el:any,plugin:any,initialId=""){
+  let closed=false,busy=false;el.empty();el.createEl("h3",{text:"Managed document history"});
+  el.createEl("p",{text:"Inspect file content and note associations. Historical completion is distinct from current state. No automatic replay or terminal recovery."});
+  const refresh=el.createEl("button",{text:"Inspect document operations"}),filter=el.createEl("input",{type:"search",placeholder:"Filter document or operation ID"}),status=el.createEl("p"),body=el.createDiv();filter.value=initialId||"";
+  let rows:any[]=[],limit=50;
+  const draw=()=>{if(closed)return;body.empty();const q=filter.value.trim().toLowerCase(),matching=rows.filter(r=>[r.id,r.file,r.notePath,r.detail].join(" ").toLowerCase().includes(q));
+    status.textContent=matching.length+" matching operations · "+rows.filter(r=>r.state==="review").length+" requiring review";
+    for(const r of matching.slice(0,limit)){
+      const group=body.createEl("details");group.createEl("summary",{text:r.state+" · "+r.id});
+      group.createEl("p",{text:r.file+" · file "+r.fileState});group.createEl("p",{text:r.notePath+" · association "+r.noteState});group.createEl("p",{text:r.detail});
+      const f=plugin.app.vault.getAbstractFileByPath(r.notePath);if(f?.extension==="md"){const open=group.createEl("button",{text:"Open associated note"});open.onclick=()=>void openArtifact(plugin.app,f);}
+    }
+    if(matching.length>limit){const more=body.createEl("button",{text:"Show more"});more.onclick=()=>{limit+=50;draw();};}
+  };
+  filter.oninput=()=>{limit=50;draw();};
+  refresh.onclick=async()=>{if(closed||busy)return;busy=true;refresh.disabled=true;body.empty();status.textContent="Inspecting document history…";
+    try{rows=await plugin.reviewManagedDocuments();draw();}catch(e){if(!closed)status.textContent=e instanceof Error?e.message:String(e);}finally{busy=false;if(!closed)refresh.disabled=false;}};
+  refresh.click();return {destroy(){closed=true;el.empty();}};
+}
+function mountWorkspaceDrafts(el:any,plugin:any,resume:(guid:string)=>void){
+  let closed=false,busy=false,serial=0;el.empty();el.createEl("h3",{text:"My local drafts"});el.createEl("p",{text:"Private unfinished flows, including edits to previously submitted records. No engineering publication until a section is submitted."});
+  const buttons=el.createDiv(),refresh=buttons.createEl("button",{text:"Refresh drafts"}),save=buttons.createEl("button",{text:"Save local drafts now"}),filter=el.createEl("input",{type:"search",placeholder:"Filter flow, author or state"}),status=el.createEl("p"),list=el.createDiv();
+  let rows:any[]=[],limit=50;
+  const draw=()=>{if(closed)return;list.empty();const q=filter.value.trim().toLowerCase(),matching=rows.filter(r=>[r.label,r.guid,r.author,r.state,r.detail].join(" ").toLowerCase().includes(q));
+    for(const r of matching.slice(0,limit)){
+      const box=list.createEl("details");box.createEl("summary",{text:(r.state==="new"?"Not submitted":r.state==="resume"?"Local changes":"Needs review")+" · "+r.label});box.createEl("p",{text:r.savedAt+" · "+r.author+" · "+r.detail});
+      const inspect=box.createEl("button",{text:"Inspect local draft content"});inspect.onclick=()=>{const out=box.createEl("textarea");out.readOnly=true;out.rows=12;out.style.width="100%";out.value=r.raw;inspect.disabled=true;};
+      if(r.state!=="review"){const go=box.createEl("button",{text:"Resume draft"});go.onclick=()=>{try{resume(r.guid);}catch(e){status.textContent=e instanceof Error?e.message:String(e);}};}
+    }
+    if(matching.length>limit){const more=list.createEl("button",{text:"Show more drafts"});more.onclick=()=>{limit+=50;draw();};}
+    if(!matching.length)list.createEl("p",{text:"No matching drafts."});
+  };
+  const load=()=>{try{if(!plugin.flowDb)throw Error("Local database unavailable; retained checkpoint inspection remains available.");rows=WB.allFlowDrafts(plugin.flowDb,plugin.files,plugin.author);status.textContent=rows.length+" drafts · "+rows.filter(r=>r.state==="review").length+" require review · "+(plugin.localDbSaveError?"Save held: "+plugin.localDbSaveError:plugin.flowDb.dirty?"Unsaved database changes":"No pending database save");draw();}catch(e){status.textContent=e instanceof Error?e.message:String(e);list.empty();}};
+  refresh.onclick=load;filter.oninput=()=>{limit=50;draw();};save.onclick=async()=>{if(busy||closed)return;busy=true;save.disabled=true;try{if(!plugin.flowDb)throw Error("Local database unavailable");await plugin.saveFlowDb();}catch(e){if(!closed)status.textContent=e instanceof Error?e.message:String(e);}finally{busy=false;if(!closed){save.disabled=false;load();}}};
+  const recovery=el.createEl("details");recovery.createEl("summary",{text:"Recover a draft from a retained checkpoint"});const area=recovery.createDiv();
+  void(async()=>{try{
+    const a=plugin.app.vault.adapter,SQL=await initSqlJs({wasmBinary:WB.base64Bytes(SQLJS_WASM_B64)});if(closed)return;
+    const host={list:async(root:string)=>(await a.exists(root))?a.list(root):{files:[],folders:[]},read:async(path:string)=>(await a.exists(path))?new Uint8Array(await a.readBinary(path)):null};
+    const inventory=await WB.listLocalDbCheckpoints(host,WB.WB_DB_PATH);if(closed)return;
+    area.createEl("p",{text:inventory.candidates.length+" checkpoints · "+inventory.held.length+" unexpected entries held. Checkpoint names identify content, not time."});
+    if(inventory.held.length)area.createEl("p",{text:inventory.held.slice(0,50).join("; ")});
+    if(!inventory.candidates.length)return;
+    const select=area.createEl("select");for(const rel of inventory.candidates)select.createEl("option",{value:rel,text:rel.split("/").at(-1)});
+    const inspect=area.createEl("button",{text:"Inspect checkpoint"}),result=area.createDiv();
+    select.onchange=()=>{++serial;result.empty();};
+    const read=async(rel:string)=>WB.inspectLocalDbCheckpoint(host,WB.WB_DB_PATH,rel,(bytes:Uint8Array)=>WB.openWorkbenchDb(SQL,bytes));
+    inspect.onclick=async()=>{if(busy||closed)return;const request=++serial,rel=select.value;busy=true;inspect.disabled=true;result.empty();
+      try{const report=await read(rel);if(closed||request!==serial)return;
+        const retained=report.result.tables.find((t:any)=>t.name==="drafts")?.rows??[];
+        result.createEl("p",{text:retained.length+" verified retained drafts. Selectively copy an eligible missing draft; existing drafts are never replaced."});
+        for(const row of retained){
+          const r=WB.inspectFlowDraft(row,plugin.files,plugin.author),box=result.createEl("details");box.createEl("summary",{text:r.state+" · "+r.label});box.createEl("p",{text:r.savedAt+" · "+r.detail});
+          const preview=box.createEl("textarea");preview.readOnly=true;preview.rows=8;preview.style.width="100%";preview.value=r.raw;
+          const existing=plugin.flowDb?.one("SELECT guid FROM drafts WHERE guid = ?",[r.guid]);
+          if(existing)box.createEl("p",{text:"A current local draft already exists. Compare manually; neither version is replaced."});
+          if(r.state!=="review"&&!existing&&plugin.flowDb&&plugin.localDbCheckpoint){
+            const restore=box.createEl("button",{text:"Restore this missing local draft"});
+            restore.onclick=async()=>{if(closed||busy||request!==serial)return;busy=true;restore.disabled=true;
+              try{const next=await read(rel);if(closed||request!==serial)return;
+                const found=next.result.tables.find((t:any)=>t.name==="drafts")?.rows.filter((x:any)=>x.guid===row.guid)??[];
+                if(found.length!==1||JSON.stringify(found[0])!==JSON.stringify(row))throw Error("Checkpoint draft changed; inspect again");
+                if(WB.currentFlow()?.rec.guid===r.guid)throw Error("Close the currently open flow before restoring its draft");
+                if(!plugin.flowDb||!plugin.localDbCheckpoint)throw Error("Local draft database unavailable");
+                WB.restoreFlowDraft(plugin.flowDb,found[0],plugin.files,plugin.author);
+                await plugin.saveFlowDb();if(!closed)box.createEl("p",{text:"Draft restored and save verified. Resume from My local drafts."});
+              }catch(e){if(!closed)box.createEl("p",{text:"Restore or save held: "+(e instanceof Error?e.message:String(e))+". Inspect the current local draft list before retrying."});}
+              finally{busy=false;if(!closed)load();}
+            };
+          }
+        }
+        const exportBox=result.createEl("details");exportBox.createEl("summary",{text:"Full verified checkpoint JSON"});const output=exportBox.createEl("textarea");output.readOnly=true;output.rows=12;output.style.width="100%";output.value=report.json;
+      }catch(e){if(!closed&&request===serial)result.createEl("p",{text:e instanceof Error?e.message:String(e)});}finally{busy=false;if(!closed)inspect.disabled=false;}};
+  }catch(e){if(!closed)area.createEl("p",{text:"Checkpoint inspection held: "+(e instanceof Error?e.message:String(e))});}})();
+  load();return {destroy(){closed=true;++serial;el.empty();}};
+}
 class PanelView extends obsidian.ItemView {
-  plugin: any; app_: any = null;
-  constructor(leaf: any, plugin: any) { super(leaf); this.plugin = plugin; }
-  getViewType() { return PANEL; }
-  getDisplayText() { return "MDSE Workbench"; }
-  getIcon() { return "network"; }
-  async onOpen() {
-    this.contentEl.empty(); this.contentEl.style.padding = "0"; this.contentEl.style.height = "100%";
-    this.app_ = WB.mountPanel(this.contentEl, hostFor(this.plugin), { mode: "panel" });
-    this.plugin.apps.add(this.app_);
-    await this.plugin.attachIndex(this.app_);
+  plugin:any;app_:any=null;syncLabel:HTMLElement|null=null;syncListener:(()=>void)|null=null;
+  private switchWorkspace:((section:string,id?:string)=>void)|null=null;
+  private workspaceMounted:{destroy():void}|null=null;
+  currentSection="engineering";
+  constructor(leaf:any,plugin:any){super(leaf);this.plugin=plugin;}
+  getViewType(){return PANEL;}
+  getDisplayText(){return "MDSE Workbench";}
+  getIcon(){return "network";}
+  showWorkspace(section="overview",id?:string){this.switchWorkspace?.(section,id);}
+  async onOpen(){
+    this.contentEl.empty();this.contentEl.style.padding="0";this.contentEl.style.height="100%";
+    this.contentEl.style.display="flex";this.contentEl.style.flexDirection="column";
+    const bar=this.contentEl.createDiv();bar.style.padding="4px 8px";bar.style.display="flex";bar.style.gap="6px";bar.style.alignItems="center";bar.style.flexWrap="wrap";
+    const label:HTMLElement=bar.createEl("span");this.syncLabel=label;label.style.flex="1";label.style.fontSize="var(--font-ui-smaller)";
+    const update=()=>{const status=this.plugin.syncStatus;if(this.syncLabel){this.syncLabel.textContent="Git: "+status.phase;this.syncLabel.title=status.detail+(status.checkedAt?" · "+status.checkedAt:"");}};
+    this.syncListener=update;this.plugin.syncListeners.add(update);update();
+    const workspace=bar.createEl("button",{text:"Workspace"}),work=bar.createEl("button",{text:"My work"}),back=bar.createEl("button",{text:"Engineering"});back.hidden=true;
+    workspace.setAttribute("aria-expanded","false");
+    const body=this.contentEl.createDiv();body.style.flex="1";body.style.minHeight="0";body.style.overflow="hidden";
+    const context=await this.plugin.loadPanelContext();
+    this.app_=WB.mountPanel(body,{...hostFor(this.plugin),rememberContext:(value:any)=>this.plugin.rememberPanelContext(context.key,value)},{mode:"panel",savedContext:context.value});
+    const review=this.contentEl.createDiv();review.style.flex="1";review.style.minHeight="0";review.style.overflow="auto";review.style.padding="8px";review.style.display="none";
+    this.switchWorkspace=(section:string,id?:string)=>{
+      this.workspaceMounted?.destroy();this.workspaceMounted=null;review.empty();
+      const engineering=section==="engineering";this.currentSection=section;this.app_.suspendFollow(!engineering);
+      body.style.display=engineering?"":"none";review.style.display=engineering?"none":"";
+      workspace.setAttribute("aria-expanded",engineering?"false":"true");back.hidden=engineering;
+      if(engineering)return;
+      if(section!=="overview"){
+        const nav=review.createDiv(),button=nav.createEl("button",{text:"← Workspace overview"});
+        button.onclick=()=>this.showWorkspace();
+        if(section.startsWith("document-scan-")){const imports=nav.createEl("button",{text:"Back to imports"});imports.onclick=()=>this.showWorkspace("imports");}
+      }
+      const area=review.createDiv();
+      if(section==="overview")this.workspaceMounted=WB.mountWorkspacePanel(area,{inspect:()=>this.plugin.workspaceOverview(),open:(next:string,target?:string)=>this.showWorkspace(next,target)});
+      else if(section==="work")this.workspaceMounted=WB.mountEngineeringWorkQueue(area,{inspect:async()=>{await this.plugin.ensureIndex();return WB.engineeringWorkQueue(this.plugin.files,this.plugin.ix,this.plugin.author,this.app_.selected()||this.plugin.selected||"");},openFlow:(path:string)=>{const error=this.app_.openSavedFlow(path);if(error){new obsidian.Notice(error,8000);return;}this.showWorkspace("engineering");},openNote:(path:string)=>{const file=this.plugin.app.vault.getAbstractFileByPath(path);if(file?.extension==="md")void openArtifact(this.plugin.app,file);else new obsidian.Notice("Record unavailable; refresh work queue");},openCollaboration:()=>this.showWorkspace("collaboration"),openDrafts:()=>this.showWorkspace("drafts"),openHandoff:(path:string)=>this.showWorkspace("handoff",path)},id==="related"?"related":"mine");
+      else if(section==="handoff")this.workspaceMounted=WB.mountEngineeringHandoff(area,{preview:(request:any,observe:boolean)=>this.plugin.previewEngineeringHandoff(request,observe),openGit:()=>this.showWorkspace("collaboration"),openWork:()=>this.showWorkspace("work")},id);
+      else if(section==="transactions")this.workspaceMounted=mountTransactionEvidence(area,this.plugin,id);
+      else if(section==="document-scan-vault"||section==="document-scan-part"||section==="document-scan-eco")this.workspaceMounted=mountDocumentLinkScan(area,this.plugin,section.slice("document-scan-".length) as "vault"|"part"|"eco",id??"");
+      else if(section==="documents")this.workspaceMounted=mountWorkspaceDocuments(area,this.plugin,id);
+      else if(section==="drafts")this.workspaceMounted=mountWorkspaceDrafts(area,this.plugin,(guid:string)=>{const error=this.app_.resumeDraft(guid);if(error)throw Error(error);this.showWorkspace("engineering");});
+      else if(section==="imports"){
+        this.workspaceMounted=WB.mountImportReview(area,{preview:(pack:any)=>this.plugin.previewImportPackage(pack),previewDetailed:(pack:any)=>this.plugin.previewImportPackageDetailed(pack),openDocuments:(mode:string)=>{
+          const selected=this.app_.selected()||this.plugin.selected||"";
+          if(mode==="history"){this.showWorkspace("documents");return;}
+          if(mode==="inventory"){new DocumentInventoryReviewModal(this.plugin.app,this.plugin).open();return;}
+          if(mode==="vault"){this.showWorkspace("document-scan-vault");return;}
+          if(!selected){new obsidian.Notice("Select a model note in Engineering first.");return;}
+          if(mode==="managed"){new ManagedDocumentModal(this.plugin.app,this.plugin,selected).open();return;}
+          if(mode==="part"||mode==="eco")this.showWorkspace("document-scan-"+mode,selected);
+        },apply:(pack:any)=>this.plugin.decideImportPackage(pack,true),deny:(pack:any)=>this.plugin.decideImportPackage(pack,false),history:()=>this.plugin.importHistory(),inspect:(fingerprint:string)=>this.plugin.inspectImport(fingerprint),recover:(fingerprint:string,reason:string)=>this.plugin.recoverImport(fingerprint,reason)},id);
+      }else if(section==="collaboration"){
+        this.workspaceMounted=WB.mountCollaborationPanel(area,{review:(remote:boolean)=>this.plugin.reviewCollaboration(remote),compare:(path:string,kind:"index"|"history",heads?:{local:string;comparison:string})=>this.plugin.compareCollaboration(path,kind,heads),previewRecovery:(id:string)=>this.plugin.previewRecovery(id),recordRecovery:(plan:any)=>this.plugin.recordRecovery(plan),previewResolution:(request:any)=>this.plugin.previewEngineeringResolution(request),recordResolution:(review:any)=>this.plugin.recordEngineeringResolution(review),openExisting:(path:string)=>{
+        const file=this.plugin.app.vault.getAbstractFileByPath(path);
+        if(file?.extension==="md")void openArtifact(this.plugin.app,file);
+        else new obsidian.Notice("MDSE: no existing Markdown note at that path");
+      }},id);
+      }else area.createEl("p",{text:"Unknown workspace section"});
+    };
+    workspace.onclick=()=>this.showWorkspace();work.onclick=()=>this.showWorkspace("work");back.onclick=()=>this.showWorkspace("engineering");
+    this.plugin.apps.add(this.app_);await this.plugin.attachIndex(this.app_);
   }
-  async onClose() { this.plugin.apps.delete(this.app_); this.app_?.destroy(); }
+  async onClose(){this.workspaceMounted?.destroy();this.workspaceMounted=null;this.switchWorkspace=null;if(this.syncListener)this.plugin.syncListeners.delete(this.syncListener);this.syncLabel=null;this.syncListener=null;this.plugin.apps.delete(this.app_);this.app_?.destroy();}
 }
 
 class TableView extends obsidian.ItemView {
@@ -785,11 +1082,393 @@ class TableView extends obsidian.ItemView {
   async onClose() { this.plugin.apps.delete(this.app_); this.app_?.destroy(); }
 }
 
+class WorkbenchLocalRecoveryModal extends obsidian.Modal {
+  constructor(app:any){super(app);}
+  async onOpen(){
+    this.contentEl.empty();
+    try{
+      const a=this.app.vault.adapter,SQL=await initSqlJs({wasmBinary:WB.base64Bytes(SQLJS_WASM_B64)});
+      await WB.renderLocalDbRecovery(this.contentEl,{
+        list:async(root:string)=>(await a.exists(root))?a.list(root):{files:[],folders:[]},
+        read:async(path:string)=>(await a.exists(path))?new Uint8Array(await a.readBinary(path)):null
+      },WB.WB_DB_PATH,(bytes:Uint8Array)=>WB.openWorkbenchDb(SQL,bytes));
+    }catch(e){this.contentEl.createEl("p",{text:"Recovery inspection held: "+(e instanceof Error?e.message:String(e))});}
+  }
+  onClose(){this.contentEl.empty();}
+}
 module.exports = class MdseWorkbench extends obsidian.Plugin {
   files: Map<string, string> = new Map(); ix: any = null; building: Promise<void> | null = null; apps: Set<any> = new Set(); selected = ""; rebuildTimer: any = null;
-  preview: { path: string; fileName: string; edgeIds: Set<string>; saveFolder?: string; discovery?: { workflow: "document" | "define" | "structure" | "verify"; all: boolean } } | null = null; previews: Map<string, { path: string; fileName: string; edgeIds: Set<string>; saveFolder?: string; discovery?: { workflow: "document" | "define" | "structure" | "verify"; all: boolean } }> = new Map(); previewSeq = 0; settings: { defaultFolder: string; lastFolder: string; popout: boolean; extRoots: any[] } = { defaultFolder: "", lastFolder: "", popout: false, extRoots: [] };
+  preview: { path: string; fileName: string; edgeIds: Set<string>; saveFolder?: string; discovery?: { workflow: "document" | "define" | "structure" | "verify"; all: boolean } } | null = null; previews: Map<string, { path: string; fileName: string; edgeIds: Set<string>; saveFolder?: string; discovery?: { workflow: "document" | "define" | "structure" | "verify"; all: boolean } }> = new Map(); previewSeq = 0; settings: { defaultFolder: string; lastFolder: string; popout: boolean; extRoots: any[]; dbOwner:string; syncRemote:string; syncBranch:string; syncSeconds:number; syncEnabled:boolean; syncRoots:string; syncExtensions:string } = { defaultFolder: "", lastFolder: "", popout: false, extRoots: [],dbOwner:"",syncRemote:"origin",syncBranch:"",syncSeconds:60,syncEnabled:false,syncRoots:"",syncExtensions:"" };
   flowDb: any = null; flowDbTimer: any = null; rebuilding = false;
   author = ""; drawTimer: any = null; drawBusy: Set<string> = new Set(); drawQueue: Promise<void> = Promise.resolve();
+
+  // Desktop monitor only: no Git mutation. Shared gate covers planned note and shared DB transactions.
+  syncGate:any=new WB.SyncGate();
+  syncController:any=null;
+  syncListeners:Set<()=>void>=new Set();
+  syncStatus:{phase:string;detail:string;checkedAt:string|null}={phase:"idle",detail:"Configure the Git collaboration target in Workbench settings",checkedAt:null};
+  syncEpoch=0;
+  syncPublish(s:{phase:string;detail:string;checkedAt:string|null}){this.syncStatus=s;for(const fn of this.syncListeners){try{fn();}catch{/* view closed */}}}
+  makeGitRunner(){
+    const a=this.app.vault.adapter;
+    if(typeof a.getBasePath!=="function")throw Error("Git monitoring requires a desktop file-system vault");
+    const fs=require("fs"), cp=require("child_process"), root=fs.realpathSync(a.getBasePath());
+    const processEnv=(globalThis as any).process.env;
+    const env={...processEnv,GIT_TERMINAL_PROMPT:"0",GCM_INTERACTIVE:"Never"};
+    for(const key of Object.keys(env))if(/^(GIT_DIR|GIT_WORK_TREE|GIT_COMMON_DIR|GIT_INDEX_FILE|GIT_OBJECT_DIRECTORY|GIT_ALTERNATE_OBJECT_DIRECTORIES|GIT_CONFIG(?:_.*)?)$/.test(key))delete env[key];
+    const runner={run:(args:readonly string[])=>new Promise<{code:number;stdout:string}>((resolve,reject)=>{
+      const network=args.includes("ls-remote")||args.includes("fetch");
+      cp.execFile("git",[...args],{cwd:root,env,encoding:"utf8",timeout:args.includes("fetch")?60000:network?15000:5000,killSignal:"SIGKILL",maxBuffer:8*1024*1024,windowsHide:true},(err:any,stdout:string)=>{
+        if(!err){resolve({code:0,stdout});return;}
+        if(typeof err.code==="number"){resolve({code:err.code,stdout});return;}
+        if(network&&err.killed){resolve({code:124,stdout:""});return;}
+        reject(Error(err.code==="ENOENT"?"Git executable not found":"Git command failed or timed out"));
+      });
+    }),sameRoot:async(p:string)=>WB.sameGitDirectory(fs,p,root),exists:async(p:string)=>{try{await fs.promises.access(p);return true;}catch(e:any){if(e?.code==="ENOENT")return false;throw Error("Cannot inspect Git operation state");}}};
+    return {runner,root,fs};
+  }
+  makeSyncController(remote:string,branch:string,seconds:number,epoch:number){
+    const {runner}=this.makeGitRunner();
+    const adapter=WB.gitReadAdapter(runner,{remote,branch});
+    return new WB.SyncController({...adapter,coordinate:(fn:()=>Promise<any>)=>this.coordinateWorkspace("sync-observation",fn),now:()=>new Date(),schedule:(cb:()=>void,ms:number)=>{const id=window.setTimeout(cb,ms);return()=>window.clearTimeout(id);},changed:(s:any)=>{if(epoch===this.syncEpoch)this.syncPublish(s);}},this.syncGate,seconds*1000);
+  }
+  resetSync(){
+    this.syncEpoch++;this.syncController?.stop();this.syncController=null;
+    if(!this.settings.syncBranch){this.syncPublish({phase:"idle",detail:"Configure the Git collaboration target in Workbench settings",checkedAt:null});return;}
+    try{this.syncController=this.makeSyncController(this.settings.syncRemote,this.settings.syncBranch,this.settings.syncSeconds,this.syncEpoch);this.syncPublish(this.syncController.status);if(this.settings.syncEnabled)this.syncController.start();}
+    catch(e:any){this.syncPublish({phase:"error",detail:String(e?.message??e),checkedAt:null});}
+  }
+  async setSyncSettings(remote:string,branch:string,seconds:number,enabled:boolean,roots:string,extensions:string){
+    WB.parseCollaborationPolicy(roots,extensions);
+    if(!Number.isSafeInteger(seconds)||seconds<5||seconds>3600)throw Error("Interval must be 5–3600 seconds");
+    if(branch)this.makeSyncController(remote,branch,seconds,this.syncEpoch);
+    else if(enabled)throw Error("Configure the shared branch before enabling monitoring");
+    Object.assign(this.settings,{syncRemote:remote,syncBranch:branch,syncSeconds:seconds,syncEnabled:enabled,syncRoots:roots,syncExtensions:extensions});await this.saveSettings();this.resetSync();
+  }
+  gitJournalStore(runner:any,root:string,fs:any,archive=false){
+    const path=require("path");
+    const folder=archive?".mdse/resolution-plans":".mdse/sync-journal";
+    const entryPattern=archive?/^\.mdse\/resolution-plans\/[A-Za-z0-9_-]{12,100}\.json$/:/^\.mdse\/sync-journal\/[A-Za-z0-9_-]{12,100}\.(intent|outcome|resolution)\.json$/;
+    const journalPath=async(p:string)=>{
+      if(p!==folder&&!entryPattern.test(p))throw Error("Invalid journal path");
+      let at=root;
+      for(const part of p.split("/")){
+        at=path.join(at,part);
+        try{
+          const st=await fs.promises.lstat(at);
+          if(st.isSymbolicLink())throw Error("Journal symlink not permitted");
+          if(at===path.join(root,p)){if(p===folder?!st.isDirectory():!st.isFile()||st.size>2*1024*1024)throw Error("Invalid journal entry");}
+          else if(!st.isDirectory())throw Error("Invalid journal folder");
+        }catch(e:any){if(e?.code==="ENOENT")return null;throw e;}
+      }
+      return at;
+    };
+    const create=async(p:string,content:string)=>{
+      if(!(archive?entryPattern.test(p):/^\.mdse\/sync-journal\/[A-Za-z0-9_-]{12,100}\.resolution\.json$/.test(p)))throw Error("Desktop journal currently permits recovery records and separate resolution plans only");
+      if(new TextEncoder().encode(content).length>2*1024*1024)throw Error("Local archive exceeds record size limit");
+      const ignored=await runner.run(["--no-optional-locks","check-ignore","--no-index","--",p]),tracked=await runner.run(["--no-optional-locks","ls-files","--",folder]);
+      if(ignored.code!==0||tracked.code!==0||tracked.stdout.length)throw Error("Journal must be ignored and untracked");
+      WB.assertDirectoryDurability(fs,root);
+      let at=root;
+      for(const part of folder.split("/")){
+        const parent=at;at=path.join(at,part);
+        try{await fs.promises.mkdir(at,{mode:0o700});}catch(e:any){if(e?.code!=="EEXIST")throw e;}
+        const st=await fs.promises.lstat(at);if(st.isSymbolicLink()||!st.isDirectory())throw Error("Unsafe journal directory");
+        const parentHandle=await fs.promises.open(parent,"r");try{await parentHandle.sync();}finally{await parentHandle.close();}
+      }
+      if(await journalPath(p)!==null)throw Error("Journal record exists");
+      const dirHandle=await fs.promises.open(at,"r");
+      try{
+        await dirHandle.sync(); // fail before file creation where directory durability is unsupported
+        const handle=await fs.promises.open(path.join(root,p),"wx",0o600);
+        try{await handle.writeFile(content,"utf8");await handle.sync();}finally{await handle.close();}
+        await dirHandle.sync();
+      }finally{await dirHandle.close();}
+    };
+    return {create,read:async(p:string)=>{const f=await journalPath(p);return f===null?null:fs.promises.readFile(f,"utf8");},
+      list:async(p:string)=>{const f=await journalPath(p);if(f===null)return [];const names:string[]=await fs.promises.readdir(f);if(names.length>2000)throw Error("Journal review limit exceeded");return names;}};
+  }
+  async previewEngineeringHandoff(request:any,observe:boolean){
+    await this.ensureIndex();if(!this.ix)throw Error("Model unavailable");
+    if(this.rebuilding||this.indexRebuilder.busy())throw Error("Model index updating; refresh when complete");
+    const policy=WB.parseCollaborationPolicy(this.settings.syncRoots,this.settings.syncExtensions);
+    if(!policy)throw Error("Configure explicit Git publication roots and extensions first");
+    const epoch=this.syncEpoch,author=this.author,files=new Map(this.files),ix=this.ix,{runner,root,fs}=this.makeGitRunner(),path=require("path");
+    const read=async(rel:string)=>{
+      if(!WB.publicationPathAllowed(rel,policy))throw Error("Path outside publication scope");
+      let at=root;const parts=rel.split("/");
+      for(const [i,part] of parts.entries()){
+        const names=await fs.promises.readdir(at);
+        if(names.some((n:string)=>n!==part&&n.normalize("NFKC").toLowerCase()===part.normalize("NFKC").toLowerCase()))throw Error("Aliased source path");
+        at=path.join(at,part);let st;
+        try{st=await fs.promises.lstat(at);}catch(e:any){if(e?.code==="ENOENT")return null;throw e;}
+        if(st.isSymbolicLink()||(i<parts.length-1?!st.isDirectory():!st.isFile()||st.nlink!==1))throw Error("Unsafe source path");
+      }
+      const before=await fs.promises.lstat(at);
+      if(before.size>64*1024*1024)throw Error("Source exceeds handoff inspection limit");
+      const handle=await fs.promises.open(at,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW??0));
+      try{
+        const opened=await handle.stat();
+        if(opened.dev!==before.dev||opened.ino!==before.ino||opened.size!==before.size||opened.nlink!==1)throw Error("Source changed before read");
+        const bytes=await handle.readFile(),after=await handle.stat(),current=await fs.promises.lstat(at);
+        if(bytes.length!==before.size||after.size!==before.size||after.mtimeMs!==before.mtimeMs||after.ctimeMs!==before.ctimeMs||current.dev!==before.dev||current.ino!==before.ino||current.mtimeMs!==after.mtimeMs||current.ctimeMs!==after.ctimeMs)throw Error("Source changed during read");
+        return {sha256:new WB.Sha256().update(new Uint8Array(bytes)).hex(),bytes:bytes.length};
+      }finally{await handle.close();}
+    };
+    const uid=WB.workspaceVaultUid(await this.app.vault.adapter.read(".vault.yaml"));
+    const git=await this.reviewCollaboration(observe);
+    const staged=git.local.head?await WB.publicationReader(runner,policy).staged(git.local.head):[];
+    const overview=await this.workspaceOverview();
+    if(!overview.journal)throw Error("Workspace integrity inspection unavailable");
+    const result=await WB.buildEngineeringHandoff({files,ix,actor:author,vaultUid:uid,request,policy,git,staged,holds:overview.journal.holds,coordination:overview.lease.state},{read});
+    const finalGit=await this.reviewCollaboration(false);
+    const finalStaged=finalGit.local.head?await WB.publicationReader(runner,policy).staged(finalGit.local.head):[];
+    if(epoch!==this.syncEpoch||author!==this.author||ix!==this.ix||this.indexRebuilder.busy()||JSON.stringify(git.local)!==JSON.stringify(finalGit.local)||JSON.stringify(git.changes)!==JSON.stringify(finalGit.changes)||JSON.stringify(staged)!==JSON.stringify(finalStaged))throw Error("Workspace or Git state changed during handoff; prepare again");
+    if([...files].some(([p,t])=>this.files.get(p)!==t)||this.files.size!==files.size)throw Error("Working model changed during handoff; refresh");
+    return result;
+  }
+  async reviewCollaboration(observe:boolean){
+    const {runner,root,fs}=this.makeGitRunner(), epoch=this.syncEpoch;
+    const policy=WB.parseCollaborationPolicy(this.settings.syncRoots,this.settings.syncExtensions),store=this.gitJournalStore(runner,root,fs);
+    const inspect=()=>WB.collaborationReview(runner,{remote:this.settings.syncRemote,branch:this.settings.syncBranch},this.syncGate,policy,store,observe);
+    const result=await (observe?this.coordinateWorkspace("collaboration-review",inspect):inspect());
+    if(epoch!==this.syncEpoch)throw Error("Collaboration settings changed; refresh review");
+    return result;
+  }
+  async compareCollaboration(path:string,kind:"index"|"history",heads?:{local:string;comparison:string}){
+    const {runner}=this.makeGitRunner(),epoch=this.syncEpoch;
+    const result=await WB.compareConflict(runner,{remote:this.settings.syncRemote,branch:this.settings.syncBranch},this.syncGate,path,kind,heads);
+    if(epoch!==this.syncEpoch)throw Error("Collaboration settings changed; refresh");
+    return result;
+  }
+  recoveryService(){
+    const {runner,root,fs}=this.makeGitRunner();
+    return WB.operationRecovery(runner,{remote:this.settings.syncRemote,branch:this.settings.syncBranch},this.syncGate,this.gitJournalStore(runner,root,fs));
+  }
+  async previewRecovery(id:string){
+    const epoch=this.syncEpoch,preview=await this.recoveryService().preview(id);
+    if(epoch!==this.syncEpoch)throw Error("Collaboration settings changed; refresh");
+    return {epoch,preview};
+  }
+  async recordRecovery(plan:any){
+    if(plan.epoch!==this.syncEpoch)throw Error("Collaboration settings changed; refresh");
+    return this.coordinateWorkspace("record-recovery",()=>this.recoveryService().resolve(plan.preview,this.settings.dbOwner));
+  }
+  engineeringResolutionService(){
+    const {runner,root,fs}=this.makeGitRunner(),epoch=this.syncEpoch;
+    const target={remote:this.settings.syncRemote,branch:this.settings.syncBranch};
+    const policy=WB.parseCollaborationPolicy(this.settings.syncRoots,this.settings.syncExtensions);
+    if(!policy)throw Error("Configure publication scope before resolution review");
+    const store=this.gitJournalStore(runner,root,fs,true);
+    const archivePath=(id:string)=>".mdse/resolution-plans/"+id+".json";
+    const assertEpoch=()=>{if(epoch!==this.syncEpoch)throw Error("Collaboration settings changed; refresh");};
+    return WB.engineeringResolution({
+      compare:async(path:string)=>{assertEpoch();return WB.compareConflict(runner,target,new WB.SyncGate(),path,"index");},
+      validate:async(path:string,candidate:string)=>{
+        assertEpoch();
+        const files=new Map<string,string>(),list=this.app.vault.getMarkdownFiles();
+        for(let i=0;i<list.length;i+=50){await Promise.all(list.slice(i,i+50).map(async(f:any)=>files.set(f.path,await this.app.vault.read(f))));await tick();assertEpoch();}
+        // Snapshot validation is advisory; the desktop cannot exclude independent writers.
+        return WB.validateResolutionWorkspace(files,path,candidate,{classes:CLASSES});
+      },
+      archive:async(id:string,plan:any)=>{assertEpoch();await store.create(archivePath(id),JSON.stringify(plan,null,2)+"\n");},
+      readArchive:async(id:string)=>{const s=await store.read(archivePath(id));return s===null?null:JSON.parse(s);},
+      operationId:()=>crypto.randomUUID(),canStage:()=>false,
+      assertWorkspaceReady:async()=>{await WB.assertWorkspaceJournalReady(fs,require("path"),root,()=>require("child_process"));},
+      compareAndStage:async()=>{throw Error("Desktop staging unavailable");}
+    },this.syncGate,policy);
+  }
+  async previewEngineeringResolution(request:any){
+    const epoch=this.syncEpoch,plan=await this.engineeringResolutionService().preview({...request,actor:this.settings.dbOwner});
+    if(epoch!==this.syncEpoch)throw Error("Collaboration settings changed; refresh");
+    return {epoch,plan};
+  }
+  async recordEngineeringResolution(review:any){
+    if(review.epoch!==this.syncEpoch||review.plan.actor!==this.settings.dbOwner)throw Error("Collaboration settings or actor changed; refresh");
+    return this.coordinateWorkspace("record-resolution",()=>this.engineeringResolutionService().confirm(review.plan,false));
+  }
+  async importPackageSnapshot(pack:any){
+    const adapter=this.app.vault.adapter,policy=WB.parseCollaborationPolicy(this.settings.syncRoots,this.settings.syncExtensions);
+    if(!policy)throw Error("Configure explicit publication roots and extensions before desktop import");
+    if(typeof adapter.getBasePath!=="function")throw Error("Desktop filesystem vault required");
+    const fs=require("fs"),path=require("path"),root=fs.realpathSync(adapter.getBasePath());
+    if(!WB.workspaceCoordination(fs,path,root).managed())throw Error("Managed workspace required for coordinated import");
+    // Reject symlinks, non-file targets, and case/Unicode aliases before transaction creation.
+    for(const w of pack.writes){
+      let at=root;
+      for(const [i,part] of w.path.split("/").entries()){
+        const names:string[]=await fs.promises.readdir(at);
+        const matching=names.filter(n=>n.normalize("NFKC").toLowerCase()===part.normalize("NFKC").toLowerCase());
+        if(matching.some(n=>n!==part)||matching.length>1)throw Error("Case/Unicode path collision: "+w.path);
+        at=path.join(at,part);
+        try{const st=await fs.promises.lstat(at);if(st.isSymbolicLink()||(i===w.path.split("/").length-1?!st.isFile():!st.isDirectory()))throw Error("Unsafe import target: "+w.path);}
+        catch(e:any){if(e?.code==="ENOENT")break;throw e;}
+      }
+    }
+    const marker=await adapter.read(".vault.yaml"),files=new Map<string,string>(),list=this.app.vault.getMarkdownFiles().filter((f:any)=>WB.importSnapshotPath(f.path));
+    for(let i=0;i<list.length;i+=50){await Promise.all(list.slice(i,i+50).map(async(f:any)=>files.set(f.path,await this.app.vault.read(f))));await tick();}
+    const attachments=pack.eaEvidence?.attachments??[];
+    let attachmentsReady=false;const attachmentIssues:string[]=[];
+    if(attachments.length){try{const {host}=this.managedDocumentService();await WB.inspectAttachmentPayloads(host,attachments,(p:string)=>WB.publicationPathAllowed(p,policy));attachmentsReady=true;}catch(e:any){attachmentIssues.push(String(e?.message??e));}}
+    const issues=[...await WB.validateImportReview(pack,marker,files,policy,{classes:CLASSES},attachmentsReady),...attachmentIssues];
+    return {files,issues};
+  }
+  async previewImportPackageDetailed(value:any){
+    const pack=await WB.parseImportPackage(JSON.stringify(value));
+    return this.withSyncTransaction(async()=>{const snapshot=await this.importPackageSnapshot(pack);return {issues:snapshot.issues,projection:await WB.projectImportCoverage(pack,snapshot.files)};});
+  }
+  async previewImportPackage(value:any){
+    const pack=await WB.parseImportPackage(JSON.stringify(value));
+    return this.withSyncTransaction(async()=>{const snapshot=await this.importPackageSnapshot(pack);return snapshot.issues;});
+  }
+  importHistoryStore(){
+    const a=this.app.vault.adapter,root="_ops/ImportReceipts";
+    return {list:async()=>{if(!await a.exists(root))return [];const v=await a.list(root);if(v.folders.length)throw Error("Unexpected import history folders");return v.files.map((p:string)=>p.slice(root.length+1));},
+      read:async(p:string)=>{if(!/^(?:_ops\/ImportReceipts\/[a-f0-9]{64}(?:\.(?:intent|reconciliation|resolution))?\.json|_ops\/Transactions\/TX-\d+-[a-f0-9]{16}\/receipt\.json)$/.test(p))throw Error("Invalid import history path");if(!await a.exists(p))return null;const st=await a.stat(p);if(!st||st.type!=="file"||st.size>64*1024*1024)throw Error("Unsafe or oversized import history record");return a.read(p);},
+      inspectHistoricalChild:async(id:string)=>{if(typeof a.getBasePath!=="function")throw Error("Desktop historical child reader required");return WB.transactionEvidenceStore(require("fs"),require("path"),a.getBasePath()).inspectHistoricalCompletedChild(id);}};
+  }
+  async readImportNoteSnapshot(){
+    const files=new Map<string,string>(),list=this.app.vault.getMarkdownFiles().filter((f:any)=>WB.importSnapshotPath(f.path));
+    for(let i=0;i<list.length;i+=50){await Promise.all(list.slice(i,i+50).map(async(f:any)=>files.set(f.path,await this.app.vault.read(f))));await tick();}
+    return files;
+  }
+  async importHistory(){return this.withReadOnlyTransaction(()=>WB.inspectImportHistory(this.importHistoryStore()));}
+  async inspectImport(fingerprint:string){return this.withReadOnlyTransaction(async()=>{
+    const store=this.importHistoryStore(),files=await this.readImportNoteSnapshot(),snapshot=await WB.reviewImportHistory(store,fingerprint,files,new Date().toISOString());
+    const states=await this.importAttachmentStates(snapshot.intent);if(states)snapshot.current.attachmentStates=states;
+    const a=this.app.vault.adapter;
+    if(snapshot.historical===null&&typeof a.getBasePath==="function"){
+      const evidence=WB.transactionEvidenceStore(require("fs"),require("path"),a.getBasePath());
+      return {...snapshot,parentEligibility:await WB.reviewImportParentRecovery(store,fingerprint,files,states,(id:string)=>evidence.inspectCompletedChild(id))};
+    }
+    return snapshot;
+  });}
+  async importAttachmentStates(intent:any){
+    const witnesses=intent.eaEvidence?.attachments??[];if(!witnesses.length)return undefined;
+    const {host}=this.managedDocumentService(true),result=[];
+    for(const w of witnesses){try{const bytes=await host.read(w.path);result.push({path:w.path,state:bytes===null?"missing":await WB.verifyDocumentBytes(bytes,w)?"present":"differs"});}catch{result.push({path:w.path,state:"held"});}}
+    return result;
+  }
+  async recoverImport(fingerprint:string,reason:string){
+    const actor=this.settings.dbOwner;
+    const guarded=()=>this.withSyncTransaction(async()=>{
+      const a=this.app.vault.adapter;if(typeof a.getBasePath!=="function"||!WB.workspaceCoordination(require("fs"),require("path"),a.getBasePath()).managed())throw Error("Managed desktop workspace required");
+      const store=this.importHistoryStore(),files=await this.readImportNoteSnapshot(),at=new Date().toISOString();
+      const snapshot=await WB.reviewImportHistory(store,fingerprint,files,at);
+      const record=await WB.prepareImportRecovery(store,fingerprint,files,actor,reason,at,await this.importAttachmentStates(snapshot.intent));
+      const latest=await WB.prepareImportRecovery(store,fingerprint,await this.readImportNoteSnapshot(),actor,reason,at,await this.importAttachmentStates(snapshot.intent));
+      if(JSON.stringify(latest)!==JSON.stringify(record))throw Error("Recovery evidence changed; inspect again");
+      await this.createImportEvidence("_ops/ImportReceipts/"+fingerprint+".reconciliation.json",record);
+      return "Current reconciliation evidence recorded; historical row coverage not reconstructed. No engineering notes changed.";
+    });
+    const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});return run;
+  }
+  async createImportEvidence(path:string,value:any){
+    if(!/^_ops\/ImportReceipts\/[a-f0-9]{64}\.(intent|reconciliation)\.json$/.test(path))throw Error("Invalid import evidence path");
+    const a=this.app.vault.adapter,fs=require("fs"),p=require("path"),root=fs.realpathSync(a.getBasePath()),text=JSON.stringify(value);
+    if(new TextEncoder().encode(text).length>64*1024*1024)throw Error("Import evidence exceeds local size limit");
+    WB.assertDirectoryDurability(fs,root);
+    let at=root;
+    for(const part of ["_ops","ImportReceipts"]){
+      const parent=at;at=p.join(at,part);try{await fs.promises.mkdir(at,{mode:0o700});}catch(e:any){if(e?.code!=="EEXIST")throw e;}
+      const st=await fs.promises.lstat(at);if(st.isSymbolicLink()||!st.isDirectory())throw Error("Unsafe import evidence directory");
+      const handle=await fs.promises.open(parent,"r");try{await handle.sync();}finally{await handle.close();}
+    }
+    const dir=await fs.promises.open(at,"r");
+    try{await dir.sync();const fd=await fs.promises.open(p.join(root,path),"wx",0o600);try{await fd.writeFile(text,"utf8");await fd.sync();}finally{await fd.close();}await dir.sync();}
+    finally{await dir.close();}
+    if(await fs.promises.readFile(p.join(root,path),"utf8")!==text)throw Error("Import evidence readback failed");
+  }
+  async decideImportPackage(value:any,approve:boolean){
+    const pack=await WB.parseImportPackage(JSON.stringify(value)),actor=this.settings.dbOwner;
+    if(!/^[A-Za-z0-9_-]{3,80}$/.test(actor))throw Error("Configure your explicit shared database owner code before import decisions");
+    const guarded=()=>this.withEngineeringMutation(async()=>{
+      await this.managedTransactionEvidence();
+      const {files,issues}=await this.importPackageSnapshot(pack);
+      if(approve&&issues.length)throw Error("Import validation blocked: "+issues.slice(0,10).join("; "));
+      const history=await WB.inspectImportHistory(this.importHistoryStore());
+      if(history.some((h:any)=>h.fingerprint===pack.fingerprint))throw Error("This package already has evidence; inspect import history");
+      if(history.some((h:any)=>h.state==="unresolved"))throw Error("Unresolved prior import; inspect history before applying another package");
+      const base="_ops/ImportReceipts/"+pack.fingerprint,path=base+".json";
+      const txId="TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join("");
+      const at=new Date().toISOString(),decision=approve?"approved":"denied";
+      const intent={schema:2,packageFingerprint:pack.fingerprint,txId,decision,actor,preparer:pack.actor,at,sources:pack.sources,vaultFingerprint:pack.vaultFingerprint,targets:await Promise.all(pack.writes.map(async(w:any)=>({path:w.path,beforeHash:w.before===null?null:await WB.importPackageHash(w.before),afterHash:await WB.importPackageHash(w.after)}))),rowEvidence:pack.rowEvidence??null,...(pack.eaEvidence?{eaEvidence:{...pack.eaEvidence,attachments:pack.eaEvidence.attachments.map(({data,...w}:any)=>w)}}:{})};
+      const evidence=JSON.stringify({schema:2,packageFingerprint:pack.fingerprint,txId,decision,actor,preparer:pack.actor,at,sources:pack.sources,vaultFingerprint:pack.vaultFingerprint,snapshotFingerprint:pack.snapshotFingerprint,paths:pack.writes.map((w:any)=>w.path),proposalReport:pack.proposalReport},null,2);
+      const writes:Array<{path:string;before:string|null;after:string}>=approve?pack.writes.slice():[];
+      if(approve){
+        // The existing numbering policy remains authoritative. Include its current records.
+        for(const p of [WB.NUMBER_POLICY_PATH,WB.NUMBER_REGISTER_PATH]){const f=this.app.vault.getAbstractFileByPath(p);if(f)files.set(p,await this.app.vault.read(f));}
+        const numbered=WB.withNumberRegister(files,writes,actor,new Date());
+        writes.splice(0,writes.length,...numbered);
+      }
+      writes.push({path,before:null,after:evidence});
+      await this.createImportEvidence(base+".intent.json",intent);
+      if(approve&&pack.eaEvidence?.attachments.length){const {host,policy}=this.managedDocumentService();await WB.createAttachmentPayloads(host,pack.eaEvidence.attachments,(p:string)=>WB.publicationPathAllowed(p,policy));}
+      await this.runNoteTransaction("Import package "+pack.fingerprint+" / "+decision+" by "+actor,writes,{id:txId,actor});
+      const current=await this.readImportNoteSnapshot();
+      const reconciliation=await WB.reconcileImportIntent(intent,current,new Date().toISOString(),await this.importAttachmentStates(intent));
+      await this.createImportEvidence(base+".reconciliation.json",reconciliation);
+      if((approve&&reconciliation.attachmentStates?.some((s:any)=>s.state!=="present"))||reconciliation.noteStates.some((n:any)=>n.state!==(approve?"after":"before")))throw Error("Transaction completed but current targets differ; inspect import history before retrying");
+      const counts=reconciliation.counts;
+      return (approve?"Applied and verified "+pack.writes.length+" note changes.":"Denial recorded; no engineering notes written.")+(counts?" "+(pack.kind==="ea-model"?"EA ledger targets: ":"Source rows: ")+counts.present+" matches, "+(counts.missing+counts.differs+counts.held)+" review, "+counts["by-rule"]+" by rule.":" No structured row evidence.")+" See Import history.";
+    });
+    const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});return run;
+  }
+  async checkSync(){if(!this.syncController){new obsidian.Notice("MDSE: "+this.syncStatus.detail,8000);return;}const s=await this.syncController.checkNow();new obsidian.Notice("MDSE Git: "+s.detail,8000);}
+  async coordinateWorkspace<T>(operation:string,fn:()=>Promise<T>):Promise<T>{
+    const a=this.app.vault.adapter;
+    if(typeof a.getBasePath!=="function"){if(await a.exists(".mdse-workspace.json")||await a.exists(".git")||await a.exists(".mdse/workspace-coordination.json")||await a.exists(".mdse/workspace-lease.json"))throw Error("Managed workspace requires desktop coordination");return fn();}
+    const fs=require("fs"),path=require("path"),root=a.getBasePath(),coord=WB.workspaceCoordination(fs,path,root);
+    if(operation==="flow-db-save")return coord.runLocalDraft("workbench-local",operation,fn);
+    return coord.run("workbench-local",operation,async()=>{
+      if(["save-canvas","canvas-edit","guide-write"].includes(operation)){
+        await WB.assertWorkspaceJournalReady(fs,path,root,()=>require("child_process"));
+        WB.assertApplicationWriteReady(fs,path,root,coord.managed());
+      }
+      return fn();
+    });
+  }
+  async withSyncTransaction<T>(fn:()=>Promise<T>):Promise<T>{
+    const release=this.syncGate.tryAcquire("transaction");if(!release)throw Error("Git check in progress; no changes written. Retry when the check finishes.");
+    try{return await this.coordinateWorkspace("engineering-transaction",fn);}finally{release();}
+  }
+
+  async withReadOnlyTransaction<T>(fn:()=>Promise<T>):Promise<T>{
+    const release=this.syncGate.tryAcquire("transaction");if(!release)throw Error("Another operation is active; retry inspection");
+    try{return await fn();}finally{release();}
+  }
+
+  async withEngineeringMutation<T>(fn:()=>Promise<T>):Promise<T>{
+    return this.withSyncTransaction(async()=>{
+      const a=this.app.vault.adapter;
+      if(typeof a.getBasePath==="function")await WB.assertWorkspaceJournalReady(require("fs"),require("path"),a.getBasePath(),()=>require("child_process"));
+      return fn();
+    });
+  }
+  async workspaceOverview(){
+    const a=this.app.vault.adapter,vault=String(this.app.vault.getName?.()??"Current vault");
+    let uid:string|null=null,inspectionError="",journal:any=null,lease:any={state:"review",detail:"Desktop workspace required",record:null},enrollment:any={state:"unknown",detail:"Desktop enrollment inspection unavailable"};
+    try{uid=WB.workspaceVaultUid(await a.read(".vault.yaml"));}catch{/* identity unavailable */}
+    if(typeof a.getBasePath==="function"){
+      try{const fs=require("fs"),path=require("path"),root=a.getBasePath();const coord=WB.workspaceCoordination(fs,path,root);
+        lease=await coord.diagnose();try{const record=await coord.store.read();if(record)lease={...lease,record};}catch(e){lease={...lease,state:"review",detail:lease.detail+"; lease inspection held: "+(e instanceof Error?e.message:String(e))};}
+        const h=WB.inspectWorkspaceEnrollmentJournal(fs,path,root);enrollment={state:h.state,detail:h.detail};
+      }catch(e){lease={state:"review",detail:e instanceof Error?e.message:String(e),record:null};}
+      try{journal=await this.reviewWorkspaceHolds();}catch(e){inspectionError=e instanceof Error?e.message:String(e);}
+    }else inspectionError="Desktop filesystem required for full workspace inspection.";
+    const drafts=!this.flowDb||!this.localDbCheckpoint?{state:"unavailable",detail:"Local database unavailable; inspect retained checkpoints."}:this.localDbSaveError?{state:"save held",detail:this.localDbSaveError}:this.flowDb.dirty?{state:"unsaved",detail:"Local database changes are not yet persisted."}:{state:"no pending save",detail:"No unsaved local database change reported."};
+    const versions=([["Workbench","mdse-workbench"],["Testbench","mdse-testbench"],["Bootstrap","mdse-bootstrap"]] as const).map(([name,id])=>({name,version:String(id==="mdse-workbench"?this.manifest?.version??"unknown":this.app.plugins?.manifests?.[id]?.version??"not observed")}));
+    return {checkedAt:new Date().toISOString(),vault,uid,lease,enrollment,journal,inspectionError,drafts,git:{...this.syncStatus},versions};
+  }
+  async openWorkspaceManagement(section="overview",id?:string){
+    await this.openPanel();const panel=this.app.workspace.getLeavesOfType(PANEL).find((l:any)=>typeof l.view?.showWorkspace==="function");
+    if(!panel)throw Error("Workbench workspace management panel unavailable");panel.view.showWorkspace(section,id);
+  }
+  async reviewWorkspaceHolds(){
+    const a=this.app.vault.adapter;
+    if(typeof a.getBasePath!=="function")throw Error("Desktop workspace required for journal review");
+    return WB.inspectWorkspaceJournalHolds(require("fs"),require("path"),a.getBasePath(),()=>require("child_process"));
+  }
 
   /* ---- draw a line, get a relationship (D-0043) ---- */
   /** Changes the scratch canvas file; a line that is not found leaves it as it is. */
@@ -851,9 +1530,9 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   /* ---- the one shared index ---- */
   /** A view that opens after the index exists is handed it at once (it used to wait for the next rebuild and sat on "Reading notes…"); a failed read shows the reason instead of waiting for ever. */
   async attachIndex(app_: any): Promise<void> {
-    if (this.ix) app_.setIndex(this.ix);
+    const initial=this.ix;if(initial)app_.setIndex(initial);
     try { await this.ensureIndex(); } catch (e: any) { app_.setIndex(null, "Could not read the vault: " + String(e?.message ?? e)); return; }
-    if (this.ix) app_.setIndex(this.ix);
+    if (this.ix&&this.ix!==initial) app_.setIndex(this.ix);
     this.syncSelection();
   }
   ensureIndex(): Promise<void> {
@@ -868,43 +1547,101 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     }
     return this.building;
   }
-  async rebuild() {
-    const pr = this.files.get(PARSER_REPORT);
-    this.rebuilding = true;
-    try { this.ix = await WB.buildIndexAsync(this.files, { classes: CLASSES, ...(pr ? { parserReport: pr } : {}), yieldEvery: 300, yieldFn: tick }); }
-    finally { this.rebuilding = false; }
-    this.reindexFlows();
-    this.apps.forEach((a: any) => a.setIndex(this.ix));
-    this.syncSelection();
+  indexMetrics:any=null;
+  indexRebuilder:any=WB.createIndexRebuilder(()=>this.files,()=>({classes:CLASSES,parserReport:this.files.get(PARSER_REPORT)??"",yieldEvery:300,yieldFn:tick}),(ix:any,metrics:any)=>{
+    this.ix=ix;this.indexMetrics=metrics;
+    this.reindexFlows();this.apps.forEach((a:any)=>a.setIndex(this.ix));this.syncSelection();
+  });
+  async rebuild(){
+    this.rebuilding=true;
+    try{await this.indexRebuilder.rebuild();}
+    finally{this.rebuilding=this.indexRebuilder.busy();}
+  }
+  /* Shared review observations: explicit publication only; never publish local drafts. */
+  sharedSql:Promise<any>|null=null;
+  sharedDbEngine(){return this.sharedSql??(this.sharedSql=initSqlJs({wasmBinary:WB.base64Bytes(SQLJS_WASM_B64)}).catch((e:any)=>{this.sharedSql=null;throw e;}));}
+  async sharedDbQuery(){
+    const SQL=await this.sharedDbEngine(), a=this.app.vault.adapter, folder=WB.USER_DB_ROOT+"/review-observation", sources:any[]=[], issues:string[]=[];
+    if(await a.exists(folder)){
+      const listing=await a.list(folder);
+      for(const path of listing.files.filter((p:string)=>p.endsWith(".db"))){try{sources.push({path,bytes:new Uint8Array(await a.readBinary(path))});}catch(e:any){issues.push(path+": "+String(e?.message??e));}}
+    }
+    const q=WB.userDbQuery(SQL,"review-observation",sources);q.issues.push(...issues);return q;
+  }
+  async publishReviewObservation(path:string,uid:string,text:string){
+    const owner=WB.userDbOwner(this.settings.dbOwner), SQL=await this.sharedDbEngine(), a=this.app.vault.adapter;
+    const execute=async()=>{
+      const id="TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");
+      const read=async(p:string):Promise<Uint8Array|null>=>(await a.exists(p))?new Uint8Array(await a.readBinary(p)):null;
+      const equal=(x:Uint8Array,y:Uint8Array)=>x.length===y.length&&x.every((v,i)=>v===y[i]);
+      const evidence=await this.managedTransactionEvidence();
+      const retain=async(p:string,b:Uint8Array)=>{
+        if(evidence){evidence.create(p,b);return;}
+        await ensureFolder(this.app,p.slice(0,p.lastIndexOf("/")));
+        if(await a.exists(p))throw Error("Recovery path exists: "+p);
+        await a.writeBinary(p,new Uint8Array(b).buffer);
+        const got=await read(p);if(!got||!equal(got,b))throw Error("Recovery readback failed: "+p);
+      };
+      const compareWrite=async(p:string,e:Uint8Array|null,n:Uint8Array)=>{
+        await ensureFolder(this.app,p.slice(0,p.lastIndexOf("/")));
+        const got=await read(p);
+        if(e===null?got!==null:got===null||!equal(got,e))throw Error("Database changed since read: "+p);
+        await a.writeBinary(p,new Uint8Array(n).buffer);
+      };
+      const at=new Date().toISOString();
+      await WB.userDbAppendTransaction(SQL,{read,retain,record:async(p:string,value:unknown)=>retain(p,new TextEncoder().encode(JSON.stringify(value,null,2))),compareWrite},"review-observation",owner,{id,actor:owner,context:"Publish review observation",capability:evidence?"Managed retained shard images; guarded binary write; no cross-host CAS":"Legacy readback-only evidence; no durability guarantee",at},{id,targetUid:uid,notePath:path,text,at,author:owner});
+    };
+    const guarded=()=>this.withEngineeringMutation(execute);const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});await run;
   }
   /* ---- D-0170: this computer's flow database, .mdse/workbench.db (never committed; rebuilt from _ops/Flows) ---- */
+  localDbCheckpoint:any=null;
+  localDbSaveError="";
   async loadFlowDb() {
     try {
-      const SQL = await initSqlJs({ wasmBinary: WB.base64Bytes(SQLJS_WASM_B64) });
-      const a = this.app.vault.adapter, p = WB.WB_DB_PATH;
-      const bytes = (await a.exists(p)) ? new Uint8Array(await a.readBinary(p)) : null;
-      this.flowDb = WB.openWorkbenchDb(SQL, bytes);
-      if (this.flowDb.opened === "reset") new obsidian.Notice("MDSE: the flow database could not be read and was started again. Flow records in _ops/Flows are unaffected; unsaved drafts on this computer were lost.");
+      const SQL=await initSqlJs({wasmBinary:WB.base64Bytes(SQLJS_WASM_B64)}),a=this.app.vault.adapter,p=WB.WB_DB_PATH,recovery=WB.localDbRecoveryRoot(p);
+      const read=async(rel:string):Promise<Uint8Array|null>=>(await a.exists(rel))?new Uint8Array(await a.readBinary(rel)):null;
+      const bytes=await read(p);
+      if(bytes===null&&await a.exists(recovery))throw Error("Primary database missing with retained checkpoints; explicit recovery required");
+      this.flowDb=WB.openWorkbenchDb(SQL,bytes);
+      const write=async(rel:string,b:Uint8Array)=>{const dir=rel.slice(0,rel.lastIndexOf("/"));let current="";for(const part of dir.split("/")){current=current?current+"/"+part:part;if(!await a.exists(current))await a.mkdir(current);}await a.writeBinary(rel,new Uint8Array(b).buffer);};
+      this.localDbCheckpoint=WB.localDbSnapshots({read,write,retain:async(rel:string,b:Uint8Array)=>{if(await a.exists(rel))throw Error("Local checkpoint appeared; review");await write(rel,b);}},p,bytes,this.flowDb.keptState());
       this.reindexFlows();
-    } catch (e) { console.error("MDSE flow database unavailable", e); this.flowDb = null; }
+    } catch(e) {
+      this.flowDb=null;this.localDbCheckpoint=null;
+      const detail=e instanceof Error?e.message:String(e);
+      new obsidian.Notice("MDSE Workbench: local database unavailable. Original files retained; unsaved draft persistence is unavailable. "+detail,15000);
+      console.error("MDSE Workbench local database held",e);
+    }
   }
   /** Rebuild the flow index from _ops/Flows (a no-op when no record changed) and save the file only if it changed. */
   reindexFlows() { if (!this.flowDb || !this.ix) return; try { WB.rebuildFlowIndex(this.flowDb, this.files); if (this.flowDb.dirty) this.saveFlowDbLater(); } catch (e) { console.error(e); } }
   saveFlowDbLater(ms = 1500) { clearTimeout(this.flowDbTimer); this.flowDbTimer = setTimeout(() => { this.saveFlowDb().catch((e: unknown) => console.error(e)); }, ms); }
   async saveFlowDb() {
     const db = this.flowDb; if (!db || !db.dirty) return;
-    const a = this.app.vault.adapter, p = WB.WB_DB_PATH, dir = p.slice(0, p.lastIndexOf("/"));
     // ADP-004: the database counts as saved only after the write succeeds; saves run one at a time
-    await WB.saveDbFile(db, async (b: Uint8Array) => { if (!(await a.exists(dir))) await a.mkdir(dir); await a.writeBinary(p, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); });
+    if(!this.localDbCheckpoint)throw Error("Local database checkpoint unavailable");
+    try{
+      await WB.saveDbFile(db,async(b:Uint8Array)=>{
+        const kept=db.keptState();
+        return this.coordinateWorkspace("flow-db-save",()=>this.localDbCheckpoint.save(b,kept));
+      });
+      this.localDbSaveError="";
+    }catch(e){
+      const detail=e instanceof Error?e.message:String(e);
+      if(this.localDbSaveError!==detail){this.localDbSaveError=detail;new obsidian.Notice("MDSE Workbench: unsaved local database changes; original/checkpoint files preserved. "+detail,15000);}
+      throw e;
+    }
   }
   /** D-0171: write the flow's guide note if it is missing or an out-of-date generated copy, then open it in its own tab. */
   async openFlowGuide(def: any, heading?: string) {
     const path = WB.guidePath(def), wanted = WB.renderGuide(def), f = this.app.vault.getAbstractFileByPath(path);
     const cur = f ? await this.app.vault.read(f) : undefined;
-    if (WB.guideNeedsWrite(cur, wanted)) {
-      if (f) await this.app.vault.modify(f, wanted);
-      else { await ensureFolder(this.app, path.slice(0, path.lastIndexOf("/"))); await this.app.vault.create(path, wanted); }
-    }
+    if (WB.guideNeedsWrite(cur, wanted)) await this.coordinateWorkspace("guide-write",async()=>{
+      const latest=this.app.vault.getAbstractFileByPath(path),now=latest?await this.app.vault.read(latest):undefined;
+      if(!WB.guideNeedsWrite(now,wanted))return;
+      if(latest)await this.app.vault.process(latest,(text:string)=>{if(text!==now)throw Error("Guide changed during review");return wanted;});
+      else { await ensureFolder(this.app,path.slice(0,path.lastIndexOf("/"))); await this.app.vault.create(path,wanted); }
+    });
     await this.app.workspace.openLinkText(path + (heading ? "#" + heading : ""), "", "tab");
   }
   /* ---- D-0173: external files ---- */
@@ -990,7 +1727,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       if (!byPrefix.has(key)) byPrefix.set(key, []);
       byPrefix.get(key)!.push(e);
     }
-    const additions: any[] = [];
+    const additions: any[] = []; let skipped=0;
     for (const [path, target] of selected) {
       const matches: any[] = [], seen = new Set<string>();
       const existing = WB.extRefsOf(this.files.get(path) ?? "");
@@ -1002,6 +1739,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
           if (!kind || !WB.EXT_FILE_TYPES[kind]?.test(fileName)) continue;
           const match = WB.matchDocumentToPart(fileName, target);
           if (!match.matched) continue;
+          if (kind==="drawing" && WB.isRedlineName(fileName)) { skipped++; continue; }
           const id = kind + ":" + e.root + ":" + e.file;
           if (seen.has(id) || existing.some((x: any) => x.ref.kind === kind && x.ref.root === e.root && x.ref.file === e.file)) continue;
           seen.add(id); matches.push({ ...e, kind, rev: match.revision });
@@ -1009,12 +1747,197 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       }
       if (matches.length) additions.push({ path, entries: matches });
     }
-    return { additions, files: inventory.entries.length, warnings: inventory.warnings, skipped: 0 };
+    return { additions, files: inventory.entries.length, warnings: inventory.warnings, skipped };
   }
 
   async noteText(path: string): Promise<string | undefined> {
     if (!this.files.has(path)) { const f = this.app.vault.getAbstractFileByPath(path); if (f) this.files.set(path, await this.app.vault.read(f)); }
     return this.files.get(path);
+  }
+  managedDocumentService(reviewOnly=false){
+    const a=this.app.vault.adapter;
+    if(typeof a.getBasePath!=="function")throw Error("Managed desktop vault required");
+    const fs=require("fs"),p=require("path"),root=fs.realpathSync(a.getBasePath());
+    if(!reviewOnly&&!WB.workspaceCoordination(fs,p,root).managed())throw Error("Managed workspace required");
+    const policy=WB.parseCollaborationPolicy(this.settings.syncRoots,this.settings.syncExtensions);
+    if(!policy)throw Error("Configure explicit publication scope for the note and document folder");
+    const journal=".mdse/document-operations";
+    const syncDir=async(dir:string)=>{const fd=await fs.promises.open(dir,"r");try{await fd.sync();}finally{await fd.close();}};
+    const resolve=async(rel:string,createParents=false)=>{
+      const parts=rel.split("/");let at=root;
+      if(parts.some(x=>!x||x==="."||x===".."||x.includes("\\")||/[\x00-\x1f]/.test(x)))throw Error("Unsafe document path");
+      for(const [i,part] of parts.entries()){
+        const names:string[]=await fs.promises.readdir(at);
+        if(names.some(n=>n!==part&&n.normalize("NFKC").toLowerCase()===part.normalize("NFKC").toLowerCase()))throw Error("Case or Unicode alias: "+rel);
+        const parent=at;at=p.join(at,part);
+        try{const st=await fs.promises.lstat(at);if(st.isSymbolicLink()||(i<parts.length-1&&!st.isDirectory()))throw Error("Unsafe document path");}
+        catch(e:any){if(e?.code!=="ENOENT")throw e;if(i===parts.length-1)return at;if(!createParents)return null;await fs.promises.mkdir(at,{mode:0o700});await syncDir(parent);}
+      }
+      return at;
+    };
+    const read=async(rel:string):Promise<Uint8Array|null>=>{
+      const path=await resolve(rel);if(path===null)return null;
+      let before:any;
+      try{before=await fs.promises.lstat(path,{bigint:true});}catch(e:any){if(e?.code==="ENOENT")return null;throw e;}
+      const safe=(s:any)=>s.isFile()&&!s.isSymbolicLink()&&s.ino!==0n&&s.nlink===1n&&s.size<=BigInt(WB.MANAGED_DOCUMENT_LIMIT);
+      const same=(a:any,b:any)=>safe(a)&&safe(b)&&a.dev===b.dev&&a.ino===b.ino&&a.size===b.size&&a.mtimeNs===b.mtimeNs&&a.ctimeNs===b.ctimeNs;
+      if(!safe(before))throw Error("Unsafe or oversized document");
+      const fd=await fs.promises.open(path,"r");
+      try{
+        const opened=await fd.stat({bigint:true});if(!same(before,opened))throw Error("Document changed before read");
+        const bytes=new Uint8Array(await fd.readFile()),after=await fd.stat({bigint:true}),live=await fs.promises.lstat(path,{bigint:true});
+        if(!same(opened,after)||!same(after,live)||BigInt(bytes.length)!==after.size)throw Error("Document changed during read");
+        return bytes;
+      }finally{await fd.close();}
+    };
+    const exclusive=async(rel:string,bytes:Uint8Array)=>{
+      if(reviewOnly)throw Error("Read-only document inspection");
+      WB.assertDirectoryDurability(fs,root);
+      const path=await resolve(rel,true);if(!path)throw Error("Cannot resolve destination");
+      await syncDir(p.dirname(path));const fd=await fs.promises.open(path,"wx",0o600);
+      try{await fd.writeFile(bytes);await fd.sync();}finally{await fd.close();}
+      await syncDir(p.dirname(path));
+    };
+    const writeJournal=async(id:string,suffix:string,value:any)=>{
+      const {runner}=this.makeGitRunner(),rel=journal+"/"+id+"."+suffix+".json";
+      const ignored=await runner.run(["--no-optional-locks","check-ignore","--no-index","--",rel]),tracked=await runner.run(["--no-optional-locks","ls-files","--",journal]);
+      if(ignored.code!==0||tracked.code!==0||tracked.stdout.length)throw Error("Document journal must be ignored and untracked");
+      const bytes=new TextEncoder().encode(JSON.stringify(value));if(bytes.length>WB.MANAGED_DOCUMENT_LIMIT)throw Error("Document evidence too large");
+      await exclusive(rel,bytes);const actual=await read(rel);if(!actual||actual.length!==bytes.length||!actual.every((v,i)=>v===bytes[i]))throw Error("Document evidence readback failed");
+    };
+    const host={
+      note:async(rel:string)=>{const path=await resolve(rel);if(!path)return null;const file=this.app.vault.getAbstractFileByPath(rel);return file?.extension==="md"?await this.app.vault.read(file):null;},
+      bucket:async(hash:string)=>{const rel=WB.MANAGED_DOCUMENT_ROOT+"/"+hash,path=await resolve(rel);if(!path)return [];try{const st=await fs.promises.lstat(path);if(!st.isDirectory()||st.isSymbolicLink())throw Error("Unsafe document bucket");const names:string[]=await fs.promises.readdir(path);return names.map(n=>rel+"/"+n);}catch(e:any){if(e?.code==="ENOENT")return [];throw e;}},
+      read,create:async(rel:string,bytes:Uint8Array,txId?:string)=>{
+        if(reviewOnly)throw Error("Read-only document inspection");
+        // Shared binary retention for new managed copies and reviewed EA
+        // attachments. The outer document/import record retains association
+        // context; this transaction protects publication of the actual bytes.
+        if(!WB.publicationPathAllowed(rel,policy))throw Error("Binary destination outside configured scope");
+        const evidence=await this.managedTransactionEvidence();
+        if(!evidence)throw Error("Managed desktop evidence required");
+        const actor=this.settings.dbOwner;
+        if(!/^[A-Za-z0-9_-]{3,80}$/.test(actor))throw Error("Explicit document actor required");
+        const id=txId??("TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join(""));
+        await WB.retainedBinaryCreate({
+          read,create:exclusive,
+          retain:async(path:string,data:Uint8Array)=>evidence.create(path,data),
+          record:async(path:string,value:unknown)=>evidence.create(path,new TextEncoder().encode(JSON.stringify(value)))
+        },{id,actor,context:"Managed binary copy: "+rel,capability:"Managed retained binary evidence; native exclusive creation and directory flush; no cross-host CAS",at:new Date().toISOString()},rel,bytes);
+      },
+      intent:async(id:string,plan:any)=>{
+        // Same historical parent validation as the outer operation gate.
+        // No parent intent has been created yet.
+        await WB.assertWorkspaceJournalReady(fs,p,root,()=>require("child_process"));
+        await writeJournal(id,"intent",plan);
+      },
+      outcome:(id:string,value:any)=>writeJournal(id,"outcome",value),
+      link:(plan:any,txId?:string)=>{if(reviewOnly)throw Error("Read-only document inspection");return this.runNoteTransaction("Managed document "+plan.sha256+" linked by "+plan.actor,[{path:plan.notePath,before:plan.before,after:plan.after}],txId?{id:txId,actor:plan.actor}:undefined);}
+    };
+    return {host,policy,resolve,read,exclusive,writeJournal,journal};
+  }
+  async reviewManagedDocuments(){
+    return this.withReadOnlyTransaction(async()=>{
+      const {host,resolve,read,journal}=this.managedDocumentService(true),fs=require("fs");
+      return WB.inspectDocumentOperations({list:async()=>{const dir=await resolve(journal);if(!dir)return [];try{return await fs.promises.readdir(dir);}catch(e:any){if(e?.code==="ENOENT")return [];throw e;}},record:async(name:string)=>{const bytes=await read(journal+"/"+name);return bytes?JSON.parse(new TextDecoder().decode(bytes)):null;},note:host.note,read,rawRecord:async(name:string)=>{const bytes=await read(journal+"/"+name);return bytes===null?null:new TextDecoder("utf-8",{fatal:true}).decode(bytes);},inspectHistoricalChild:(id:string)=>Promise.resolve(WB.transactionEvidenceStore(fs,require("path"),this.app.vault.adapter.getBasePath()).inspectHistoricalCompletedChild(id)),inspectChild:(id:string)=>WB.transactionEvidenceStore(fs,require("path"),this.app.vault.adapter.getBasePath()).inspectCompletedChild(id)});
+    });
+  }
+  async fingerprintDocuments(rootName:string,contains:string,progress:(s:string)=>void){
+    const inventory=await this.documentInventory(true,progress),entries=inventory.entries.filter(e=>(!rootName||e.root===rootName)&&(!contains||e.file.toLowerCase().includes(contains.toLowerCase())));
+    const fs=require("fs"),path=require("path"),crypto=require("crypto");
+    const rows=await WB.fingerprintDocumentInventory(entries,{fingerprint:async(e:any)=>{
+      const root=this.extRootOf(e);if(!root?.path)throw Error("Root unavailable");
+      const base=fs.realpathSync(root.path);let at=base;
+      for(const part of e.file.split("/")){at=path.join(at,part);const st=await fs.promises.lstat(at);if(st.isSymbolicLink())throw Error("Symlink held for review");}
+      const fd=await fs.promises.open(at,"r");try{
+        const before=await fd.stat();if(!before.isFile()||before.size>250*1024*1024)throw Error("Not a regular file or exceeds 250 MiB scan limit");
+        const hash=crypto.createHash("sha256");let size=0;
+        const stream=fd.createReadStream({autoClose:false});
+        for await(const chunk of stream){size+=chunk.length;if(size>250*1024*1024)throw Error("File grew beyond scan limit");hash.update(chunk);}
+        const after=await fd.stat(),live=await fs.promises.lstat(at);
+        if(before.size!==size||before.size!==after.size||before.mtimeMs!==after.mtimeMs||before.ctimeMs!==after.ctimeMs||after.ino!==live.ino||after.dev!==live.dev||live.isSymbolicLink())throw Error("File changed during scan");
+        return {sha256:hash.digest("hex"),size};
+      }finally{await fd.close();}
+    }},(n:number,total:number)=>progress("Fingerprinted "+n+" / "+total));
+    return {rows,groups:WB.documentDuplicateGroups(rows),warnings:inventory.warnings};
+  }
+  async previewManagedDocument(notePath:string,source:any){
+    return this.withSyncTransaction(async()=>{const {host,policy}=this.managedDocumentService();return WB.prepareManagedDocument(host,notePath,source,policy,this.settings.dbOwner,new Date().toISOString());});
+  }
+  async confirmManagedDocument(plan:any,source:any){
+    const guarded=()=>this.withEngineeringMutation(async()=>{
+      if(plan.actor!==this.settings.dbOwner)throw Error("Responsible user changed; review again");
+      await this.managedTransactionEvidence();
+      const {host,policy}=this.managedDocumentService();
+      const tx=()=>"TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join("");
+      return WB.applyManagedDocument(host,plan,source,policy,crypto.randomUUID(),{binary:plan.action==="create"?tx():null,note:plan.before!==plan.after?tx():null});
+    });
+    const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});return run;
+  }
+  /** Bounded standalone pilot only. Shared managed workspace policy is unchanged. */
+  redlineFileHost(basePath:string){
+    const fs=require("fs"),path=require("path"),base=fs.realpathSync(basePath);
+    const locate=async(rel:string,parents=false):Promise<string|null>=>{
+      if(!WB.documentSafeRelative(rel))throw Error("Unsafe redline path");
+      const parts=rel.split("/");let at=base;
+      for(let i=0;i<parts.length;i++){
+        const part=parts[i]!,names:string[]=await fs.promises.readdir(at);
+        if(names.some(n=>n!==part&&n.normalize("NFKC").toLowerCase()===part.normalize("NFKC").toLowerCase()))throw Error("Case or Unicode alias: "+rel);
+        at=path.join(at,part);
+        try{const st=await fs.promises.lstat(at);if(st.isSymbolicLink()||(i<parts.length-1&&!st.isDirectory()))throw Error("Unsafe redline path: "+rel);}
+        catch(e:any){if(e?.code!=="ENOENT")throw e;if(i===parts.length-1)return at;if(!parents)return null;await fs.promises.mkdir(at,{mode:0o700});}
+      }
+      return at;
+    };
+    const read=async(rel:string):Promise<Uint8Array|null>=>{
+      const p=await locate(rel);if(!p)return null;let st:any;
+      try{st=await fs.promises.lstat(p,{bigint:true});}catch(e:any){if(e?.code==="ENOENT")return null;throw e;}
+      const safe=(s:any)=>s.isFile()&&!s.isSymbolicLink()&&s.nlink===1n&&s.ino!==0n&&s.size<=BigInt(WB.REDLINE_COPY_LIMIT);
+      const same=(a:any,b:any)=>safe(a)&&safe(b)&&a.dev===b.dev&&a.ino===b.ino&&a.size===b.size&&a.mtimeNs===b.mtimeNs&&a.ctimeNs===b.ctimeNs;
+      if(!safe(st))throw Error("Unsafe or oversized redline file");
+      const fd=await fs.promises.open(p,"r");
+      try{const opened=await fd.stat({bigint:true});if(!same(st,opened))throw Error("File changed before read");const bytes=new Uint8Array(await fd.readFile());const after=await fd.stat({bigint:true}),live=await fs.promises.lstat(p,{bigint:true});
+        if(!same(opened,after)||!same(after,live)||BigInt(bytes.length)!==after.size)throw Error("File changed during read");return bytes;
+      }finally{await fd.close();}
+    };
+    const create=async(rel:string,bytes:Uint8Array)=>{
+      if(!rel.startsWith("Redlines/")&&!/^_ops\/Transactions\/TX-\d+-[a-f0-9]{16}\/(?:after\.bin|prepared\.json|receipt\.json)$/.test(rel))throw Error("Redline output outside allowed paths");
+      const p=await locate(rel,true);if(!p)throw Error("Redline destination unavailable");
+      const fd=await fs.promises.open(p,"wx",0o600);try{await fd.writeFile(bytes);await fd.sync();}finally{await fd.close();}
+      const actual=await read(rel);if(!actual||actual.length!==bytes.length||!actual.every((v,i)=>v===bytes[i]))throw Error("Redline output readback failed");
+    };
+    return {locate,read,create};
+  }
+  async confirmRedlineCopy(rec:any,ref:any,expectedNote:string){
+    const a=this.app.vault.adapter;
+    if(typeof a.getBasePath!=="function")throw Error("Desktop vault required");
+    const fs=require("fs"),path=require("path"),root=a.getBasePath();
+    const standalone=()=>{const c=WB.workspaceCoordination(fs,path,root);if(c.requiresCoordination()||c.managed())throw Error("Redline copy is limited to a new standalone evaluation vault; managed workspace write qualification remains pending.");};
+    standalone();
+    const guarded=()=>this.withEngineeringMutation(async()=>{
+      standalone();await this.managedTransactionEvidence();
+      if(rec.flow!=="RDL"||rec.author!==this.author||rec.status==="complete"||rec.vals["m.link"])throw Error("Open your own unlinked redline draft first.");
+      const identity={flowId:rec.flowId,guid:rec.guid,author:rec.author,at:rec.created},plan=WB.planRedlineCopy(rec.pick,expectedNote,ref,identity),files=this.redlineFileHost(root);
+      const note=async(rel:string)=>{const file=this.app.vault.getAbstractFileByPath(rel);return file?.extension==="md"?await this.app.vault.read(file):null;};
+      return WB.applyRedlineCopy({
+        note,readCopy:files.read,readSource:async(r:any)=>{const sourceRoot=this.extRootOf(r);if(!sourceRoot?.path)throw Error("Drawing root unavailable");return this.redlineFileHost(sourceRoot.path).read(r.file);},
+        createCopy:async(rel:string,bytes:Uint8Array)=>{
+          standalone();
+          const id="TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join("");
+          await WB.retainedBinaryCreate({read:files.read,create:files.create,retain:files.create,record:async(p:string,v:unknown)=>files.create(p,new TextEncoder().encode(JSON.stringify(v)))},{id,actor:rec.author,context:"Redline working copy "+rec.guid,capability:"Standalone exclusive create, file flush and readback; no directory power-loss claim",at:new Date().toISOString()},rel,bytes);
+        },
+        link:async(p:any)=>{standalone();await this.runNoteTransaction("Link draft redline "+rec.guid,[{path:p.notePath,before:p.before,after:p.after}]);}
+      },plan);
+    });
+    const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});return run;
+  }
+  async openRedlineCopy(rec:any){
+    const a=this.app.vault.adapter;if(typeof a.getBasePath!=="function")throw Error("Desktop vault required");
+    const f=this.app.vault.getAbstractFileByPath(rec.pick),note=f?.extension==="md"?await this.app.vault.read(f):null,rel=rec.vals["m.link"];
+    if(!note||!WB.redlineOpenPath(note,{flowId:rec.flowId,guid:rec.guid,author:rec.author,at:rec.created},rel))throw Error("Verified redline association required");
+    const files=this.redlineFileHost(a.getBasePath());if(!await files.read(rel))throw Error("Working copy missing");
+    const abs=await files.locate(rel);if(!abs)throw Error("Working copy unavailable");
+    const err=await require("electron").shell.openPath(abs);if(err)throw Error(err);
   }
   async attachExternal(notePath: string, kind: string, o: any = {}): Promise<any> {
     if ((await this.noteText(notePath)) === undefined) throw new Error(`${notePath} is not in the vault.`);
@@ -1035,6 +1958,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     if (!ref) { el.createDiv({ cls: "mdse-ext-warn", text: "MDSE: this external file block needs kind, root and file." }); return; }
     const head = el.createDiv({ cls: "mdse-ext-head" });
     head.createEl("b", { text: `${ref.kind === "drawing" ? "Drawing" : ref.kind === "datasheet" ? "Datasheet" : "Document"}: ` }); head.createSpan({ text: `${ref.root}: ${ref.file}${ref.rev ? ` · revision ${ref.rev}` : ""}` });
+    if (ref.drawingRole) head.createSpan({text:" · "+ref.drawingRole+(ref.baseline?" · baseline "+ref.baseline:"")});
     const say = el.createDiv({ cls: "mdse-ext-state" }), acts = el.createDiv({ cls: "mdse-ext-acts" }), view = el.createDiv({ cls: "mdse-ext-view" });
     acts.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"; say.style.fontSize = "12.5px";
     const btn = (t: string, fn: () => void) => { const b = acts.createEl("button", { text: t }); b.onclick = fn; return b; };
@@ -1053,6 +1977,9 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     if (state === "unchecked") { say.setText("The file's size or date changed; checking its hash…"); state = WB.extCheck(ref, st, await sha256File(abs)); }
     say.setText(state === "ok" ? `Reached on this computer and unchanged since it was added (${ref.added.slice(0, 10)}, by ${ref.by}).` : "The file has changed in its folder since it was added to this note. Check the revision, then add it again if it is right.");
     if (state === "changed") warn(say);
+    if (ref.kind==="drawing" && ref.drawingRole!=="current" && ref.drawingRole!=="redline" && !WB.isRedlineName(ref.file)) btn("Designate current",async()=>{
+      try { if(await sha256File(abs)!==ref.sha256) throw Error("File hash changed; current designation blocked."); await this.noteText(ctx.sourcePath); const plan=WB.planCurrentDrawing(this.files,ctx.sourcePath,ref); if(plan.problems.length) throw Error(plan.problems[0]); if(plan.writes.length){const r=await this.applyPlan(plan);undoNotice(r.message,r.undo);} } catch(e:any){new obsidian.Notice("MDSE: "+String(e?.message??e),8000);}
+    });
     btn("Open in default app", () => { this.openExternal(ref).catch((e: any) => new obsidian.Notice("MDSE: " + String(e?.message ?? e), 8000)); });
     const bytes = new Uint8Array(await require("fs").promises.readFile(abs));
     if (/\.pdf$/i.test(ref.file)) {
@@ -1077,7 +2004,8 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const plugin = this, db = () => plugin.flowDb;
     if (!db()) return undefined;
     return {
-      saveDraft: (rec: any) => { const d = db(); if (d) { WB.saveDraft(d, rec); plugin.saveFlowDbLater(); } },
+      saveDraft: (rec: any,baseline?:string|null) => { const d=db();if(!d)throw Error("Local draft database unavailable");WB.saveDraft(d,rec,new Date(),baseline);plugin.saveFlowDbLater(); },
+      draftReview:(guid:string)=>{const d=db();if(!d)return null;return WB.allFlowDrafts(d,plugin.files,plugin.author).find((r:any)=>r.guid===guid)??null;},
       loadDraft: (guid: string) => (db() ? WB.loadDraft(db(), guid) : null),
       removeDraft: (guid: string) => { const d = db(); if (d) { WB.removeDraft(d, guid); plugin.saveFlowDbLater(); } },
       unsaved: () => (db() ? WB.unsavedDrafts(db()) : []),
@@ -1085,18 +2013,28 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     };
   }
   laterRebuild(ms = 1500) { clearTimeout(this.rebuildTimer); if (this.ix) this.rebuildTimer = setTimeout(() => { this.rebuildTimer = null; this.rebuild(); }, ms); }
+  trackTickets=new Map<string,object>();
   async track(path: string, file: any) {
     if (!this.ix || !/\.md$/i.test(path) || path.startsWith("99_System/22_Views") ) return;
-    const before = this.files.get(path);
-    if (file) this.files.set(path, await this.app.vault.cachedRead(file)); else this.files.delete(path);
-    const after = this.files.get(path);
+    const ticket={},source=this.files;this.trackTickets.set(path,ticket);
+    let text:string|undefined;
+    try{if(file)text=await this.app.vault.cachedRead(file);}
+    catch(e){if(this.trackTickets.get(path)===ticket){this.trackTickets.delete(path);console.error("MDSE note read failed",path,e);}return;}
+    if(this.trackTickets.get(path)!==ticket)return;
+    this.trackTickets.delete(path);
+    if(this.files!==source){this.track(path,this.app.vault.getAbstractFileByPath(path));return;}
+    if(file&&file.path!==path)return;
+    const before=this.files.get(path);
+    if(text===undefined)this.files.delete(path);else this.files.set(path,text);
+    const after=this.files.get(path);
+    if(before===after)return;
     // A plain note (meeting notes, flow records, documents) that was not and is not a model note cannot change the
     // model: keep the index, adjust its count of skipped notes, and skip the full rebuild. Model notes and 99_System
     // files (parser report, schemas) still rebuild as before.
     if (WB.isIndexedPath(path) && !WB.isGovernedText(before) && !WB.isGovernedText(after) && !this.rebuildTimer && !this.rebuilding) {
       this.ix.skipped += (after !== undefined ? 1 : 0) - (before !== undefined ? 1 : 0);
-      if (path.startsWith("_ops/Flows/")) this.reindexFlows();
-      this.apps.forEach((a: any) => a.refresh?.());
+      if(path.startsWith("_ops/Flows/")){this.reindexFlows();this.apps.forEach((a:any)=>{if(a.lens?.()==="review")a.refresh?.();});}
+      // Plain-note changes cannot alter model search or relationship tables.
       return;
     }
     this.laterRebuild();
@@ -1139,11 +2077,11 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       });
     } else {
       const file = this.app.vault.getAbstractFileByPath(path);
-      if (file) await this.app.vault.process(file, (raw: string) => {
+      if (file) await this.coordinateWorkspace("canvas-edit",()=>this.app.vault.process(file, (raw: string) => {
         const current = parseDoc(raw), clean = WB.clearDiscovery(current);
         return clean.nodes.length !== current.nodes.length || clean.edges.length !== current.edges.length
           ? JSON.stringify({ ...current, nodes: clean.nodes, edges: clean.edges }, null, 2) : raw;
-      });
+      }));
     }
     return "Discover Related off. Temporary candidates removed; kept cards preserved.";
   }
@@ -1218,16 +2156,37 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   onFileOpen(f: any) { if (f && f.extension === "md" && this.ix?.notes.has(f.path)) { this.selected = f.path; this.apps.forEach((a: any) => a.select(f.path)); } }
 
   /* ---- views ---- */
+  panelContextMemory=new Map<string,unknown>();
+  async loadPanelContext(){
+    let uid:string|null=null;try{uid=WB.workspaceVaultUid(await this.app.vault.adapter.read(".vault.yaml"));}catch{}
+    const key=uid?"mdse-workbench.context.v1."+uid+"."+String(this.settings.dbOwner||"local"):"";
+    if(!key)return {key,value:null};
+    let value=this.panelContextMemory.get(key);
+    if(value===undefined)try{const saved=this.app.loadLocalStorage?.(key);value=typeof saved==="string"?JSON.parse(saved):saved;}catch{}
+    return {key,value};
+  }
+  rememberPanelContext(key:string,value:unknown){
+    if(!key)return;this.panelContextMemory.set(key,value);
+    try{this.app.saveLocalStorage?.(key,JSON.stringify(value));}catch{}
+  }
+  async showEngineeringItem(path:string){
+    await this.openPanel();await this.ensureIndex();
+    const panel=this.app.workspace.getLeavesOfType(PANEL).find((l:any)=>l.view?.app_?.focusContext);
+    if(!panel)throw Error("Workbench unavailable");
+    const error=panel.view.app_.focusContext(path);if(error)throw Error(error);
+    panel.view.showWorkspace("engineering");await this.app.workspace.revealLeaf(panel);
+  }
   async openPanel(forcePopout = false) {
     const ws = this.app.workspace;
     const requested = forcePopout || this.settings.popout;
     const wantPopout = requested && typeof ws.openPopoutLeaf === "function";
     const leaves: any[] = ws.getLeavesOfType(PANEL) || [];
     const inSidebar = (l: any) => { const root = l?.getRoot?.(); return root === ws.rightSplit || root === ws.leftSplit; };
-    let leaf = leaves.find((l: any) => wantPopout ? !inSidebar(l) : inSidebar(l));
+    let leaf = forcePopout&&wantPopout?leaves.find((l:any)=>!inSidebar(l)):leaves[0];
     if (!leaf) {
       // Moving a panel between an Obsidian side pane and a pop-out requires a new leaf.
       // Remove the previous panel before opening a replacement to avoid duplicate Workbenches.
+      for(const old of leaves){if(old.view?.currentSection!=="engineering"||["edit","flow"].includes(old.view?.app_?.lens?.()))throw Error("Return to a read-only engineering view before moving Workbench; current work retained.");}
       for (const old of leaves) old.detach?.();
       leaf = wantPopout ? ws.openPopoutLeaf({ size: { width: 480, height: 820 } }) : ws.getRightLeaf(false);
       await leaf.setViewState({ type: PANEL, active: true });
@@ -1253,7 +2212,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const panel = panels.find((leaf: any) => leaf.view?.app_?.setWorkflow);
     if (!panel) throw new Error("MDSE Workbench panel could not be opened.");
     if (selected && !this.ix?.notes.has(selected)) throw new Error("The selected engineering item is not in the model.");
-    panel.view.app_.setWorkflow(area, lens, selected);
+    panel.view.app_.setWorkflow(area, lens, selected);panel.view.showWorkspace?.("engineering");
     this.app.workspace.revealLeaf(panel);
   }
   async openTable(lens: string) {
@@ -1261,7 +2220,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     await this.ensureIndex();
     const panel = (this.app.workspace.getLeavesOfType(PANEL) || []).find((leaf: any) => leaf.view?.app_?.setLens);
     if (!panel) throw new Error("MDSE Workbench panel could not be opened.");
-    panel.view.app_.setLens(lens);
+    panel.view.app_.setLens(lens);panel.view.showWorkspace?.("engineering");
     this.app.workspace.revealLeaf(panel);
     this.syncSelection();
   }
@@ -1280,14 +2239,14 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const r = await WB.buildWithLimit(build, (n) => this.askCanvasLimit(n));
     return r ? writePreview(this, r as any) : "Canvas cancelled.";
   }
-  async openCanvas(lens: string, spec: unknown): Promise<string> {
+  async openCanvas(lens: string, spec: unknown, selectedPath = this.selected): Promise<string> {
     await this.ensureIndex();
-    if (!this.selected || !this.ix.notes.has(this.selected)) throw new Error("Open a model note first.");
-    if (lens === "internal") return this.limited(() => WB.internalCanvas(this.ix, this.selected!, (spec as any)?.inherit ?? []));   // D-0097: parts inside the note, ports on its edge; saved per object, next to it
-    if (lens === "compare") { const o = (spec as any)?.other; if (!o || !this.ix.notes.has(o)) throw new Error("Choose the note to compare with first."); return this.limited(() => WB.uniqueCanvas(this.ix, this.selected!, o)); }   // D-0104
+    if (!selectedPath || !this.ix.notes.has(selectedPath)) throw new Error("Open a model note first.");
+    if (lens === "internal") return this.limited(() => WB.internalCanvas(this.ix, selectedPath, (spec as any)?.inherit ?? []));   // D-0097: parts inside the note, ports on its edge; saved per object, next to it
+    if (lens === "compare") { const o = (spec as any)?.other; if (!o || !this.ix.notes.has(o)) throw new Error("Choose the note to compare with first."); return this.limited(() => WB.uniqueCanvas(this.ix, selectedPath, o)); }   // D-0104
     const prof = WB.PROFILES.find((p) => p.name === WB.LENS_PROFILE[lens]);
     if (!prof) throw new Error("No canvas for this view.");
-    return this.limited(() => WB.toCanvas(this.ix, this.selected!, prof, spec as any));
+    return this.limited(() => WB.toCanvas(this.ix, selectedPath, prof, spec as any));
   }
 
   /** D-0089: the canvas the person has open in the main window: the last canvas that was in front, else the preview. */
@@ -1301,9 +2260,11 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   }
   /** Changes a canvas file; an open canvas is saved first so a card the person just moved is not lost. */
   async editTarget(t: { path: string; leaf: any }, fn: (text: string) => string | null): Promise<void> {
-    try { await t.leaf?.view?.save?.(); } catch { /* an older canvas view without save */ }
-    const f = this.app.vault.getAbstractFileByPath(t.path);
-    if (f) await this.app.vault.process(f, (x: string) => fn(x) ?? x);
+    await this.coordinateWorkspace("canvas-edit",async()=>{
+      try { await t.leaf?.view?.save?.(); } catch { /* an older canvas view without save */ }
+      const f=this.app.vault.getAbstractFileByPath(t.path);
+      if(f)await this.app.vault.process(f,(x:string)=>fn(x)??x);
+    });
     this.apps.forEach((app: any) => app.reloadCanvasIncluded?.());
   }
   /** D-0091: re-read the vault, then bring the open canvas's note cards and Workbench lines up to date with it. */
@@ -1541,7 +2502,6 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const w = word.trim().toUpperCase(), cat = category.trim();
     if (!/^[A-Z][A-Z0-9]+$/.test(w)) throw new Error(`"${word}" is not a single word.`);
     if (!cat || /[\\/:*?"<>|]/.test(cat)) throw new Error("The category name cannot be used as a folder name.");
-    const done: Array<{ path: string; before: string | null; after: string }> = [];
     const table = this.files.get(WB.CATEGORY_RULES_PATH) ?? null;
     let next: string;
     if (table === null) { const r = WB.DEFAULT_CATEGORY_RULES.map((x: { category: string; words: string[] }) => ({ ...x, words: [...x.words] })); const t = r.find((x: { category: string }) => x.category === cat); if (t) { if (!t.words.includes(w)) t.words.push(w); } else r.push({ category: cat, words: [w] }); next = WB.renderCategoryRules(r); }
@@ -1553,112 +2513,124 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     }
     const tf = this.app.vault.getAbstractFileByPath(WB.CATEGORY_RULES_PATH);
     const checked = WB.parseCategoryRules(next); if (checked.problems?.length) throw new Error("The category list would have problems: " + checked.problems.join("; "));
-    if (tf) { let before = ""; await this.app.vault.process(tf, (t: string) => { before = t; return next; }); done.push({ path: WB.CATEGORY_RULES_PATH, before, after: next }); }
-    else { await ensureFolder(this.app, WB.CATEGORY_RULES_PATH.split("/").slice(0, -1).join("/")); await this.app.vault.create(WB.CATEGORY_RULES_PATH, next); done.push({ path: WB.CATEGORY_RULES_PATH, before: null, after: next }); }
-    this.files.set(WB.CATEGORY_RULES_PATH, next);
-    let set = 0;
-    for (const p of paths) {
-      const f = this.app.vault.getAbstractFileByPath(p); if (!f) continue;
-      let before = "", after = "";
-      await this.app.vault.process(f, (t: string) => { before = t; const r = MDSE.setFrontmatterField(t, "bomCategory", cat); after = r.changed ? r.text : t; return after; });
-      if (after !== before) { done.push({ path: p, before, after }); this.files.set(p, after); set++; }
+    const actual=tf?await this.app.vault.read(tf):null;
+    if(actual!==table)throw Error("Category rules changed; refresh before applying");
+    const writes:Array<{path:string;before:string|null;after:string}>=[];
+    if(table!==next)writes.push({path:WB.CATEGORY_RULES_PATH,before:table,after:next});
+    let set=0;
+    for(const p of [...new Set(paths)]){
+      if(p===WB.CATEGORY_RULES_PATH)throw Error("Invalid category target");
+      const f=this.app.vault.getAbstractFileByPath(p);if(!f)continue;
+      const before=await this.app.vault.read(f),r=MDSE.setFrontmatterField(before,"bomCategory",cat);
+      if(r.changed){writes.push({path:p,before,after:r.text});set++;}
     }
-    this.laterRebuild(200);
-    const undo = async (): Promise<string> => {
-      for (const d of done.slice().reverse()) {
-        const f = this.app.vault.getAbstractFileByPath(d.path); if (!f) continue;
-        if (d.before === null) { await this.app.vault.delete(f); this.files.delete(d.path); continue; }
-        await this.app.vault.process(f, (cur: string) => (cur === d.after ? d.before! : cur)); this.files.set(d.path, d.before);
-      }
-      this.laterRebuild(200); return "Undone.";
-    };
-    return { message: `Added ${w} to ${cat} and set the category on ${set} part${set === 1 ? "" : "s"}.`, undo };
+    return this.applyPlan({summary:`Added ${w} to ${cat} and set the category on ${set} part${set===1?"":"s"}.`,writes,problems:[]});
   }
   async updateNote(path: string, change: any): Promise<{ message: string; undo: () => Promise<string> }> {
     const note = this.ix?.notes.get(path), file = this.app.vault.getAbstractFileByPath(path);
     if (!note || !file) throw new Error("That note is not in the index. Refresh and try again.");
     if (change.kind === "status" && note.type !== "Issue") throw new Error("Status can be changed here for Issue notes only.");
     if (change.kind !== "status" && change.kind !== "removeFlag") throw new Error("Unsupported change.");
-    let before = "", after = "";
-    await this.app.vault.process(file, (text: string) => {
-      before = text;
-      const r = change.kind === "status" ? MDSE.setFrontmatterField(text, "status", change.value) : MDSE.removeFlag(text, change.type, change.title, change.nth);
-      if (!(r.changed ?? r.removed)) throw new Error(r.reason === "FLAG_NOT_FOUND" ? "That flag is no longer in the note." : r.reason ? `Not changed (${r.reason}).` : "Nothing to change.");
-      after = r.text; return after;
-    });
-    this.files.set(path, after); this.laterRebuild(200);
-    const undo = async (): Promise<string> => {
-      await this.app.vault.process(file, (cur: string) => { if (cur !== after) throw new Error("The note changed since; not undone."); return before; });
-      this.files.set(path, before); this.laterRebuild(200); return "Undone.";
-    };
-    return { message: change.kind === "status" ? `Set status of "${note.title}" to ${change.value}.` : `Resolved flag "${change.title}" in "${note.title}".`, undo };
+    const before=this.files.get(path);if(before===undefined)throw Error("Missing review baseline. Refresh first.");
+    const r=change.kind==="status"?MDSE.setFrontmatterField(before,"status",change.value):MDSE.removeFlag(before,change.type,change.title,change.nth);
+    if(!(r.changed??r.removed))throw Error(r.reason==="FLAG_NOT_FOUND"?"That flag is no longer in the note.":r.reason?"Not changed ("+r.reason+").":"Nothing to change.");
+    const summary=change.kind==="status"?"Set status of "+note.title+" to "+change.value+".":"Resolve flag "+change.title+" in "+note.title+".";
+    return this.applyPlan({summary,writes:[{path,before,after:r.text}],problems:[]});
   }
 
   /* ---- Edit lens (D-0030): apply a previewed plan; every file is checked against what the preview was built from ---- */
+  /** Shared transaction adapter: normal replacements compare inside vault.process.
+   * Create/delete are guarded but not cross-process atomic; recovery intent is
+   * retained as private-vault JSON, outside model note indexing. */
+  async managedTransactionEvidence(requireClear=true){
+    const adapter=this.app.vault.adapter;if(typeof adapter.getBasePath!=="function")return null;
+    const fs=require("fs"),path=require("path"),root=adapter.getBasePath();
+    const managed=WB.workspaceCoordination(fs,path,root).managed();
+    if(!managed){if(requireClear)WB.assertApplicationWriteReady(fs,path,root,false);return null;}
+    const {runner}=this.makeGitRunner(),ignored=await runner.run(["--no-optional-locks","check-ignore","--no-index","--","_ops/Transactions/probe/prepared.json"]),tracked=await runner.run(["--no-optional-locks","ls-files","--","_ops/Transactions"]);
+    if(ignored.code!==0||tracked.code!==0||tracked.stdout.length)throw Error("Transaction evidence must be ignored and untracked");
+    return requireClear?WB.assertApplicationWriteReady(fs,path,root,true):WB.transactionEvidenceStore(fs,path,root);
+  }
+  async inspectWorkspaceLease(){
+    const a=this.app.vault.adapter;
+    if(typeof a.getBasePath!=="function")throw Error("Desktop filesystem workspace required");
+    return WB.workspaceCoordination(require("fs"),require("path"),a.getBasePath()).diagnose();
+  }
+  async recordTransactionReview(id:string,expected:any,reason:string){
+    const actor=this.settings.dbOwner;
+    const guarded=()=>this.withSyncTransaction(async()=>{
+      if(actor!==this.settings.dbOwner)throw Error("Selected user changed; inspect again");
+      const store=await this.managedTransactionEvidence(false);
+      if(!store)throw Error("Managed desktop workspace required");
+      return store.recordReview(id,expected,actor,reason);
+    });
+    const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});return run;
+  }
+  async inspectTransactionEvidence(id?:string){
+    // Inspection is not a managed mutation. Do not acquire/create a filesystem
+    // lease or require ignored/untracked evidence just to diagnose a hold.
+    const a=this.app.vault.adapter;
+    if(typeof a.getBasePath!=="function")throw Error("Desktop filesystem workspace required for transaction inspection");
+    const release=this.syncGate.tryAcquire("transaction");if(!release)throw Error("Another operation is active; retry inspection");
+    try{
+      const store=WB.transactionEvidenceStore(require("fs"),require("path"),a.getBasePath());
+      return id?await store.reviewWithEligibility(id):store.inspect();
+    }finally{release();}
+  }
+  async runNoteTransaction(summary:string, writes:Array<{path:string;before:string|null;after:string|null}>,identity?:{id:string;actor:string}):Promise<void>{
+    const id=identity?.id??"TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join("");
+    const root="_ops/Transactions/"+id, vault=this.app.vault, evidence=await this.managedTransactionEvidence();
+    const read=async(path:string):Promise<string|null>=>{const file=vault.getAbstractFileByPath(path);return file?await vault.read(file):null;};
+    const createVerified=async(path:string,text:string)=>{
+      if(evidence){evidence.create(path,new TextEncoder().encode(text));return;}
+      if(await read(path)!==null)throw Error("Transaction journal already exists: "+path);
+      await ensureFolder(this.app,path.slice(0,path.lastIndexOf("/")));await vault.create(path,text);
+      if(await read(path)!==text)throw Error("Transaction journal readback failed: "+path);
+    };
+    const adapter={
+      read,equal:(a:string,b:string)=>a===b,
+      compareWrite:async(path:string,expected:string|null,next:string|null)=>{
+        if(await read(path)!==expected)throw Error("Target changed: "+path);
+        const file=vault.getAbstractFileByPath(path);
+        if(expected===null){
+          if(next===null)return;
+          await ensureFolder(this.app,path.includes("/")?path.slice(0,path.lastIndexOf("/")):"");
+          if(vault.getAbstractFileByPath(path))throw Error("Target appeared: "+path);
+          await vault.create(path,next);
+        }else if(next===null){
+          if(!file||await vault.read(file)!==expected)throw Error("Delete baseline changed: "+path);
+          await vault.delete(file);
+        }else{
+          if(!file)throw Error("Target missing: "+path);
+          await vault.process(file,(cur:string)=>{if(cur!==expected)throw Error("Target changed: "+path);return next;});
+        }
+      },
+      prepare:async(meta:any,operations:any[])=>createVerified(root+"/prepared.json",JSON.stringify({meta,operations},null,2)),
+      finish:async(receipt:any)=>createVerified(root+"/receipt.json",JSON.stringify(receipt,null,2))
+    };
+    try{await WB.txExecute(adapter,{id,actor:identity?.actor??(this.author||"unknown"),context:summary,capability:"Obsidian process compare for replacement; guarded create/delete; no multi-file atomicity",at:new Date().toISOString()},writes,typeof vault.adapter.getBasePath==="function"?"hold":"guarded-compensation");}
+    finally{
+      // Re-read rather than assuming rollback succeeded or a failed write was untouched.
+      for(const w of writes){try{const t=await read(w.path);if(t===null)this.files.delete(w.path);else this.files.set(w.path,t);}catch{/* next rebuild reads disk */}}
+      this.laterRebuild(200);
+    }
+  }
+  txQueue:Promise<unknown>=Promise.resolve();
   async applyPlan(plan: { summary: string; writes: Array<{ path: string; before: string | null; after: string; remove?: boolean }>; problems: string[] }): Promise<{ message: string; undo: () => Promise<string> }> {
     if (plan.problems.length || !plan.writes.length) throw new Error(plan.problems[0] ?? "Nothing to write.");
-    const numberedWrites = WB.withNumberRegister(this.files, plan.writes, this.author || "unknown", new Date());
-    const numberedPaths = new Set(plan.writes.filter((w: any) => {
-      const next = WB.newNumberIdentity(w.after);
-      const previous = w.before === null ? null : WB.newNumberIdentity(w.before);
-      return next && !previous;
-    }).map((w: any) => w.path));
-    const done: Array<{ path: string; before: string | null; after: string; remove?: boolean }> = [];
-    const back = async (markVoided = false): Promise<void> => {
-      for (const w of done.reverse()) {
-        if (markVoided && w.path === WB.NUMBER_REGISTER_PATH && numberedPaths.size) {
-          const f = this.app.vault.getAbstractFileByPath(w.path);
-          if (!f) throw new Error("Number register is missing; identifiers cannot be safely undone.");
-          const voided = WB.voidNumbers(w.after, numberedPaths);
-          await this.app.vault.process(f, (cur: string) => { if (cur !== w.after) throw new Error("Number register changed; manual review required."); return voided; });
-          this.files.set(w.path, voided);
-          continue;
-        }
-        if ((w as { remove?: boolean }).remove) { await restoreRemoved(w); continue; }
-        const f = this.app.vault.getAbstractFileByPath(w.path);
-        if (!f) continue;
-        if (w.before === null) await this.app.vault.delete(f); else await this.app.vault.process(f, () => w.before);
-        if (w.before === null) this.files.delete(w.path); else this.files.set(w.path, w.before);
-      }
-    };
-    const restoreRemoved = async (w: { path: string; before: string | null }): Promise<void> => {          // a removed file comes back
-      if (this.app.vault.getAbstractFileByPath(w.path)) return;
-      await ensureFolder(this.app, w.path.includes("/") ? w.path.slice(0, w.path.lastIndexOf("/")) : "");
-      await this.app.vault.create(w.path, w.before ?? ""); this.files.set(w.path, w.before ?? "");
-    };
-    try {
-      for (const w of numberedWrites) {
-        if ((w as { remove?: boolean }).remove) {
-          const f = this.app.vault.getAbstractFileByPath(w.path);
-          if (!f) throw new Error(`${w.path} is gone. Preview again.`);
-          if ((await this.app.vault.read(f)) !== w.before) throw new Error(`"${w.path}" changed since the preview. Preview again.`);
-          await this.app.vault.delete(f); this.files.delete(w.path);
-        } else if (w.before === null) {
-          if (this.app.vault.getAbstractFileByPath(w.path)) throw new Error(`${w.path} already exists. Preview again.`);
-          await ensureFolder(this.app, w.path.includes("/") ? w.path.slice(0, w.path.lastIndexOf("/")) : "");
-          await this.app.vault.create(w.path, w.after);
-        } else {
-          const f = this.app.vault.getAbstractFileByPath(w.path);
-          if (!f) throw new Error(`${w.path} is gone. Preview again.`);
-          await this.app.vault.process(f, (cur: string) => { if (cur !== w.before) throw new Error(`"${w.path}" changed since the preview. Preview again.`); return w.after; });
-        }
-        if (!(w as { remove?: boolean }).remove) this.files.set(w.path, w.after);
-        done.push(w);
-      }
-    } catch (e) { await back(); this.laterRebuild(200); throw e; }
-    this.laterRebuild(200);
-    const applied = [...done];
-    const undo = async (): Promise<string> => {
-      for (const w of applied) {
-        const f = this.app.vault.getAbstractFileByPath(w.path);
-        if ((w as { remove?: boolean }).remove) { if (f) throw new Error(`"${w.path}" exists again; not undone.`); continue; }
-        if (!f) continue;
-        const cur = await this.app.vault.read(f);
-        if (cur !== w.after) throw new Error(`"${w.path}" changed since; not undone.`);
-      }
-      done.length = 0; done.push(...applied); await back(true); this.laterRebuild(200); return "Undone; issued business numbers remain voided in the allocation register.";
-    };
-    return { message: plan.summary, undo };
+    const enqueue=<T>(fn:()=>Promise<T>):Promise<T>=>{const guarded=()=>this.withEngineeringMutation(fn);const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});return run;};
+    return enqueue(async()=>{
+      const numberedWrites=WB.withNumberRegister(this.files,plan.writes,this.author||"unknown",new Date()) as Array<{path:string;before:string|null;after:string;remove?:boolean}>;
+      const numberedPaths=new Set(plan.writes.filter(w=>WB.newNumberIdentity(w.after)&&!(w.before!==null&&WB.newNumberIdentity(w.before))).map(w=>w.path));
+      const writes=numberedWrites.map(w=>({path:w.path,before:w.before,after:w.remove?null:w.after}));
+      await this.runNoteTransaction(plan.summary,writes);
+      const undo=()=>enqueue(async()=>{
+        const reverse=[...writes].reverse().map(w=>({path:w.path,before:w.after,after:w.path===WB.NUMBER_REGISTER_PATH&&numberedPaths.size&&w.after!==null?WB.voidNumbers(w.after,numberedPaths):w.before}));
+        await this.runNoteTransaction("Undo: "+plan.summary,reverse);
+        return numberedPaths.size?"Undone; issued business numbers remain voided in the allocation register.":"Undone.";
+      });
+      return {message:plan.summary,undo};
+    });
   }
 
   /* ---- lifecycle ---- */
@@ -1666,7 +2638,9 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const saved = (await this.loadData()) ?? {};
     this.loadFlowDb();
     this.settings = { defaultFolder: String(saved.defaultFolder || WB.SAVED_DIR), lastFolder: String(saved.lastFolder || ""), popout: !!saved.popout,
-      extRoots: extRootsFrom(saved.extRoots) };
+      extRoots: extRootsFrom(saved.extRoots), dbOwner: String(saved.dbOwner??""),syncRemote:String(saved.syncRemote??"origin"),syncBranch:String(saved.syncBranch??""),syncSeconds:Number(saved.syncSeconds??60),syncEnabled:saved.syncEnabled===true,syncRoots:String(saved.syncRoots??""),syncExtensions:String(saved.syncExtensions??"") };
+    this.resetSync();
+    this.addCommand({id:"git-collaboration-check",name:"Check Git collaboration status (read-only)",callback:()=>void this.checkSync()});
     this.addSettingTab(new MdseSettingTab(this.app, this));
     this.registerView(PANEL, (leaf: any) => new PanelView(leaf, this));
     // Legacy table views are retired: tools navigate inside the Workbench panel.
@@ -1676,22 +2650,36 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const noteOpen = (chk: boolean, fn: (f: any) => void): boolean => { const f = this.app.workspace.getActiveFile(); if (!f || f.extension !== "md") return false; if (!chk) fn(f); return true; };
     const lensPick = (placeholder: string, only: (l: string) => boolean, fn: (l: string) => void) => new PickModal(this.app, placeholder, WB.LENSES.filter(([k]) => only(k)), (x: any) => x[1], (x: any) => fn(x[0])).open();
     this.registerMarkdownCodeBlockProcessor?.(WB.EXT_BLOCK, (src: string, el: any, ctx: any) => { this.renderExtBlock(src, el, ctx).catch((e: any) => el.createDiv({ text: "MDSE: " + String(e?.message ?? e) })); });
+    this.addCommand({id:"shared-review-query",name:"Review shared database observations",callback:()=>new SharedReviewModal(this.app,this).open()});
+    this.addCommand({id:"shared-review-publish",name:"Record shared review observation for current note",checkCallback:(chk:boolean)=>noteOpen(chk,async(f:any)=>{const text=await this.app.vault.read(f), fm=/^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1]??"",uid=/^uid:\s*["']?([^"'\s]+)["']?\s*$/m.exec(fm)?.[1];if(!uid){new obsidian.Notice("MDSE: select a governed note with a UID.");return;}new SharedReviewModal(this.app,this,f.path,uid).open();})});
     this.addCommand({ id: "number-register", name: "Review part-number policy and ECO/part register", callback: async () => { await this.ensureIndex(); new NumberingModal(this).open(); } });
     this.addCommand({ id: "scan-documents-vault", name: "Scan drawings and documents — entire vault", callback: () => new DocumentLinkScanModal(this.app, this, "vault").open() });
     this.addCommand({ id: "scan-documents-part", name: "Scan drawings and documents — current part", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => new DocumentLinkScanModal(this.app, this, "part", f.path).open()) });
     this.addCommand({ id: "scan-documents-eco", name: "Scan drawings and documents — parts in current ECO", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => new DocumentLinkScanModal(this.app, this, "eco", f.path).open()) });
+    this.addCommand({id:"document-inventory-review",name:"Review document fingerprints and duplicates",callback:()=>new DocumentInventoryReviewModal(this.app,this).open()});
+    this.addCommand({id:"review-transaction-evidence",name:"Review interrupted engineering transactions",callback:()=>void this.openWorkspaceManagement("transactions").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
+    this.addCommand({id:"local-db-recovery",name:"Inspect local database recovery checkpoints",callback:()=>void this.openWorkspaceManagement("drafts").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
+    this.addCommand({id:"engineering-imports",name:"Engineering imports and reconciliation",callback:()=>void this.openWorkspaceManagement("imports").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
+    this.addCommand({id:"engineering-handoff",name:"Prepare engineering handoff manifest",callback:()=>void this.openWorkspaceManagement("handoff").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
+    this.addCommand({id:"engineering-work-queue",name:"My engineering work and approval assignments",callback:()=>void this.openWorkspaceManagement("work").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
+    this.addCommand({id:"workspace-integrity-holds",name:"Open workspace management and integrity review",callback:()=>void this.openWorkspaceManagement().catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
+    this.addCommand({id:"import-managed-document",name:"Import a managed document and link to current note",checkCallback:(chk:boolean)=>noteOpen(chk,(f:any)=>new ManagedDocumentModal(this.app,this,f.path).open())});
     this.addCommand({ id: "add-drawing", name: "Find and add a drawing to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "drawing"); }) });
     this.addCommand({ id: "add-datasheet", name: "Find and add a datasheet to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "datasheet"); }) });
     this.addCommand({ id: "open", name: "Open MDSE Workbench", callback: () => this.openPanel() });
-    this.addCommand({ id: "open-popout", name: "Open MDSE Workbench in a pop-out window", callback: () => this.openPanel(true) });
+    this.addCommand({ id: "open-popout", name: "Open MDSE Workbench in a pop-out window", callback: () => void this.openPanel(true).catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e))) });
     this.addCommand({ id: "edit-canvas-line", name: "Edit the relationship selected on the canvas", checkCallback: (chk: boolean) => {
       const refs = this.canvasSelectionRefs(); if (!refs.length) return false;
       if (!chk) { if (refs.length > 1) new obsidian.Notice("Several lines are selected; editing the first."); this.editRelationship(refs[0]); }
       return true;
     } });
     try { this.registerEvent(this.app.workspace.on("canvas:edge-menu", (menu: any, edge: any) => { const r = edge?.id ? WB.edgeRefOfId(String(edge.id)) : null; if (r) menu.addItem((i: any) => i.setTitle("Edit relationship (MDSE)").setIcon("pencil").onClick(() => this.editRelationship(r))); })); } catch { /* older Obsidian: the command still works */ }
+    this.addCommand({id:"index-performance",name:"Review last index performance",callback:async()=>{
+      await this.ensureIndex();const m=this.indexMetrics;if(!m){new obsidian.Notice("No completed index measurement");return;}
+      new obsidian.Notice("MDSE index: "+m.indexed+" model notes, "+m.parsed+" parsed, "+m.reused+" reused, "+m.skipped+" skipped. Total "+Math.round(m.totalMs)+" ms; parsing/registering "+Math.round(m.parseMs)+" ms; relationship resolution "+Math.round(m.resolveMs)+" ms.",12000);
+    }});
     this.addCommand({ id: "refresh", name: "Refresh MDSE Workbench index", callback: async () => { this.files = await readVault(this.app); await this.rebuild(); } });
-    this.addCommand({ id: "show-note", name: "Show current note in MDSE Workbench", checkCallback: (chk: boolean) => noteOpen(chk, async () => { await this.openPanel(); await this.ensureIndex(); this.syncSelection(); }) });
+    this.addCommand({ id: "show-note", name: "Show current note in MDSE Workbench", checkCallback: (chk: boolean) => noteOpen(chk, (f:any) => void this.showEngineeringItem(f.path).catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))) });
     this.addCommand({ id: "table", name: "Show MDSE table in Workbench…", callback: () => lensPick("Which table?", (k) => k !== "dashboard" && k !== "note", (l) => this.openTable(l)) });
     this.addCommand({ id: "canvas", name: "Preview canvas from current note", checkCallback: (chk: boolean) => noteOpen(chk, () => lensPick("Which view for the canvas?", WB.lensHasCanvas, (l) => this.openCanvas(l, {}).then((m) => new obsidian.Notice("MDSE: " + m, 8000), (e: any) => new obsidian.Notice("MDSE canvas failed: " + String(e?.message ?? e), 8000)))) });
     this.addCommand({ id: "toggle-cards", name: "Collapse or expand the selected canvas cards", callback: () => this.cardActionOnSelected("toggle").then((m) => new obsidian.Notice("MDSE: " + m, 6000), (e: any) => new obsidian.Notice("MDSE: " + String(e?.message ?? e), 8000)) });
@@ -1702,7 +2690,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     this.addCommand({ id: "save-canvas", name: "Save preview canvas…", checkCallback: (chk: boolean) => { if (!this.targetPreview()) return false; if (!chk) this.saveWithPicker().then((m) => new obsidian.Notice("MDSE: " + m), (e: any) => new obsidian.Notice("MDSE: " + String(e?.message ?? e), 8000)); return true; } });
     this.registerEvent(this.app.workspace.on("file-menu", (menu: any, f: any) => {
       if (f?.extension !== "md") return;
-      menu.addItem((i: any) => i.setTitle("Show in MDSE Workbench").setIcon("network").onClick(async () => { await this.openPanel(); await this.ensureIndex(); this.selected = f.path; this.apps.forEach((a: any) => a.select(f.path)); }));
+      menu.addItem((i: any) => i.setTitle("Show in MDSE Workbench").setIcon("network").onClick(async () => { await this.showEngineeringItem(f.path).catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e))); }));
       menu.addItem((i: any) => i.setTitle("Open in MDSE workflow…").setIcon("copy-plus").onClick(async () => {
         try {
           await this.ensureIndex();
@@ -1720,8 +2708,8 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     // Keep the Search/Pick notes destination label synchronized when Canvas tabs change.
     // Avoid rebuilding an active editor form just because another artifact received focus.
     this.registerEvent(this.app.workspace.on("active-leaf-change", (leaf: any) => {
-      if (leaf?.view?.getViewType?.() === "canvas") this.canvasLeaf = leaf;
-      this.apps.forEach((panel: any) => { if (panel.lens?.() !== "edit") panel.refresh?.(); });
+      const previous=this.canvasLeaf;if(leaf?.view?.getViewType?.()==="canvas")this.canvasLeaf=leaf;
+      if(previous!==this.canvasLeaf)this.apps.forEach((panel:any)=>{if(!["edit","flow"].includes(panel.lens?.()))panel.refresh?.();});
     }));
     this.registerEvent(this.app.workspace.on("file-open", (f: any) => this.onFileOpen(f)));
     for (const ev of ["pointerup", "keyup"]) this.registerDomEvent(document, ev, () => setTimeout(() => this.canvasSelection(), 60));
@@ -1734,5 +2722,5 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
         this.registerEvent(this.app.vault.on(ev, fn));
     });
   }
-  onunload() { clearTimeout(this.flowDbTimer); this.saveFlowDb().catch(() => {}); ++this.discoveryEpoch; clearTimeout(this.discoveryTimer); clearTimeout(this.rebuildTimer); clearTimeout(this.drawTimer); removePreview(this.app).catch(() => {}); }
+  onunload() { this.indexRebuilder.close(); this.syncEpoch++;this.syncController?.stop();this.syncController=null;this.syncListeners.clear();clearTimeout(this.flowDbTimer); this.saveFlowDb().catch(() => {}); ++this.discoveryEpoch; clearTimeout(this.discoveryTimer); clearTimeout(this.rebuildTimer); clearTimeout(this.drawTimer); removePreview(this.app).catch(() => {}); }
 };

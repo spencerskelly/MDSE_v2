@@ -1,5 +1,7 @@
 # importer
 
+**Current candidate 0.20.65:** [Engineering imports](../../docs/ENGINEERING_IMPORTS.md) documents vault-first session selection, package approval and current limits. [Development checkpoint](../../docs/DEVELOPMENT_CHECKPOINT_2026-12-08.md) distinguishes source from qualified artifacts. The 0.20.63 Importer was withdrawn after startup failure; use only a verified corrected build. For managed/Git vaults direct browser mutation is blocked; use the governed Workbench package and [administrative deployment](../../docs/TOOLSET_DEPLOYMENT.md). The Step 4 instructions and state table below describe earlier legacy behavior. Persistent cross-import discrepancy capture (D-0191/BOM-079) is required but not implemented.
+
 **Version identification:** the offline HTML header shows independent **Importer vX.Y.Z**, **toolset vX.Y.Z**, and the content build fingerprint. The Importer version is controlled by `tools/importer/version.json`; the toolset version comes from root `package.json`. Both must increase for an Importer code change, and the paired distribution must be rebuilt. See [versioning policy](../../docs/VERSIONING.md). The offline HTML includes a locally bundled **Importer version history**, maintained alongside the version in `tools/importer/version.json`. It cannot automatically discover a newer online release.
 
 Turns source files into an MDSE vault. Phase 1: EA `.qeax`. Phase 2: product BOMs. Shipped to users as **one offline HTML file** (`dist/mdse_importer.html`): double-click, no install, no network.

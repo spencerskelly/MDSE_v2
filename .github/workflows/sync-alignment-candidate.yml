@@ -1,0 +1,99 @@
+name: Synchronize approved alignment candidate
+# Feature freeze: integrated build qualification for 0.20.63+.
+# 0.20.69: retry upgrade gate with a valid registered 13-character fixture author.
+# Retry after correcting import review DOM element types (first diagnostic run 48045370363).
+# Retry after fixing Workbench shell context declaration and version tuples (48045600319).
+# The candidate branch is the only destination; do not publish to main.
+on:
+  push:
+    branches: [implementation/approved-alignment-20261206]
+    paths: [.github/workflows/sync-alignment-candidate.yml]
+permissions:
+  contents: write
+concurrency:
+  group: mdse-alignment-candidate-sync
+  cancel-in-progress: false
+jobs:
+  synchronize:
+    if: github.repository == 'spencerskelly/MDSE_v2' && github.ref == 'refs/heads/implementation/approved-alignment-20261206'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install existing test dependencies
+        run: |
+          python -m pip install -r testing/requirements.txt
+          python -m playwright install --with-deps chromium
+      - name: Type and build diagnostics
+        id: compile
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p "$RUNNER_TEMP/mdse-diagnostics"
+          result=0
+          for check in check:types build:workbench build:testbench build:importer; do
+            log="$RUNNER_TEMP/mdse-diagnostics/${check//:/-}.log"
+            npm run "$check" 2>&1 | tee "$log" || result=1
+          done
+          exit "$result"
+      - name: Verify generated files
+        run: |
+          npm run check:workbench
+          npm run check:testbench
+          npm run check:importer
+          node --check tools/workbench/dist/plugin/main.js
+          node --check tools/testbench/dist/plugin/main.js
+          node --check tools/bootstrap/src/main.js
+          node --check scripts/toolset-deploy.mjs
+      - name: Full repository suite before publishing or synchronizing
+        run: npm test
+      - name: Upgrade continuity from every pinned pilot baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          for pin in f2f7f04955737a5d30c71e76e68510afffcc3c08 86fc5bb0e6a5c9b5ad011142822b2e291f305643 2f0c461feb6c5d6ab1b85ede6116e16477a62d56; do
+            old="$RUNNER_TEMP/mdse-upgrade-$pin"
+            git worktree add --detach "$old" "$pin"
+            (cd "$old" && npm ci)
+            node --no-warnings scripts/pilot-upgrade-compatibility.mjs "$old" "$pin"
+            git worktree remove --force "$old"
+          done
+      - name: Browser import smoke (actual offline HTML)
+        run: |
+          node --test tools/importer/test/inline-script-json.test.mjs
+          node scripts/smoke-importer-browser.mjs
+      - name: Verify plugin lock and assemble pilot distribution
+        run: node scripts/prepare-integrated-candidate.mjs "$RUNNER_TEMP/mdse-pilot"
+      - name: Upload compilation diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mdse-build-diagnostics
+          path: ${{ runner.temp }}/mdse-diagnostics
+          if-no-files-found: warn
+      - name: Publish integrated candidate package
+        uses: actions/upload-artifact@v4
+        with:
+          name: mdse-integrated-pilot-candidate
+          path: ${{ runner.temp }}/mdse-pilot/
+          if-no-files-found: error
+          include-hidden-files: true
+      - name: Commit generated files on the review branch only
+        run: |
+          set -euo pipefail
+          git add -- tools/workbench/dist tools/testbench/dist tools/importer/dist tools/importer/TRANSLATION.md
+          if git diff --cached --quiet; then exit 0; fi
+          git fetch origin "$GITHUB_REF_NAME"
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$GITHUB_REF_NAME")"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'build(review): synchronize integrated candidate artifacts'
+          git push origin "HEAD:$GITHUB_REF_NAME"

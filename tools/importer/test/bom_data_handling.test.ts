@@ -5,7 +5,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildBom, parseDelimited, parseBom } from "../src/bom.ts";
-import { scanBomUpdate } from "../src/bom_update.ts";
+import { bomMasterClassification } from "../src/bom_category.ts";
+import { scanBomUpdate, applyBomUpdate } from "../src/bom_update.ts";
 import { bomDocType, bomNumberText, bomMpnText, bomMfrSpellings } from "../src/bom_docs.ts";
 import { xlsxOf, gridOf } from "./xlsx_fixture.ts";
 import { ROOT } from "./harness.ts";
@@ -174,4 +175,106 @@ test("revision source observations distinguish manufacturer CL2 and retain effec
   assert.match(child, /BOM manufacturer: revision "A02": ACME NEW/);
   assert.match(child, /BOM effectivity: revision "A01", used by TOP-X "A01", line 1 \(from 2020-01-01 to 2020-12-31\)/);
   assert.doesNotMatch(child, /^### CL2 /m);
+});
+
+test("D-0180: master classification is conservative; magnetics are electrical, unknowns are Review, and buy does not imply control", () => {
+  const fields = (l: "product" | "assembly" | "part", c: string) => Object.fromEntries(bomMasterClassification(l,c));
+  assert.deepEqual(fields("part","Transformer"), {objectType:"Part",partCategory:"Electrical",controlMethod:"review"});
+  assert.equal(fields("assembly","Magnetics").partCategory,"Electrical");
+  assert.equal(fields("product","Charger").partCategory,"Charger");
+  assert.equal(fields("product","Transformer").partCategory,"Review");
+  assert.equal(fields("part","General").partCategory,"Review");
+  const rows: R[] = [{p:"TOP-CLASS",line:"1",c:"MAG-1",cn:"TRANSFORMER",cs:"buy"},{p:"TOP-CLASS",line:"2",c:"MISC-1",cn:"UNKNOWN"}];
+  const r = run(rows), master = note(r,"MAG-1");
+  assert.match(master,/^objectType: Part$/m); assert.match(master,/^partCategory: Electrical$/m); assert.match(master,/^controlMethod: review$/m);
+  assert.match(note(r,"MISC-1"),/^partCategory: Review$/m);
+  assert.doesNotMatch(note(r,"MAG-1 A"),/^controlMethod:/m);
+  const v = new Map(r.files.filter(x=>x.path.startsWith("BOM/")).map(x=>[x.path,x.content]));
+  const p = [...v.keys()].find(x=>x.endsWith("/MAG-1.md"))!;
+  v.set(p,v.get(p)!.replace(/^controlMethod: review$/m,"controlMethod: specification").replace(/^partCategory: Electrical$/m,"partCategory: Electronics").replace(/^objectType: Part\n/m,""));
+  const sc = scanBomUpdate(parseDelimited(flat(rows)),opts({existing:{hasVault:true,files:v}}) as never);
+  assert.ok(sc.items.some(i=>i.path===p && i.key==="objectType"));
+  assert.ok(!sc.items.some(i=>i.path===p && ["controlMethod","partCategory"].includes(i.key)));
+  const applied = applyBomUpdate(sc,{approved:new Set(sc.items.filter(i=>i.path===p && i.key==="objectType").map(i=>i.id)),sourceName:"bom.tsv",runDate:"2026-12-06T12:00:00"});
+  const after=applied.writes.find(w=>w.path===p)!.content;
+  assert.match(after,/^controlMethod: specification$/m); assert.match(after,/^partCategory: Electronics$/m);
+  assert.match(after,/^objectType: Part$/m);
+});
+
+test("D-0181: specification master keeps historic CL1 notes, new CL1 uses master and is reviewed",()=>{
+ const rows:R[]=[{p:"TOP-SPEC",line:"1",c:"SPEC-1",cc1:"A",cc2:"01",cn:"RESISTOR"}];
+ const first=run(rows), v=new Map(first.files.map(x=>[x.path,x.content]));
+ const mp=[...v.keys()].find(x=>x.endsWith("/SPEC-1.md"))!, rp=[...v.keys()].find(x=>x.endsWith("/SPEC-1 A.md"))!;
+ v.set(mp,v.get(mp)!.replace(/^controlMethod: review$/m,"controlMethod: specification"));
+ const r2:R[]=[...rows,{p:"TOP-SPEC",line:"2",c:"SPEC-1",cc1:"B",cc2:"02",cn:"RESISTOR NEW"}];
+ const sc=scanBomUpdate(parseDelimited(flat(r2)),opts({existing:{hasVault:true,files:v}}) as never);
+ assert.ok(!sc.items.some(i=>i.category==="NEW_REVISION"&&i.pn==="SPEC-1"));
+ assert.ok(!sc.items.some(i=>i.path===rp));
+ assert.ok(sc.result.findings.some(x=>x.code==="SPEC_PIN_REVIEW"));
+ assert.ok(sc.holds.some(x=>x.code==="SPEC_REVIEW"&&x.pn==="SPEC-1"));
+ const obs=sc.items.find(i=>i.key==="specHistory"&&i.pn==="SPEC-1")!;
+ const a=applyBomUpdate(sc,{approved:new Set([obs.id]),sourceName:"bom.tsv",runDate:"2026-12-06T12:00:00"});
+ assert.match(a.writes.find(w=>w.path===mp)!.content,/Specification revision "B02"/);
+ assert.ok(!a.writes.some(w=>w.path===rp));
+ assert.match(sc.generated.get([...sc.generated.keys()].find(k=>k.endsWith("/TOP-SPEC A.md"))!)!,/::P_SPEC_1_A/);
+ v.set(mp,v.get(mp)!.replace(/^controlMethod: specification$/m,"controlMethod: revision"));
+ const revScan=scanBomUpdate(parseDelimited(flat(r2)),opts({existing:{hasVault:true,files:v}}) as never);
+ assert.ok(revScan.items.some(i=>i.category==="NEW_REVISION"&&i.pn==="SPEC-1"&&i.path.endsWith("SPEC-1 B.md")));
+});
+
+test("D-0182: CL1-only definitions, explicit legacy migration and CL2 body history",()=>{
+ const r1:R[]=[{p:"TOP-MIG",line:"1",c:"K-MIG",cc1:"A",cc2:"01",mfr:"ACME",mpn:"X"}];
+ const first=run(r1), v=new Map(first.files.map(x=>[x.path,x.content]));
+ const p=[...v.keys()].find(x=>x.endsWith("/K-MIG A.md"))!, parent=[...v.keys()].find(x=>x.endsWith("/TOP-MIG A.md"))!;
+ assert.match(v.get(p)!,/^revision: A$/m); assert.match(v.get(p)!,/attribute revision = "A";/); assert.match(v.get(parent)!,/attribute childRevision = "A01";/);
+ v.set(p,v.get(p)!.replace(/^revision: A$/m,"revision: A01").replace('attribute revision = "A";','attribute revision = "A01";'));
+ const r2:R[]=[...r1,{p:"TOP-MIG2",line:"1",c:"K-MIG",cc1:"A",cc2:"02",mfr:"ACME",mpn:"Y"}];
+ const sc=scanBomUpdate(parseDelimited(flat(r2)),opts({existing:{hasVault:true,files:v}}) as never);
+ const migration=sc.items.find(i=>i.path===p&&i.category==="REVISION_METADATA")!, cl2=sc.items.find(i=>i.path===p&&i.category==="NEW_CL2")!;
+ assert.ok(migration && cl2); assert.equal(migration.kind,"change");
+ const apply=(ids:string[])=>applyBomUpdate(sc,{approved:new Set(ids),sourceName:"bom.tsv",runDate:"2026-12-06T12:00:00"}).writes.find(w=>w.path===p)!.content;
+ const historical=apply([cl2.id]); assert.match(historical,/^revision: A01$/m); assert.match(historical,/^CL2 value 02:/m);
+ const normalized=apply([migration.id,cl2.id]); assert.match(normalized,/^revision: A$/m); assert.match(normalized,/attribute revision = "A";/); assert.match(normalized,/^CL2 value 01:/m); assert.match(normalized,/^CL2 value 02:/m);
+ assert.equal(/^uid: (.*)$/m.exec(normalized)![1],/^uid: (.*)$/m.exec(v.get(p)!)![1]);
+});
+
+test("D-0184: physical rows are accounted for once, including blanks, duplicates, documents and rejected rows",()=>{
+ const rows:R[]=[{p:"TOP-AUDIT",line:"1",c:"K1"},{p:"TOP-AUDIT",line:"1",c:"K1"},{p:"TOP-AUDIT",line:"1",c:"K2"},{p:"TOP-AUDIT",line:"2",c:"DWG-91",cn:"DWG TEST",q:"0"},{p:"",line:"3",c:"BAD"}];
+ const g=parseDelimited(flat(rows));g.push([]);const r=buildBom(g,opts() as never);
+ const audit=r.rowAudit!;assert.equal(audit.length,g.length);assert.deepEqual(audit.map(x=>x.row),g.map((_,i)=>i+1));
+ assert.deepEqual(audit.map(x=>x.disposition),["header","generated-part","duplicate","held","generated-document","rejected","blank"]);
+ assert.equal(audit[2]!.relatedRow,2);assert.match(audit[3]!.evidence!,/K2/);assert.match(audit[5]!.evidence!,/BAD/);
+ assert.ok(r.files.some(x=>x.path.includes("BOM Findings")&&x.content.includes("## Source row accounting")));
+ const sc=scanBomUpdate(g,opts({existing:{hasVault:true,files:new Map(r.files.map(x=>[x.path,x.content]))}}) as never);
+ assert.equal(sc.result.rowAudit!.length,g.length);
+});
+
+
+test("D-0192: BOM root is assembly without commercial evidence; document-only root is not physical assembly",()=>{
+  const r=run([{p:"SYN-ROOT",pn:"EMI FILTER ASSEMBLY",line:"1",c:"SYN-CAP",cn:"CAPACITOR TEST"},
+    {p:"SYN-DOC-ROOT",pn:"BRACKET TEST",line:"1",c:"SYN-DOC",cn:"SCHEMATIC TEST",q:"0"}]);
+  const master=(pn:string)=>r.files.find(f=>f.path.endsWith("/"+pn+".md"))!;
+  const root=master("SYN-ROOT"),docRoot=master("SYN-DOC-ROOT"),leaf=master("SYN-CAP");
+  assert.match(root.path,/\/Parts\/Assembly\//);assert.match(root.content,/^objectType: Assembly$/m);
+  assert.match(root.content,/^bomRole: final$/m);assert.match(leaf.path,/\/Parts\/Part\//);
+  assert.match(docRoot.path,/\/Parts\/Part\//);
+  assert.ok(r.findings.some(f=>f.code==="CLASSIFICATION_REVIEW"));
+});
+
+test("D-0192: existing Product folder, UID, and reviewed fields are preserved when the source suggests Assembly",()=>{
+  const rows=[{p:"SYN-ROOT",pn:"FILTER ASSEMBLY",line:"1",c:"SYN-KID"}];
+  const initial=run(rows),files=new Map<string,string>();
+  for(const f of initial.files.filter(f=>f.path.startsWith("BOM/"))){
+    const p=f.path.replace("/Parts/Assembly/","/Parts/Product/");
+    const body=f.content.replace(/^objectType: Assembly$/m,"objectType: Product").replace(/^level: assembly$/m,"level: product");
+    files.set(p,body);
+  }
+  const old=[...files].find(([p])=>p.endsWith("/SYN-ROOT.md"))!;
+  const scan=scanBomUpdate(parseDelimited(flat(rows)),{...opts(),existing:{hasVault:true,files,allPaths:new Set(files.keys())}} as never);
+  assert.ok(scan.holds.some(h=>h.path===old[0]&&h.code==="CLASSIFICATION_REVIEW"));
+  assert.ok(!scan.items.some(i=>i.path===old[0]&&["objectType","level","partCategory"].includes(i.key)));
+  const applied=applyBomUpdate(scan,{approved:new Set(scan.items.map(i=>i.id)),sourceName:"repeat.tsv",runDate:"2026-12-08T12:00:00"} as never);
+  const output=applied.writes.find(w=>w.path===old[0]);
+  if(output){assert.match(output.content,/^objectType: Product$/m);assert.match(output.content,/^level: product$/m);assert.equal(/^uid: (.+)$/m.exec(output.content)?.[1],/^uid: (.+)$/m.exec(old[1])?.[1]);}
+  assert.ok(!applied.writes.some(w=>w.path.includes("/Parts/Assembly/")&&w.path.endsWith("/SYN-ROOT.md")));
 });

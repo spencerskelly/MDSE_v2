@@ -11,6 +11,7 @@
  *   state the Workbench reads back to reopen the flow.
  * - Flow IDs are PREFIX-yymm-nnnn, numbered from the flow records in this working tree; the GUID is a 30-character
  *   time-and-author token in the model UID format, so it is unique across people and branches. */
+import {Sha256} from "../../importer/src/sha256.ts";
 import type { ModelIndex, Note } from "./index.ts";
 import { incoming, outgoing } from "./index.ts";
 import * as V from "./views.ts";
@@ -51,6 +52,7 @@ export interface FlowRecord {
   pick: string; pickTitle: string;
   vals: Record<string, string>; base: Record<string, string>; rows: Record<string, FlowRow[]>;
   sub: Record<string, FlowSubmit>; events: FlowEvent[]; status: "open" | "complete";
+  review?: Record<string, true>; // deferred required fields, not actual field values
 }
 
 export const FLOWS_DIR = "_ops/Flows";
@@ -130,7 +132,8 @@ export function dynValue(key: string, ix: ModelIndex | null, rec: FlowRecord, de
     case "alts": return m("manufacturer2") !== "—" ? `${m("manufacturer2")} ${m("mfgPn2")}`.trim() : "None on record";
     case "items": { if (!ix || !n) return "—"; const d = n.links.filter((l) => l.field === "drives").length; return d ? `${d} item${d === 1 ? "" : "s"}` : "—"; }
     case "hw": case "repo": case "req": case "setup": case "unit": case "plan": case "method": case "phase": case "flows": case "cases":
-    case "found": case "need": case "gaps": case "designs": case "dCopy": default: return m(key);
+    case "dCopy": return rec.vals["m.link"] || "No working copy linked";
+    case "found": case "need": case "gaps": case "designs": default: return m(key);
   }
 }
 
@@ -138,6 +141,25 @@ export function linkedRequirements(ix: ModelIndex, path: string): Note[] {
   const out = new Set<string>();
   for (const e of outgoing(ix, path)) if ((e.kind === "satisfies" || e.kind === "derivedFrom" || e.kind === "refines") && e.to) out.add(e.to);
   return [...out].map((p) => ix.notes.get(p)).filter((x): x is Note => !!x && V.isRequirement(x));
+}
+/** Direct traced requirements, including explicit ECO drives targets. */
+export function verificationRequirements(ix:ModelIndex,path:string):Note[]{
+ const n=ix.notes.get(path);if(!n)return [];
+ const scope=new Set([path]), found=new Map<string,Note>();
+ if(n.type==="Info"&&n.subtype==="change")for(const l of n.links)if(l.field==="drives"){const p=ix.byName.get(l.target.toLowerCase());if(p)scope.add(p);}
+ for(const p of scope){const q=ix.notes.get(p);if(q&&V.isRequirement(q))found.set(p,q);for(const q of linkedRequirements(ix,p))found.set(q.path,q);for(const e of outgoing(ix,p))if(e.kind==="verifies"&&e.to){const q=ix.notes.get(e.to);if(q&&V.isRequirement(q))found.set(q.path,q);}}
+ return [...found.values()];
+}
+export function verificationContext(note:Note):Record<string,string>{
+ const result:Record<string,string>={setup:"",initial:"",final:"",equipment:"",applicability:""};
+ const keys:Record<string,string>={"test setup":"setup","initial state":"initial","final state":"final","equipment":"equipment","applicable configurations":"applicability"};
+ let key="", fence=false;
+ for(const line of note.body.split(/\r?\n/)){if(/^\s*(?:~~~|\x60{3})/.test(line)){fence=!fence;continue;}if(fence)continue;const h=/^#{1,6}\s+(.+?)\s*$/.exec(line);if(h){key=keys[h[1]!.toLowerCase()]??"";continue;}if(key)result[key]=(result[key]??"")+"\n"+line;}
+ for(const k of Object.keys(result))result[k]=result[k]!.trim();return result;
+}
+export function verificationRows(ix:ModelIndex,path:string):FlowRow[]{
+ const byCase=new Map<string,Note[]>();for(const q of verificationRequirements(ix,path))for(const e of incoming(ix,q.path))if(e.kind==="verifies"&&ix.notes.get(e.from)?.type==="Verification"){const list=byCase.get(e.from)??[];if(!list.some(n=>n.path===q.path))list.push(q);byCase.set(e.from,list);}
+ return [...byCase].map(([p,qs])=>{const n=ix.notes.get(p)!,ctx=verificationContext(n);return {inc:"No",test:n.title,caseUid:n.uid,casePath:p,why:"Candidate for "+qs.map(q=>q.id).join(", "),vt:n.subtype,...ctx,review:[...(n.status==="Retired"?["Retired"]:[]),...(!n.uid?["Missing UID"]:[]),...Object.keys(ctx).filter(k=>!ctx[k]||/^review$/i.test(ctx[k]!)).map(k=>"Review "+k),"Confirm applicability"].join("; ")};});
 }
 function openEcosFor(ix: ModelIndex, path: string): string[] {
   return [...ix.notes.values()].filter((e) => e.type === "Info" && e.subtype === "change" && !e.meta.approvedOn)
@@ -152,9 +174,9 @@ export function flowTableRows(src: string, ix: ModelIndex | null, n: Note | null
   switch (src) {
     case "whereUsed": return V.whereUsed(ix, n.path, 1).tree.children.filter((c) => c.path).map((c) => { const p = ix.notes.get(c.path!); return row([pn(p), p?.title ?? c.path!, String(p?.meta.revision ?? ""), String(p?.meta.businessLine ?? ""), "Yes", "Yes"]); });
     case "children": return flChildren(ix, n.path).map((c, i) => { const p = ix.notes.get(c.path); return row([String((i + 1) * 10), pn(p), p?.title ?? c.title, String(p?.meta.revision ?? ""), String(c.qty), c.unit || "EA", "", noteValue(ix, p ?? n, "@makeBuy"), p ? noteValue(ix, p, "@life") : ""]); });
-    case "requirements": return linkedRequirements(ix, n.path).map((q) => { const ver = incoming(ix, q.path).some((e) => e.kind === "verifies") ? "Verified by a linked case" : "No linked test"; return row([q.id, V.requirementText(q) || q.title, ver, q.subtype, ver]); });
+    case "requirements": return (def.id==="TPL"?verificationRequirements(ix,n.path):linkedRequirements(ix,n.path)).map((q) => { const ver = incoming(ix, q.path).some((e) => e.kind === "verifies") ? "Verified by a linked case" : "No linked test"; return row([q.id, V.requirementText(q) || q.title, ver, q.subtype, ver]); });
     case "issues": return [...ix.notes.values()].filter((x) => x.type === "Issue" && x.status !== "Retired" && x.links.some((l) => ix.byName.get(l.target.toLowerCase()) === n.path)).map((x) => row([x.id, x.title, String(x.meta.severity ?? ""), String(x.meta.status ?? x.status)]));
-    case "verifications": return incoming(ix, n.path).filter((e) => e.kind === "verifies").map((e) => ix.notes.get(e.from)).filter((x): x is Note => !!x).map((x) => row(["Yes", x.title, "Verifies " + n.title, "", x.subtype]));
+    case "verifications": if(def.id==="TPL")return verificationRows(ix,n.path); return incoming(ix, n.path).filter((e) => e.kind === "verifies").map((e) => ix.notes.get(e.from)).filter((x): x is Note => !!x).map((x) => row(["Yes", x.title, "Verifies " + n.title, "", x.subtype]));
     case "ecoFlows": return records.filter((r) => r.vals["rs.econo"] && (r.vals["rs.econo"] === n.title || r.vals["rs.econo"] === n.id)).map((r) => row([flowDef(r.flow)?.name ?? r.flow, r.flowId, r.status, `${Object.keys(r.sub).length}`]));
     default: return [];
   }
@@ -180,6 +202,7 @@ export function nextFlowId(prefix: string, now: Date, records: Array<{ flowId: s
   return stem + String(max + 1).padStart(4, "0");
 }
 export const flowPath = (flowId: string): string => `${FLOWS_DIR}/${flowId}.md`;
+export const flowDraftBaseline=(text:string|null):string|null=>text===null?null:new Sha256().update(new TextEncoder().encode(text)).hex();
 
 /** Start a flow on the selected note. `author` is the 13-character author code; a blank code is refused by the caller. */
 export function startFlow(def: FlowDef, ix: ModelIndex | null, pick: string, author: string, now: Date, records: FlowRecord[]): FlowRecord {
@@ -226,7 +249,7 @@ export function sectionContent(def: FlowDef, rec: FlowRecord, s: FlowSection): R
   const o: Record<string, unknown> = {};
   for (const b of s.blocks) {
     if (!flowShown(def, rec, b)) continue;
-    for (const f of b.fields ?? []) if (f.kind !== "read") o[f.id] = rec.vals[f.id] ?? "";
+    for (const f of b.fields ?? []) if (f.kind !== "read") {o[f.id] = rec.vals[f.id] ?? ""; if(flowNeedsReview(rec,f))o["review:"+f.id]=true;}
     if (b.t === "table" && b.id && b.id !== "files") o["table:" + b.id] = rec.rows[b.id] ?? [];
   }
   return o;
@@ -246,10 +269,23 @@ export function sectionState(def: FlowDef, rec: FlowRecord, s: FlowSection): "su
   const sub = rec.sub[s.key]; if (!sub) return "open";
   return sub.hash === flowHash(sectionContent(def, rec, s)) ? "submitted" : "stale";
 }
-/** Labels of required visible fields that are empty. */
+/** A review marker is valid only for a required, unanswered, editable field. */
+export function flowNeedsReview(rec:FlowRecord,f:FlowField):boolean {
+ return !!f.req&&f.kind!=="read"&&!(rec.vals[f.id]??"").trim()&&rec.review?.[f.id]===true;
+}
+export function flowReviewFields(def:FlowDef,rec:FlowRecord,s?:FlowSection):FlowField[]{
+ return (s?[s]:flowSections(def)).flatMap(sec=>sec.blocks.filter(b=>flowShown(def,rec,b)).flatMap(b=>(b.fields??[]).filter(f=>flowNeedsReview(rec,f))));
+}
+export function setFlowReview(rec:FlowRecord,f:FlowField,enabled:boolean):boolean{
+ if(enabled&&(!f.req||f.kind==="read"||(rec.vals[f.id]??"").trim()))return false;
+ if(enabled){(rec.review??={})[f.id]=true;rec.status="open";}
+ else if(rec.review)delete rec.review[f.id];
+ return true;
+}
+/** Labels of required visible fields that are empty and not explicitly deferred. */
 export function missingRequired(def: FlowDef, rec: FlowRecord, s: FlowSection): string[] {
   const out: string[] = [];
-  for (const b of s.blocks) { if (!flowShown(def, rec, b)) continue; for (const f of b.fields ?? []) if (f.req && f.kind !== "read" && !(rec.vals[f.id] ?? "").trim()) out.push(f.label); }
+  for (const b of s.blocks) { if (!flowShown(def, rec, b)) continue; for (const f of b.fields ?? []) if (f.req && f.kind !== "read" && !(rec.vals[f.id] ?? "").trim() && !flowNeedsReview(rec,f)) out.push(f.label); }
   return out;
 }
 /** Submit one section. Returns the new record, or the reason it cannot be submitted. */
@@ -261,7 +297,7 @@ export function submitSection(def: FlowDef, rec: FlowRecord, key: string, by: st
   const at = now.toISOString(), wasSubmitted = !!rec.sub[key];
   const next: FlowRecord = { ...rec, sub: { ...rec.sub, [key]: { at, by, hash: flowHash(sectionContent(def, rec, s)) } }, events: [...rec.events, { at, by, ev: wasSubmitted ? "reopened" : "section_submitted", section: key }] };
   if (wasSubmitted) next.events.push({ at, by, ev: "section_submitted", section: key });
-  const done = secs.filter(submittable).every((x) => sectionState(def, next, x) === "submitted");
+  const done = secs.filter(submittable).every((x) => sectionState(def, next, x) === "submitted") && !flowReviewFields(def,next).length;
   if (done && next.status !== "complete") { next.status = "complete"; next.events.push({ at, by, ev: "completed" }); }
   else if (!done) next.status = "open";
   return { rec: next };
@@ -285,7 +321,7 @@ export function firmwareYaml(def: FlowDef, rec: FlowRecord): Array<{ line: strin
 export function planGroups(rec: FlowRecord, b: FlowBlock): Array<{ group: string; items: string[] }> {
   const rows = (rec.rows[b.from ?? ""] ?? []).filter((r) => (r[b.include ?? "inc"] ?? "Yes") !== "No");
   const m = new Map<string, string[]>();
-  for (const r of rows) { const g = (r[b.group ?? "setup"] ?? "").trim() || "No setup"; if (!m.has(g)) m.set(g, []); m.get(g)!.push((r[b.item ?? "test"] ?? "").trim() || "(unnamed test)"); }
+  for (const r of rows) { const setup = (r[b.group ?? "setup"] ?? "").trim() || "No setup"; const g=r.initial?setup+" · Initial: "+r.initial:setup; if (!m.has(g)) m.set(g, []); m.get(g)!.push((r[b.item ?? "test"] ?? "").trim() || "(unnamed test)"); }
   return [...m].map(([group, items]) => ({ group, items }));
 }
 
@@ -299,6 +335,8 @@ export function renderFlowNote(def: FlowDef, rec: FlowRecord): string {
     `sectionsSubmitted: [${sub.map((s) => flYq(s.title)).join(", ")}]`, "---"];
   const body: string[] = [`# ${rec.flowId} ${def.name}${rec.pickTitle ? " — " + rec.pickTitle : ""}`, "",
     "Evidence of work written by the MDSE Workbench. Only submitted sections are listed. Edit the flow in the Workbench (Flow menu), not here: the block at the end is read back.", ""];
+  const review=flowReviewFields(def,rec);
+  if(review.length)body.push("## Outstanding review items","",...review.map(f=>"- "+f.label+" ("+f.id+"): unanswered"),"");
   for (const s of sub) {
     const at = rec.sub[s.key]!;
     body.push(`## ${s.title}`, "", `Submitted ${at.at} by ${at.by}.`, "");
@@ -307,7 +345,7 @@ export function renderFlowNote(def: FlowDef, rec: FlowRecord): string {
       const fields = (b.fields ?? []).map((f) => {
         const v = f.kind === "read" ? (f.dyn ? dynValue(f.dyn, null, rec, def) : f.v ?? "") : rec.vals[f.id] ?? "";
         const was = rec.base[f.id] !== undefined && rec.base[f.id] !== v ? ` (was: ${rec.base[f.id]})` : "";
-        return f.kind === "read" && f.dyn && v === "—" ? null : `- **${f.label}:** ${v || "—"}${was}`;
+        return f.kind === "read" && f.dyn && v === "—" ? null : `- **${f.label}:** ${flowNeedsReview(rec,f) ? "Review — unanswered, deferred" : v || "—"}${was}`;
       }).filter((x): x is string => !!x);
       if (fields.length) body.push(...fields, "");
       if (b.t === "table" && b.id && b.id !== "files") {
@@ -359,7 +397,7 @@ export function listFlows(files: Map<string, string>): Array<{ path: string; rec
 /** The write that saves the record: refused if the note changed since it was read (applyPlan compares `before`). */
 export function planSaveFlow(def: FlowDef, rec: FlowRecord, files: Map<string, string>): EditPlan {
   const path = flowPath(rec.flowId), before = files.get(path) ?? null, after = renderFlowNote(def, rec);
-  if (before !== null) { const cur = parseFlowNote(before); if (cur && cur.guid !== rec.guid) return { summary: "", writes: [], problems: [`${path} belongs to another flow (${cur.guid}). Start the flow again to take the next number.`] }; }
+  if (before !== null) { const cur = parseFlowNote(before); if (!cur) return {summary:"",writes:[],problems:["Existing flow record is unreadable; preserve it for review."]}; if (cur.guid !== rec.guid) return { summary: "", writes: [], problems: [`${path} belongs to another flow (${cur.guid}). Start the flow again to take the next number.`] }; }
   if (before === after) return { summary: "", writes: [], problems: ["Nothing changed since the last save."] };
   return { summary: `Save ${rec.flowId} (${def.name}) to ${path}.`, writes: [{ path, before, after }], problems: [] };
 }

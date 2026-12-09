@@ -38,8 +38,10 @@ const holder = (ix: ModelIndex, path: string): string => {
   const hasParts = (p: string): boolean => (ix.out.get(p) ?? []).some((e) => e.kind === "hasPart");
   if (hasParts(path)) return path;
   const n = ix.notes.get(path); if (!n) return path;
-  const chain = plmRevisionChain(ix, n).filter((x) => x.path !== path && hasParts(x.path));
-  return chain.length ? chain[chain.length - 1]!.path : path;
+  // Never substitute another configuration for an explicit revision or a specification master.
+  if (text(n.meta.revision) || text(n.meta.controlMethod) === "specification") return path;
+  const chain = plmRevisionChain(ix, n).filter((x) => x.path !== path && text(x.meta.revision));
+  return chain[chain.length - 1]?.path ?? path;
 };
 
 /** Lines with a quantity of 0 are document lines (drawings) and are left out and counted. */

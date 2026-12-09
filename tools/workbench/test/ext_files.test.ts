@@ -94,14 +94,14 @@ test("the viewer's check: size and time first, the hash decides", () => {
 });
 
 test("revision links are exact while masters show all applicable revisions, including MPNs", () => {
-  const master = X.extTargetOf("Parts/5913495.md", "---\npartNumber: 5913495\nmanufacturerPartNumber: ABC123\n---\n");
-  const revision = X.extTargetOf("Parts/5913495 E.md", "---\npartNumber: 5913495\nrevision: E\nmanufacturerPartNumber: ABC123\n---\n");
-  for (const n of ["5913495E.pdf", "5913495 E.pdf", "5913495 D.pdf", "5913495-01.pdf", "ABC123.pdf"]) {
+  const master = X.extTargetOf("Parts/8302764.md", "---\npartNumber: 8302764\nmanufacturerPartNumber: ABC123\n---\n");
+  const revision = X.extTargetOf("Parts/8302764 E.md", "---\npartNumber: 8302764\nrevision: E\nmanufacturerPartNumber: ABC123\n---\n");
+  for (const n of ["8302764E.pdf", "8302764 E.pdf", "8302764 D.pdf", "8302764-01.pdf", "ABC123.pdf"]) {
     assert.equal(X.matchDocumentToPart(n, master).matched, true, n);
   }
-  for (const n of ["5913495E.pdf", "5913495 E.pdf", "ABC123 E.pdf"]) assert.equal(X.matchDocumentToPart(n, revision).matched, true, n);
-  for (const n of ["5913495 D.pdf", "5913495-01.pdf", "ABC123.pdf", "59134950.pdf"]) assert.equal(X.matchDocumentToPart(n, revision).matched, false, n);
-  assert.equal(X.matchDocumentToPart("59134950.pdf", master).matched, false);
+  for (const n of ["8302764E.pdf", "8302764 E.pdf", "ABC123 E.pdf"]) assert.equal(X.matchDocumentToPart(n, revision).matched, true, n);
+  for (const n of ["8302764 D.pdf", "8302764-01.pdf", "ABC123.pdf", "83027640.pdf"]) assert.equal(X.matchDocumentToPart(n, revision).matched, false, n);
+  assert.equal(X.matchDocumentToPart("83027640.pdf", master).matched, false);
 });
 
 test("batch links preserve separate drawings and are idempotent", () => {
@@ -112,4 +112,24 @@ test("batch links preserve separate drawings and are idempotent", () => {
   assert.equal(X.extRefsOf(first.writes[0]!.after).length, 2);
   files.set("Parts/1000001 B02.md", first.writes[0]!.after);
   assert.equal(X.planAddExtRefs(files, [{ path: "Parts/1000001 B02.md", refs }]).writes.length, 0);
+});
+
+test("D-0183: CL1 drawing matching, appended names and numbered manufacturer part numbers",()=>{
+ const target=X.extTargetOf("Parts/1000001 B.md",NOTE.replace("revision: B02","revision: B").replace("revision: B","mfgPn1: ACME1\nrevision: B"));
+ assert.deepEqual(target.manufacturerPn,["ACME1"]);
+ for(const file of ["1000001 B02.pdf","1000001B03.pdf","1000001(B01).pdf","ACME1 B02.pdf"]) assert.ok(X.matchDocumentToPart(file,target).matched,file);
+ for(const file of ["1000001 C01.pdf","1000001.pdf","10000010 B02.pdf"]) assert.ok(!X.matchDocumentToPart(file,target).matched,file);
+});
+test("D-0183: explicit current and redline baseline preserve history and reject overwritten drawings",()=>{
+ const path="Parts/1000001 B02.md", a=ref(), b=ref({file:"Synthetic/1000001 B02-sheet2.pdf"});
+ let t=X.withExtRef(X.withExtRef(NOTE,a),b), f=new Map([[path,t]]);
+ let plan=X.planCurrentDrawing(f,path,a); assert.deepEqual(plan.problems,[]); f.set(path,plan.writes[0]!.after);
+ plan=X.planCurrentDrawing(f,path,b); f.set(path,plan.writes[0]!.after);
+ assert.deepEqual(X.extRefsOf(f.get(path)!).map(x=>x.ref.drawingRole),["historical","current"]);
+ assert.ok(X.planAddExtRef(f,path,ref({sha256:"cd".repeat(32)})).problems.length);
+ const red=ref({file:"1000001 B02 redline.pdf",drawingRole:"redline",baseline:"B02"});
+ assert.ok(X.planAddExtRef(f,path,{...red,baseline:"C"}).problems.length);
+ const accepted=X.planAddExtRef(f,path,red); assert.deepEqual(accepted.problems,[]); f.set(path,accepted.writes[0]!.after);
+ assert.ok(X.planCurrentDrawing(f,path,red).problems.length);
+ assert.ok(X.isRedlineName(red.file));
 });

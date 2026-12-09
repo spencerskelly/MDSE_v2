@@ -2033,14 +2033,14 @@ export const FLOW_DEFS: FlowDef[] = [
   "id": "RDL",
   "name": "Redline",
   "group": "Change",
-  "pick": "Drawing (Document note)",
+  "pick": "Part or drawing revision note",
   "copy": false,
   "wasLabel": "Was:",
   "files": [
    {
     "f": "Stamped redline copy",
     "a": "Create",
-    "fmt": "PDF or PNG (uncontrolled)",
+    "fmt": "PDF / PNG / JPEG (vault working copy; uncontrolled)",
     "loc": "Redlines"
    },
    {
@@ -2063,7 +2063,7 @@ export const FLOW_DEFS: FlowDef[] = [
     "title": "Identify the drawing",
     "codes": "Not in EA yet",
     "who": "Anyone who finds an issue on a drawing.",
-    "intro": "Pick the drawing. The tool shows its current rev, its status and any redlines already open, so the same issue is not raised twice. Changing the drawing reloads the form."
+    "intro": "Select the exact part or drawing revision in Workbench before starting. Review its linked drawings and existing redlines. The original drawing remains unchanged."
    },
    {
     "t": "group",
@@ -2183,7 +2183,12 @@ export const FLOW_DEFS: FlowDef[] = [
     "title": "Make the markup copy",
     "codes": "Not in EA yet",
     "who": "Redline author.",
-    "intro": "The tool exports a copy of the released drawing at its rev, stamped REDLINE and not controlled. Mark up the copy; the released drawing is never edited. The tool links the copy and the markup, and files stay in PDM."
+    "intro": "Create a vault working copy from a linked drawing at the selected baseline revision. Edit the copy in your PDF or image editor, not the PDM original. The revision note embeds the working copy. Pilot: standalone desktop vault only; no automatic page stamp or production approval."
+   },
+   {
+    "t": "ext",
+    "item": "redline",
+    "title": "Create or open redline working copy"
    },
    {
     "t": "group",
@@ -2233,14 +2238,15 @@ export const FLOW_DEFS: FlowDef[] = [
       "v": "PDF",
       "opts": [
        "PDF",
-       "PNG"
+       "PNG",
+       "JPEG"
       ]
      },
      {
       "id": "m.stamp",
       "label": "Stamp",
       "kind": "read",
-      "v": "Drawing number, rev, redline ID and date"
+      "v": "Revision note label and provenance record; page stamp not yet automated"
      },
      {
       "id": "m.stale",
@@ -4303,7 +4309,7 @@ export const FLOW_DEFS: FlowDef[] = [
     "title": "Choose the test cases",
     "codes": "Test plan",
     "who": "Validation Engineer.",
-    "intro": "Suggested cases come from the changed parts and requirements. Include the ones this change needs, say why, and give each a setup. A case left without a setup cannot be placed on the canvas."
+    "intro": "Candidates follow explicit traces and default to not included. Confirm applicability, setup and state before selecting cases."
    },
    {
     "t": "table",
@@ -4343,6 +4349,14 @@ export const FLOW_DEFS: FlowDef[] = [
        "Field site"
       ]
      },
+     {
+      "k":"caseUid","label":"Case UID"
+     },
+     {"k":"initial","label":"Initial state","edit":true},
+     {"k":"final","label":"Final state","edit":true},
+     {"k":"equipment","label":"Equipment","edit":true},
+     {"k":"applicability","label":"Configuration applicability","edit":true},
+     {"k":"review","label":"Review needed"},
      {
       "k": "vt",
       "label": "Method",

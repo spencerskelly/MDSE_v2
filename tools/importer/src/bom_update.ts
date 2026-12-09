@@ -1,22 +1,28 @@
+import {importMemberBody,validateImportRowEvidence} from "../../core/src/import_reconciliation.ts";
+import type {ImportRowEvidence,ImportRowWitness,ImportRowIdentity} from "../../core/src/import_reconciliation.ts";
 /* BOM update scan and apply (D-0051). A later BOM import is read against the vault, the differences are listed by category, and only what the owner approves is written.
  * The scan never writes. A note that no longer matches its import stamp (BOM-031) was edited by a person: it is still compared, and its items are marked as edits (D-0054). A note with no stamp is reported and left alone. */
 import MDSE from "../../core/src/mdse_core.js";
-import { buildBom, bomRevCompare, parseBom } from "./bom.ts";
+import { buildBom, bomRevCompare, parseBom, bomRowAuditSection, detectLayout } from "./bom.ts";
+import { sha256Text } from "./sha256.ts";
 import { bomOwnedHash, bomSplitSysml, bomAttrOf, bomOwnsOf } from "../../core/src/bom_own.ts";
 import type { BomArea } from "../../core/src/bom_own.ts";
 import type { BomOptions, BomResult, Grid } from "./bom.ts";
 import type { OutFile } from "./merge.ts";
 import { yamlScalar } from "./notes.ts";
 
-export type UpdateCategory = "NEW_CL2" | "SOURCE_LINES" | "NEW_PART" | "NEW_REVISION" | "DESCRIPTION" | "MANUFACTURER" | "PART_ATTRIBUTES" | "LINE_ADDED" | "LINE_REMOVED" | "LINE_CHANGED" | "DRAWING" | "SUPERSEDES" | "EARLIER_REVISIONS" | "PART_NUMBER" | "CATEGORY";
-export type HoldCode = "CONFLICT" | "NO_BASELINE" | "OLDER_IN_FILE" | "NOT_OWNED";
+export type UpdateCategory = "REVISION_METADATA" | "NEW_CL2" | "SOURCE_LINES" | "NEW_PART" | "NEW_REVISION" | "DESCRIPTION" | "MANUFACTURER" | "PART_ATTRIBUTES" | "LINE_ADDED" | "LINE_REMOVED" | "LINE_CHANGED" | "DRAWING" | "SUPERSEDES" | "EARLIER_REVISIONS" | "PART_NUMBER" | "CATEGORY";
+export type HoldCode = "CONFLICT" | "NO_BASELINE" | "OLDER_IN_FILE" | "NOT_OWNED" | "SPEC_REVIEW" | "CLASSIFICATION_REVIEW";
 export const UPDATE_CATEGORY_TEXT: Record<UpdateCategory, string> = {
+  REVISION_METADATA: "Normalize existing revision metadata to CL1 (explicit approval)",
   NEW_CL2: "New CL2 value for a revision the vault has (added to its note)", SOURCE_LINES: "BOM source observations added to a note",
-  NEW_PART: "New part (a note is created)", NEW_REVISION: "New revision of an assembly (becomes the active one)", DESCRIPTION: "Part description changed", MANUFACTURER: "Manufacturer data changed",
+  NEW_PART: "New part (a note is created)", NEW_REVISION: "New CL1 revision note (effectivity is not inferred)", DESCRIPTION: "Part description changed", MANUFACTURER: "Manufacturer data changed",
   PART_ATTRIBUTES: "Part source or drawing location changed", LINE_ADDED: "Assembly line added", LINE_REMOVED: "Assembly line no longer listed", LINE_CHANGED: "Assembly line changed (quantity, unit, revision, dates ...)",
   DRAWING: "Drawing reference added or removed", SUPERSEDES: "New part number replaces an old one", EARLIER_REVISIONS: "Lines of earlier assembly revisions added to the note body", PART_NUMBER: "partNumber property added (D-0065)", CATEGORY: "Category and role of the part (D-0072)",
 };
 export const HOLD_TEXT: Record<HoldCode, string> = {
+  SPEC_REVIEW: "Specification-controlled facts differ: engineering review required",
+  CLASSIFICATION_REVIEW: "Existing classification or folder differs from source candidate; preserve and review separately",
   CONFLICT: "SysML block not in the layout the importer writes: left alone", NO_BASELINE: "No import stamp: left alone", OLDER_IN_FILE: "File has an older revision than the vault: left alone", NOT_OWNED: "The model owns every area of the note (set at merge): left alone",
 };
 export type UpdateKind = "add" | "change" | "remove";
@@ -32,6 +38,7 @@ export interface UpdateScan {
   replaced: Map<string, string[]>;
   /** D-0137: "revision" when the scan read and writes the revision-note shape (bom_merge.ts) */
   shape?: "revision";
+  rowChecks?: BomRowCheck[];
 }
 
 /* ---- reading the SysML declaration of a part note (members come from bom.ts; only the importer's own are compared or changed) ---- */
@@ -161,11 +168,14 @@ export function scanBomUpdate(grid: Grid, o: BomOptions): UpdateScan {
 }
 
 /* ---- apply ---- */
-export interface ApplyOptions { approved: Set<string>; sourceName: string; runDate: string }
+export interface ApplyOptions { approved: Set<string>; denied?: Set<string>; sourceName: string; runDate: string }
 export interface ApplyResult { writes: OutFile[]; applied: UpdateItem[]; alsoAdded: UpdateItem[]; report: string }
 
 /** The approved items plus the new-part notes they point to, so an approved line never names a part that has no note. */
-export function closeApproval(scan: UpdateScan, approved: Set<string>): { all: Set<string>; extra: UpdateItem[] } {
+export function closeApproval(scan: UpdateScan, approved: Set<string>, denied: ReadonlySet<string> = new Set()): { all: Set<string>; extra: UpdateItem[] } {
+  const known = new Set(scan.items.map((it) => it.id));
+  for (const id of [...approved, ...denied]) if (!known.has(id)) throw new Error("Unknown BOM decision: " + id);
+  for (const id of approved) if (denied.has(id)) throw new Error("Conflicting BOM decision: " + id);
   const all = new Set(approved), idToItem = new Map<string, UpdateItem>();
   for (const it of scan.items) if (it.category === "NEW_PART" || it.category === "NEW_REVISION") { const id = /^id: (\S+)$/m.exec(it.after)?.[1]; if (id) idToItem.set(id.replace("-", "_"), it); }
   const extra: UpdateItem[] = []; let grew = true;
@@ -174,10 +184,17 @@ export function closeApproval(scan: UpdateScan, approved: Set<string>): { all: S
     for (const it of scan.items) {
       if (!all.has(it.id)) continue;
       const text = it.category === "NEW_PART" ? it.after : it.category === "NEW_REVISION" ? (scan.generated.get(it.path) ?? "") : it.after;
-      for (const m of text.matchAll(/\b((?:OBJ|DOC)_\d{5})::[PD]_/g)) { const dep = idToItem.get(m[1]!); if (dep && !all.has(dep.id)) { all.add(dep.id); extra.push(dep); grew = true; } }
+      for (const m of text.matchAll(/\b((?:OBJ|DOC)_\d{5})::[PD]_/g)) { const dep = idToItem.get(m[1]!); if (dep && denied.has(dep.id)) throw new Error("Cannot apply " + it.summary + ": required note was denied (" + dep.summary + "). Change the decision or leave the dependent change pending.");
+        if (dep && !all.has(dep.id)) { all.add(dep.id); extra.push(dep); grew = true; } }
     }
   }
   return { all, extra };
+}
+
+/** Explicit denials are recorded separately from proposals not yet reviewed. */
+function bomDecisionReport(scan: UpdateScan, all: ReadonlySet<string>, denied: ReadonlySet<string> = new Set()): string {
+  const lines = scan.items.filter((it) => !all.has(it.id)).map((it) => [denied.has(it.id) ? "Denied" : "Pending", it.category, it.path, it.summary].map((v) => v.replace(/\|/g, "&#124;").replace(/\r?\n/g, " ")).join(" | "));
+  return "\n## Unapplied proposals\n\n| Decision | Category | Note | Proposal |\n| --- | --- | --- | --- |\n" + (lines.length ? lines.map((line) => "| " + line + " |").join("\n") : "| None | | | |") + "\n";
 }
 
 const FOREIGN_NAME = /^ {8}(?:#\w+ )?(?:(?:in|out|inout|ref|abstract|readonly|derived|conjugated)\s+)*(?:port|part|attribute|item|action|state|constraint|requirement|calc|connection|interface|allocation|flow|perform|exhibit|occurrence|individual|snapshot|timeslice|enum|metadata|view|viewpoint|concern|verification|analysis|use case|satisfy|connect|bind|succession|transition|then|first|doc)\s+~?(\w+)/;
@@ -203,7 +220,7 @@ function callouts(note: string): string[] { return [...note.matchAll(/^> \[!(?:f
 
 export function applyBomUpdate(scan: UpdateScan, o: ApplyOptions): ApplyResult {
   if (scan.shape === "revision") return applyRevisionUpdate(scan, o);
-  const { all, extra } = closeApproval(scan, o.approved), on = o.runDate.slice(0, 10), writes: OutFile[] = [], applied: UpdateItem[] = [];
+  const { all, extra } = closeApproval(scan, o.approved, o.denied), on = o.runDate.slice(0, 10), writes: OutFile[] = [], applied: UpdateItem[] = [];
   const byPath = new Map<string, UpdateItem[]>();
   for (const it of scan.items) if (all.has(it.id)) { applied.push(it); (byPath.get(it.path) ?? byPath.set(it.path, []).get(it.path)!).push(it); }
   for (const [path, items] of byPath) {
@@ -265,7 +282,8 @@ export function applyBomUpdate(scan: UpdateScan, o: ApplyOptions): ApplyResult {
   const label = o.runDate.slice(0, 16).replace("T", " ").replace(":", ".");
   const rows = applied.map((i) => `| ${i.category} | [[${i.path.split("/").pop()!.replace(/\.md$/i, "")}]] | ${i.summary.replace(/\|/g, "\\|")} |`);
   const report = `# BOM Update ${label}\n\nSource \`${o.sourceName}\`. ${applied.length} change(s) applied to ${byPath.size} note(s)${extra.length ? `, of which ${extra.length} new part note(s) were added because an approved change refers to them` : ""}.\n\n| Category | Note | Change |\n|---|---|---|\n${rows.join("\n") || "| | | none |"}\n`;
-  return { writes: [...writes, { path: `99_System/11_Import/BOM Update ${label}.md`, content: report }], applied, alsoAdded: extra, report };
+  const decisionReport = report + bomDecisionReport(scan, all, o.denied) + (scan.result.rowAudit ? bomRowAuditSection(scan.result.rowAudit) : "");
+  return { writes: [...writes, { path: `99_System/11_Import/BOM Update ${label}.md`, content: decisionReport }], applied, alsoAdded: extra, report: decisionReport };
 }
 
 /* ======================================================================================================================================
@@ -287,7 +305,7 @@ function cl2Block(gen: string, v: string): string {
   return gen.split("\n").find((l) => l.startsWith(`CL2 value ${v}:`)) ?? `CL2 value ${v}: seen in the BOM.`;
 }
 const labelsOf = (t: string): string[] => [...(/^- Revisions in the BOM under this CL1: (.*)$/m.exec(t)?.[1] ?? "").matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]!);
-const altLines = (t: string): string[] => sourceSection(t).split("\n").filter((l) => /^- (?:Alternates for line |BOM effectivity: |BOM manufacturer: )/.test(l));
+const altLines = (t: string): string[] => [...new Set(t.split("\n").filter((l) => /^- (?:Alternates for line |BOM effectivity: |BOM manufacturer: )/.test(l)))];
 const lineNo = (d: Decl): string => ATTR(d.lines, "line") || "?";
 
 const SALES_KEYS = ["salesRole", "avgSalePrice", "annualVolume"];
@@ -309,6 +327,28 @@ export function scanRevisionUpdate(grid: Grid, o: BomOptions): UpdateScan {
     if (!stamp) { out.holds.push({ code: "NO_BASELINE", path: f.path, pn, message: `${pn}: the note has no import stamp, so the scan cannot tell a BOM change from an edit.` }); continue; }
     edited = stamp !== bomOwnedHash(old);
     const before = out.items.length, title = nameOf(gen), yo = yamlOwned(old), yg = yamlOwned(gen);
+    // Compare existing metadata and current folder to the newly inferred candidate.
+    // Do not seed contradictory missing fields or relocate an existing identity.
+    const classField=(t:string,k:string):string=>{
+      const fm=/^---\n[\s\S]*?\n---/.exec(t.replace(/\r\n/g,"\n"))?.[0]??"";
+      return (new RegExp("^"+k+":\\s*(.*)$","m").exec(fm)?.[1]??"").trim().replace(/^["']|["']$/g,"").toLowerCase();
+    };
+    const inferred=classField(gen,"level"),existingLevel=classField(old,"level"),existingType=classField(old,"objectType");
+    const folderLevel=f.path.startsWith(dir+"/Parts/")?f.path.slice((dir+"/Parts/").length).split("/")[0]!.toLowerCase():"";
+    const classHeld=!rev&&!!inferred&&[existingLevel,existingType,folderLevel].some(v=>!!v&&v!==inferred);
+    if(classHeld)out.holds.push({code:"CLASSIFICATION_REVIEW",path:f.path,pn,message:`${title}: source classification candidate ${inferred}; existing type, level or path differs. No automatic reclassification or move.`});
+    if (!rev && /^controlMethod:\s*["']?specification["']?\s*$/m.test(/^---\n[\s\S]*?\n---/.exec(old.replace(/\r\n/g,"\n"))?.[0] ?? "")) {
+      const field = (t:string,k:string):string => new RegExp("^"+k+":\\s*(.*)$","m").exec(/^---\n[\s\S]*?\n---/.exec(t.replace(/\r\n/g,"\n"))?.[0] ?? "")?.[1]?.trim() ?? "";
+      // Missing classification is metadata, not a change to qualified specification facts.
+      for (const k of classHeld?[]:["objectType","partCategory"]) { const vG=field(gen,k); if (vG && !field(old,k)) add("PART_ATTRIBUTES",f.path,pn,`${title}: ${k} ${vG} (initial classification)`,"",vG,k,"add"); }
+      const seen = new Set(old.split("\n")), observations = gen.split("\n").filter(line=>line.startsWith("Specification revision ") && !seen.has(line));
+      if (observations.length) add("EARLIER_REVISIONS",f.path,pn,`${title}: ${observations.length} specification revision observation(s) added`,"",observations.join("\n"),"specHistory","add");
+      // Specification qualification cannot be inferred from a new manufacturer or structure.
+      const beforePairs = new Set(mfrList(yo.mfr).map(pairKey)), different = mfrList(yg.mfr).some(x=>!beforePairs.has(pairKey(x))) || (!!yg.description && yg.description!==yo.description);
+      if (different || observations.length) out.holds.push({code:"SPEC_REVIEW",path:f.path,pn,message:`${title}: review source changes against the controlled specification. Incompatible replacements require a new PN; no facts were overwritten.`});
+      if (out.items.length===before && !different) out.unchanged++;
+      continue;
+    }
     // description: a missing one is added; a different one is a change (unticked by the page, BOM-033)
     if (yg.description && !yo.description) add("DESCRIPTION", f.path, pn, `${title}: description added: ${yg.description}`, "", yg.description, "", "add");
     else if (yg.description && yg.description !== yo.description) add("DESCRIPTION", f.path, pn, `${title}: description differs: vault "${yo.description}", file "${yg.description}"`, yo.description, yg.description, "", "change");
@@ -324,17 +364,30 @@ export function scanRevisionUpdate(grid: Grid, o: BomOptions): UpdateScan {
       const prop = (t: string, k: string): string => /^---\n([\s\S]*?)\n---/.exec(t.replace(/\r\n?/g, "\n"))?.[1]?.split("\n").find((l) => l.startsWith(k + ":"))?.slice(k.length + 1).trim() ?? "";
       const cO = prop(old, "bomCategory"), cG = prop(gen, "bomCategory");
       if (cG && cG !== cO) { if (!cO || cO === "Uncategorized") add("CATEGORY", f.path, pn, `${pn}: category ${cG}${cO ? ` (the vault has ${cO})` : ""}`, cO, cG, "bomCategory", "add"); else add("CATEGORY", f.path, pn, `${pn}: category differs: vault ${cO}, file ${cG}`, cO, cG, "bomCategory", "change"); }
-      for (const k of ["level", "makeBuy"]) {
+      for (const k of classHeld?["makeBuy"]:["level","makeBuy"]) {
         const vO = prop(old, k), vG = prop(gen, k);
         if (vG && (!vO || (k === "makeBuy" && vO === "other" && vG !== "other"))) add("PART_ATTRIBUTES", f.path, pn, `${pn}: ${k} ${vG}`, vO, vG, k, "add");
         else if (k === "makeBuy" && vG && vO && vO !== vG && vO !== "other") add("PART_ATTRIBUTES", f.path, pn, `${pn}: makeBuy differs: vault ${vO}, file ${vG}`, vO, vG, k, "change");   // D-0172 (BOM-061): the value follows the first source unless this change is applied
       }
+      // D-0180: seed missing master metadata only; never overwrite a reviewed classification or control method.
+      for (const k of classHeld?["controlMethod"]:["objectType","partCategory","controlMethod"]) { const vO = prop(old, k), vG = prop(gen, k); if (vG && !vO) add("PART_ATTRIBUTES", f.path, pn, `${pn}: ${k} ${vG} (initial classification)`, "", vG, k, "add"); }
       // NS-01: the sales ledger owns salesRole, avgSalePrice and annualVolume; a missing value is added and a different one is a change (the page leaves changes unticked, D-0057)
       if (o.sales) for (const k of SALES_KEYS) { const vO = prop(old, k), vG = prop(gen, k); if (vG && vG !== vO) add("PART_ATTRIBUTES", f.path, pn, `${pn}: ${k} ${vG}${vO ? ` (the vault has ${vO})` : ""}`, vO, vG, k, vO ? "change" : "add"); }
     }
     if (rev) {
       const pO = splitSysml(sysmlOf(old) ?? ""), pG = splitSysml(sysmlOf(gen) ?? "");
       if (!pO || !pG) { out.holds.push({ code: "CONFLICT", path: f.path, pn, message: `${title}: the SysML block is not in the layout the importer writes.` }); continue; }
+      const cl1 = /^- CL1: (.*)$/m.exec(gen)?.[1]?.trim() ?? "";
+      const oldCl1 = /^- CL1: (.*)$/m.exec(old)?.[1]?.trim() ?? "";
+      const oldYaml = /^revision: (.*)$/m.exec(/^---\n[\s\S]*?\n---/.exec(old.replace(/\r\n/g,"\n"))?.[0] ?? "")?.[1]?.replace(/^["']|["']$/g,"") ?? "";
+      const oldDecl = pO.decl.find(d=>d.key==="attr:revision");
+      const oldSys = oldDecl ? ATTR(oldDecl.lines,"revision") : "";
+      const known = new Set([cl1,...labelsOf(old)]);
+      if (oldYaml !== cl1 || oldSys !== cl1) {
+        if (cl1 && oldCl1===cl1 && oldYaml && oldSys && known.has(oldYaml) && known.has(oldSys) && bomOwnsOf(old).has("facts")) {
+          add("REVISION_METADATA", f.path,pn,`${title}: normalize revision metadata to CL1 ${cl1}; retain source labels`,oldYaml+" / "+oldSys,cl1,"revisionMetadata","change");
+        } else out.holds.push({code:"CONFLICT",path:f.path,pn,message:`${title}: revision metadata is missing, inconsistent with recorded CL1, or not BOM-owned; normalization requires manual review.`});
+      }
       const vO = new Set(cl2Of(old)), newCl2 = cl2Of(gen).filter((v) => !vO.has(v)), lab = new Set(labelsOf(old)), newLab = labelsOf(gen).filter((l) => !lab.has(l));
       if (newCl2.length) add("NEW_CL2", f.path, pn, `${title}: CL2 value${newCl2.length > 1 ? "s" : ""} ${newCl2.join(", ")} added (the vault has ${[...vO].join(", ") || "none"})`, [...vO].join(", "), newCl2.map((v) => cl2Block(gen, v)).join("\n\n"), "", "add");
       else if (newLab.length) add("NEW_CL2", f.path, pn, `${title}: revision label${newLab.length > 1 ? "s" : ""} ${newLab.map((x) => JSON.stringify(x)).join(", ")} added to the list of revisions`, "", newLab.join(", "), "", "add");
@@ -353,6 +406,7 @@ export function scanRevisionUpdate(grid: Grid, o: BomOptions): UpdateScan {
     }
     if (out.items.length === before) out.unchanged++;
   }
+  out.rowChecks = reconcileBomRows(out,vault);
   return out;
 }
 
@@ -363,7 +417,7 @@ function addToBody(note: string, block: string): string {
 }
 
 export function applyRevisionUpdate(scan: UpdateScan, o: ApplyOptions): ApplyResult {
-  const { all, extra } = closeApproval(scan, o.approved), on = o.runDate.slice(0, 10), writes: OutFile[] = [], applied: UpdateItem[] = [];
+  const { all, extra } = closeApproval(scan, o.approved, o.denied), on = o.runDate.slice(0, 10), writes: OutFile[] = [], applied: UpdateItem[] = [];
   const byPath = new Map<string, UpdateItem[]>();
   for (const it of scan.items) if (all.has(it.id)) { applied.push(it); (byPath.get(it.path) ?? byPath.set(it.path, []).get(it.path)!).push(it); }
   for (const [path, items] of byPath) {
@@ -378,7 +432,7 @@ export function applyRevisionUpdate(scan: UpdateScan, o: ApplyOptions): ApplyRes
       const all2 = [...mine, ...mfrList(yg.mfr).filter((x) => !have.has(pairKey(x))).map((x) => ({ k: next++, m: x.m, p: x.p }))];
       note = setYamlOwned(note, null, all2.flatMap((x) => [...(x.m ? [[`manufacturer${x.k}`, x.m] as [string, string]] : []), ...(x.p ? [[`mfgPn${x.k}`, x.p] as [string, string]] : [])]));
     }
-    for (const it of items) if (it.key && (it.category === "CATEGORY" || it.category === "PART_ATTRIBUTES") && /^(bomCategory|level|makeBuy|salesRole|avgSalePrice|annualVolume|bomEco)$/.test(it.key)) {
+    for (const it of items) if (it.key && (it.category === "CATEGORY" || it.category === "PART_ATTRIBUTES") && /^(bomCategory|level|makeBuy|salesRole|avgSalePrice|annualVolume|bomEco|objectType|partCategory|controlMethod)$/.test(it.key)) {
       const ls = note.split("\n"), close = ls.indexOf("---", 1), at = ls.findIndex((l, i) => i < close && l.startsWith(it.key + ":")), line = it.key === "bomEco" ? `bomEco: ${it.after}` : `${it.key}: ${yamlScalar(it.after)}`;
       if (at >= 0) ls[at] = line; else { const t = ls.findIndex((l, i) => i < close && /^(sourceRole|primarySymbol):/.test(l)); ls.splice(t >= 0 ? t : close, 0, line); }
       note = ls.join("\n");
@@ -397,26 +451,33 @@ export function applyRevisionUpdate(scan: UpdateScan, o: ApplyOptions): ApplyRes
       renameClashes(decl);
       note = MDSE.replaceSysmlBlock(note, [...po.head, ...decl.flatMap((d) => d.lines), ...po.tail].join("\n") + "\n");
     }
+    if (cats("EARLIER_REVISIONS").some(i=>i.key==="specHistory")) {
+      const existing = new Set(note.split("\n")); const lines = cats("EARLIER_REVISIONS").filter(i=>i.key==="specHistory").flatMap(i=>i.after.split("\n")).filter(line=>!existing.has(line));
+      if (lines.length) note = addToBody(note,lines.join("\n"));
+    }
     if (cats("NEW_CL2").length) {
       const have = new Set(cl2Of(note));
       const fresh = cats("NEW_CL2").flatMap((i) => i.after.split("\n")).filter((l) => {
         const v = /^CL2 value (\S+?):/.exec(l)?.[1]; return !!v && !have.has(v);
       });
       if (fresh.length) note = addToBody(note, fresh.join("\n\n"));
-      // the revision is the highest label (BOM-066), the list of labels is the union
-      const rOld = /^revision: (.*)$/m.exec(note)?.[1]?.replace(/^"|"$/g, ""), rGen = /^revision: (.*)$/m.exec(gen)?.[1]?.replace(/^"|"$/g, "");
-      if (rGen && (!rOld || bomRevCompare(rGen, rOld) > 0)) {
-        note = note.replace(/^revision: .*$/m, `revision: ${yamlScalar(rGen)}`);
-        const pn2 = splitSysml(sysmlOf(note)!); if (pn2) note = MDSE.replaceSysmlBlock(note, [...pn2.head, ...pn2.decl.map((d) => d.key === "attr:revision" ? d.lines.map((l) => l.replace(/(attribute revision = ")[^"]*(";)/, `$1${rGen}$2`)).join("\n") : d.lines.join("\n")), ...pn2.tail].join("\n") + "\n");
-      }
     }
-    if (cats("NEW_CL2").length || cats("LINE_ADDED").length) {
+    if (cats("REVISION_METADATA").length) {
+      const cl1=cats("REVISION_METADATA")[0]!.after;
+      const fm=/^---\n[\s\S]*?\n---/.exec(note);
+      if (!fm) throw new Error("Missing revision front matter");
+      note=note.replace(fm[0],fm[0].replace(/^revision: .*$/m,`revision: ${yamlScalar(cl1)}`));
+      const parts=splitSysml(sysmlOf(note)!);
+      if (!parts) throw new Error("Missing revision SysML");
+      note=MDSE.replaceSysmlBlock(note,[...parts.head,...parts.decl.flatMap(d=>d.key==="attr:revision"?d.lines.map(line=>line.replace(/(attribute revision = )"[^"]*";/,`$1${JSON.stringify(cl1)};`)):d.lines),...parts.tail].join("\n")+"\n");
+    }
+    if (cats("NEW_CL2").length) {
       const labels = [...new Set([...labelsOf(note), ...labelsOf(gen)])].sort(bomRevCompare);
       note = note.replace(/^- Revisions in the BOM under this CL1: .*$/m, `- Revisions in the BOM under this CL1: ${labels.map((x) => JSON.stringify(x)).join(", ")}`);
     }
     if (cats("SOURCE_LINES").length) {
       const add2 = cats("SOURCE_LINES").flatMap((i) => i.after.split("\n")).filter((l) => !note.includes(l));
-      if (add2.length) note = note.replace(/(\n## SysML v2)/, `\n${add2.join("\n")}\n$1`);
+      if (add2.length) note = addToBody(note, add2.join("\n"));
     }
     note = note.replace(/^importSource: .*$/m, `importSource: ${yamlScalar(o.sourceName)}`).replace(/^importedOn: .*$/m, `importedOn: ${on}`).replace(/^importHash: .*$/m, `importHash: ${bomOwnedHash(note)}`);
     writes.push({ path, content: note });
@@ -424,5 +485,113 @@ export function applyRevisionUpdate(scan: UpdateScan, o: ApplyOptions): ApplyRes
   const label = o.runDate.slice(0, 16).replace("T", " ").replace(":", ".");
   const rows = applied.map((i) => `| ${i.category} | [[${i.path.split("/").pop()!.replace(/\.md$/i, "")}]] | ${i.summary.replace(/\|/g, "\\|")} |`);
   const report = `# BOM Update ${label}\n\nSource \`${o.sourceName}\`. ${applied.length} change(s) applied to ${byPath.size} note(s)${extra.length ? `, of which ${extra.length} new note(s) were added because an approved change refers to them` : ""}.\n\n| Type | Note | Change |\n| --- | --- | --- |\n${rows.join("\n")}\n`;
-  return { writes: [...writes, { path: `99_System/11_Import/BOM Update ${label}.md`, content: report }], applied, alsoAdded: extra, report };
+  const decisionReport = report + bomDecisionReport(scan, all, o.denied) + (scan.result.rowAudit ? bomRowAuditSection(scan.result.rowAudit) : "") + (scan.rowChecks ? bomRowReconciliationSection(scan.rowChecks) : "");
+  return { writes: [...writes, { path: `99_System/11_Import/BOM Update ${label}.md`, content: decisionReport }], applied, alsoAdded: extra, report: decisionReport };
+}
+
+/** Row-level read-only verification of generated structure and definition identities.
+ * A successful structural match does not certify every source cell or lifecycle state. */
+export interface BomRowCheck { row:number; status:"present"|"missing"|"differs"|"held"|"by-rule"; target:string; reason:string; proposals:string[] }
+export function reconcileBomRows(scan:UpdateScan,vault:Map<string,string>):BomRowCheck[] {
+ const byPath=new Map<string,UpdateItem[]>(), holds=new Map<string,string[]>(), parsed=new Map<string,Parts|null>();
+ for(const i of scan.items)(byPath.get(i.path)??byPath.set(i.path,[]).get(i.path)!).push(i);
+ for(const h of scan.holds)(holds.get(h.path)??holds.set(h.path,[]).get(h.path)!).push(h.message);
+ const parts=(path:string):Parts|null=>{if(!parsed.has(path))parsed.set(path,splitSysml(sysmlOf(vault.get(path)??"")??""));return parsed.get(path)??null;};
+ const expected=new Map<string,Parts|null>();
+ const identity=(path:string):boolean=>{const t=vault.get(path), g=scan.generated.get(path); if(!t)return false; if(!g)return true; const id=(s:string)=>/^id: (.*)$/m.exec(s)?.[1];const uid=(s:string)=>/^uid: (.*)$/m.exec(s)?.[1];return !!id(g)&&!!uid(g)&&id(t)===id(g)&&uid(t)===uid(g);};
+ return (scan.result.rowAudit??[]).map(a=>{
+  const target=a.target??"", relevant=[...new Set([target,a.parentMasterTarget??"",a.childMasterTarget??"",a.childTarget??""].filter(Boolean))], proposals=[...new Set(relevant.flatMap(p=>(byPath.get(p)??[]).map(i=>i.id)))];
+  const row=(status:BomRowCheck["status"],reason:string):BomRowCheck=>({row:a.row,status,target,reason,proposals});
+  if(["blank","header","preamble","marker","duplicate","removed"].includes(a.disposition))return row("by-rule",a.reason);
+  if(a.disposition!=="generated-part"&&a.disposition!=="generated-document")return row("held",a.reason);
+  if(!target||!a.memberName||!a.childTarget||!a.parentMasterTarget||!a.childMasterTarget)return row("held","Missing generated identity or relationship evidence");
+  const absent=relevant.filter(p=>!vault.has(p));if(absent.length)return row("missing","Missing required note(s): "+absent.join("; "));
+  if(relevant.some(p=>!identity(p)))return row("differs","Definition identity differs from generated identity");
+  if(!expected.has(target))expected.set(target,splitSysml(sysmlOf(scan.generated.get(target)??"")??""));
+  const d=expected.get(target)?.decl.find(x=>new RegExp("^ {8}(?:part|ref item) "+a.memberName+" : ").test(x.lines[0]??""));
+  if(!d)return row("held","Generated relationship cannot be identified");
+  const candidates=parts(target)?.decl.filter(x=>x.key===d.key)??[];
+  if(!candidates.length)return row("missing","Source relationship absent: "+d.key);
+  if(candidates.length!==1||bodyOf(candidates[0]!)!==bodyOf(d))return row("differs","Source relationship differs: "+d.key);
+  if(relevant.some(p=>holds.has(p)))return row("held","Relationship matches; related note has unresolved scan holds");
+  return row("present","Generated relationship and required note identities match; other fields are checked separately");
+ });
+}
+export function bomRowReconciliationSection(rows:readonly BomRowCheck[]):string {
+ const counts:Record<string,number>={};for(const r of rows)counts[r.status]=(counts[r.status]??0)+1;
+ const cell=(s:unknown)=>String(s??"").replace(/\|/g,"&#124;").replace(/\r?\n/g," ");
+ return "\n## Source row reconciliation (pre-write snapshot)\n\n"+Object.entries(counts).map(([k,v])=>k+": "+v).join("; ")+". Proposals are related-note references, not proof of approval or application.\n\n| Row | State | Target | Related proposals | Reason |\n|---|---|---|---|---|\n"+rows.map(r=>"| "+[r.row,r.status,r.target,r.proposals.join(", "),r.reason].map(cell).join(" | ")+" |").join("\n")+"\n";
+}
+
+/** Export the exact generated relationship and identities, not a claim that
+ * the proposal was executed. Missing witness data stays held. */
+export function bomPackageRowEvidence(scan:UpdateScan,approved:ReadonlySet<string>,denied:ReadonlySet<string>):ImportRowEvidence{
+ const {all,extra}=closeApproval(scan,new Set(approved),denied),dependencies=new Set(extra.map(i=>i.id));
+ const decisions=scan.items.map(i=>({id:i.id,path:i.path,category:i.category,decision:all.has(i.id)?dependencies.has(i.id)?"dependency" as const:"approved" as const:denied.has(i.id)?"denied" as const:"pending" as const}));
+ const byPath=new Map<string,string[]>(),held=new Set(scan.holds.map(h=>h.path)), identities=new Map<string,ImportRowIdentity|null>(),members=new Map<string,Parts|null>();
+ for(const d of decisions)(byPath.get(d.path)??byPath.set(d.path,[]).get(d.path)!).push(d.id);
+ const identity=(path:string)=>{
+  if(!identities.has(path)){
+   const text=scan.generated.get(path)??scan.current.get(path);
+   try{const n=text?MDSE.parse(text).meta:null;identities.set(path,n?.id&&/^\d{17}[a-z-]{13}$/.test(n.uid??"")?{path,id:n.id,uid:n.uid}:null);}catch{identities.set(path,null);}
+  }return identities.get(path)??null;
+ };
+ const rows:ImportRowWitness[]=(scan.result.rowAudit??[]).map(a=>{
+  const target=a.target??"",paths=[...new Set([target,a.parentMasterTarget??"",a.childMasterTarget??"",a.childTarget??""].filter(Boolean))];
+  const required=paths.map(identity),generated=["generated-part","generated-document"].includes(a.disposition);
+  if(generated&&target&&!members.has(target)){
+   const text=scan.generated.get(target);let parsed:Parts|null=null;
+   try{if(text)parsed=splitSysml(sysmlOf(text)??"");}catch{/* Missing or malformed witness remains held. */}
+   members.set(target,parsed);
+  }
+  const member=generated&&a.memberName&&/^\w+$/.test(a.memberName)?members.get(target)?.decl.find(d=>new RegExp("^ {8}(?:part|ref item) "+a.memberName+" : ").test(d.lines[0]??"")):undefined;
+  const complete=!!(generated&&target&&a.memberName&&a.parentMasterTarget&&a.childMasterTarget&&a.childTarget&&required.every(Boolean)&&member);
+  return {row:a.row,disposition:a.disposition,reason:a.reason,target,proposals:[...new Set(paths.flatMap(p=>byPath.get(p)??[]))],evidence:a.evidence??"",required:complete?required as ImportRowIdentity[]:[],member:complete?{key:member!.key,body:importMemberBody(member!.lines)}:null,held:paths.some(p=>held.has(p))};
+ });
+ const facts:NonNullable<ImportRowEvidence["facts"]>=[];
+ for(const [path,text] of scan.generated){
+  if(!/\.md$/i.test(path)||/^99_System\//i.test(path))continue;
+  try{const m=MDSE.parse(text).meta;for(const key of ["description","partNumber","revision"])if(typeof m[key]==="string"&&m[key])facts.push({path,key,expected:m[key]});}catch{/* no reliable scalar witness */}
+ }
+ const result={rows,decisions,facts};validateImportRowEvidence(result);return result;
+}
+
+
+/** Record-only private export. First slice: description proposals, including
+ * denied/pending and no approved writes. Related rows are not proof of the
+ * selected value's exact source. Does not cover all held or intra-file conflicts. */
+export function bomDescriptionReviewExport(scan:UpdateScan,grid:Grid,context:{sourceName:string;sourceSha256:string;actor:string;at:string;vaultFingerprint:string;importerVersion:string},approved:ReadonlySet<string>,denied:ReadonlySet<string>){
+ if(scan.result.status!=="WRITE_READY"||!context.sourceName||!/^[a-f0-9]{64}$/.test(context.sourceSha256)||!/^[a-f0-9]{64}$/.test(context.vaultFingerprint)||!/^[A-Za-z0-9_-]{3,80}$/.test(context.actor)||!Number.isFinite(Date.parse(context.at)))throw Error("Invalid description observation context");
+ const layout=detectLayout(grid);
+ if(!layout.layout||layout.missing.length)throw Error("Recognized BOM required");
+ const header=grid[layout.headerRow]??[];
+ const col=(key:string)=>{const hits=header.map((c,i)=>[(c?.v??"").toLowerCase().replace(/[^a-z0-9]/g,""),i] as const).filter(([k])=>k===key);return hits.length===1?hits[0]![1]:-1;};
+ const parentCol=col(layout.layout==="flat"?"parentpartname":"name"),childCol=col(layout.layout==="flat"?"childname":"name");
+ const rowsByPath=new Map<string,Array<{row:number;column:number;side:string;revision:string;disposition:string;cell:{v:string;struck:boolean;runs:Array<{t:string;strike:boolean}>|null}}>>();
+ const relevant=new Set(scan.items.filter(i=>i.category==="DESCRIPTION").map(i=>i.path));
+ function related(p:string|undefined,a:NonNullable<BomResult["rowAudit"]>[number],side:string,revision:string,column:number){
+  if(!p||!relevant.has(p)||column<0)return;
+  const cell=grid[a.row-1]?.[column];if(!cell)return;
+  const rows=rowsByPath.get(p)??[];if(!rowsByPath.has(p))rowsByPath.set(p,rows);
+  rows.push({row:a.row,column:column+1,side,revision,disposition:a.disposition,cell:{v:cell.v,struck:!!cell.struck,runs:cell.runs?cell.runs.map(r=>({t:r.t,strike:r.strike})):null}});
+ }
+ for(const a of scan.result.rowAudit??[]){
+  if(["blank","header","marker","preamble","alternate"].includes(a.disposition))continue;
+  if(layout.layout==="flat"||a.disposition==="root")for(const p of new Set([a.parentMasterTarget,a.target]))related(p,a,"parent",a.parentRevision??"",parentCol);
+  for(const p of new Set([a.childMasterTarget,a.childTarget]))related(p,a,"child",a.childRevision??"",childCol);
+ }
+ const {all,extra}=closeApproval(scan,new Set(approved),denied),dependencies=new Set(extra.map(i=>i.id));
+ const observations=scan.items.filter(i=>i.category==="DESCRIPTION").map(i=>{
+  const old=scan.current.get(i.path),m=old?MDSE.parse(old).meta:null;
+  const uid=m&&/^\d{17}[a-z-]{13}$/.test(m.uid??"")&&m.partNumber===i.pn?m.uid:"";
+  const scope=uid?(m?.revision?"revision":"master"):"unresolved";
+  const sourceRows=rowsByPath.get(i.path)??[];
+  const decision=all.has(i.id)?dependencies.has(i.id)?"dependency":"approved":denied.has(i.id)?"denied":"pending";
+  const identity=[context.vaultFingerprint,context.sourceSha256,uid||i.path,i.pn,m?.revision??"","description",i.after];
+  return {observationId:sha256Text(JSON.stringify(identity)),proposalId:i.id,targetUid:uid||null,path:i.path,partNumber:i.pn,scope,revision:m?.revision??"",property:"description",baseline:i.before,observed:i.after,baselineNoteSha256:old===undefined?null:sha256Text(old),decision,sourceRows,sourceLocation:sourceRows.length?"related-row-candidates":"unresolved"};
+ });
+ const data={schema:1,kind:"bom-description-observation-export",readOnly:true,authorizesWrite:false,scope:"description proposals only; related source rows; not all held or within-file conflicts",...context,layout:layout.layout,observations};
+ const raw=JSON.stringify(data);
+ if(new TextEncoder().encode(raw).length>64*1024*1024)throw Error("Description observation export exceeds 64 MiB; retain original source and review smaller BOM groups");
+ return {...data,fingerprint:sha256Text(raw)};
 }

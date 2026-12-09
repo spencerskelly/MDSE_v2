@@ -58,10 +58,12 @@ class ImporterBrowser(unittest.TestCase):
                 self.assertIn("Save and continue", pg.inner_text("#pressToast"))
                 pg.wait_for_function("document.getElementById('pressToast').classList.contains('on')")
 
+                pg.wait_for_function("!document.querySelector('main').inert")
                 pg.set_input_files("#qeax", str(d / "x.eapx"))
                 pg.wait_for_function("document.getElementById('srcStatus').textContent.includes('SQLite')")
                 self.assertIn("not a SQLite database", pg.inner_text("#srcStatus"))
 
+                pg.wait_for_function("!document.querySelector('main').inert")
                 pg.set_input_files("#qeax", str(d / "m.qeax"))
                 pg.wait_for_function("document.getElementById('srcOut').textContent.includes('t_object')")
                 rows = {r.split("\t")[0]: r for r in pg.inner_text("#srcOut").split("\n") if r.startswith("t_")}
@@ -70,6 +72,7 @@ class ImporterBrowser(unittest.TestCase):
                 self.assertIn("out of scope", pg.inner_text("#srcOut"))
                 self.assertIn("m.qeax", pg.inner_text("#srcStatus"))
 
+                pg.wait_for_function("!document.querySelector('main').inert")
                 pg.set_input_files("#scanInput", str(vault))
                 pg.wait_for_function("document.getElementById('vaultOut').textContent.includes('Markdown files')")
                 out = pg.inner_text("#vaultOut")
@@ -77,8 +80,11 @@ class ImporterBrowser(unittest.TestCase):
                 self.assertIn("1 with issues", out)
                 self.assertIn("Broken.md", out); self.assertIn("ID_PREFIX", out)
                 self.assertNotIn("Charger.md\t", out)
-                self.assertFalse(pg.is_disabled("#genNew"))   # source chosen
-                self.assertTrue(pg.is_disabled("#genAdd"))   # needs a writable folder (read-only check does not count)
+                self.assertTrue(pg.is_disabled("#genNew"), "folder inventory is not ZIP mode")
+                self.assertTrue(pg.is_disabled("#genAdd"), "folder inventory grants no write permission")
+                pg.click("#clearVault")
+                pg.wait_for_function("!document.querySelector('main').inert && !document.getElementById('genNew').disabled")
+                self.assertTrue(pg.is_disabled("#genAdd"), "ZIP mode grants no live write permission")
                 b.close()
             self.assertEqual(errors, [])
             self.assertEqual([r for r in requests if not r.startswith("file:")], [], "the page must make no network requests")
@@ -123,6 +129,7 @@ class VaultUpdateBrowser(unittest.TestCase):
             pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")
             self.assertFalse(pg.is_disabled("#updPreview"))
             self.assertTrue(pg.is_disabled("#genAdd"), "no source chosen, so no import")
+            pg.click("#taskMaintenance")
             pg.click("#updPreview")
             pg.wait_for_function("document.getElementById('updStatus').textContent.includes('Ready')")
             out = pg.inner_text("#updOut")
@@ -142,6 +149,7 @@ class VaultUpdateBrowser(unittest.TestCase):
             self.assertIn("vault_uid: 20250101000000000", pg.evaluate("window.__read('.vault.yaml')"))
             # a second preview finds nothing left to do
             pg.click("#pick"); pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")
+            pg.click("#taskMaintenance")
             pg.click("#updPreview")
             pg.wait_for_function("document.getElementById('updStatus').textContent.includes('already current')")
             self.assertTrue(pg.is_disabled("#updApply"))
@@ -164,10 +172,16 @@ class VaultUpdateBrowser(unittest.TestCase):
               await root.removeEntry('.vault.yaml'); await root.removeEntry('.obsidian', {recursive: true});
             }""")
             pg.click("#pick")
-            pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('no vault yet')")
-            pg.click("#updPreview")
-            pg.wait_for_function("document.getElementById('updStatus').textContent.includes('Preview blocked')")
-            self.assertIn("existing files but no vault marker", pg.inner_text("#updStatus"))
+            pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('empty / uninitialized folder')")
+            pg.wait_for_function("!document.querySelector('main').inert")
+            self.assertTrue(pg.is_disabled("#taskMaintenance"), "unrelated folder cannot enter maintenance")
+            self.assertFalse(pg.is_visible("#updPreview"))
+            with tempfile.TemporaryDirectory() as srcdir:
+                src = pathlib.Path(srcdir) / "bom.tsv"; src.write_text(BOM_TSV)
+                pg.wait_for_function("!document.querySelector('main').inert")
+                pg.set_input_files("#bomFile", str(src))
+                pg.wait_for_function("!document.querySelector('main').inert && document.getElementById('bomStatus').textContent.includes('bom.tsv')")
+                self.assertTrue(pg.is_disabled("#genAdd"), "nonempty folder without a vault marker cannot be initialized")
             self.assertIsNone(pg.evaluate("window.__read('.vault.yaml')"))
             self.assertEqual(pg.evaluate("window.__read('10_Model/Charger.md')"), "my note\n")
             b.close()
@@ -185,6 +199,7 @@ class VaultUpdateBrowser(unittest.TestCase):
             pg.evaluate(SEED)
             pg.click("#pick")
             pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")
+            pg.click("#taskMaintenance")
             pg.click("#updPreview")
             pg.wait_for_function("document.getElementById('updStatus').textContent.includes('Ready')")
             pg.evaluate("async () => { await window.__write('.obsidian/app.json', '{\"vimMode\": false, \"changedInObsidian\": true}'); }")
@@ -201,7 +216,7 @@ class VaultUpdateBrowser(unittest.TestCase):
             b.close()
         self.assertEqual(errors, [])
 
-    def test_failed_mid_update_restores_targets_and_retains_verified_backups(self):
+    def test_failed_mid_update_holds_targets_and_retains_verified_backups(self):
         errors = []
         with sync_playwright() as pw:
             b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium" if pathlib.Path("/opt/pw-browsers/chromium").is_file() else None)
@@ -213,6 +228,7 @@ class VaultUpdateBrowser(unittest.TestCase):
             pg.evaluate(SEED)
             pg.click("#pick")
             pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")
+            pg.click("#taskMaintenance")
             pg.click("#updPreview")
             pg.wait_for_function("document.getElementById('updStatus').textContent.includes('Ready')")
             pg.evaluate("""() => {
@@ -228,10 +244,24 @@ class VaultUpdateBrowser(unittest.TestCase):
             pg.wait_for_function("document.getElementById('updStatus').textContent.includes('Update stopped')")
             status = pg.inner_text("#updStatus")
             self.assertIn("Simulated interrupted write", status)
-            self.assertNotIn("Rollback incomplete", status)
-            self.assertEqual(pg.evaluate("window.__read('.obsidian/app.json')"), '{"vimMode": true}')
+            self.assertIn("No automatic rollback", status)
+            self.assertIn("vimMode", pg.evaluate("window.__read('.obsidian/app.json')"))
+            self.assertIn("newLinkFormat", pg.evaluate("window.__read('.obsidian/app.json')"))
             self.assertEqual(pg.evaluate("window.__read('.obsidian/community-plugins.json')"), '["templater-obsidian"]')
-            self.assertIsNone(pg.evaluate("window.__read('.gitignore')"), "new config files must be removed in rollback")
+            self.assertIsNotNone(pg.evaluate("window.__read('.gitignore')"), "new config files remain for review")
+            self.assertTrue(pg.evaluate("""async () => {
+              const root = await navigator.storage.getDirectory();
+              const d = await (await root.getDirectoryHandle('.mdse')).getDirectoryHandle('deployment-journal');
+              const names=[]; for await(const [n] of d.entries()) names.push(n);
+              if(names.length!==1 || !names[0].endsWith('.intent.json')) return false;
+              const p=JSON.parse(await (await (await d.getFileHandle(names[0])).getFile()).text());
+              return p.operations.some(w=>w.path==='.obsidian/app.json' && w.before==='{"vimMode": true}' && w.after.includes('newLinkFormat'));
+            }"""))
+            pg.click("#taskMaintenance")
+            pg.click("#updPreview")
+            pg.wait_for_function("document.getElementById('updStatus').textContent.includes('Ready')")
+            pg.click("#updApply")
+            pg.wait_for_function("document.getElementById('updStatus').textContent.includes('Unresolved deployment evidence')")
             self.assertEqual(pg.evaluate("window.__read('10_Model/Charger.md')"), "my note\n")
             self.assertEqual(pg.evaluate("window.__read('99_System/05_Templates/Template - Requirement.md')"), "stale template\n")
             self.assertTrue(pg.evaluate("""async () => {
@@ -263,6 +293,7 @@ class FullVaultBuild(unittest.TestCase):
             self.assertTrue(pg.is_disabled("#genNew"))
             pg.fill("#whoName", "Spencer Skelly"); pg.click("#whoSave")
             self.assertTrue(pg.is_disabled("#genNew"), "no source yet")
+            pg.wait_for_function("!document.querySelector('main').inert")
             pg.set_input_files("#bomFile", str(f))
             pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom.tsv')")
             self.assertIn("flat", pg.inner_text("#bomOut"))
@@ -273,7 +304,7 @@ class FullVaultBuild(unittest.TestCase):
             z = zipfile.ZipFile(dl.value.path()); names = set(z.namelist())
             self.assertIn("flat", pg.inner_text("#genOut"))
             self.assertEqual(pg.get_attribute("#pbar", "aria-valuenow"), "100")
-            for plug in ("mdse-bootstrap", "mdse-workbench", "templater-obsidian", "advanced-canvas", "obsidian-git"):
+            for plug in ("mdse-bootstrap", "mdse-workbench", "mdse-testbench", "templater-obsidian", "advanced-canvas", "obsidian-git"):
                 for fn in ("main.js", "manifest.json"):
                     self.assertIn(".obsidian/plugins/%s/%s" % (plug, fn), names)
             y = z.read(".vault.yaml").decode()
@@ -305,6 +336,7 @@ class InterruptedExistingImportBrowser(unittest.TestCase):
             pg.evaluate(SEED)
             pg.click("#pick")
             pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")
+            pg.wait_for_function("!document.querySelector('main').inert")
             pg.set_input_files("#bomFile", str(src))
             pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom.tsv')")
             pg.uncheck("#toolUpd")
@@ -316,7 +348,7 @@ class InterruptedExistingImportBrowser(unittest.TestCase):
               };
             }""")
             pg.click("#genAdd")
-            pg.wait_for_function("document.getElementById('genStatus').textContent.includes('Import stopped and attempted rollback')")
+            pg.wait_for_function("document.getElementById('genStatus').textContent.includes('recovered:')")
             self.assertIn("Injected BOM import interruption", pg.inner_text("#genStatus"))
             self.assertEqual(pg.evaluate("window.__read('10_Model/Charger.md')"), "my note\n")
             self.assertNotIn("INCOMPLETE rollback", pg.inner_text("#genStatus"))
@@ -342,6 +374,7 @@ class BomUpdateBrowser(unittest.TestCase):
             pg.evaluate(SEED)
             pg.click("#pick"); pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")
             self.assertTrue(pg.is_disabled("#bomScan"), "needs a BOM")
+            pg.wait_for_function("!document.querySelector('main').inert")
             pg.set_input_files("#bomFile", str(v1)); pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom1.tsv')")
             pg.uncheck("#toolUpd"); pg.click("#genAdd"); pg.wait_for_function("document.getElementById('genStatus').textContent.includes('Wrote')")
             note = pg.evaluate("window.__readPart('81076-002')")
@@ -355,13 +388,14 @@ class BomUpdateBrowser(unittest.TestCase):
             pg.click("#bomScan"); pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('Nothing has been written')")
             self.assertIn("0 change(s) proposed", pg.inner_text("#bomUpdOut"))
             # the changed file: a description and a quantity
+            pg.wait_for_function("!document.querySelector('main').inert")
             pg.set_input_files("#bomFile", str(v2)); pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom2.tsv')")
             pg.click("#bomScan"); pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('Nothing has been written')")
             out = pg.inner_text("#bomUpdOut")
             self.assertIn("Part description changed", out); self.assertIn("Assembly line changed", out)
             self.assertTrue(pg.is_disabled("#bomApply"), "nothing is ticked by default")
-            pg.check("input.cat[data-cat=DESCRIPTION]")
-            self.assertFalse(pg.is_disabled("#bomApply")); self.assertRegex(pg.inner_text("#bomApply"), r"Apply \d+ ticked")
+            pg.click("button.bomBulk[data-cat=DESCRIPTION][data-decision=approve]")
+            self.assertFalse(pg.is_disabled("#bomApply")); self.assertRegex(pg.inner_text("#bomApply"), r"Apply \d+ approved")
             pg.click("#bomApply"); pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('Applied')")
             note = pg.evaluate("window.__readPart('81076-002 -N')")
             self.assertIn("description: CABLE ASSEMBLY", note); self.assertIn("importSource: bom2.tsv", note)
@@ -394,12 +428,14 @@ class BomUpdateBrowser(unittest.TestCase):
         pg.fill("#whoName", "Pat Example"); pg.click("#whoSave")
         pg.evaluate(SEED)
         pg.click("#pick"); pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")
+        pg.wait_for_function("!document.querySelector('main').inert")
         pg.set_input_files("#bomFile", str(v1)); pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom1.tsv')")
         pg.uncheck("#toolUpd"); pg.click("#genAdd"); pg.wait_for_function("document.getElementById('genStatus').textContent.includes('Wrote')")
+        pg.wait_for_function("!document.querySelector('main').inert")
         pg.set_input_files("#bomFile", str(v2)); pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom2.tsv')")
         pg.click("#bomScan"); pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('Nothing has been written')")
-        for k in pg.query_selector_all("input.kind"):
-            if not k.is_checked(): k.check()
+        for k in pg.query_selector_all("button.bomBulk[data-kind][data-decision=approve]"):
+            k.click()
         self.assertFalse(pg.is_disabled("#bomApply"))
         pg.evaluate("""() => { window.__partPath = async (pn) => { const root = await navigator.storage.getDirectory(); const walk = async (d, pre) => { for await (const [n, h] of d.entries()) { if (h.kind === 'directory') { const r = await walk(h, pre + n + '/'); if (r) return r; } else if (n === pn + '.md' && pre.startsWith('BOM/Parts/')) return pre + n; } return null; }; return await walk(root, ''); }; }""")
         return b, pg
@@ -436,7 +472,7 @@ class BomUpdateBrowser(unittest.TestCase):
               };
             }""")
             pg.click("#bomApply")
-            pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('attempted rollback')")
+            pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('recovered:')")
             status = pg.inner_text("#bomUpdStatus")
             self.assertIn("Injected BOM update interruption", status); self.assertNotIn("INCOMPLETE rollback", status)
             self.assertEqual(pg.evaluate("window.__read(%r)" % path), before, "the note is as it was before Apply")
@@ -459,16 +495,21 @@ class BomUpdateBrowser(unittest.TestCase):
             pg.goto("https://mdse.test/importer.html")
             pg.fill("#whoName", "Pat Example"); pg.click("#whoSave")
             pg.evaluate(SEED.replace("await put('.vault.yaml'", "if (false) await put('.vault.yaml'").replace("await put('.obsidian/app.json'", "if (false) await put('.obsidian/app.json'").replace("await put('.obsidian/community-plugins.json'", "if (false) await put('.obsidian/community-plugins.json'").replace("await put('99_System/05_Templates", "if (false) await put('99_System/05_Templates").replace("await put('README.md'", "if (false) await put('README.md'").replace("await put('10_Model/Charger.md'", "if (false) await put('10_Model/Charger.md'"))
-            pg.click("#pick"); pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('no vault yet')")
+            pg.click("#pick"); pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('empty / uninitialized folder')")
+            pg.wait_for_function("!document.querySelector('main').inert")
             pg.set_input_files("#bomFile", str(v1)); pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom1.tsv')")
             pg.click("#genAdd"); pg.wait_for_function("document.getElementById('genStatus').textContent.includes('Wrote')")
             first = pg.evaluate("window.__readPart('81076-002')"); vy = pg.evaluate("window.__read('.vault.yaml')")
             pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")   # the page reads the folder again after writing
+            selected_uid = pg.evaluate("selectedVaultUid")
+            self.assertTrue(selected_uid, "initialized vault has a stable UID")
             # the same folder, no new pick: a second BOM
+            pg.wait_for_function("!document.querySelector('main').inert")
             pg.set_input_files("#bomFile", str(v2)); pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom2.tsv')")
             pg.click("#genAdd"); pg.wait_for_function("/Wrote|Nothing to change|nothing written/.test(document.getElementById('genStatus').textContent)")
             self.assertEqual(pg.evaluate("window.__readPart('81076-002')"), first, "an existing part is not replaced")
             self.assertEqual(pg.evaluate("window.__read('.vault.yaml')"), vy, "the vault identity is not rewritten")
+            self.assertEqual(pg.evaluate("selectedVaultUid"), selected_uid, "same vault context persists through both imports")
             self.assertFalse(pg.is_disabled("#bomScan"), "the update scan is available")
             # a write that would put a different note on an existing path, or reuse an id, is refused
             clash = pg.evaluate("""() => { const t = (id, uid) => `---\nid: ${id}\nuid: ${uid}\n---\n`; const [pp, old] = vaultFiles.find(([p]) => p.endsWith('/81076-002.md')); const id = /^id: (\\S+)$/m.exec(old)[1]; const uid = /^uid: (\\S+)$/m.exec(old)[1];
@@ -492,26 +533,37 @@ class BomUpdateBrowser(unittest.TestCase):
             pg.fill("#whoName", "Pat Example"); pg.click("#whoSave")
             pg.evaluate(SEED)
             pg.click("#pick"); pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")
+            pg.wait_for_function("!document.querySelector('main').inert")
             pg.set_input_files("#bomFile", str(v1)); pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom1.tsv')")
             pg.uncheck("#toolUpd"); pg.click("#genAdd"); pg.wait_for_function("document.getElementById('genStatus').textContent.includes('Wrote')")
+            pg.wait_for_function("!document.querySelector('main').inert")
             pg.set_input_files("#bomFile", str(v2)); pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom2.tsv')")
             pg.click("#bomScan"); pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('Nothing has been written')")
-            self.assertIn("Additions are ticked", pg.inner_text("#bomUpdStatus"))
-            self.assertTrue(pg.is_checked("input.cat[data-cat=NEW_PART]"), "a new part is an addition")
-            self.assertTrue(pg.is_checked("input.cat[data-cat=NEW_REVISION]"), "the new part's revision note is an addition (D-0137)")
-            self.assertTrue(pg.is_checked("input.cat[data-cat=LINE_ADDED]"), "a new line is an addition")
-            self.assertFalse(pg.is_checked("input.cat[data-cat=LINE_CHANGED]"), "a changed quantity is not")
-            self.assertFalse(pg.is_checked("input.it[data-cat=LINE_CHANGED]"))
-            self.assertFalse(pg.is_disabled("#bomApply")); self.assertIn("Apply 3 ticked", pg.inner_text("#bomApply"))
-            # D-0062: the type boxes tick every item of a type
-            self.assertTrue(pg.is_checked("input.kind[data-kind=add]")); self.assertFalse(pg.is_checked("input.kind[data-kind=change]"))
-            pg.check("input.kind[data-kind=change]")
-            self.assertTrue(pg.is_checked("input.it[data-cat=LINE_CHANGED]"), "the Changes box ticks the changed quantity"); self.assertIn("Apply 4 ticked", pg.inner_text("#bomApply"))
-            pg.uncheck("input.kind[data-kind=change]")
-            self.assertFalse(pg.is_checked("input.it[data-cat=LINE_CHANGED]")); self.assertIn("Apply 3 ticked", pg.inner_text("#bomApply"))
-            pg.uncheck("input.kind[data-kind=add]")
-            self.assertTrue(pg.is_disabled("#bomApply"), "with every type unticked nothing is selected")
-            pg.check("input.kind[data-kind=add]")
+            self.assertIn("Unedited additions are approved", pg.inner_text("#bomUpdStatus"))
+            def decision(cat):
+                return pg.input_value("tbody[data-cat=" + cat + "] select.decision")
+            def bulk(kind, value):
+                pg.click("button.bomBulk[data-kind=" + kind + "][data-decision=" + value + "]")
+            self.assertEqual(decision("NEW_PART"), "approve")
+            self.assertEqual(decision("NEW_REVISION"), "approve")
+            self.assertEqual(decision("LINE_ADDED"), "approve")
+            self.assertEqual(decision("LINE_CHANGED"), "pending")
+            self.assertFalse(pg.is_disabled("#bomApply")); self.assertIn("Apply 3 approved", pg.inner_text("#bomApply"))
+            bulk("change", "approve")
+            self.assertEqual(decision("LINE_CHANGED"), "approve"); self.assertIn("Apply 4 approved", pg.inner_text("#bomApply"))
+            bulk("change", "deny")
+            self.assertEqual(decision("LINE_CHANGED"), "deny"); self.assertIn("record 1 denied", pg.inner_text("#bomApply"))
+            bulk("change", "pending")
+            self.assertEqual(decision("LINE_CHANGED"), "pending")
+            bulk("add", "pending")
+            self.assertTrue(pg.is_disabled("#bomApply"), "with all proposals pending there is nothing to apply")
+            bulk("add", "approve")
+            pg.click("button.bomBulk[data-cat=NEW_PART][data-decision=deny]")
+            self.assertEqual(decision("NEW_PART"), "deny")
+            pg.click("#bomApply")
+            pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('required note was denied')")
+            self.assertNotIn("09999", pg.evaluate("window.__readPart('81076-002 -N')"))
+            pg.click("button.bomBulk[data-cat=NEW_PART][data-decision=approve]")
             pg.click("#bomApply"); pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('Applied')")
             note = pg.evaluate("window.__readPart('81076-002 -N')")
             self.assertIn("09999", note, "the new line was written")
@@ -552,6 +604,7 @@ class RedlineXlsxInBrowser(unittest.TestCase):
             b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium" if pathlib.Path("/opt/pw-browsers/chromium").is_file() else None)
             pg = b.new_page(accept_downloads=True); pg.goto(HTML.as_uri())
             pg.fill("#whoName", "Spencer Skelly"); pg.click("#whoSave")
+            pg.wait_for_function("!document.querySelector('main').inert")
             pg.set_input_files("#bomFile", str(f))
             pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('redline.xlsx')")
             self.assertIn("redline", pg.inner_text("#bomOut"))

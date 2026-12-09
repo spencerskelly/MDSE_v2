@@ -2075,3 +2075,116 @@ Rules: none yet.
 Each identified CL2 is a line in the CL1 note body. Do not duplicate the undated BOM data for each CL2. Preserve dates when supplied and retain their actual usage context. Alternative manufacturers can be revision-specific: retain observed revision scope and do not infer wider qualification. Existing engineering text and history are not deleted. The owner confirmed the workbook loads and a scan identifies many changes without writing, and the sampled assembly seems correct. A complete source-row reconciliation and additive first-import behavior remain separate open implementation work; do not equate a successful scan with row-level coverage.
 
 Rules: ~BOM-049 ~BOM-066; clarifies BOM-028 and BOM-045.
+
+## D-0179 — Explicit BOM reconciliation decisions
+
+2026-12-05 · Owner · Accepted (Define Import Rules conversation; implementation 2026-12-06)
+
+No data removal is automatic. A new BOM may identify missing data; replacement and removal require Approve or Deny, and each change type supports bulk approval or denial. Implementation choice: keep Pending distinct from Deny, record both in the update report, preserve additive defaults for unedited additions only, and block the entire Apply if an approved change depends on an explicitly denied new note. A denied proposal can be reconsidered on a later scan. This does not authorize removing notes, changing part identity, or revising the storage architecture.
+
+Rules: ~BOM-032. First increment only; full first-import reconciliation and source-row accounting remain open.
+
+## D-0180 — Part classification and control method foundation
+
+2026-12-05 · Owner · Accepted (Define Import Rules; implementation 2026-12-06)
+
+Use Object with Product/Assembly/Part, one hierarchical partCategory, broad folders, Product Charger/BMID/Kit, shared Assembly/Part categories Electronics, Electrical, Interconnects, Mechanical, Hardware, Thermal, Materials, Identification; magnetics are Electrical; no General catch-all, use temporary Review. controlMethod on master only: specification, revision, review. Specification uses master and historical CL1/CL2 in body; revision uses CL1 notes. Change method without rewriting past identities, links or history; incompatible OTS replacement or controlled specification change gets a new PN, never retroactive renumbering. Unknown historical CL1 must remain unresolved rather than assume latest.
+
+Increment 2A implements metadata and conservative mapping only: retains existing type (not yet renamed elementType), level, bomCategory, folders and revision generation; seeds review rather than inferring control from make/buy. Workbench edits the broad classification on masters; control method is read-only until transitions are implemented. Mapping of legacy categories is an implementation choice to validate against representative private data. No automatic migration or deletion.
+
+Rules: +BOM-074; existing MOD-178 and BOM-041/048 remain compatibility behavior until the next increment.
+
+## D-0181 — Forward control-method changes and specification import guard
+
+2026-12-05/06 · Owner · Accepted (Define Import Rules and alignment conversations; implementation 2026-12-06)
+
+Retain historical revision notes and apply the new control method going forward. For specification → revision, create a new revision note without replacing original history; this slice creates it from the next explicit BOM CL1, not an invented revision. Unknown historical revision links to master and remains flagged unresolved. Incompatible OTS replacements receive new PN. Implementation choice: explicit master-only Workbench preview with reason; specification reconciliation records source revision observations but holds changed facts for review rather than silently qualifying them. Existing historical pins stay exact. CL1-only YAML/SysML migration, structured manufacturer qualification, redline history, and ECO/new-PN enforcement remain separate work.
+
+Rules: +BOM-075.
+
+## D-0182 — CL1-only definition metadata and CL2 history
+
+2026-12-06 · Owner direction from 2026-12-01 and 2026-12-05 · Accepted implementation slice
+
+Store CL1 only in a revision note's YAML and definition revision attribute. Keep CL2 values, complete source labels, manufacturer observations and applicable effectivity context in the note body. A legacy joined value is an explicit migration proposal only when recorded CL1 and labels establish the identity; preserve UID, paths, history, and usage pins. Usage childRevision is an exact source pin, not the definition's revision; BOM-056 remains unchanged to avoid altering released configurations. CL2 additions do not update definition revision or silently normalize older notes. A BOM report may select a revision for an explicitly selected master but must not substitute another for a pinned revision or specification master. No inference of effectivity from revision order. Drawing selection, redline association and automated incompatible-source enforcement remain separate work.
+
+Rules: ~BOM-049 ~BOM-066 +BOM-076.
+
+## D-0183 — Revision-aware drawing links and reviewed redline baseline
+
+2026-12-06 · Implementation of owner direction · Accepted scope
+
+Retain external drawing references and hashes. Match normalized CL1 to its own CL2 labels, legacy joined labels exactly; include manufacturer PNs. Current drawing designation is explicit, per note, not release approval. A previous current reference becomes historical. Redline candidates are excluded from bulk linking; the engineer opens the preceding revision note and explicitly links a redline whose filename revision matches that baseline. Preserve flow reference when available. Do not replace a changed drawing hash at the same location. No file moves or archive storage decision; MOD-181 open archive question remains open. Filename matching is candidate evidence, not PDM authority.
+
+Rules: ~WKB-080 +WKB-082 ~WKB-068 (align with BOM-076).
+
+## D-0184 — Source row accountability
+
+2026-12-06 · Implementation of approved import integrity direction
+
+One primary disposition for every physical row in the selected grid, independent of counts of generated notes. Generation is not a write receipt. Keep non-generated row evidence and identify duplicate/alternate primary and target where known. Unknown existing data is existing-review, not assumed unchanged. Reports include ledger; full source-to-applied proposal mapping and multi-sheet reconciliation follow. No removal or inferred lifecycle.
+
+Rules: +BOM-077.
+
+## D-0185 — Progressive BOM reconciliation and row-level verification
+
+2026-12-06 · Implementation slice
+
+Use the existing revision update scan against empty or populated vaults. For generated rows retain the actual generated member name and required parent/child identities; compare actual SysML relationship to generated declaration and check required notes, marking missing, differs or held. Related-note proposal identifiers are explanatory, not exact field-to-row mappings. Keep prior generation ledger and include pre-write snapshot in update report. Post-write check rescan reports unresolved rows as incomplete. Historical/alternate/root records remain conservatively held pending field-level verification. First-import UI routing and exact per-proposal receipts remain follow-up work.
+
+Rules: +BOM-078.
+
+## D-0186 — Shared guarded transaction and conflict-preserving recovery
+
+2026-12-06 · SVC-04/05 implementation slice
+
+Share transaction orchestration between Workbench planned note edits and importer guarded writes. Before source mutation, verify baseline and durable prepared intent; Workbench retains exact text images, importer retains existing verified byte backups and SHA-256 pre/postimage references. Per-operation checks and readback, rollback only known exact state, terminal receipt. Undo is a new transaction, including number register voiding. Unknown bytes are preserved; missing completion receipt after verified source is a recovery issue. No multi-file atomicity or authenticated approval proof; browser and deletion operations have non-atomic compare gaps. Journal review/restart UI, retention, testbench/other mutation adapters and strong identity integration remain pending. No public engineering data.
+
+Rules: +GOV-035.
+
+## D-0187 — Per-owner and per-data-type shared operational databases
+
+2026-12-06 · Implementation slice
+
+Separate explicit operational publication from local drafts. First type review-observation, keyed by record ID and target UID. Use `_ops/Databases/<data-type>/<owner>.db` in private vaults; personal owner code not authenticated. Discover compatible shards; preserve duplicate records, report incompatible and unreadable shards, no automatic reset/migration. Append-only guarded binary persistence through the shared transaction service; Workbench exposes explicit publication for a selected UID and a combined searchable read view. No automatic publication of drafts, push, synchronization or authentication. Markdown/SysML retains definition authority. Public repo exclusion is a backstop, not permission to store engineering data.
+
+Rules: +GOV-036 ~TST-010.
+
+## D-0188 — Common property validation and progressive review gates
+
+2026-12-06 · SVC-03 implementation slice
+
+Centralize approved PLM list validation and ECO field validation in Core; contract tests compare governed lists. Preserve raw legacy values and absent state; reject invalid new values and unknown fields. Existing PLM context, control method reason, numbering, Jira and source authority constraints remain. Planned edits still preview and use guarded transactions. Progressive flow Review deferrals are a separate marker, not a typed field value; the implementation retains section submission evidence without inferring completion. Outstanding review fields appear in the flow and evidence; resolving one changes the section hash and requires resubmission. No global dictionary migration or approval authority.
+
+Rules: +GOV-037 ~WKB-076.
+
+## D-0189 — Unified contextual Workbench interaction
+
+2026-12-06 · Implementation of owner navigation clarification
+
+Workflow/functions remain in the panel/pop-out, artifacts in separate editor tabs. Search artifact open pins existing context; explicit related-workflow handoff pins destination. Canvas projection receives initiating selected path; no reliance on active editor selection. Flow keeps selected item pinned. Review combines scoped model findings, saved flow deferrals and on-demand shared observations with publication to selected UID; model review changes now use common transaction plan and Undo. Local unsaved draft reviews are not in the saved queue. No generic tab/session history, broad search engine rewrite, or new approval semantics. Desktop acceptance outstanding.
+
+Rules: +WKB-083 ~WKB-072 ~WKB-073.
+
+## D-0190 — Progressive model-guided verification reuse
+
+2026-12-06 · Implementation slice
+
+Candidate selection follows explicit verifies edges for direct affected requirements and ECO drives targets, no inferred transitive coverage or applicability. Retain case UID/path and named body sections Test setup, Initial state, Final state, Equipment and Applicable configurations; flag missing metadata. Candidate inclusion defaults to No; group by setup and initial state, no inferred execution order. New Testbench runs retain case source hash, UID, recorded revision and context. Block overwrite of submitted reports or unrelated files. Legacy document registration, exact configuration binding, linked procedure snapshots, campaign/leg planning, correction workflow and state-transition scheduling remain pending. Existing reports are not converted.
+
+Rules: +TBN-006.
+
+## D-0191 — Retain BOM discrepancies for cross-import review
+
+2026-12-08 · Owner requirement
+
+When importing BOMs, retain differences against existing parts even when the engineer elects not to change the vault during ingestion. Later review must be able to compare differences across all recorded imports, including conflicting descriptions and their sources. The authoritative value remains unchanged until an explicitly approved engineering change. Import-time Pending and Denied decisions do not discard the observation or resolve the discrepancy. Preserve prior evidence and provenance. The read-only preview remains read-only; observation recording is a separate explicit governed operation. This extends D-0179 and D-0184/0185, without changing the existing authority model or authorizing automatic replacement/deletion. Proposed implementation reuses D-0187's review-observation mechanism; detailed schema, transaction integration, visibility and retention require implementation review. See [BOM observation register design](../docs/BOM_OBSERVATION_REGISTER.md). Implementation pending during broader BOM pilot; not claimed shipped.
+
+Rules: +BOM-079.
+
+
+## D-0192 — Separate commercial product classification from BOM position
+
+2026-12-08 · Owner direction (classification discussion and approved stabilization increment) · Accepted direction; candidate implementation pending qualification.
+
+Product is a sold system or kit; Assembly is a subsystem, module or assembly with a physical BOM; Part is an individual component. Preserve `bomRole` as source position, not authoritative type. Initial conservative inference uses existing positive sales plus top-level family evidence and physical BOM rows (or an explicit KIT-leading description); a top-level BOM alone becomes Assembly. Document references do not establish physical structure. No BOM/sales evidence does not prove a leaf or disprove a product; flag uncertain roots for review. Existing master/revision identities, values and paths are preserved; conflicting missing classification is held for explicit review. This does not implement an authoritative explicit object-type source column, packaging hierarchy resolution, or bulk migration. Rules MOD-178, BOM-041/042/063/074.

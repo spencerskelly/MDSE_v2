@@ -4,6 +4,279 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.69 — Revision-bound redline working copy
+
+- Create a revision-bound vault redline working copy from a fingerprinted linked drawing; embed on the revision note and open for editing in the existing desktop editor. Standalone pilot only. Retain original source hash and initial binary transaction, never overwrite the source or an existing redline. Existing managed write gates unchanged; actual page markup editor, stamping and managed operation recovery pending.
+
+### Candidate 0.20.68 — Record-only BOM observation export
+
+- Record-only description observation export retaining pending and denied before/observed values, source identity and related source cells without engineering writes. First slice only, no integrated cross-import register or automatic resolution. Pending build and regression qualification.
+
+### Candidate 0.20.67 — BOM classification correction
+
+- Separate commercial Product classification from source BOM position; preserve existing paths and flag disagreements for review. Experimental 0.20.66 Core delta remains separate and is not integrated. Rebuild and verify all paired artifacts before distribution.
+
+### Candidate 0.20.65 — Vault-first Importer
+
+- Working vault selection follows author identification. Keep selected vault across BOM selections, switch between import and maintenance, explicitly clear sources or choose new ZIP. Invalidate stale plans on source/target/author change and lock interaction during in-flight operations. Read-only selection never retains a previous writable target. Existing-vault tool updates are opt-in; managed deployment gates unchanged. Session-only folder retention; no permanent browser authorization.
+
+### Candidate 0.20.64 — Importer startup hotfix
+
+- PILOT-001 (P1): raw embedded Testbench phone-page closing script tag terminated the containing Importer script, rendering source text and preventing source selection. Serialize all inline JSON with HTML-safe Unicode escapes while preserving decoded plugin bytes. Verify actual HTML script boundaries and syntax at build time; require real Chrome offline startup, author registration, synthetic BOM recognition and embedded plugin SHA-256 before publishing the integrated artifact. Withdraw 0.20.63 Importer from pilot use.
+
+### Candidate 0.20.63 — Large-vault responsiveness
+
+- Workbench 0.17.53 uses bounded top-K search with unchanged ranking, cancellable batched asynchronous search, 150 ms input debounce and search-only DOM refresh. Flow menu uses My work/Local drafts instead of scanning all notes on every draw. Dashboard reused for unchanged model index, relationship resolution yields while retaining complete edge rebuild, initial reads preserve enumeration order, and plain-note changes avoid unnecessary panel refreshes.
+
+### Candidate 0.20.62 — Contextual navigation
+
+- Workbench 0.17.52 separates investigation from artifact opening, restores recent read-only contexts by unique UID, remembers pinned context locally, adds contextual actions, suspends selection during workspace review and prevents ordinary-command panel relocation. Common explicit navigation protects active editor forms. No new shared data writes.
+
+### Candidate 0.20.61 — Unified engineering imports
+
+- Workbench 0.17.51 adds shared import intake, original source fingerprint matching before UI approval, BOM category/decision review, current versus projected source reconciliation, searchable note changes and history, explicit review and dependency-closed Apply/Deny. Existing BOM + sales and QEAX planners retained. Drawing/document scan views embedded in Workspace; managed document and inventory actions accessible. New Base Vault ignores import receipts.
+
+### Candidate 0.20.60 — Offline toolset deployment
+
+- Bootstrap 0.1.5 provides installed/locked/loaded version and activation inspection; startup is read-only. Base Vault includes Testbench alongside Workbench and Bootstrap. New administrative `toolset:deploy` command reuses the existing deployment planner/journal for approved offline updates and separate activation-list changes, preserving user settings, engineering notes and databases. No downgrade, automatic activation/restart or remote version polling.
+
+### Candidate 0.20.59 — Engineering handoff manifest
+
+- Workbench 0.17.50 prepares a review-only flow/ECO-scoped manifest of engineering records, elements, documents, verification reports, source fingerprints, approval references, integrity findings and Git scope. Re-inspection before export, no stage/commit/push/release action. Policy-excluded paths and external document locations withheld.
+
+### Candidate 0.20.58 — Engineering work queue
+
+- Workbench 0.17.49 adds My work: active personal flows, pending approval assignments (recorded versus proposed), related work, overlapping exact claims, next sections, deferred fields and handoff candidates. Uses existing records without new authority. Correct malformed panel navigation tail.
+
+### Candidate 0.20.57 — Testbench unfinished runs
+
+- Testbench 0.2.26 adds Local runs with progress, current save status, saved in-progress report access, first unfinished step resumption, explicit local save and selective missing-run checkpoint recovery. Exact report baseline guards changes; retained measurements and evidence references are never replaced automatically. Evidence readback before report save and checkpoint recovery; submitted reports remain immutable. No full-database restoration.
+
+### Candidate 0.20.56 — Personal engineering drafts
+
+- Workbench 0.17.48 lists all private flow drafts, including local edits to submitted flows, supports filtering, explicit save, resume and selective restore of an eligible missing row from verified checkpoints. Exact shared-flow baseline hash guards resume and submission; stale/legacy submitted drafts are preserved instead of silently deleted. Immediate local SQLite capture with coalesced disk saves; no whole-database replacement or engineering publication during recovery.
+
+### Candidate 0.20.55 — Unified workspace management
+
+- Workbench 0.17.47 provides a Workspace overview in the existing sidebar/pop-out with identity, enrollment, lease, cached Git status, local draft status, installed manifest versions, and searchable integrity findings. Contextual transaction, import, document, collaboration and local checkpoint review stays inside the same panel; Engineering returns to the preserved model context. Local Git review remains available without valid enrollment; remote observation and mutation authority unchanged. No new recovery authorization.
+
+### Candidate 0.20.54 — Administrative workspace enrollment
+
+- New `npm run workspace:enroll -- ...` administrative command provisions a missing local schema-2 marker or migrates schema-1 from an already committed shared enrollment policy. Exact approved preview, shared lease, retained intent, durable readback and terminal receipt; reviewed reconciliation only for an intact already-applied marker. Shared coordination and desktop journal gate hold interrupted or contradictory enrollment evidence. Browser/Bootstrap refuse enrollment evidence. Workbench 0.17.46; Testbench 0.2.25; Bootstrap 0.1.4. No policy publication or release authority.
+
+### Candidate 0.20.53 — Workspace enrollment and downgrade protection
+
+- Git-backed desktop workspaces require a local managed coordination marker. Optional shared enrollment policy binds schema-2 marker to stable vault UID; missing/conflicting witnesses hold. Browser/Bootstrap cannot mutate Git-backed or policy-managed vaults; non-Git legacy compatibility remains. Desktop local draft checkpoint route stays separate and honors the shared lease; import and document history use read-only inspection. Workbench 0.17.45; Testbench 0.2.24; Bootstrap 0.1.3. No production authorization.
+
+### Candidate 0.20.52 — Cross-tool legacy import holds
+
+- Shared browser import journal reader checks historical prepared/receipt pairs without claiming durability or current content verification. Desktop and browser outer write gates hold incomplete/conflicting records. Browser direct Apply and deployment require desktop handoff when native journal evidence exists, even without a coordination marker. Workbench 0.17.44; Testbench 0.2.23. No production authorization.
+
+### Candidate 0.20.51 — Private staging in shared integrity gate
+
+- Workbench 0.17.43 and Testbench 0.2.22 inspect private Git staging history at existing outer managed desktop operation boundaries. Native read-only Git verifies retained index entries and reviewed evidence; unresolved, corrupt or unsupported metadata holds. No new recovery action, installation, automatic deletion or production authorization.
+
+### Candidate 0.20.50 — Shared Bootstrap deployment inspection
+
+- Bootstrap 0.1.2 bundles the exact shared deployment reader in its locked main.js. Read-only inspection reports deployment holds and reviewed history; reviewed history does not authorize repair or activation. Managed repair remains blocked. Tests exercise actual shipped bytes and shared-reader parity. Component version triggers include shared reader dependencies. Workbench and Testbench versions unchanged. No production authorization.
+
+### Candidate 0.20.49 — Recovery build correction
+
+- Separate documentParentHash (exact UTF-8 SHA-256) from documentParentIsHash (format validation). Correct three predicate call sites while preserving content digest call sites. Add known-vector regression. No new recovery scope, Bootstrap changes or production authorization. Workbench 0.17.42; Testbench 0.2.21.
+
+### Candidate 0.20.48 — Pinned deployment recovery
+
+- Correct document parent helper names for flattened bundle scope. New deployment intents pin every bundled configuration path and exact before/after hashes, including unchanged files. Candidate-only terminal recovery accepts only all-after and independently verified pinned release, retains separate resolution and does not activate plugins. Legacy and prior-state cancellation stay held. Bootstrap remains conservative on reviewed deployments. Workbench 0.17.41; Testbench 0.2.20. No production authorization.
+
+### Candidate 0.20.47 — Reviewed document parent terminal disposition
+
+- Narrow candidate-only document parent resolution: exact retained intent and review outcome, validated binary/note children, current content/association and original semantic planner recheck. Historical gate validates separate resolution and retained child evidence without asserting future live equality. Legacy, reuse and no-op operations remain outside this terminal contract. Workbench 0.17.40; Testbench 0.2.19. No production authorization.
+
+### Candidate 0.20.46 — Reviewed import parent terminal disposition
+
+- Candidate-only contract for a missing import reconciliation: bind exact intent/decision, independently validated completed child and full reviewed current row/fact findings in a separate append-only resolution. Shared historical gate recognizes validated record without requiring future live target equality. Approved imports with EA attachments remain held pending explicit child provenance. No production writer or recovery activation. Workbench 0.17.39; Testbench 0.2.18.
+
+### Candidate 0.20.45 — Parent recovery diagnosis
+
+- Correct synthetic recovery host Git check-ignore invocation (literal pathspec option unsupported). Parent import eligibility verifies decision, completed child, current notes and attachment witnesses without clearing its hold. New managed document intents bind binary/note transaction IDs before either child executes; read-only recovery compares explicit completed children and current association. Legacy unbound intents remain held. Workbench 0.17.38; Testbench 0.2.17. No new recovery execution or production authorization.
+
+### Candidate 0.20.44 — Read-only terminal recovery eligibility
+
+- Workbench transaction review shows exact before/after eligibility, historical terminal state or a specific hold reason, with no terminal execution control. Read-only desktop inspection no longer requires managed enrollment, Git ignore checks or filesystem lease creation; existing review observation writes remain guarded. Shared terminal preview checks overlapping or unidentified pending intents. Workbench 0.17.37; Testbench 0.2.16. No production authorization.
+
+### Candidate 0.20.43 — Exact-state terminal recovery contract
+
+- Shared transaction evidence store previews and records a separate exclusive reviewed terminal disposition for a missing receipt only when every target matches one retained before/after state. Preserve original intent/observation; bind exact hashes and target witnesses. Gate recognizes valid terminal record, rejects corruption and late receipts. Authority port required; no UI or production host activation. Workbench 0.17.36; Testbench 0.2.15. No production authorization.
+
+### Candidate 0.20.42 — Controlled Git mutation readiness
+
+- Controlled commit, publish, fast-forward and isolated/private staging require explicit workspace journal readiness before intent and mutation. Live staging stays disabled in Workbench; conflict proposal archive and recovery inspection remain separate. Real Node isolated-stage host uses common filesystem gate under lease. Workbench 0.17.35. No production authorization.
+
+### Candidate 0.20.41 — Bootstrap repair protection
+
+- Bootstrap 0.1.1 verifies the complete locked release before mutation, rejects malformed settings, recognizes pending deployment evidence, and blocks managed/occupied repair until a coordinated host exists. Read-only release inspection remains available. Guard settings and author identity baseline/readback; no automatic disable of already enabled plugins. Workbench and Testbench source versions unchanged. No production authorization.
+
+### Candidate 0.20.40 — Controlled configuration update
+
+- Replace legacy browser vault update rollback with retained deployment intent and hold-on-failure; replan and reject newer installed components or malformed governed configuration; verify full bundled configuration before completion. Desktop and browser import preflights recognize unresolved deployment journals. Managed browser writes remain disabled. Workbench 0.17.34; Testbench 0.2.14. No production authorization.
+
+### Candidate 0.20.39 — Unified workspace journal holds
+
+- Workbench and Testbench inspect transaction, import, managed document and Git journals before outer coordinated engineering operations; separate recovery and read-only commands remain available. New read-only integrity-hold command reports unresolved records. Workbench 0.17.33; Testbench 0.2.13. No production authorization.
+
+### Candidate 0.20.38 — Shared per-user database evidence
+
+- Shared observation append transactions retain complete before and after shard images, preserve explicit absence for creation, and verify both archives in the common desktop gate. Existing owner/type paths and append-only query/conflict behavior remain. Existing unreadable/empty shards are not reset. Workbench 0.17.32; Testbench 0.2.12. No production authorization.
+
+### Candidate 0.20.37 — Read-only local database recovery
+
+- Local checkpoint hashing uses the existing incremental SHA-256 implementation, without a WebCrypto secure-context dependency. Workbench and Testbench add a command to inspect verified local checkpoints and copy kept-row JSON without restoring or modifying primary data. Workbench 0.17.31; Testbench 0.2.11. No production authorization.
+
+### Candidate 0.20.36 — Recoverable local database drafts
+
+- Workbench and Testbench reject unreadable, empty, foreign or incompatible local draft-bearing databases rather than resetting. Retain verified private content-addressed snapshots on first save and kept-row changes; compare primary baseline and verify readback, with visible save holds. Derived-only saves do not generate additional checkpoints. Workbench 0.17.30; Testbench 0.2.10. No production authorization.
+
+### Candidate 0.20.35 — Managed binary document integration
+
+- Workbench new managed document and approved EA attachment copies use shared retained binary creation; preserve existing document and import evidence, verify native file identity on reads and recheck binary content after note association. Workbench 0.17.29; Testbench 0.2.9 unchanged. No production authorization.
+
+### Candidate 0.20.34 — Retained binary test evidence
+
+- Testbench evidence creation uses a shared binary hold transaction, retaining and verifying the full binary image before target creation. Desktop evidence inspection detects missing or corrupt retained images. Browser oracle host updated to simulate desktop reads, without a production bypass. Candidate build runs rebuilt browser/fixture oracles. Workbench 0.17.28; Testbench 0.2.9. No production authorization.
+
+### Candidate 0.20.33 — Shared desktop mutation holds
+
+- Workbench desktop note and shared review database transactions preserve unresolved intent on failure, matching Testbench. Shared evidence gate covers coordinated report, evidence, guide and saved-Canvas changes; legacy desktop checks pending intent without claiming durability. Local drafts and read-only/recovery inspection remain separate. Workbench 0.17.27; Testbench 0.2.8. Existing managed Windows restrictions remain. No production authorization.
+
+### Candidate 0.20.32 — Shared Testbench report transactions
+
+- Testbench text plans and explicit Undo use common guarded transaction orchestration with hold-on-failure, retained intent and receipt, current-content reread, and managed desktop evidence preflight. Legacy desktop readback evidence is not durability qualification. Existing Workbench/Importer compensation policy unchanged. Workbench 0.17.26; Testbench 0.2.7. No production authorization.
+
+### Candidate 0.20.31 — Native filesystem identity and durability guard
+
+- Native filesystem identity for Git roots; explicit directory durability preflight before managed journal and evidence writes; unsupported managed Windows writes remain blocked. Workbench 0.17.25; Testbench 0.2.6. No pilot or production authorization.
+
+### Candidate 0.20.30 — Recovery disposition and lease diagnostics
+
+- Correct binary recovery inspection Web Crypto type incompatibility. Record explicit local recovery observations in separate exclusive evidence records without clearing transaction blocks. Inspect one retained transaction without rescanning every other journal. Display cooperative lease state without acquiring or removing the lease. Workbench 0.17.24, Testbench 0.2.5 (shared coordination update).
+
+### Candidate 0.20.29 — Transaction recovery and integrated regression
+
+- Correct ordinary undo status without changing number retention. Add managed transaction current-target recovery inspection, check unresolved journals before import or managed-document side effects, and reject shallow/substituted Git history and hidden index entries for controlled mutation. Verify synthetic desktop clone and artifact baselines. Workbench 0.17.23; Testbench unchanged.
+
+### Candidate 0.20.28 — Qualification and integrity corrections
+
+- Align browser API test doubles and transaction recovery expectations; require final transaction-wide postimage readback. Managed Workbench transaction journal uses exclusive creation and file/directory flush, with incomplete/conflicting evidence blocking additional managed transactions. Add synthetic disposable desktop fixture and local private-identifier audit; replace identified discussion-derived test literals. Workbench 0.17.22, Testbench unchanged.
+
+### Candidate 0.20.27 — Index performance and scalability
+
+- Reuse unchanged note parses in Workbench and Testbench, regenerate global relationship maps, coalesce refreshes against stable snapshots, and reuse baseline parses during import validation. Batch snapshot SHA-256 without changing fingerprint format. Add index metrics and 10,000-note synthetic parity benchmark. Workbench 0.17.21, Testbench 0.2.4.
+
+### Candidate 0.20.26 — Bulk document integration
+
+- Shared byte identity across document inventory, managed copies, EA attachment handoff and Testbench evidence. Bounded duplicate report and export, read-only managed-document recovery review, approved EA attachment creation/reuse before note transaction, and attachment readback in import history. Preserve partial files, no automatic deletion or replacement. Workbench 0.17.20, Testbench 0.2.3.
+
+### Candidate 0.20.25 — Managed document copy pilot
+
+- Add an explicit desktop managed-document import with content fingerprint, duplicate detection inside the managed store, revision-aware existing mdse-file association, exclusive binary creation and durable intent/outcome. Preserve original external documents and existing references; retain verified binary if association fails. Workbench 0.17.19.
+
+### Candidate 0.20.24 — Import coverage expansion
+
+- Fix row evidence export for worksheet rows without generated targets. Extend shared packages to EA model notes and governed BOM document notes; retain EA ledger witnesses and pending attachment fingerprints. Block incomplete binary additions. Compare selected scalar source-derived facts separately from row coverage. Explicitly reconstruct missing reconciliation only after verified terminal receipt and matching current target states, preserving original evidence. Workbench 0.17.18.
+
+### Candidate 0.20.23 — Import reconciliation and history
+
+- Retain structured worksheet-row witnesses and proposal decisions in BOM packages. Reconcile generated relationships and required note identities against the actual post-transaction vault, preserve linked intent/transaction/outcome evidence, and inspect historical versus current results in Workbench. Unresolved imports block new package application; no automatic replay or rollback. Workbench 0.17.17.
+
+### Candidate 0.20.22 — Coordinated desktop BOM import pilot
+
+- Export dependency-closed reviewed BOM note changes as a fingerprinted JSON package; Workbench contextual review verifies vault snapshot, path scope, protected identities and recognized model relationships, then records an explicit group approval/denial using the existing coordinated transaction service. No automatic file deletions, toolset update, binary import, Git publication or release. Workbench 0.17.16.
+
+### Candidate 0.20.21 — Unified writer coordination pilot
+
+- Common exclusive filesystem lease for managed Workbench/Testbench writes, Git observation and private staging, category changes routed through common transaction, browser importer managed-workspace direct-write guard. Workbench 0.17.15, Testbench 0.2.2. No automatic Git mutation or production enrollment.
+
+### Candidate 0.20.20 — Private-index staging and workspace coordination
+
+- Core workspace lease and journaled staging preparation, Node-only private-index adapter, exact reviewed blob and index checks, restart inspection, real disposable Git regression fixtures. No live index or worktree installation; Workbench 0.17.14 unchanged.
+
+### Candidate 0.20.19 — Controlled resolution proposals
+
+- Explicit choices and reasons for supported scalar index conflicts, pinned three-object identity, workspace identity and relationship checks, exclusive local source-version archive, and staging capability contract. Desktop proposal recording only; index/worktree unchanged. Workbench 0.17.14.
+
+### Candidate 0.20.18 — Engineering-aware conflict review
+
+- Three-way raw property comparison, protected identity/revision/lifecycle/approval and sourcing fields, narrowly scoped draft scalar proposals, advisory SysML usage and relationship comparison, append-only user DB record comparison. No automatic merge or data mutation. Workbench 0.17.13.
+
+### Candidate 0.20.17 — Collaboration recovery and conflict comparison
+
+- Correct publication settings variable collision from 0.20.16. Compare pinned common ancestor and competing index/commit blobs without checkout; explicit exact-state journal recovery with append-only resolution and exclusive desktop writes. No file/index resolution, commit, push or merge control enabled. Workbench 0.17.12.
+
+### Candidate 0.20.16 — Workbench collaboration review
+
+- Inline Collaboration view with local changes, cached/observed branch history, configured path eligibility, and local operation journal. Explicit shared-branch review can fetch objects without moving refs. No commit, publish, merge or recovery mutation controls. Workbench 0.17.11.
+
+### Candidate 0.20.15 — Controlled commits and publication safeguards
+
+- Explicit staged-tree commits with attributable actor, full introduced-history checks, append-only operation journal contract and uncertain-outcome gate. Core only; desktop mutations remain disabled.
+
+### Candidate 0.20.14 — Guarded committed synchronization
+
+- Core-only preview and explicit application of ancestry-verified publication and incoming fast-forward, endpoint fingerprint, exact remote lease, stale plan rejection, divergence review and uncertain outcome reporting. Synthetic local Git repositories exercise operation and concurrent remote change. No production or desktop mutation integration.
+
+### Candidate 0.20.13 — Desktop Git collaboration monitor
+
+- Explicit remote/branch, bounded read-only Git checks, periodic and manual Workbench status, transaction gate for planned note edits, Undo and shared observations. Automatic Git mutations remain disabled. Fix Node strip-only syntax in synchronization controller.
+
+### Candidate 0.20.12 — Model-guided verification reuse
+
+- Explicit requirement candidates, setup/state grouping, case source snapshot and submitted report preservation.
+
+### Candidate 0.20.11 — Unified contextual Workbench
+
+- Explicit Canvas context, search artifact isolation, pinned flow selection and combined scoped review, guarded review mutations. D-0189.
+
+### Candidate 0.20.10 — Common property validation
+
+- Approved PLM and ECO bindings share Core field registry and validation. D-0188.
+
+### Candidate 0.20.9 — Per-user shared operational databases
+
+- Explicit shared review observations, per-owner/type SQLite shards and duplicate diagnostics. D-0187.
+
+### Candidate 0.20.8 — Shared guarded transactions
+
+- Shared Workbench and importer transaction orchestration, durable intent, verified writes, guarded undo and conflict-preserving rollback. D-0186.
+
+### Candidate 0.20.7 — Progressive BOM reconciliation
+
+- Compare generated relationship and required note identities against current vault and expose missing/different/held rows. D-0185.
+
+### Candidate 0.20.6 — BOM row accounting
+
+- Every selected-grid row gets a primary generation disposition with evidence for non-generated rows; findings and update report ledger. D-0184.
+
+### Candidate toolset 0.20.5 — Drawing and redline associations (2026-12-06)
+
+- Revision-aware drawing match, numbered manufacturer PNs, explicit current designation and redline baseline; changed drawing hashes held. D-0183.
+
+### Candidate toolset 0.20.4 — CL1/CL2 normalization (2026-12-06)
+
+- CL1-only definition metadata, explicit legacy normalization, CL2 body observations, historical BOM report guard. D-0182.
+
+### Candidate toolset 0.20.3 — Forward control-method transitions (2026-12-06)
+
+- Master-only control-method preview with reason; specification imports record observations and preserve historical pins, while holding changed facts for engineering review. D-0181.
+
+### Candidate toolset 0.20.2 — Part master classification (2026-12-06)
+
+- Governed broad objectType and partCategory metadata, conservative BOM mapping, controlMethod review on master only, Workbench classification editing. Historical identities and revisions unchanged. D-0180.
+
+### Candidate toolset 0.20.1 — BOM decisions (2026-12-06)
+
+- Importer: explicit Approve, Deny and Pending; bulk by kind/category; no denied dependency can be implicitly approved; denied and pending proposals reported.
+- Release status: source candidate, not deployed; paired build and acceptance required.
+
 ### Candidate toolset 0.20.0 — Controlled number registry (2026-11-30)
 
 - **Workbench 0.17.0:** candidate PN range is a draft configuration; controlled part numbering is disabled until approved. New unnumbered part definitions carry `numberingStatus: Review`. New and newly numbered part/ECO notes append to `_ops/Numbering/Number Register.md`, with provenance; Undo voids allocations and they cannot be reused. The Structure Workbench includes Numbers for policy review, candidate next numbers and reconciliation findings. The ISO date-style `ECO-YYMMDD[-NN]` scheme is retained.

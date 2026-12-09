@@ -17,10 +17,10 @@ PCE_PATH = "00 Product Definition/MHE/QRT27/QRT27.md"
 
 FAKE = r"""
 window.__files = {}; window.__dirs = {}; window.__notices = []; window.__opened = []; window.__cmds = {}; window.__menu = 0; window.__data = null; window.__ev = {}; window.__where = []; window.__active = null; window.__evs = {}; let views = {};
-class ItemView { constructor(leaf) { this.leaf = leaf; this.app = window.__app; this.contentEl = document.createElement('div'); this.contentEl.empty = function () { this.replaceChildren(); }; document.body.append(this.contentEl); } }
+class ItemView { constructor(leaf) { this.leaf = leaf; this.app = window.__app; this.contentEl = deco(document.createElement('div')); document.body.append(this.contentEl); } }
 class Plugin { constructor(app) { this.app = app; } addCommand(c) { window.__cmds[c.id] = c; } registerView(t, f) { views[t] = f; } addRibbonIcon() {} registerEvent(e) { return e; } registerDomEvent(el, ev, fn) { el.addEventListener(ev, fn); } registerInterval(id) { return id; } addSettingTab(t) { window.__tab = t; } async loadData() { return window.__data; } async saveData(d) { window.__data = JSON.parse(JSON.stringify(d)); } }
 class PluginSettingTab { constructor(app, plugin) { this.app = app; this.containerEl = document.createElement('div'); this.containerEl.empty = function () { this.replaceChildren(); }; } }
-const deco = (e) => { e.empty = function () { this.replaceChildren(); }; e.setText = function (t) { this.textContent = t; }; e.createEl = function (tag, o = {}) { const c = deco(document.createElement(tag)); if (o.text) c.textContent = o.text; if (o.cls) c.className = o.cls; this.append(c); return c; }; e.createDiv = function (o = {}) { return this.createEl('div', o); }; return e; };
+const deco = (e) => { e.empty = function () { this.replaceChildren(); }; e.setText = function (t) { this.textContent = t; }; e.createEl = function (tag, o = {}) { const c = deco(document.createElement(tag)); if (o.text) c.textContent = o.text; if (o.cls) c.className = o.cls; if (o.type) c.type = o.type; if (o.value !== undefined) c.value = o.value; if (o.placeholder) c.placeholder = o.placeholder; this.append(c); return c; }; e.createDiv = function (o = {}) { return this.createEl('div', o); }; return e; };
 class Setting { constructor(el) { this.el = el; this.name = ''; } setName(n) { this.name = n; return this; } setDesc() { return this; }
   addText(f) { const inp = document.createElement('input'); inp.setAttribute('aria-label', this.name); this.el.append(inp); const api = { setPlaceholder() { return api; }, setValue(v) { inp.value = v; return api; }, onChange(cb) { inp.oncb = cb; inp.addEventListener('input', () => cb(inp.value)); return api; } }; f(api); return this; }
   addDropdown(f) { const sel = document.createElement('select'); sel.setAttribute('aria-label', this.name); this.el.append(sel); const api = { addOption(v, l) { const o = document.createElement('option'); o.value = v; o.textContent = l; sel.append(o); return api; }, setValue(v) { sel.value = v; return api; }, onChange(cb) { sel.addEventListener('change', () => cb(sel.value)); return api; } }; f(api); return this; } }
@@ -42,7 +42,7 @@ window.__app = {
     getAllLoadedFiles: () => [{ path: '/', children: [] }, ...Object.keys(window.__dirs).map((p) => ({ path: p, children: [] })), ...Object.keys(window.__files).map((p) => ({ path: p }))],
     createFolder: async (p) => { window.__dirs[p] = 1; },
     create: async (p, t) => { if (p in window.__files || p in window.__notes) throw new Error('exists ' + p); if (p.endsWith('.md')) window.__notes[p] = t; else window.__files[p] = t; return fileOf(p); },
-    adapter: { read: async (p) => { if (p in window.__files) return window.__files[p]; throw new Error('missing ' + p); },
+    adapter: { read: async (p) => { if (p in window.__notes) return window.__notes[p]; if (p in window.__files) return window.__files[p]; throw new Error('missing ' + p); },
       exists: async (p) => p in (window.__bin ||= {}) || exists(p), mkdir: async (p) => { window.__dirs[p] = 1; },
       readBinary: async (p) => { if (p in (window.__bin ||= {})) return window.__bin[p]; throw new Error('missing ' + p); },
       writeBinary: async (p, b) => { (window.__bin ||= {})[p] = b; } },
@@ -63,7 +63,7 @@ window.__app = {
   },
 };
 window.__leaves = leaves;
-window.__run = async (code) => { const module = { exports: {} }; const O = { ItemView, Plugin, PluginSettingTab, Setting, FuzzySuggestModal, Modal, Notice }; new Function('module', 'require', code)(module, (id) => id === 'obsidian' ? O : {}); const P = module.exports; window.__plugin = new P(window.__app); await window.__plugin.onload(); };
+window.__run = async (code) => { const module = { exports: {} }; const O = { ItemView, Plugin, PluginSettingTab, Setting, FuzzySuggestModal, Modal, Notice }; new Function('module', 'require', code)(module, (id) => id === 'obsidian' ? O : (window.__hostModules?.[id] ?? {})); const P = module.exports; window.__plugin = new P(window.__app); await window.__plugin.onload(); };
 undefined;
 """
 
@@ -198,7 +198,15 @@ class WorkbenchPlugin(unittest.TestCase):
             pg.evaluate("async p => { const r = await window.__plugin.updateNote(p, { kind: 'removeFlag', type: 'flagNote', title: 'Check pin', nth: 0 }); window.__u = r.undo; }", ISSUE)
             self.assertNotIn("flagNote", pg.evaluate("p => window.__notes[p]", ISSUE))
             pg.evaluate("p => { window.__notes[p] += 'edited'; }", ISSUE)
-            self.assertIn("changed since", pg.evaluate("async () => { try { await window.__u(); } catch (e) { return e.message; } }"))
+            # The shared transaction engine now rejects stale undo before preparing writes.
+            edited = pg.evaluate("p => window.__notes[p]", ISSUE)
+            journals = pg.evaluate("Object.keys(window.__files).filter(p => p.startsWith('_ops/Transactions/')).sort()")
+            result = pg.evaluate("async () => { try { await window.__u(); return 'unexpected success'; } catch (e) { return e.message; } }")
+            self.assertEqual(result, "Stale transaction baseline: " + ISSUE)
+            self.assertEqual(pg.evaluate("p => window.__notes[p]", ISSUE), edited,
+                             "stale undo preserves the intervening edit")
+            self.assertEqual(pg.evaluate("Object.keys(window.__files).filter(p => p.startsWith('_ops/Transactions/')).sort()"), journals,
+                             "stale undo must not prepare another transaction")
             err = pg.evaluate("async () => { try { await window.__plugin.updateNote('nope.md', { kind: 'status', value: 'x' }); } catch (e) { return String(e.message); } }")
             self.assertIn("not in the index", err)
             err = pg.evaluate("async p => { try { await window.__plugin.updateNote(p, { kind: 'status', value: 'x' }); } catch (e) { return String(e.message); } }", PCE_PATH)
@@ -588,7 +596,8 @@ class WorkbenchPlugin(unittest.TestCase):
             for k, v in notes.items():
                 self.assertEqual(pg.evaluate("p => window.__notes[p]", k), v, "a flow never edits a model note")
             labels = pg.evaluate("() => [...document.querySelectorAll(\"nav.workareas select[aria-label='Flow'] option\")].map(o => o.textContent)")
-            self.assertTrue(any(l.startswith("CHG-") and "Charger" in l for l in labels), labels)
+            self.assertTrue(any(l.startswith("Back to CHG-") and "Change" in l for l in labels), labels)
+            self.assertIn("Find saved flows in My work", labels)
             # D-0171: the ? button writes the flow's guide note and opens it at the first section not yet submitted
             pg.evaluate("window.__app.workspace.openLinkText = async (p) => { window.__linked = p; }")
             pg.locator(".mdfl .fhd button.fhelp").click()
@@ -1209,3 +1218,55 @@ class KeywordsLens(unittest.TestCase):
             pg.wait_for_function("() => !/\\bWIDGET\\b/.test(window.__notes['99_System/06_Config/BOM Categories.md'] || '')", timeout=4000)
             self.assertEqual(errors, [])
             b.close()
+
+
+    def test_transaction_recovery_eligibility_is_read_only_in_desktop_shell(self):
+        errors = []
+        with sync_playwright() as pw:
+            b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium" if pathlib.Path("/opt/pw-browsers/chromium").is_file() else None)
+            pg = b.new_page(viewport={"width": 1300, "height": 850})
+            pg.on("pageerror", lambda e: errors.append(str(e)))
+            pg.set_default_timeout(8000)
+            pg.set_content("<body></body>")
+            pg.evaluate("window.__notes = {}")
+            pg.evaluate(FAKE)
+            pg.evaluate("code => window.__run(code)", MAIN.read_text())
+            # Synthetic read-only desktop host: real bundled evidence parser and
+            # command, no managed marker, no Git runner, no write capability.
+            pg.evaluate("""() => {
+              const id='TX-123-0123456789abcdef',root='/synthetic-vault',dir=root+'/_ops/Transactions/'+id;
+              const files=window.__recoveryFiles={
+                [dir+'/prepared.json']:JSON.stringify({meta:{id,actor:'fixture',context:'Synthetic',capability:'Fixture',at:'2026-12-07T00:00:00Z'},operations:[{path:'Parts/A.md',before:'before',after:'after'}]}),
+                [root+'/Parts/A.md']:'after'
+              };
+              const dirs=()=>new Set([root,...Object.keys(files).flatMap(p=>{const out=[];while(p.lastIndexOf('/')>0){p=p.slice(0,p.lastIndexOf('/'));out.push(p);}return out;})]);
+              const enc=new TextEncoder();
+              const missing=()=>{const e=new Error('missing');e.code='ENOENT';throw e;};
+              window.__hostModules={path:{join:(...p)=>p.join('/')},fs:{
+                realpathSync:p=>p,
+                lstatSync:p=>p in files?{isFile:()=>true,isDirectory:()=>false,isSymbolicLink:()=>false,size:enc.encode(files[p]).length}:dirs().has(p)?{isFile:()=>false,isDirectory:()=>true,isSymbolicLink:()=>false,size:0}:missing(),
+                readdirSync:p=>[...new Set([...dirs(),...Object.keys(files)].filter(x=>x.startsWith(p+'/')).map(x=>x.slice(p.length+1).split('/')[0]))],
+                readFileSync:p=>p in files?enc.encode(files[p]):missing(),
+                openSync:()=>{throw Error('Inspection must not open write handles');},
+                mkdirSync:()=>{throw Error('Inspection must not create folders');},
+                writeFileSync:()=>{throw Error('Inspection must not write');}
+              }};
+              window.__app.vault.adapter.getBasePath=()=>root;
+              window.__initialRecovery=JSON.stringify(files);
+              window.__cmds['review-transaction-evidence'].callback();
+            }""")
+            pg.wait_for_selector("summary:has-text('TX-123-0123456789abcdef')")
+            pg.locator("summary").filter(has_text="TX-123-0123456789abcdef").click()
+            pg.get_by_role("button", name="Compare current targets").click()
+            pg.wait_for_selector("text=Recovery eligibility: intended state matches")
+            self.assertIn("Terminal recovery execution disabled", pg.locator("details").filter(has=pg.locator("summary", has_text="TX-123-0123456789abcdef")).inner_text())
+            self.assertEqual(pg.evaluate("JSON.stringify(window.__recoveryFiles)"), pg.evaluate("window.__initialRecovery"))
+            pg.evaluate("window.__recoveryFiles['/synthetic-vault/Parts/A.md']='external'")
+            pg.get_by_role("button", name="Compare current targets").click()
+            pg.wait_for_selector("text=Recovery eligibility: held")
+            self.assertIn("Mixed, ambiguous or unexpected", pg.locator("details").filter(has=pg.locator("summary", has_text="TX-123-0123456789abcdef")).inner_text())
+            self.assertEqual(pg.evaluate("Object.keys(window.__recoveryFiles).length"), 2)
+            self.assertEqual(pg.get_by_role("button", name="Record observation (does not unblock)").count(), 1)
+            self.assertEqual(pg.get_by_role("button", name="Accept after-state").count(), 0)
+            b.close()
+        self.assertEqual(errors, [])

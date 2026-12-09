@@ -50,6 +50,47 @@ class TestbenchSettingTab extends obsidian.PluginSettingTab {
   }
 }
 
+class TestbenchLocalRecoveryModal extends obsidian.Modal {
+  plugin:any;closed=false;
+  constructor(app:any,plugin:any){super(app);this.plugin=plugin;}
+  async onOpen(){
+    this.closed=false;const el=this.contentEl;el.empty();el.createEl("h3",{text:"Recover individual test runs"});el.createEl("p",{text:"Verified checkpoints can restore missing compatible local runs. Submitted reports and existing drafts are never overwritten."});
+    try{
+      const a=this.app.vault.adapter,SQL=await initSqlJs({wasmBinary:TB.base64Bytes(SQLJS_WASM_B64)});
+      const host={list:async(root:string)=>(await a.exists(root))?a.list(root):{files:[],folders:[]},read:async(p:string)=>(await a.exists(p))?new Uint8Array(await a.readBinary(p)):null};
+      const inventory=await TB.listLocalDbCheckpoints(host,TB.TB_DB_PATH);if(this.closed)return;
+      el.createEl("p",{text:inventory.candidates.length+" checkpoints · "+inventory.held.length+" held entries. Names identify content, not time."});
+      if(inventory.held.length)el.createEl("p",{text:inventory.held.slice(0,50).join("; ")});if(!inventory.candidates.length)return;
+      const select=el.createEl("select");for(const rel of inventory.candidates)select.createEl("option",{text:rel.split("/").at(-1),value:rel});
+      const inspect=el.createEl("button",{text:"Inspect checkpoint"}),body=el.createDiv();let serial=0,busy=false;
+      const read=(rel:string)=>TB.inspectLocalDbCheckpoint(host,TB.TB_DB_PATH,rel,(bytes:Uint8Array)=>TB.openTestbenchDb(SQL,bytes));
+      select.onchange=()=>{++serial;body.empty();};
+      inspect.onclick=async()=>{if(busy||this.closed)return;const request=++serial,rel=select.value;busy=true;inspect.disabled=true;body.empty();
+        try{const report=await read(rel);if(this.closed||request!==serial)return;const rows=report.result.tables.find((t:any)=>t.name==="drafts")?.rows??[];
+          for(const row of rows){
+            const r=TB.inspectRunDraft(row,this.plugin.files,this.plugin.author),box=body.createEl("details");box.createEl("summary",{text:r.state+" · "+r.runId+" · "+r.title});box.createEl("p",{text:r.progress+" · "+r.detail});
+            const raw=box.createEl("textarea");raw.readOnly=true;raw.rows=8;raw.style.width="100%";raw.value=r.raw;
+            const db=this.plugin.db,exists=db?.one("SELECT guid FROM drafts WHERE guid = ?",[r.guid]);
+            if(exists)box.createEl("p",{text:"Existing local draft preserved; compare manually."});
+            if(!exists&&db&&this.plugin.localDbCheckpoint&&r.state!=="review"&&r.run){
+              const restore=box.createEl("button",{text:"Restore this missing run"});
+              restore.onclick=async()=>{if(busy||this.closed||request!==serial)return;busy=true;restore.disabled=true;
+                try{const next=await read(rel);if(this.closed||request!==serial)return;const found=next.result.tables.find((t:any)=>t.name==="drafts")?.rows.filter((x:any)=>x.guid===row.guid)??[];
+                  if(found.length!==1||JSON.stringify(found[0])!==JSON.stringify(row))throw Error("Checkpoint row changed");
+                  if([...this.plugin.views].some((v:any)=>v.ui?.activeRunGuid()===r.guid))throw Error("Close the active run before restoring");
+                  if(!this.plugin.db||!this.plugin.localDbCheckpoint)throw Error("Local database unavailable");
+                  await this.plugin.verifyRunEvidence(r.run);if(this.closed||request!==serial)return;
+                  TB.restoreRunDraft(this.plugin.db,found[0],this.plugin.files,this.plugin.author);await this.plugin.saveDb();
+                  if(!this.closed)box.createEl("p",{text:"Local run restored and save verified."});this.plugin.views.forEach((v:any)=>v.ui?.refresh());
+                }catch(e){if(!this.closed)box.createEl("p",{text:"Recovery or save held: "+(e instanceof Error?e.message:String(e))+". Inspect current drafts before retrying."});}finally{busy=false;}};
+            }
+          }
+          const exportBox=body.createEl("details");exportBox.createEl("summary",{text:"Full verified checkpoint JSON"});const out=exportBox.createEl("textarea");out.readOnly=true;out.rows=12;out.value=report.json;out.style.width="100%";
+        }catch(e){if(!this.closed&&request===serial)body.createEl("p",{text:e instanceof Error?e.message:String(e)});}finally{busy=false;if(!this.closed)inspect.disabled=false;}};
+    }catch(e){if(!this.closed)el.createEl("p",{text:"Recovery inspection held: "+(e instanceof Error?e.message:String(e))});}
+  }
+  onClose(){this.closed=true;this.contentEl.empty();}
+}
 module.exports = class MdseTestbench extends obsidian.Plugin {
   settings: any = { ...DEFAULTS }; files: Map<string, string> = new Map(); ix: any = null; db: any = null; author = ""; selected = "";
   views: Set<any> = new Set(); rebuildTimer: any = null; dbTimer: any = null; pairSession: any = null; rebuilding = false;
@@ -59,6 +100,9 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
     this.registerView(VIEW, (leaf: any) => new TestbenchView(leaf, this));
     this.addRibbonIcon("flask-conical", "Open MDSE Testbench", () => this.open());
     this.addCommand({ id: "open", name: "Open Testbench", callback: () => this.open() });
+    this.addCommand({id:"local-db-recovery",name:"Inspect local database recovery checkpoints",callback:()=>new TestbenchLocalRecoveryModal(this.app,this).open()});
+    this.addCommand({id:"workspace-integrity-holds",name:"Review workspace integrity holds (read-only)",callback:async()=>{try{const r=await this.reviewWorkspaceHolds();new obsidian.Notice(r.holds.length?r.holds.map((h:any)=>h.kind+" "+h.id+": "+h.detail).slice(0,8).join("\n"):"No unresolved journal records observed; "+r.legacyImports.length+" legacy import decisions. Not write authorization.",15000);}catch(e){new obsidian.Notice("Integrity inspection held: "+(e instanceof Error?e.message:String(e)),15000);}}});
+    this.addCommand({id:"local-runs",name:"Manage unfinished test runs",callback:()=>void this.open().then((v:any)=>v?.ui?.showDrafts())});
     this.addCommand({ id: "open-report", name: "Open this test report in Testbench", checkCallback: (chk: boolean) => {
       const f = this.app.workspace.getActiveFile?.(); const ok = !!f && /\.md$/.test(f.path) && String(this.files.get(f.path) ?? "").includes("```mdse-run");
       if (ok && !chk) this.open().then((v: any) => { const err = v?.ui?.openRun(f.path); if (err) new obsidian.Notice("MDSE: " + err); });
@@ -71,7 +115,7 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
         ["rename", (f: any, old: string) => { this.track(old, null); this.track(f.path, f); }]] as Array<[string, (...a: any[]) => void]>) this.registerEvent(this.app.vault.on(ev, fn));
     });
   }
-  onunload() { clearTimeout(this.rebuildTimer); clearTimeout(this.dbTimer); this.saveDb().catch(() => {}); this.pairSession?.close?.(); }
+  onunload() { this.indexRebuilder.close(); clearTimeout(this.rebuildTimer); clearTimeout(this.dbTimer); this.saveDb().catch(() => {}); this.pairSession?.close?.(); }
 
   async open() {
     let leaf = this.app.workspace.getLeavesOfType(VIEW)[0];
@@ -86,20 +130,33 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
     try { this.author = TB.edAuthor(await this.app.vault.adapter.read(".vault.yaml")); } catch { this.author = ""; }
     await this.rebuild();
   }
-  async rebuild() {
-    this.rebuilding = true;
-    try { this.ix = await TB.buildIndexAsync(this.files, { classes: CLASSES, yieldEvery: 300, yieldFn: tick }); }
-    finally { this.rebuilding = false; }
-    this.reindexRuns();
-    this.views.forEach((v) => v.ui?.refresh());
+  indexMetrics:any=null;
+  indexRebuilder:any=TB.createIndexRebuilder(()=>this.files,()=>({classes:CLASSES,yieldEvery:300,yieldFn:tick}),(ix:any,metrics:any)=>{
+    this.ix=ix;this.indexMetrics=metrics;
+    this.reindexRuns();this.views.forEach(v=>v.ui?.refresh());
+  });
+  async rebuild(){
+    this.rebuilding=true;
+    try{await this.indexRebuilder.rebuild();}
+    finally{this.rebuilding=this.indexRebuilder.busy();}
   }
   /** Rebuild the run index (a no-op when no report changed) and save the file only if it changed. */
   reindexRuns() { if (!this.db) return; try { TB.indexRuns(this.db, this.files); if (this.db.dirty) this.saveDbLater(); } catch (e) { console.error(e); } }
+  trackTickets=new Map<string,object>();
   async track(path: string, file: any) {
     if (!/\.md$/i.test(path)) return;
-    const before = this.files.get(path);
-    if (file) this.files.set(path, await this.app.vault.cachedRead(file)); else this.files.delete(path);
-    const after = this.files.get(path);
+    const ticket={},source=this.files;this.trackTickets.set(path,ticket);
+    let text:string|undefined;
+    try{if(file)text=await this.app.vault.cachedRead(file);}
+    catch(e){if(this.trackTickets.get(path)===ticket){this.trackTickets.delete(path);console.error("MDSE note read failed",path,e);}return;}
+    if(this.trackTickets.get(path)!==ticket)return;
+    this.trackTickets.delete(path);
+    if(this.files!==source){this.track(path,this.app.vault.getAbstractFileByPath(path));return;}
+    if(file&&file.path!==path)return;
+    const before=this.files.get(path);
+    if(text===undefined)this.files.delete(path);else this.files.set(path,text);
+    const after=this.files.get(path);
+    if(before===after)return;
     // Reports and other plain notes cannot change the model: re-read the runs, keep the index. Model notes rebuild.
     if (this.ix && TB.isIndexedPath(path) && !TB.isGovernedText(before) && !TB.isGovernedText(after) && !this.rebuildTimer && !this.rebuilding) {
       this.ix.skipped += (after !== undefined ? 1 : 0) - (before !== undefined ? 1 : 0);
@@ -110,46 +167,148 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
   }
 
   /* ---- this computer's database ---- */
+  localDbCheckpoint:any=null;
+  localDbSaveError="";
   async loadDb() {
     try {
-      const SQL = await initSqlJs({ wasmBinary: TB.base64Bytes(SQLJS_WASM_B64) });
-      const a = this.app.vault.adapter, p = TB.TB_DB_PATH;
-      this.db = TB.openTestbenchDb(SQL, (await a.exists(p)) ? new Uint8Array(await a.readBinary(p)) : null);
-      if (this.db.opened === "reset") new obsidian.Notice("MDSE Testbench: the local database could not be read and was started again. Reports in the vault are unaffected; runs that were never saved to the vault were lost.");
+      const SQL=await initSqlJs({wasmBinary:TB.base64Bytes(SQLJS_WASM_B64)}),a=this.app.vault.adapter,p=TB.TB_DB_PATH,recovery=TB.localDbRecoveryRoot(p);
+      const read=async(rel:string):Promise<Uint8Array|null>=>(await a.exists(rel))?new Uint8Array(await a.readBinary(rel)):null;
+      const bytes=await read(p);
+      if(bytes===null&&await a.exists(recovery))throw Error("Primary database missing with retained checkpoints; explicit recovery required");
+      this.db=TB.openTestbenchDb(SQL,bytes);
+      const write=async(rel:string,b:Uint8Array)=>{const dir=rel.slice(0,rel.lastIndexOf("/"));let current="";for(const part of dir.split("/")){current=current?current+"/"+part:part;if(!await a.exists(current))await a.mkdir(current);}await a.writeBinary(rel,new Uint8Array(b).buffer);};
+      this.localDbCheckpoint=TB.localDbSnapshots({read,write,retain:async(rel:string,b:Uint8Array)=>{if(await a.exists(rel))throw Error("Local checkpoint appeared; review");await write(rel,b);}},p,bytes,this.db.keptState());
       this.reindexRuns();
       this.views.forEach((v) => v.ui?.refresh());
-    } catch (e) { console.error("MDSE Testbench database unavailable", e); this.db = null; }
+    } catch(e) {
+      this.db=null;this.localDbCheckpoint=null;
+      const detail=e instanceof Error?e.message:String(e);
+      new obsidian.Notice("MDSE Testbench: local database unavailable. Original files retained; unsaved draft persistence is unavailable. "+detail,15000);
+      console.error("MDSE Testbench local database held",e);
+    }
   }
   saveDbLater(ms = 1200) { clearTimeout(this.dbTimer); this.dbTimer = setTimeout(() => { this.saveDb().catch((e: unknown) => console.error(e)); }, ms); }
+  async coordinateWorkspace<T>(operation:string,fn:()=>Promise<T>):Promise<T>{
+    const a=this.app.vault.adapter;
+    if(typeof a.getBasePath!=="function"){if(await a.exists(".mdse-workspace.json")||await a.exists(".git")||await a.exists(".mdse/workspace-coordination.json")||await a.exists(".mdse/workspace-lease.json"))throw Error("Managed workspace requires desktop coordination");return fn();}
+    const fs=require("fs"),root=a.getBasePath(),coord=TB.workspaceCoordination(fs,require("path"),root);
+    if(operation==="test-db-save"){if(coord.requiresCoordination())TB.assertDirectoryDurability(fs,root);return coord.runLocalDraft("testbench-local",operation,fn);}
+    if(coord.managed())TB.assertDirectoryDurability(fs,root);
+    return coord.run("testbench-local",operation,async()=>{
+      if(["test-report-transaction","test-report-undo","test-evidence-write","test-guide-write"].includes(operation)){
+        await TB.assertWorkspaceJournalReady(fs,require("path"),root,()=>require("child_process"));
+        TB.assertApplicationWriteReady(fs,require("path"),root,coord.managed());
+      }
+      return fn();
+    });
+  }
+  async reviewWorkspaceHolds(){
+    const a=this.app.vault.adapter;
+    if(typeof a.getBasePath!=="function")throw Error("Desktop workspace required for journal review");
+    return TB.inspectWorkspaceJournalHolds(require("fs"),require("path"),a.getBasePath(),()=>require("child_process"));
+  }
   async saveDb() {
     const db = this.db; if (!db || !db.dirty) return;
-    const a = this.app.vault.adapter, p = TB.TB_DB_PATH, dir = p.slice(0, p.lastIndexOf("/"));
     // ADP-004: the database counts as saved only after the write succeeds; saves run one at a time
-    await TB.saveDbFile(db, async (b: Uint8Array) => { if (!(await a.exists(dir))) await a.mkdir(dir); await a.writeBinary(p, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); });
+    if(!this.localDbCheckpoint)throw Error("Local database checkpoint unavailable");
+    try{
+      await TB.saveDbFile(db,async(b:Uint8Array)=>{
+        const kept=db.keptState();
+        return this.coordinateWorkspace("test-db-save",()=>this.localDbCheckpoint.save(b,kept));
+      });
+      this.localDbSaveError="";
+    }catch(e){
+      const detail=e instanceof Error?e.message:String(e);
+      if(this.localDbSaveError!==detail){this.localDbSaveError=detail;new obsidian.Notice("MDSE Testbench: unsaved local database changes; original/checkpoint files preserved. "+detail,15000);}
+      throw e;
+    }
   }
 
   /* ---- writes ---- */
   async applyPlan(plan: { summary: string; writes: Array<{ path: string; before: string | null; after: string }>; problems: string[] }) {
-    if (plan.problems.length || !plan.writes.length) throw new Error(plan.problems[0] ?? "Nothing to write.");
-    const done: Array<{ path: string; before: string | null; after: string }> = [];
-    const back = async () => { for (const w of done.reverse()) { const f = this.app.vault.getAbstractFileByPath(w.path); if (!f) continue; if (w.before === null) { await this.app.vault.delete(f); this.files.delete(w.path); } else { await this.app.vault.process(f, (cur: string) => { if (cur !== w.after) throw new Error(`${w.path} changed by someone else; not restored.`); return w.before as string; }); this.files.set(w.path, w.before); } } };
-    try {
-      for (const w of plan.writes) {
-        const f = this.app.vault.getAbstractFileByPath(w.path);
-        if (w.before === null) { if (f) throw new Error(`${w.path} already exists.`); await ensureFolder(this.app, w.path.slice(0, w.path.lastIndexOf("/"))); await this.app.vault.create(w.path, w.after); }
-        else { if (!f) throw new Error(`${w.path} is gone.`); await this.app.vault.process(f, (cur: string) => { if (cur !== w.before) throw new Error(`${w.path} changed since it was read. Try again.`); return w.after; }); }   // ADP-006: compared inside the write
-        this.files.set(w.path, w.after); done.push(w);
-      }
-    } catch (e) { await back(); throw e; }
-    this.rebuild();
-    const undo = async () => { const cur = done.slice(); for (const w of cur) { const f = this.app.vault.getAbstractFileByPath(w.path); if (f && (await this.app.vault.read(f)) !== w.after) throw new Error(`${w.path} changed since; not undone.`); } await back(); this.rebuild(); return "Undone."; };
-    return { message: plan.summary, undo };
+    return this.coordinateWorkspace("test-report-transaction",()=>this.applyPlanUnlocked(plan));
+  }
+  async applyPlanUnlocked(plan: { summary: string; writes: Array<{ path: string; before: string | null; after: string; remove?: boolean }>; problems: string[] }) {
+    const writes=TB.tbTransactionWrites(plan) as Array<{path:string;before:string|null;after:string|null}>;
+    await this.runReportTransaction(plan.summary,writes);
+    const undo=()=>this.coordinateWorkspace("test-report-undo",async()=>{
+      await this.runReportTransaction("Undo: "+plan.summary,TB.tbUndoWrites(writes));
+      return "Undone.";
+    });
+    return {message:plan.summary,undo};
+  }
+  /** Shared text transaction, with hold-on-failure rather than ad hoc rollback.
+   * Existing managed evidence restrictions remain; legacy desktop workspaces
+   * retain explicitly weaker readback-only evidence and no durability claim. */
+  async reportEvidenceContext(){
+    const a=this.app.vault.adapter;
+    if(typeof a.getBasePath!=="function")throw Error("Desktop filesystem workspace required for report transactions");
+    const fs=require("fs"),path=require("path"),root=fs.realpathSync(a.getBasePath()),coord=TB.workspaceCoordination(fs,path,root),managed=coord.managed();
+    const evidence=TB.assertApplicationWriteReady(fs,path,root,managed);
+    if(managed){
+      // Private evidence must not enter shared history, matching Workbench.
+      const cp=require("child_process"),env={...(globalThis as any).process.env,GIT_TERMINAL_PROMPT:"0",GCM_INTERACTIVE:"Never"};
+      for(const key of Object.keys(env))if(/^(GIT_DIR|GIT_WORK_TREE|GIT_COMMON_DIR|GIT_INDEX_FILE|GIT_OBJECT_DIRECTORY|GIT_ALTERNATE_OBJECT_DIRECTORIES|GIT_CONFIG(?:_.*)?)$/.test(key))delete env[key];
+      const git=(...args:string[])=>cp.execFileSync("git",["--no-optional-locks","-c","core.fsmonitor=false",...args],{cwd:root,env,encoding:"utf8",timeout:5000,windowsHide:true,maxBuffer:8*1024*1024});
+      if(!TB.sameGitDirectory(fs,git("rev-parse","--show-toplevel").trimEnd(),root))throw Error("Vault must be the Git working-tree root");
+      git("check-ignore","--no-index","--","_ops/Transactions/probe/prepared.json");
+      if(git("ls-files","--","_ops/Transactions").length)throw Error("Transaction evidence must be ignored and untracked");
+    }
+    const actor=this.author;
+    if(!actor)throw Error("Register an author code before writing reports");
+    const id="TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join(""),journal="_ops/Transactions/"+id;
+    return {managed,evidence,actor,id,journal};
+  }
+  async runReportTransaction(summary:string,writes:Array<{path:string;before:string|null;after:string|null}>){
+    const {managed,evidence,actor,id,journal}=await this.reportEvidenceContext(),vault=this.app.vault;
+    const read=async(p:string):Promise<string|null>=>{const f=vault.getAbstractFileByPath(p);return f?await vault.read(f):null;};
+    const create=async(p:string,value:unknown)=>{
+      const text=JSON.stringify(value,null,2);
+      if(managed){evidence.create(p,new TextEncoder().encode(text));return;}
+      if(await read(p)!==null)throw Error("Transaction evidence exists: "+p);
+      await ensureFolder(this.app,p.slice(0,p.lastIndexOf("/")));
+      await vault.create(p,text);
+      if(await read(p)!==text)throw Error("Transaction evidence readback failed");
+    };
+    const adapter={read,equal:(x:string,y:string)=>x===y,
+      compareWrite:async(p:string,expected:string|null,next:string|null)=>{
+        if(await read(p)!==expected)throw Error("Target changed: "+p);
+        const f=vault.getAbstractFileByPath(p);
+        if(expected===null){if(next===null)return;await ensureFolder(this.app,p.slice(0,p.lastIndexOf("/")));if(vault.getAbstractFileByPath(p))throw Error("Target appeared: "+p);await vault.create(p,next);}
+        else if(next===null){if(!f||await vault.read(f)!==expected)throw Error("Delete baseline changed: "+p);await vault.delete(f);}
+        else{if(!f)throw Error("Target missing: "+p);await vault.process(f,(cur:string)=>{if(cur!==expected)throw Error(p+" changed since it was read. Try again.");return next;});}
+      },
+      prepare:(meta:unknown,operations:unknown)=>create(journal+"/prepared.json",{meta,operations}),
+      finish:(receipt:unknown)=>create(journal+"/receipt.json",receipt)
+    };
+    try{await TB.tbExecuteTextTransaction(adapter,{id,actor,context:summary,capability:managed?"Managed file evidence; guarded Obsidian writes; no cross-host CAS":"Legacy readback evidence only; no durability guarantee",at:new Date().toISOString()},writes);}
+    finally{
+      for(const w of writes){try{const text=await read(w.path);if(text===null)this.files.delete(w.path);else this.files.set(w.path,text);}catch{/* subsequent rebuild reads disk */}}
+      this.rebuild();
+    }
   }
   async writeEvidence(path: string, bytes: Uint8Array): Promise<string> {
-    const a = this.app.vault.adapter, dot = path.lastIndexOf("."), stem = dot > path.lastIndexOf("/") ? path.slice(0, dot) : path, ext = dot > path.lastIndexOf("/") ? path.slice(dot) : "";
-    let p = path, i = 2; while (await a.exists(p)) p = `${stem}-${i++}${ext}`;
-    await ensureFolder(this.app, p.slice(0, p.lastIndexOf("/")));
-    await this.app.vault.createBinary(p, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+    return this.coordinateWorkspace("test-evidence-write",()=>this.writeEvidenceUnlocked(path,bytes));
+  }
+  async writeEvidenceUnlocked(path: string, bytes: Uint8Array): Promise<string> {
+    if(!TB.documentSafeRelative(path)||!bytes.length)throw Error("Unsafe or empty evidence file");
+    const {managed,evidence,actor,id}=await this.reportEvidenceContext(),a=this.app.vault.adapter,vault=this.app.vault;
+    const dot=path.lastIndexOf("."),stem=dot>path.lastIndexOf("/")?path.slice(0,dot):path,ext=dot>path.lastIndexOf("/")?path.slice(dot):"";
+    let p=path,i=2;while(await a.exists(p)){if(i>10000)throw Error("Evidence name limit exceeded");p=stem+"-"+(i++)+ext;}
+    const read=async(rel:string):Promise<Uint8Array|null>=>(await a.exists(rel))?new Uint8Array(await a.readBinary(rel)):null;
+    const create=async(rel:string,b:Uint8Array)=>{
+      await ensureFolder(this.app,rel.slice(0,rel.lastIndexOf("/")));
+      if(await a.exists(rel))throw Error("Evidence destination appeared; preserve existing file");
+      await vault.createBinary(rel,new Uint8Array(b).buffer);
+    };
+    const retain=async(rel:string,b:Uint8Array)=>{if(managed)evidence.create(rel,b);else await create(rel,b);};
+    const record=async(rel:string,value:unknown)=>{
+      const text=JSON.stringify(value,null,2);
+      if(managed){evidence.create(rel,new TextEncoder().encode(text));return;}
+      await ensureFolder(this.app,rel.slice(0,rel.lastIndexOf("/")));if(await a.exists(rel))throw Error("Evidence record exists");
+      const file=await vault.create(rel,text);if(await vault.read(file)!==text)throw Error("Evidence record readback failed");
+    };
+    await TB.retainedBinaryCreate({read,create,retain,record},{id,actor,context:"Capture test evidence",capability:managed?"Managed file evidence; guarded binary create; no cross-host CAS":"Legacy readback evidence only; no durability guarantee",at:new Date().toISOString()},p,bytes);
     return p;
   }
 
@@ -184,6 +343,14 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
   }
   qr(text: string): string { const q = qrcode(0, "M"); q.addData(text); q.make(); return q.createDataURL(6, 2); }
 
+  async verifyRunEvidence(run:any){
+    const a=this.app.vault.adapter;
+    for(const entry of run.attachments){
+      if(!TB.documentSafeRelative(entry.file)||!entry.file.startsWith(run.folder+"/"+run.runId+"/")||!Number.isSafeInteger(entry.bytes)||entry.bytes<=0||entry.bytes>64*1024*1024||!/^[a-f0-9]{64}$/.test(entry.sha256))throw Error("Unsafe or oversized evidence reference: "+entry.file);
+      const st=await a.stat(entry.file);if(!st||st.type!=="file"||st.size!==entry.bytes)throw Error("Evidence missing or size changed: "+entry.file);
+      const bytes=new Uint8Array(await a.readBinary(entry.file));if(bytes.length!==entry.bytes||await TB.documentContentHash(bytes)!==entry.sha256)throw Error("Evidence content differs: "+entry.file);
+    }
+  }
   host() {
     const p = this;
     return {
@@ -191,15 +358,17 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
       open: (path: string) => p.app.workspace.openLinkText(path, "", true),
       applyPlan: (plan: any) => p.applyPlan(plan),
       writeEvidence: (path: string, bytes: Uint8Array) => p.writeEvidence(path, bytes),
-      sha256: async (bytes: Uint8Array) => new TB.Sha256().update(bytes).hex(),
+      sha256: async (bytes: Uint8Array) => TB.documentContentHash(bytes),
       saveDbLater: () => p.saveDbLater(),
+      saveDbNow:()=>p.saveDb(),draftSaveStatus:()=>!p.db?"Local database unavailable":p.localDbSaveError?"Save held: "+p.localDbSaveError:p.db.dirty?"Unsaved database changes":"No pending database save",
+      recoverDrafts:()=>new TestbenchLocalRecoveryModal(p.app,p).open(),verifyRunEvidence:(run:any)=>p.verifyRunEvidence(run),
       inbox: (since: number) => p.inbox(since), inboxRead: (f: any) => p.inboxRead(f),
       pair: (label: string, onFile: any) => p.pair(label, onFile), qr: (t: string) => p.qr(t),
       resourceUrl: (path: string) => p.app.vault.adapter.getResourcePath?.(path) ?? "",
       selected: () => p.selected,
       openGuide: async (def: any, heading?: string) => {
         const path = TB.guidePath(def), wanted = TB.renderGuide(def), f = p.app.vault.getAbstractFileByPath(path), cur = f ? await p.app.vault.read(f) : undefined;
-        if (TB.guideNeedsWrite(cur, wanted)) { if (f) await p.app.vault.modify(f, wanted); else { await ensureFolder(p.app, path.slice(0, path.lastIndexOf("/"))); await p.app.vault.create(path, wanted); } }
+        if (TB.guideNeedsWrite(cur, wanted)) await p.coordinateWorkspace("test-guide-write",async()=>{const latest=p.app.vault.getAbstractFileByPath(path),now=latest?await p.app.vault.read(latest):undefined;if(!TB.guideNeedsWrite(now,wanted))return;if(latest)await p.app.vault.process(latest,(text:string)=>{if(text!==now)throw Error("Guide changed during review");return wanted;});else {await ensureFolder(p.app,path.slice(0,path.lastIndexOf("/")));await p.app.vault.create(path,wanted);} });
         await p.app.workspace.openLinkText(path + (heading ? "#" + heading : ""), "", "tab");
       },
     };

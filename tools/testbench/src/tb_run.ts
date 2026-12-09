@@ -13,6 +13,8 @@ import { incoming, outgoing } from "../../workbench/src/index.ts";
 import { edUid } from "../../workbench/src/edit.ts";
 import type { EditPlan } from "../../workbench/src/edit.ts";
 import type { CsvSummary } from "./tb_csv.ts";
+import { verificationContext } from "../../workbench/src/flows.ts";
+import { sha256Text } from "../../importer/src/sha256.ts";
 
 export type StepResult = "" | "Pass" | "Fail" | "N/A";
 export interface RunStep { n: number; action: string; expected: string; measured: string; unit: string; result: StepResult; note: string }
@@ -26,6 +28,7 @@ export interface RunEvent { at: string; by: string; ev: "created" | "saved" | "s
 export interface RunRecord {
   schema: 1; runId: string; guid: string; author: string; created: string; folder: string;
   casePath: string; caseTitle: string; caseId: string; method: string; requirements: Array<{ id: string; title: string; path: string }>;
+  caseSnapshot?: {uid:string;revision:string;sha256:string;context:Record<string,string>};
   plan: string; setup: string; unit: { serial: string; hw: string; fw: string }; date: string; testedBy: string;
   equipment: RunEquipment[]; steps: RunStep[]; attachments: RunAttachment[];
   overall: "" | "Pass" | "Fail" | "Pass with deviations" | "Incomplete"; deviations: string; issue: string; reviewedBy: string;
@@ -80,7 +83,7 @@ export function nextRunId(now: Date, runs: Array<{ runId: string }>): string {
 export const runReportPath = (r: { folder: string; runId: string }): string => `${r.folder}/${r.runId}/${r.runId}.md`;
 export const runDir = (r: { folder: string; runId: string }): string => `${r.folder}/${r.runId}`;
 
-export function startRun(ix: ModelIndex | null, casePath: string, author: string, now: Date, runs: RunRecord[], folder = DEFAULT_REPORT_FOLDER, testedBy = ""): RunRecord {
+export function startRun(ix: ModelIndex | null, casePath: string, author: string, now: Date, runs: RunRecord[], folder = DEFAULT_REPORT_FOLDER, testedBy = "", files?:ReadonlyMap<string,string>): RunRecord {
   const c = ix?.notes.get(casePath) ?? null;
   const reqs = c && ix ? verifiedRequirements(ix, c.path) : [];
   const steps = stepsFromNotes(ix, c);
@@ -89,6 +92,7 @@ export function startRun(ix: ModelIndex | null, casePath: string, author: string
     schema: 1, runId: nextRunId(now, runs), guid: edUid(author, now, new Set(runs.map((r) => r.guid))), author, created: at, folder: folder.replace(/\/+$/, "") || DEFAULT_REPORT_FOLDER,
     casePath: c?.path ?? "", caseTitle: c?.title ?? "", caseId: c?.id ?? "", method: c?.subtype ?? "",
     requirements: reqs.map((q) => ({ id: q.id, title: q.title, path: q.path })), plan: "", setup: "",
+    ...(c&&files?.has(c.path)?{caseSnapshot:{uid:c.uid,revision:c.meta.revision??"",sha256:sha256Text(files.get(c.path)!),context:verificationContext(c)}}:{}),
     unit: { serial: "", hw: "", fw: "" }, date: `${now.getFullYear()}-${tp2(now.getMonth() + 1)}-${tp2(now.getDate())}`, testedBy,
     equipment: [], steps: steps.length ? steps : [blankStep(1), blankStep(2), blankStep(3)], attachments: [],
     overall: "", deviations: "", issue: "", reviewedBy: "", status: "in progress", events: [{ at, by: author, ev: "created" }],
@@ -169,6 +173,7 @@ export function renderReport(run: RunRecord): string {
     "| Test case | Unit | Hardware | Firmware | Date | Tested by |", "| --- | --- | --- | --- | --- | --- |",
     `| ${tcell(wiki(run.casePath, run.caseTitle))} | ${tcell(run.unit.serial)} | ${tcell(run.unit.hw)} | ${tcell(run.unit.fw)} | ${tcell(run.date)} | ${tcell(run.testedBy)} |`, ""];
   if (run.requirements.length) b.push("**Verifies:** " + run.requirements.map((q) => wiki(q.path, `${q.id} ${q.title}`.trim())).join(", "), "");
+  if(run.caseSnapshot){const s=run.caseSnapshot;b.push("## Case source snapshot","", "UID: "+s.uid+" · revision: "+(s.revision||"not recorded"),"SHA-256: "+s.sha256,"",...Object.entries(s.context).map(([k,v])=>"- Planned "+k+": "+(v||"not recorded")),"");}
   b.push("## Setup", "", run.setup || "—", "");
   if (run.equipment.length) b.push("| Equipment | ID | Calibration due |", "| --- | --- | --- |", ...run.equipment.map((e) => `| ${tcell(e.name)} | ${tcell(e.id)} | ${tcell(e.calDue)} |`), "");
   for (const a of attachmentsFor(run, 0)) b.push(...evidenceBlock(a));
@@ -214,7 +219,7 @@ export function listRuns(files: Map<string, string>): Array<{ path: string; run:
 }
 export function planSaveReport(run: RunRecord, files: Map<string, string>): EditPlan {
   const path = runReportPath(run), before = files.get(path) ?? null, after = renderReport(run);
-  if (before !== null) { const cur = parseReport(before); if (cur && cur.guid !== run.guid) return { summary: "", writes: [], problems: [`${path} belongs to another run. Start the run again to take the next number.`] }; }
+  if (before !== null) { const cur = parseReport(before); if (!cur || cur.guid !== run.guid) return { summary: "", writes: [], problems: [`${path} is an existing source or another run. Start a new run.`] }; if(cur.status==="submitted")return {summary:"",writes:[],problems:["Submitted report is preserved. Start a new run; correction workflow is not yet implemented."]}; }
   if (before === after) return { summary: "", writes: [], problems: ["Nothing changed since the last save."] };
   return { summary: `Save ${run.runId} to ${path}.`, writes: [{ path, before, after }], problems: [] };
 }

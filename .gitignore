@@ -42,3 +42,21 @@ private/
 evidence/
 # tools/importer/dist/mdse_importer.html and tools/workbench/dist/ ARE committed: they are the released builds, checked by CI (check:importer, check:workbench).
 # tools/importer/dist/mdse_importer.html IS committed: it is the released single-file importer, checked by CI.
+
+# Private operational evidence must never enter the public toolset repo.
+/_ops/Databases/
+/_ops/Transactions/
+
+# Local collaboration evidence (never publish these archives).
+/.mdse/sync-journal/
+/.mdse/resolution-plans/
+
+# Local workspace coordination marker and transient lease.
+/.mdse/workspace-coordination.json
+/.mdse/workspace-lease.json
+
+# Local import decision evidence.
+/_ops/ImportReceipts/
+
+# Local managed-document operation evidence.
+/.mdse/document-operations/

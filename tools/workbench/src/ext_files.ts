@@ -17,12 +17,12 @@ export const DEFAULT_EXT_ROOTS: ExtRoot[] = [
 ];
 export interface ExtRef {
   kind: ExtKind; root: string; file: string; rev: string; sha256: string; size: number; mtime: number;
-  added: string; by: string; flow?: string;
+  added: string; by: string; flow?: string; drawingRole?: "current" | "historical" | "redline"; baseline?: string;
 }
 /** A file found under a root, path relative to it with forward slashes. */
 export interface ExtEntry { root: string; file: string; size: number; mtime: number }
 
-const EXT_KEYS = ["kind", "root", "file", "rev", "sha256", "size", "mtime", "added", "by", "flow"] as const;
+const EXT_KEYS = ["kind", "root", "file", "rev", "sha256", "size", "mtime", "added", "by", "flow", "drawingRole", "baseline"] as const;
 /** YAML-safe single line: quoted when it holds anything but plain path characters. */
 const extQ = (v: string): string => (/^[\w./ ()#+-]*$/.test(v) && !/^[\s-]|\s$|: /.test(v) && v !== "" ? v : JSON.stringify(v));
 const extUnq = (v: string): string => { const t = v.trim(); if (t.startsWith('"')) { try { return JSON.parse(t) as string; } catch { return t; } } return t; };
@@ -41,6 +41,8 @@ export function parseExtBlock(body: string): ExtRef | null {
   if (!EXT_KINDS.includes(kind) || !m.root || !m.file) return null;
   const r: ExtRef = { kind, root: m.root, file: m.file, rev: m.rev ?? "", sha256: (m.sha256 ?? "").toLowerCase(), size: Number(m.size) || 0, mtime: Number(m.mtime) || 0, added: m.added ?? "", by: m.by ?? "" };
   if (m.flow) r.flow = m.flow;
+  if (m.drawingRole === "current" || m.drawingRole === "historical" || m.drawingRole === "redline") r.drawingRole = m.drawingRole;
+  if (m.baseline) r.baseline = m.baseline;
   return r;
 }
 const EXT_FENCE = new RegExp("^```" + EXT_BLOCK + "[ \\t]*\\r?\\n([\\s\\S]*?)\\r?\\n```[ \\t]*$", "gm");
@@ -61,12 +63,19 @@ export function nameMatchesPn(fileName: string, pn: string): boolean {
   const next = base.charAt(p.length);
   return next === "" || EXT_SEP.test(next);
 }
+/** A normalized CL1 target accepts its own CL2 labels; a legacy joined target stays exact. */
+export function drawingRevisionMatches(want:string, actual:string):boolean {
+  const w=want.trim().toUpperCase(), a=actual.trim().toUpperCase();
+  return !!w && !!a && (w===a || (/^-?[A-Z]$|^#$/.test(w) && a.startsWith(w) && /^\d{1,3}$/.test(a.slice(w.length))));
+}
+/** Redlines are change evidence, not released drawings. Never auto-associate them. */
+export const isRedlineName = (file:string):boolean => /(?:^|[\s_.-])(?:red[ -]?line|markup|marked[ -]?up)(?=[\s_.-]|$)/i.test(file.slice(file.lastIndexOf("/")+1));
 const EXT_REV = /^(?:rev\.?\s*)?(-?[a-z]{1,2}\d{0,3}|#\d{1,3}|z\d{2})$/i;
 /** The revision written in a file name after the part number (`3445547 B02.pdf` → `B02`), or "" when none is readable. */
 export function revFromName(fileName: string, pn: string): string {
   let base = fileName.slice(fileName.lastIndexOf("/") + 1); base = base.replace(/\.[^.]+$/, "");
   if (pn && base.toLowerCase().startsWith(pn.toLowerCase())) base = base.slice(pn.length);
-  const toks = base.split(/[\s_]+/).filter(Boolean);
+  const toks = base.replace(/[()\[\]]/g," ").split(/[\s_]+/).filter(Boolean);
   for (let i = toks.length - 1; i >= 0; i--) { const t = toks[i]!.replace(/^rev\.?/i, ""); const m = EXT_REV.exec(t); if (m && !/^-\d/.test(t)) return m[1]!.toUpperCase(); }
   return "";
 }
@@ -82,10 +91,11 @@ export function findExtFiles(entries: ExtEntry[], o: { kind: ExtKind; pn?: strin
   const hits: ExtHit[] = [];
   for (const e of entries) {
     if (!EXT_FILE_TYPES[o.kind].test(e.file)) continue;
-    const pnMatch = !!pn && nameMatchesPn(e.file, pn), low = e.file.toLowerCase();
+    const match = pn ? matchDocumentToPart(e.file,{pn,rev:"",manufacturerPn:[]}) : null;
+    const pnMatch = !!match?.matched, low = e.file.toLowerCase();
     if (words.length ? !words.every((w) => low.includes(w)) : !pnMatch) continue;
-    const rev = revFromName(e.file, pnMatch ? pn : "");
-    hits.push({ ...e, rev, pnMatch, revMatch: !!want && rev === want });
+    const rev = pnMatch ? match!.revision : revFromName(e.file, "");
+    hits.push({ ...e, rev, pnMatch, revMatch: drawingRevisionMatches(want,rev) });
   }
   hits.sort((a, b) => Number(b.pnMatch) - Number(a.pnMatch) || Number(b.revMatch) - Number(a.revMatch) || a.file.localeCompare(b.file));
   return { hits: hits.slice(0, o.limit ?? 200), total: hits.length };
@@ -142,7 +152,11 @@ export function planAddExtRef(files: Map<string, string>, notePath: string, ref:
   const before = files.get(notePath), problems: string[] = [];
   if (before === undefined) problems.push(`${notePath} is not in the vault.`);
   const same = before === undefined ? null : extRefsOf(before).find((x) => x.ref.kind === ref.kind && x.ref.root === ref.root && x.ref.file === ref.file)?.ref;
-  const after = before === undefined ? "" : same && same.sha256 === ref.sha256 && same.size === ref.size && same.mtime === ref.mtime ? before : withExtRef(before, ref);
+  if (same && same.sha256 && same.sha256!==ref.sha256) problems.push("Document content changed at the same path; preserve the old reference and use a distinct versioned file.");
+  if (before!==undefined && ref.kind==="drawing" && ref.drawingRole!=="redline" && isRedlineName(ref.file)) problems.push("A redline must be associated with an explicit baseline revision.");
+  if (before!==undefined && ref.drawingRole==="redline" && (!ref.baseline || extTargetOf(notePath,before).rev!==ref.baseline || !ref.rev || !drawingRevisionMatches(ref.baseline,ref.rev))) problems.push("Redline baseline must match the selected historical revision and filename revision.");
+  if (before!==undefined && ref.kind==="drawing" && ref.drawingRole!=="redline") { const t=extTargetOf(notePath,before); if (t.rev && !drawingRevisionMatches(t.rev,ref.rev)) problems.push("Drawing revision does not match the selected part revision."); }
+  const after = before === undefined || problems.length ? before ?? "" : same && same.sha256 === ref.sha256 && same.size === ref.size && same.mtime === ref.mtime && (!ref.drawingRole || (same.drawingRole===ref.drawingRole && same.baseline===ref.baseline)) ? before : withExtRef(before, ref);
   const what = ref.kind === "drawing" ? "drawing" : "datasheet";
   return { summary: `Added the ${what} ${ref.file} to ${notePath.slice(notePath.lastIndexOf("/") + 1).replace(/\.md$/, "")}.`, writes: before === undefined || after === before ? [] : [{ path: notePath, before, after }], problems } as EditPlan;
 }
@@ -161,8 +175,8 @@ export function extTargetOf(path: string, text: string): { pn: string; rev: stri
   const name = path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/i, "");
   const pn = get("partNumber") || name.split(/\s+/)[0]!;
   const suffix = name.includes(" ") ? name.slice(name.indexOf(" ") + 1).trim() : "";
-  const rev = get("revision") || get("cl1") || (/^[A-Za-z]{1,2}\d{0,3}$/.test(suffix) ? suffix : "");
-  const manufacturerPn = ["manufacturerPartNumber", "manufacturerPn", "mfrPartNumber", "mfgPartNumber", "mpn", "manufacturerPartNo"].map(get).filter(Boolean);
+  const rev = get("revision") || get("cl1") || (!get("partNumber") && /^[A-Za-z]{1,2}\d{0,3}$/.test(suffix) ? suffix : "");
+  const manufacturerPn = ["manufacturerPartNumber", "manufacturerPn", "mfrPartNumber", "mfgPartNumber", "mpn", "manufacturerPartNo", ...[...fm.matchAll(/^mfgPn(\d+):/gm)].map(m=>"mfgPn"+m[1])].map(get).filter(Boolean);
   return { pn, rev, manufacturerPn: [...new Set(manufacturerPn)] };
 }
 /** What the viewer can say about a referenced file on this computer, before drawing it. */
@@ -181,10 +195,10 @@ export function matchDocumentToPart(fileName: string, target: ReturnType<typeof 
     if (!pn) continue;
     const direct = nameMatchesPn(fileName, pn);
     const appended = stem.toUpperCase().startsWith(pn.toUpperCase()) &&
-      /^[A-Z](?:$|[\s._\-–()[\]])/i.test(stem.slice(pn.length));
+      /^-?[A-Z]\d{0,3}(?:$|[\s._\-–()[\]])/i.test(stem.slice(pn.length));
     if (!direct && !appended) continue;
-    const rev = appended ? stem.slice(pn.length, pn.length + 1).toUpperCase() : revFromName(fileName, pn);
-    if (target.rev && rev.toUpperCase() !== target.rev.toUpperCase()) continue;
+    const rev = appended ? (/^-?[A-Z]\d{0,3}/i.exec(stem.slice(pn.length))?.[0] ?? "").toUpperCase() : revFromName(fileName, pn);
+    if (target.rev && !drawingRevisionMatches(target.rev,rev)) continue;
     return { matched: true, revision: rev, basis: pn === target.pn ? "part-number" : "manufacturer-part-number" };
   }
   return { matched: false, revision: "", basis: "" };
@@ -199,10 +213,31 @@ export function planAddExtRefs(files: Map<string, string>, additions: Array<{ pa
     let after = before;
     for (const ref of item.refs) {
       const same = extRefsOf(after).find((x) => x.ref.kind === ref.kind && x.ref.root === ref.root && x.ref.file === ref.file)?.ref;
-      if (same && same.sha256 === ref.sha256 && same.size === ref.size && same.mtime === ref.mtime) continue;
-      after = withExtRef(after, ref);
+      const one=planAddExtRef(new Map([[item.path,after]]),item.path,ref);
+      if (one.problems.length) { problems.push(...one.problems); continue; }
+      if (one.writes.length) after=one.writes[0]!.after;
     }
     if (after !== before) writes.push({ path: item.path, before, after });
   }
   return { summary: "Linked documents to " + writes.length + " part notes.", writes, problems } as EditPlan;
+}
+
+/** Explicit current drawing designation; old references remain, and no file is moved.
+ * A redline cannot become a current released drawing. */
+export function planCurrentDrawing(files:Map<string,string>,path:string,ref:Pick<ExtRef,"root"|"file"|"kind">):EditPlan {
+ const before=files.get(path), bad=(m:string):EditPlan=>({summary:"",writes:[],problems:[m]});
+ if (before===undefined) return bad("Note is missing.");
+ const hits=extRefsOf(before), chosen=hits.find(x=>x.ref.kind==="drawing"&&x.ref.root===ref.root&&x.ref.file===ref.file);
+ if (!chosen || chosen.ref.drawingRole==="redline" || isRedlineName(chosen.ref.file)) return bad("Select a non-redline drawing.");
+ const t=extTargetOf(path,before);
+ if (t.rev && !drawingRevisionMatches(t.rev,chosen.ref.rev)) return bad("Drawing revision does not match the part revision.");
+ let after=before;
+ for(const x of [...hits].reverse()) {
+   if(x.ref.kind!=="drawing")continue;
+   const role=x===chosen?"current":x.ref.drawingRole==="current"?"historical":x.ref.drawingRole;
+   if(role===undefined || role===x.ref.drawingRole)continue;
+   const block=renderExtBlock({...x.ref,drawingRole:role});
+   after=after.slice(0,x.start)+(before.includes("\r\n")?block.replace(/\n/g,"\r\n"):block)+after.slice(x.end);
+ }
+ return {summary:"Designate current drawing; previous references retained.",writes:after===before?[]:[{path,before,after}],problems:[]};
 }

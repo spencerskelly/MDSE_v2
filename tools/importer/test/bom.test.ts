@@ -425,7 +425,7 @@ test("rows that are skipped keep their content in the findings note, not capped 
   const rows = Array.from({ length: 50 }, (_, i) => `\tA\t01\tORPHAN-NAME-${i}\tbuy\tP\t1\tP-${i}\tA\t01\tPART ${i}\tbuy\tP\t\t\t\t\t\t2\tea\tx`);
   const r = buildBom(parseDelimited([FLAT_HEAD, ...FLAT_ROWS, ...rows].join("\n")), baseOpts);
   const note = r.files.find((f) => f.path.startsWith("99_System/11_Import/BOM Findings"))!.content;
-  assert.match(note, /## Skipped rows/); assert.equal((note.match(/\| ROW_NO_PARENT \| [^|\n]*Parent Part Name: ORPHAN-NAME-\d+/g) ?? []).length, 50, "every skipped row is listed with its content");
+  assert.match(note, /## Skipped rows/); assert.equal((note.split("## Source row accounting")[0]!.match(/\| ROW_NO_PARENT \| [^|\n]*Parent Part Name: ORPHAN-NAME-\d+/g) ?? []).length, 50, "every skipped row is listed with its content");
   assert.match(note, /Child Part Number: P-49/);
   const clean = buildBom(parseDelimited([FLAT_HEAD, ...FLAT_ROWS].join("\n")), baseOpts);
   assert.doesNotMatch(clean.files.find((f) => f.path.startsWith("99_System/11_Import/BOM Findings"))!.content, /Skipped rows/);
@@ -445,12 +445,12 @@ test("a part is sorted into a folder by level and category, and carries bomCateg
   const row = (p: string, pn: string, l: string, c: string, cn: string, cs: string): string => [p, "-A", "01", pn, "make", "PRODUCTION", l, c, "-A", "01", cn, cs, "PRODUCTION", "", "", "", "", "", "1", "ea", p + "-A01"].join("\t");
   const g = parseDelimited([H, row("TOP-1", "CHARGER ASSY", "1", "CAB-1", "CBL ASSY 3M", "make"), row("TOP-1", "CHARGER ASSY", "2", "SCR-1", "SCREW M4", "buy"), row("CAB-1", "CBL ASSY 3M", "1", "ODD-1", "THINGAMAJIG", "")].join("\n"));
   const r = buildBom(g, baseOpts), f = (pn: string) => r.files.find((x) => x.path.endsWith(`/${pn}.md`))!;
-  assert.equal(f("TOP-1").path, "BOM/Parts/Product/Uncategorized/TOP-1.md");
+  assert.equal(f("TOP-1").path, "BOM/Parts/Assembly/Uncategorized/TOP-1.md");
   assert.equal(f("CAB-1").path, "BOM/Parts/Assembly/Cable ASM/CAB-1.md");
   assert.equal(f("SCR-1").path, "BOM/Parts/Part/Screw/SCR-1.md");
   assert.equal(f("ODD-1").path, "BOM/Parts/Part/Uncategorized/ODD-1.md");
   const prop = (pn: string, k: string): string => new RegExp(`^${k}: (.*)$`, "m").exec(f(pn).content)?.[1] ?? "";
-  assert.deepEqual([["TOP-1", "product", "make"], ["CAB-1", "assembly", "make"], ["SCR-1", "part", "buy"], ["ODD-1", "part", "other"]].map(([pn]) => [pn, prop(pn!, "level"), prop(pn!, "makeBuy")]), [["TOP-1", "product", "make"], ["CAB-1", "assembly", "make"], ["SCR-1", "part", "buy"], ["ODD-1", "part", ""]], "BOM-061 (D-0172: a blank source writes no makeBuy), BOM-042");
+  assert.deepEqual([["TOP-1", "assembly", "make"], ["CAB-1", "assembly", "make"], ["SCR-1", "part", "buy"], ["ODD-1", "part", "other"]].map(([pn]) => [pn, prop(pn!, "level"), prop(pn!, "makeBuy")]), [["TOP-1", "assembly", "make"], ["CAB-1", "assembly", "make"], ["SCR-1", "part", "buy"], ["ODD-1", "part", ""]], "BOM-061 (D-0172: a blank source writes no makeBuy), BOM-042");
   assert.match(f("TOP-1").content, /^bomCategory: Uncategorized\nbomRole: final$/m);
   assert.match(f("CAB-1").content, /^bomRole: sub$/m); assert.match(f("SCR-1").content, /^bomRole: part$/m);
   assert.ok(r.findings.some((x) => x.code === "CATEGORIES" && /Uncategorized 2/.test(x.message)));
@@ -549,7 +549,7 @@ test("revision notes (D-0127, D-0135): a part number note without structure, a n
   assert.doesNotMatch(pn, /attribute revision/);
   assert.doesNotMatch(pn, /^description:/m);
   assert.match(c, /part def P_84958__C :> \w+::P_84958 \{/);
-  assert.match(c, /^revision: "?-C99"?$/m);
+  assert.match(c, /^revision: "?-C"?$/m);
   assert.match(c, /^description: ASSY MICROCONTROLLER SIGNALGUARD$/m);
   assert.match(c, /part \w+ : \w+::P_81097 \{/, "D-0172 (BOM-073): the child pins -0, which is not a revision, so it is typed by the part number's note");
   assert.equal(by("81097 -0"), "", "no revision note for -0");
@@ -573,7 +573,7 @@ test("revision notes: several CL2 values under one CL1 are compact body lines", 
   assert.ok(head > 10);
   const note = r.files.find((f) => f.path.endsWith("ASM B.md"))?.content ?? "";
   assert.match(note, /^CL2 value 02: seen in/m); assert.match(note, /^CL2 value 03: seen in/m); assert.doesNotMatch(note, /^### CL2 /m);
-  assert.match(note, /^revision: "?B03"?$/m, "the latest CL2 value is the note's revision");
+  assert.match(note, /^revision: "?B"?$/m, "the definition revision is CL1 only");
   const sysml = note.slice(note.indexOf("part def"));
   assert.equal((sysml.match(/^\s+part \w+ : /gm) ?? []).length, 2, "the structure is the latest CL2 value's lines");
   const c1 = r.files.find((f) => f.path.endsWith("C1 A.md"))?.content ?? "";

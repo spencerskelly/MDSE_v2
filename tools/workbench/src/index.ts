@@ -67,7 +67,7 @@ function link(ix: ModelIndex, e: Edge): void {
   if (e.to) (ix.inn.get(e.to) ?? ix.inn.set(e.to, []).get(e.to)!).push(e);
 }
 
-function resolveAll(ix: ModelIndex): void {
+function* resolveNotes(ix: ModelIndex):Generator<void,void,unknown> {
   const sym = (s: string): string | null => ix.bySymbol.get(s) ?? null;
   for (const n of ix.notes.values()) {
     const d = n.def;
@@ -110,7 +110,13 @@ function resolveAll(ix: ModelIndex): void {
       if (t && said.has(l.field + "\u0000" + t)) continue;
       link(ix, { from: n.path, to: t, toSymbol: l.target, kind: l.field, label: "", via: "yaml", detail: "" });
     }
+    yield;
   }
+}
+function resolveAll(ix:ModelIndex):void{for(const _ of resolveNotes(ix)){/* preserve registration order */}}
+async function resolveAllAsync(ix:ModelIndex,o:BuildOptions):Promise<void>{
+ let i=0;const every=Math.max(1,Math.floor(o.yieldEvery??200));
+ for(const _ of resolveNotes(ix))if(++i%every===0&&o.yieldFn)await o.yieldFn();
 }
 
 function newIndex(): ModelIndex {
@@ -126,7 +132,9 @@ function register(ix: ModelIndex, n: Note): void {
 }
 
 function finish(ix: ModelIndex, o: BuildOptions, t0: number): ModelIndex {
-  resolveAll(ix);
+  resolveAll(ix);return finishMetadata(ix,o,t0);
+}
+function finishMetadata(ix:ModelIndex,o:BuildOptions,t0:number):ModelIndex{
   const st = /Status:\s*\*\*([A-Z -]+)\*\*/.exec(o.parserReport ?? "")?.[1]?.trim().toLowerCase();
   ix.parser = st === "passed" || st === "pass" ? "passed" : st === "failed" || st === "fail" ? "failed" : "not-run";
   ix.parserText = o.parserReport ?? "";
@@ -158,8 +166,76 @@ export async function buildIndexAsync(files: Map<string, string>, o: BuildOption
     if (isNote(p)) { const n = readNote(p, t, o); if (n) register(ix, n); else ix.skipped++; }
     if (i % every === 0) { onProgress?.(i, total); if (o.yieldFn) await o.yieldFn(); }
   }
-  return finish(ix, o, t0);
+  await resolveAllAsync(ix,o);return finishMetadata(ix,o,t0);
 }
 
 export const outgoing = (ix: ModelIndex, path: string): Edge[] => ix.out.get(path) ?? [];
 export const incoming = (ix: ModelIndex, path: string): Edge[] => ix.inn.get(path) ?? [];
+
+/** A disposable per-tool parse cache. Exact source equality (not mtime),
+ * path and schema equality are required. Re-resolve ALL edges every build:
+ * a renamed/deleted definition or duplicate winner can affect other notes.
+ * Cached notes are isolated from mutable view objects. */
+export interface IndexBuildMetrics {parsed:number;reused:number;indexed:number;skipped:number;parseMs:number;resolveMs:number;totalMs:number}
+export function createIndexParseCache(){
+ let cache=new Map<string,{text:string;note:Note|null}>(),schema="",busy=false;
+ async function build(files:ReadonlyMap<string,string>,options:BuildOptions={},onProgress?:(done:number,total:number)=>void):Promise<{index:ModelIndex;metrics:IndexBuildMetrics}>{
+  if(busy)throw Error("Index cache build already active");
+  busy=true;
+  try{
+   const start=performance.now(),snapshot=new Map(files),classes=options.classes?structuredClone(options.classes):undefined;
+   const o:BuildOptions={...options,...(classes?{classes}:{})};
+   const key=JSON.stringify(classes??null),previous=key===schema?cache:new Map<string,{text:string;note:Note|null}>();
+   const next=new Map<string,{text:string;note:Note|null}>(),ix=newIndex();
+   let parsed=0,reused=0,i=0;
+   const every=Math.max(1,Math.floor(o.yieldEvery??200));
+   const t0=Date.now();
+   for(const [path,text] of snapshot){
+    if(isNote(path)){
+     let entry=previous.get(path);
+     if(entry&&entry.text===text){reused++;}
+     else{entry={text,note:readNote(path,text,o)};parsed++;}
+     next.set(path,entry);
+     if(entry.note)register(ix,structuredClone(entry.note));else ix.skipped++;
+    }
+    if(++i%every===0){onProgress?.(i,snapshot.size);if(o.yieldFn)await o.yieldFn();}
+   }
+   const resolvedAt=performance.now();
+   await resolveAllAsync(ix,o);finishMetadata(ix,o,t0);
+   const end=performance.now();
+   // Cache only a complete successful build. Removed paths disappear.
+   cache=next;schema=key;
+   return {index:ix,metrics:{parsed,reused,indexed:ix.notes.size,skipped:ix.skipped,parseMs:resolvedAt-start,resolveMs:end-resolvedAt,totalMs:end-start}};
+  }finally{busy=false;}
+ }
+ return {build};
+}
+/** Single-flight rebuild coordinator. If the working source changes while a
+ * yielded build is running, discard that result and rebuild the latest view.
+ * Callers awaiting concurrent refreshes receive the same terminal promise. */
+export function createIndexRebuilder(source:()=>ReadonlyMap<string,string>,options:()=>BuildOptions,publish:(index:ModelIndex,metrics:IndexBuildMetrics)=>void){
+ const cache=createIndexParseCache();
+ let running:Promise<void>|null=null,requested=false,closed=false;
+ const same=(a:ReadonlyMap<string,string>,b:ReadonlyMap<string,string>)=>{
+  if(a.size!==b.size)return false;
+  // Preserve registration order, including duplicate-name/symbol precedence.
+  const it=b.entries();for(const [p,t] of a){const v=it.next();if(v.done||v.value[0]!==p||v.value[1]!==t)return false;}return true;
+ };
+ function rebuild():Promise<void>{
+  if(closed)return Promise.resolve();
+  requested=true;if(running)return running;
+  running=Promise.resolve().then(async()=>{
+   while(requested&&!closed){
+    requested=false;
+    const files=new Map(source()),o=options();
+    const result=await cache.build(files,o);
+    if(closed)return;
+    if(!same(files,source())||(o.parserReport??"")!==(options().parserReport??"")){requested=true;continue;}
+    if(requested)continue;
+    publish(result.index,result.metrics);
+   }
+  }).finally(()=>{running=null;});
+  return running;
+ }
+ return {rebuild,close(){closed=true;requested=false;},busy:()=>running!==null};
+}

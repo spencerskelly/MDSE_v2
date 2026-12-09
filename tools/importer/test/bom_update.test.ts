@@ -1,10 +1,11 @@
+import {reconcileImportEvidence} from "../../core/src/import_reconciliation.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import MDSE from "../../core/src/mdse_core.js";
 import { buildBom, parseDelimited } from "../src/bom.ts";
 import { bomOwnedHash } from "../../core/src/bom_own.ts";
-import { scanBomUpdate, applyBomUpdate, closeApproval } from "../src/bom_update.ts";
+import { scanBomUpdate, applyBomUpdate, closeApproval, bomPackageRowEvidence, bomDescriptionReviewExport } from "../src/bom_update.ts";
 import { ROOT } from "./harness.ts";
 
 const classes = JSON.parse(readFileSync(ROOT + "tools/core/src/classes.json", "utf8"));
@@ -209,4 +210,47 @@ test("a redline sheet has no dates or part names for some lines: it never clears
   assert.ok(!s.items.some((i) => i.category === "CATEGORY"), "no category item from a file that gives no name");
   const out = applyBomUpdate(s, { approved: new Set(s.items.map((i) => i.id)), sourceName: "rl.xlsx", runDate: "2026-11-01T09:00:00" }).writes.find((w) => w.path === ap)!.content;
   assert.match(out, /effectiveFrom = "2019-01-02"/, "the date is still on the line after the update is applied");
+});
+
+test("explicit denial blocks approval of a dependent new part without writing", () => {
+  const v = vaultFrom(bom(V1)), s = scan(v, [...V1, { p: "A-100", line: "4", c: "E-500" }]);
+  const line = s.items.find(i => i.category === "LINE_ADDED")!, part = s.items.find(i => i.category === "NEW_PART")!;
+  assert.throws(() => applyBomUpdate(s, { approved: new Set([line.id]), denied: new Set([part.id]), sourceName: "bom2.tsv", runDate: "2026-12-06T12:00:00" }), /required note was denied/);
+  assert.throws(() => closeApproval(s, new Set([part.id]), new Set([part.id])), /Conflicting BOM decision/);
+  assert.throws(() => closeApproval(s, new Set(["unknown"])), /Unknown BOM decision/);
+  const r = applyBomUpdate(s, { approved: new Set(), denied: new Set([part.id]), sourceName: "bom2.tsv", runDate: "2026-12-06T12:00:00" });
+  assert.equal(r.writes.length, 1, "only the decision report is written");
+  assert.match(r.report, /Denied \| NEW_PART/);
+  assert.match(r.report, /Pending \| LINE_ADDED/);
+});
+
+test("exported BOM row evidence matches actual planner output without assuming every row applied",()=>{
+ const v=vaultFrom(bom(V1)),rows=V1.map(r=>r.line==="1"?{...r,q:"3"}:r);
+ const s=scanBomUpdate(parseDelimited(bom(rows)),opts(v,{revisionNotes:true,sourceName:"changed.tsv",runDate:"2026-11-01T09:00:00"}));
+ assert.equal(s.result.status,"WRITE_READY");
+ const approved=new Set(s.items.map(i=>i.id)),denied=new Set<string>();
+ const evidence=bomPackageRowEvidence(s,approved,denied);
+ assert.equal(evidence.rows.length,s.result.rowAudit!.length);
+ const r=applyBomUpdate(s,{approved,denied,sourceName:"changed.tsv",runDate:"2026-11-01T09:00:00"}),next=new Map(v);
+ for(const w of r.writes)next.set(w.path,w.content);
+ const actual=reconcileImportEvidence(evidence,next);
+ assert.equal(actual.length,evidence.rows.length);
+ assert.deepEqual(actual.map(x=>x.row),evidence.rows.map(x=>x.row));
+ assert.ok(actual.some(x=>x.status==="by-rule"));
+ assert.deepEqual(evidence.decisions.map(x=>x.id).sort(),[...approved].sort());
+});
+
+
+test("record-only description export preserves denied and pending proposals with zero approved writes",()=>{
+ const vault=vaultFrom(bom(V1)),before=[...vault],rows=V1.map(r=>r.c==="B-200"?{...r,cname:"RENAMED COMPONENT"}:r);
+ const sc=scan(vault,rows),item=sc.items.find(i=>i.category==="DESCRIPTION"&&i.pn==="B-200")!;
+ assert.ok(item);
+ const grid=parseDelimited(bom(rows)),context={sourceName:"synthetic.tsv",sourceSha256:"a".repeat(64),actor:"pilot",at:"2026-12-08T12:00:00Z",vaultFingerprint:"b".repeat(64),importerVersion:"0.20.68"};
+ const pending=bomDescriptionReviewExport(sc,grid,context,new Set(),new Set()),denied=bomDescriptionReviewExport(sc,grid,{...context,at:"2026-12-08T12:01:00Z"},new Set(),new Set([item.id]));
+ const a=pending.observations.find(o=>o.proposalId===item.id)!,b=denied.observations.find(o=>o.proposalId===item.id)!;
+ assert.equal(a.baseline,item.before);assert.equal(a.observed,"RENAMED COMPONENT");assert.equal(a.decision,"pending");assert.equal(b.decision,"denied");
+ assert.equal(a.observationId,b.observationId);assert.notEqual(pending.fingerprint,denied.fingerprint);assert.equal(pending.authorizesWrite,false);
+ assert.deepEqual([...vault],before);
+ const other=bomDescriptionReviewExport(sc,grid,{...context,sourceSha256:"c".repeat(64)},new Set(),new Set());
+ assert.notEqual(other.observations.find(o=>o.proposalId===item.id)!.observationId,a.observationId);
 });

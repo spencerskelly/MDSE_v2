@@ -4,18 +4,17 @@
  * The stored inverses (`implementedBy`, `describedBy`) are not written here: one command writes them after a merge (MOD-186, not built). */
 import type { ModelIndex, Note } from "./index.ts";
 import type { EditPlan } from "./edit.ts";
+import { PROPERTY_ENUMS, propertyValidate, propertyCategoryError, propertyFrontmatterError, propertyOptions } from "../../core/src/property_fields.ts";
+export const plmFieldOptions = propertyOptions;
 
 /** The governed lists of governance/schemas/properties.json (D-0124). A test compares them with the file, so they cannot drift. */
-export const PLM_LISTS: Record<string, string[]> = {
-  level: ["product", "assembly", "part"],
-  makeBuy: ["make", "buy", "other"],
-  sourcing: ["designed", "standard hardware", "OTS"],
-  businessLine: ["IPC", "GSE", "MHE", "BMID", "PD", "RV", "PT"],
-};
-export const PLM_FIELDS = ["level", "sourcing", "makeBuy", "businessLine"];
+export const PLM_LISTS = PROPERTY_ENUMS;
+export const PLM_FIELDS = ["level", "sourcing", "makeBuy", "businessLine", "objectType", "partCategory"];
 /** Fields only a Part has (a note with a part number); businessLine may also sit on an element a Part implements (MOD-188). */
-const PART_ONLY = new Set(["level", "sourcing", "makeBuy"]);
-const AFTER_KEYS = ["bomCategory", "bomRole", ...PLM_FIELDS];
+const PART_ONLY = new Set(["level", "sourcing", "makeBuy", "objectType", "partCategory"]);
+const MASTER_FIELDS = new Set(["objectType", "partCategory"]);
+export const plmIsMaster = (n: Note): boolean => plmIsPart(n) && n.type === "Object" && !String(n.meta.revision ?? "").trim();
+const AFTER_KEYS = ["bomCategory", "bomRole", ...PLM_FIELDS, "controlMethod"];
 export const plmIsPart = (n: Note): boolean => !!String(n.meta.partNumber ?? "").trim();
 /** Notes that can carry `describes` (relationships.yaml: from Info, Artifact, Document). */
 export const plmIsDocLike = (n: Note): boolean => n.type === "Info" || n.type === "Artifact" || n.type === "Document";
@@ -54,21 +53,47 @@ export function plmSources(ix: ModelIndex, n: Note, field: string): Note[] {
   return out;
 }
 
-export interface PartFields { level?: string; makeBuy?: string; sourcing?: string; businessLine?: string }
+export interface PartFields { level?: string; makeBuy?: string; sourcing?: string; businessLine?: string; objectType?: string; partCategory?: string }
 /** Set the part fields of one note. A value of "" removes the field. Values outside the governed lists are refused. */
 export function planSetPartFields(ix: ModelIndex, files: Map<string, string>, path: string, vals: PartFields): EditPlan {
   const n = ix.notes.get(path), text = files.get(path), bad = (m: string): EditPlan => ({ summary: "", writes: [], problems: [m] });
   if (!n || text === undefined) return bad("That note is not in the vault.");
   let out = text; const said: string[] = [];
+  for(const k of Object.keys(vals))if(!PLM_FIELDS.includes(k))return bad("Unsupported property: "+k);
   for (const k of PLM_FIELDS) {
     const v = (vals as Record<string, string | undefined>)[k]; if (v === undefined) continue;
     if (PART_ONLY.has(k) && !plmIsPart(n)) return bad(`${k} belongs to a part (a note with a part number).`);
-    if (v !== "" && !PLM_LISTS[k]!.includes(v)) return bad(`"${v}" is not a ${k} value. Allowed: ${PLM_LISTS[k]!.join(", ")}.`);
+    if (MASTER_FIELDS.has(k) && !plmIsMaster(n)) return bad(`${k} belongs to a part master, not a revision or document.`);
     const cur = String(n.meta[k] ?? ""); if (v === cur) continue;
+    const invalid=propertyValidate(k,v)??propertyFrontmatterError(text,k);if(invalid)return bad(invalid);
     out = plmSetYaml(out, k, v === "" ? null : yamlScalar(v)); said.push(v === "" ? `remove ${k}` : `${k}: ${v}`);
+  }
+  if ((vals.objectType !== undefined && vals.objectType !== String(n.meta.objectType ?? "")) || (vals.partCategory !== undefined && vals.partCategory !== String(n.meta.partCategory ?? ""))) {
+    const ot = vals.objectType ?? String(n.meta.objectType ?? ""), pc = vals.partCategory ?? String(n.meta.partCategory ?? "");
+    const problem=propertyCategoryError(ot,pc);if(problem)return bad(problem);
   }
   if (out === text) return bad("Nothing changed.");
   return { summary: `${n.title}: ${said.join(", ")}.`, writes: [{ path, before: text, after: out }], problems: [] };
+}
+
+/** Explicit control policy change: a master-only metadata edit, never a rewrite of
+ * a historic revision. A subsequent BOM reconciliation creates a new revision
+ * note only from an actual source CL1; no revision is invented by this edit. */
+export function planControlMethod(ix: ModelIndex, files: Map<string,string>, path: string, method: string, reason: string): EditPlan {
+  const n=ix.notes.get(path), before=files.get(path), bad=(m:string):EditPlan=>({summary:"",writes:[],problems:[m]});
+  if (!n || before===undefined || !plmIsMaster(n)) return bad("Select the part master, not a revision or document.");
+  if (propertyValidate("controlMethod",method)) return bad("Select specification, revision or review.");
+  const malformed=propertyFrontmatterError(before,"controlMethod");if(malformed)return bad(malformed);
+  if (!reason.trim()) return bad("A reason is required for a control method change.");
+  const previous=String(n.meta.controlMethod ?? "review");
+  if (previous===method && n.meta.controlMethod) return bad("Nothing changed.");
+  const history=reason.trim().replace(/\s+/g," ").replace(/[<>]/g,"");
+  const after=plmSetYaml(before,"controlMethod",method);
+  if (after===before) return bad("The master front matter could not be changed.");
+  const marker="\n\n- Control method: " + previous + " → " + method + ". Reason: " + history + "\n";
+  const source=after.search(/\n## (?:Source: EA|Source: BOM|SysML v2)/);
+  const recorded=source<0 ? after+marker : after.slice(0,source)+marker+after.slice(source);
+  return {summary:`${n.title}: ${previous} → ${method}. Existing revision notes and references are preserved. Future source CL1 observations follow the new method.`,writes:[{path,before,after:recorded}],problems:[]};
 }
 
 /** Set the targets of `implements` (on a part) or `describes` (on an Info, Artifact or Document note). An empty list removes the field. */
@@ -106,12 +131,12 @@ export function plmCandidates(ix: ModelIndex, from: Note, field: "implements" | 
 }
 
 // ---- Revision chain (D-0129, BOM-048): every note of one part number in revision order, and what changed from one to the next. Read only.
-const REV = /^([A-Z])(\d{2})$/;
+const REV = /^-?([A-Z])(\d{2})?$/;
 /** BOM-018: letter then number; a placeholder or anything not letter+two digits ranks below every real revision (-1). */
 export function plmRevRank(rev: string): number {
   const m = REV.exec(rev.trim()); if (!m) return -1;
   if (m[0] === "Z99") return -1;                                       // OD-36 item 3: Z99 is a placeholder until the owner says otherwise
-  return (m[1]!.charCodeAt(0) - 65) * 100 + Number(m[2]);
+  return (m[1]!.charCodeAt(0) - 65) * 100 + Number(m[2] ?? 0);
 }
 const isMfg = (k: string): boolean => /^(manufacturer|mfgPn)\d+$/.test(k);
 /** The part number's note first (no `revision`), then each revision note from lowest to highest rank, ties by name. */

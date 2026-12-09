@@ -1,0 +1,114 @@
+name: Candidate acceptance evidence
+# Candidate 0.20.30: recovery disposition and workspace diagnostics.
+# Candidate 0.20.29: transaction recovery visibility and Git mutation safety.
+# Candidate 0.20.28: rebuilt artifacts, browser regression corrections, durable journal, desktop fixture.
+# Qualification freeze: 0.20.30 pinned artifacts and stale-undo regression correction.
+# Evidence only. This workflow cannot publish a build or authorize a release.
+on:
+  push:
+    branches: [implementation/approved-alignment-20261206]
+    paths: [.github/workflows/acceptance-candidate.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: acceptance-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  acceptance:
+    if: github.repository == 'spencerskelly/MDSE_v2' && github.ref == 'refs/heads/implementation/approved-alignment-20261206'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - name: Install existing oracle and browser test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r testing/requirements.txt
+          python -m playwright install --with-deps chromium
+      - name: Validate acceptance register (not a release approval)
+        run: node scripts/check-acceptance.mjs
+      - name: Verify component version increments and tracked file policy
+        run: |
+          node scripts/check-versions.mjs --base origin/main
+          bad=$(git ls-files | grep -Ei '\.(qea|qeax|eap|eapx|xlsx|xlsm)$' || true)
+          if [ -n "$bad" ]; then echo "Prohibited file types in public repository"; exit 1; fi
+      - name: Build candidate artifacts from checked-out source (read-only workflow)
+        run: npm run build
+      - name: Verify pinned artifacts and create synthetic disposable desktop fixture
+        run: node scripts/verify-qualification-build.mjs --create-fixture
+      - name: Full repository suite including browser and Python fixtures
+        run: npm test
+      - name: Larger synthetic workload and exact index parity
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          npm run benchmark:index -- 50000 | tee "$RUNNER_TEMP/index-benchmark.txt"
+      - name: Record synthetic benchmark and acceptance register
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: candidate-acceptance-evidence
+          path: |
+            testing/acceptance/register.json
+            ${{ runner.temp }}/index-benchmark.txt
+          if-no-files-found: warn
+          retention-days: 30
+  parser:
+    if: github.repository == 'spencerskelly/MDSE_v2' && github.ref == 'refs/heads/implementation/approved-alignment-20261206'
+    name: Independent SysML v2 parser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - name: Assemble the BOM importer sample model
+        run: node --no-warnings testing/fixtures/bom-sample/assemble_bom_sysml.mjs "$RUNNER_TEMP/bom-sample.sysml"
+      - name: Extract and assemble the Golden Charger model
+        run: |
+          python3 testing/fixtures/golden-charger/extract_sysml.py --check
+          python3 testing/fixtures/golden-charger/external_parser_gate.py --output "$RUNNER_TEMP/golden-charger.sysml"
+      - name: Provision the pinned validator
+        run: bash testing/fixtures/golden-charger/provision_parser.sh "$RUNNER_TEMP/sysml-parser"
+      - name: Accept the baseline model
+        working-directory: ${{ runner.temp }}/sysml-parser/sysmlv2-validator
+        run: ./validate-sysml "$RUNNER_TEMP/golden-charger.sysml"
+      - name: Accept the BOM importer sample model
+        working-directory: ${{ runner.temp }}/sysml-parser/sysmlv2-validator
+        run: ./validate-sysml "$RUNNER_TEMP/bom-sample.sysml"
+      - name: Reject malformed syntax and unresolved types
+        working-directory: ${{ runner.temp }}/sysml-parser/sysmlv2-validator
+        run: python3 "$GITHUB_WORKSPACE/testing/fixtures/golden-charger/semantic_regression.py" --source "$RUNNER_TEMP/golden-charger.sysml" --validator "./validate-sysml {model}"
+      - name: Structural probes (ports, ownership, multiplicity)
+        working-directory: ${{ runner.temp }}/sysml-parser/sysmlv2-validator
+        run: python3 "$GITHUB_WORKSPACE/testing/fixtures/golden-charger/structural_checks.py" --source "$RUNNER_TEMP/golden-charger.sysml" --validator "./validate-sysml {model}"
+      - name: Upload parser evidence
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: parser-evidence
+          path: |
+            ${{ runner.temp }}/sysml-parser/parser-provenance.txt
+            ${{ runner.temp }}/sysml-parser/parser-sha256.txt
+            ${{ runner.temp }}/golden-charger.sysml
+            ${{ runner.temp }}/bom-sample.sysml
+          if-no-files-found: warn
+          retention-days: 30

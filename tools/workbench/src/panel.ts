@@ -16,6 +16,8 @@ import { keywordGroups, previewWord, UNCATEGORIZED } from "./keywords.ts";
 import { DEFAULT_CATEGORY_RULES, parseCategoryRules } from "../../importer/src/bom_category.ts";
 import { editView, setEditRef, editRefresh, markEditStale, setEditMode, setMergeWith, EDIT_STYLE } from "./edit_ui.ts";
 import * as FU from "./flows_ui.ts";
+import { listFlows, flowDef, flowReviewFields } from "./flows.ts";
+import type { UserDbQuery } from "../../core/src/user_databases.ts";
 import type { EditHost } from "./edit_ui.ts";
 
 export type NoteChange = { kind: "status"; value: string } | { kind: "removeFlag"; type: string; title: string; nth: number };
@@ -31,8 +33,12 @@ export interface PanelHost {
   quickCreate?(templateId: string, selectedPath: string): Promise<string>;
   /** Inspect governed number issuance and edit only the draft candidate range. */
   openNumbering?(): void;
+  openWorkspaceSection?(section:string,id?:string):void;
+  rememberContext?(state:PanelContextState):void;
   /** Open the canvas for a lens in the main window (a transient preview). */
-  openCanvas(lens: V.Lens, spec: Partial<V.ViewSpec>): Promise<string>;
+  openCanvas(lens: V.Lens, spec: Partial<V.ViewSpec>, selectedPath: string): Promise<string>;
+  sharedReviewQuery?(): Promise<UserDbQuery>;
+  publishReview?(path:string,uid:string,text:string): Promise<void>;
   /** Show one usage and its actual SysML connect/bind/flow endpoints in a new scratch Canvas tab. */
   openMemberCanvas?(owner: string, key: string): Promise<string>;
   /** Put the picked notes on a canvas preview (D-0078). */
@@ -79,9 +85,13 @@ export interface PanelHost {
 export interface PanelApp {
   setIndex(ix: ModelIndex | null, loading?: string): void;
   select(path: string): void;
+  focusContext(path:string):string;
+  suspendFollow(suspended:boolean):void;
   /** The note cards chosen on a canvas, in the order chosen (D-0084). Two or more open the Common related lens; one is the same as select. */
   setCanvasSelection(paths: string[]): void;
   setLens(lens: V.Lens): void;
+  resumeDraft(guid:string):string;
+  openSavedFlow(path:string):string;
   /** Restore a workflow tab's own state, independent of other open Workbench tabs. */
   setWorkflow(area: "document" | "define" | "structure" | "verify", lens: V.Lens, selected: string): void;
   area(): "document" | "define" | "structure" | "verify";
@@ -95,6 +105,18 @@ export interface PanelApp {
 }
 
 export type EngineeringWorkflow = "document" | "define" | "structure" | "verify";
+export interface PanelContext{uid:string;path:string;area:EngineeringWorkflow;lens:V.Lens;pinned:boolean;table:"relationships"|"usages"|"bom"|"where-used"}
+export interface PanelContextState{schema:1;last:PanelContext|null;recent:PanelContext[]}
+const persistentLenses=new Set<V.Lens>(["note","structure","design","internal","functional","states","requirements","tables","similar","keywords"]);
+function readPanelContext(v:unknown):PanelContext|null{
+ const x=v as PanelContext;
+ if(!x||typeof x!=="object"||typeof x.uid!=="string"||!/^\d{17}[a-z-]{13}$/.test(x.uid)||typeof x.path!=="string"||!x.path||x.path.length>2048||!["document","define","structure","verify"].includes(x.area)||!persistentLenses.has(x.lens)||typeof x.pinned!=="boolean"||!["relationships","usages","bom","where-used"].includes(x.table))return null;
+ return {uid:x.uid,path:x.path,area:x.area,lens:x.lens,pinned:x.pinned,table:x.table};
+}
+function panelContextPath(ix:ModelIndex,c:PanelContext):string|null{
+ const matches=[...ix.notes.values()].filter(n=>n.uid===c.uid);
+ return matches.length===1?matches[0]!.path:null;
+}
 export const WORKFLOW_ENTRY_LENS: Record<EngineeringWorkflow, V.Lens> = {
   document: "note", define: "functional", structure: "structure", verify: "requirements",
 };
@@ -140,16 +162,48 @@ const PANEL_STYLE = `
 .mdw button.sm{padding:2px 8px;font-size:12px;border:1px solid var(--line);border-radius:6px;background:var(--bg2);color:var(--fg);cursor:pointer}.mdw button.sm:hover{border-color:var(--acc)}.mdw button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
 `;
 
-export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "panel" | "main"; lens?: V.Lens; area?: "document" | "define" | "structure" | "verify"; selected?: string; fixedContext?: boolean } = { mode: "panel" }): PanelApp {
+export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "panel" | "main"; lens?: V.Lens; area?: "document" | "define" | "structure" | "verify"; selected?: string; fixedContext?: boolean; savedContext?:unknown } = { mode: "panel" }): PanelApp {
   const compact = opt.mode === "panel";
   const style = h("style"); style.textContent = STYLE + PANEL_STYLE + EDIT_STYLE + FU.FLOW_STYLE;
   const wrap = h("div", { class: "mdw obs " + (compact ? "mdp" : "mdm") });
   root.replaceChildren(style, wrap);
   let ix: ModelIndex | null = null, sel = opt.selected ?? "", lens: V.Lens = opt.lens ?? "dashboard", loading = "Reading notes…", msg = "", undo: (() => Promise<string>) | null = null;
   let workArea: "document" | "define" | "structure" | "verify" = opt.area ?? "document", reviewReturn: V.Lens = "note", searchText = "", discoveryAll = false;
+  let searchGeneration=0,searchTimer:ReturnType<typeof setTimeout>|null=null,searchDisposed=false;
+  let searchMemo:{index:ModelIndex;query:string;hits:Note[]}|null=null;
+  let dashboardMemo:{index:ModelIndex;value:ReturnType<typeof V.dashboard>}|null=null;
   const searchPicked = new Set<string>(); // Persistent across global-search filters; independent of the active workflow/Canvas
   let table: "relationships" | "usages" | "bom" | "where-used" = "bom", text = "", spec: Partial<V.ViewSpec> = {}, revFilter = "", pinned = !!opt.fixedContext, inherit: V.InheritFrom[] = [];   // D-0101
 
+  const loaded=opt.savedContext as PanelContextState|undefined;
+  let remembered:PanelContext|null=loaded?.schema===1?readPanelContext(loaded.last):null;
+  let recent:PanelContext[]=loaded?.schema===1&&Array.isArray(loaded.recent)?loaded.recent.slice(0,16).map(readPanelContext).filter((c):c is PanelContext=>!!c):[];
+  let initialRestore=true,followSuspended=false,lastRemembered="";
+  const contextKey=(c:PanelContext)=>[c.uid,c.area,c.lens,c.table,c.pinned].join("|");
+  function captureContext(){
+    if(!ix||!compact||!persistentLenses.has(lens))return;
+    const n=ix.notes.get(sel);if(!n)return;
+    const c=readPanelContext({uid:n.uid,path:n.path,area:workArea,lens,pinned,table});if(!c)return;
+    const key=contextKey(c)+"|"+c.path;if(key===lastRemembered)return;
+    lastRemembered=key;remembered=c;recent=[c,...recent.filter(r=>contextKey(r)!==contextKey(c))].slice(0,16);
+    host.rememberContext?.({schema:1,last:c,recent});
+  }
+  function permitNavigation():boolean{
+    if(lens!=="edit"||!editEl)return true;
+    const win=root.ownerDocument.defaultView;
+    return typeof win?.confirm==="function"&&win.confirm("Leave the current note editor? Unapplied form changes will be lost.");
+  }
+  function restoreContext(c:PanelContext):string{
+    if(!ix)return "Model unavailable";
+    const target=panelContextPath(ix,c);if(!target)return "Recent element UID is missing or ambiguous; choose an existing model note.";
+    if(!permitNavigation())return "Current editor retained.";
+    sel=target;workArea=c.area;lens=c.lens;table=c.table;pinned=true;editEl=null;msg="";draw();return "";
+  }
+  function focusContext(path:string):string{
+    if(!ix?.notes.has(path))return "Selected engineering item is not in the model.";
+    if(!permitNavigation())return "Current editor retained.";
+    sel=path;pinned=true;lens="note";workArea="document";editEl=null;msg="";draw();return "";
+  }
   const note = (p: string | null | undefined): Note | undefined => (p ? ix?.notes.get(p) : undefined);
   const link = (p: string | null | undefined, label?: string, cls = ""): Node => {
     const n = note(p);
@@ -401,7 +455,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
 
   /* ---- lenses ---- */
   function dashboardView(): HTMLElement {
-    const d = V.dashboard(ix!), pct = (a: number, b: number): string => (b ? Math.round((100 * a) / b) + "%" : "n/a");
+    const d=dashboardMemo?.index===ix?dashboardMemo!.value:V.dashboard(ix!);dashboardMemo={index:ix!,value:d};const pct = (a: number, b: number): string => (b ? Math.round((100 * a) / b) + "%" : "n/a");
     const card = (k: string, v: string, sub = ""): HTMLElement => h("div", { class: "card" }, h("b", {}, v), h("span", { class: "mut" }, k), sub ? h("div", { class: "mut", style: "font-size:11px" }, sub) : null);
     const bars = (title: string, rows: Array<[string, number]>): HTMLElement => { const max = Math.max(1, ...rows.map((r) => r[1])); return h("div", {}, h("h3", {}, title), ...rows.slice(0, compact ? 8 : 20).map(([k, n]) => h("div", { style: "display:grid;grid-template-columns:minmax(80px,1fr) 2fr 36px;gap:6px;align-items:center;font-size:12.5px" }, h("span", {}, k), h("div", { class: "bar" }, h("i", { style: `width:${(100 * n) / max}%` })), h("span", { style: "text-align:right" }, String(n))))); };
     return h("div", {}, h("div", { class: "cards" }, card("notes", String(d.notes), `${d.blocks} with SysML`), card("requirements satisfied", pct(d.requirements.satisfied, d.requirements.total), `${d.requirements.satisfied} of ${d.requirements.total}`), card("requirements verified", pct(d.requirements.verified, d.requirements.total), `${d.requirements.verified} of ${d.requirements.total}`),
@@ -510,13 +564,37 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
             onchange: (e: Event) => { text = (e.target as HTMLInputElement).value; draw(); } }))
       : h("div", { class: "mut" }, "Showing only functions or requirements related to the selected element. Use Search to add unrelated notes to a Canvas.");
   }
+  let reviewSnapshot:UserDbQuery|null=null, reviewLoading=false, reviewError="", reviewScope:"selected"|"all"="selected", reviewText="", reviewLimit=40;
+  let reviewDrafts=new Map<string,string>();
+  async function refreshSharedReview(){if(!host.sharedReviewQuery||reviewLoading)return;reviewLoading=true;reviewError="";draw();try{reviewSnapshot=await host.sharedReviewQuery();}catch(e){reviewError=String((e as Error)?.message??e);}finally{reviewLoading=false;draw();}}
   function reviewView(): HTMLElement {
     const items = V.reviewQueue(ix!), cats = new Map<string, number>(); for (const i of items) cats.set(i.category, (cats.get(i.category) ?? 0) + 1);
     const box = h("div", {});
+    const active=note(sel), uid=active?.uid??"", match=(path:string)=>reviewScope==="all"||path===sel;
+    box.append(h("div",{class:"chips"},h("label",{},h("input",{type:"radio",name:"review-scope",checked:reviewScope==="selected",onchange:()=>{reviewScope="selected";draw();}}),"Current item"),h("label",{},h("input",{type:"radio",name:"review-scope",checked:reviewScope==="all",onchange:()=>{reviewScope="all";draw();}}),"All records")));
+    const deferred=host.edit?listFlows(host.edit.files()).filter(x=>match(x.rec.pick)).flatMap(x=>{const d=flowDef(x.rec.flow);return d?flowReviewFields(d,x.rec).map(field=>({path:x.path,rec:x.rec,field})):[];}):[];
+    box.append(h("h3",{},"Outstanding workflow reviews ("+deferred.length+")"));
+    if(!deferred.length)box.append(h("div",{class:"mut"},"No saved deferred fields in this scope. Local unsaved drafts are not included."));
+    for(const x of deferred.slice(0,40))box.append(h("div",{},h("b",{},x.rec.flowId+" · "+x.field.label)," — unanswered ",h("button",{class:"sm",onclick:()=>{const cur=FU.currentFlow();if(cur&&cur.rec.guid!==x.rec.guid&&typeof confirm==="function"&&!confirm("Switch to this saved flow? Unsaved edits remain local if draft storage is available."))return;const err=FU.openFlowRecord(x.path,host.edit!);if(err){msg=err;draw();return;}flowEl=null;lens="flow";pinned=true;sel=x.rec.pick;draw();}},"Open flow")));
+    if(deferred.length>40)box.append(h("div",{class:"mut"},"Showing first 40; scope to an item to narrow."));
+    if(host.sharedReviewQuery){
+      box.append(h("h3",{},"Shared review observations"),h("button",{class:"sm",disabled:reviewLoading||undefined,onclick:()=>void refreshSharedReview()},reviewLoading?"Reading…":"Refresh available databases"));
+      if(reviewError)box.append(h("div",{class:"callout"},"Database query failed: "+reviewError));
+      if(host.publishReview&&uid){const input=h("textarea",{"aria-label":"Shared review observation",placeholder:"Record observation for "+active!.title}) as HTMLTextAreaElement;input.value=reviewDrafts.get(uid)??"";input.oninput=()=>reviewDrafts.set(uid,input.value);
+        const publish=h("button",{class:"sm",onclick:async()=>{const value=input.value.trim();if(!value||typeof confirm==="function"&&!confirm("Publish this observation to your shared database?"))return;publish.setAttribute("disabled","");try{await host.publishReview!(active!.path,uid,value);reviewDrafts.delete(uid);msg="Published review observation.";await refreshSharedReview();}catch(e){msg="Not published: "+String((e as Error)?.message??e);draw();}finally{publish.removeAttribute("disabled");}}},"Publish observation");box.append(input,publish);}
+      if(reviewSnapshot){const snapshot=reviewSnapshot, q=reviewText.trim().toLowerCase(), rows=snapshot.rows.filter(r=>(reviewScope==="all"||r.targetUid===uid)&&[r.text,r.author,r.targetUid,r.notePath].join(" ").toLowerCase().includes(q));
+        const search=h("input",{type:"search",value:reviewText,placeholder:"Filter shared observations","aria-label":"Filter shared observations"}) as HTMLInputElement;search.onchange=()=>{reviewText=search.value;reviewLimit=40;draw();};
+        box.append(h("div",{class:"mut"},snapshot.sources+" available databases; "+rows.length+" matching observations. Snapshot, not sync status."),search);
+        for(const issue of snapshot.issues)box.append(h("div",{class:"callout"},issue));
+        for(const r of rows.slice(0,reviewLimit))box.append(h("div",{},h("b",{},r.author+" · "+r.at),h("div",{},r.text),h("div",{class:"mut"},r.notePath+" · "+r.source+(r.duplicateId||r.duplicateObservation?" · Duplicate candidate":""))));
+        if(rows.length>reviewLimit)box.append(h("button",{class:"sm",onclick:()=>{reviewLimit+=40;draw();}},"Show more"));
+      }else box.append(h("div",{class:"mut"},"Refresh to query shared observations."));
+    }
+    box.append(h("h3",{},"Model findings"));
     if (ix!.parser !== "passed") box.append(h("div", { class: "callout" }, h("b", {}, "SysML blocks are not parser-checked"), ix!.parser === "failed" ? "The last parser check failed." : "No parser report was found."));
     box.append(h("div", { class: "chips" }, h("label", {}, h("input", { type: "radio", name: "rv-" + opt.mode, checked: !revFilter, onchange: () => { revFilter = ""; draw(); } }), ` all ${items.length}`), ...[...cats].map(([k, n]) => h("label", {}, h("input", { type: "radio", name: "rv-" + opt.mode, checked: revFilter === k, onchange: () => { revFilter = k; draw(); } }), ` ${k} ${n}`))));
-    const rows = items.filter((i) => !revFilter || i.category === revFilter), shown = rows.slice(0, compact ? 40 : 1500);
-    if (!rows.length) { box.append(empty("Nothing to review.")); return box; }
+    const rows = items.filter((i) => (reviewScope==="all"||i.path===sel)&&(!revFilter || i.category === revFilter)), shown = rows.slice(0, compact ? 40 : 1500);
+    if (!rows.length) { box.append(empty("No model findings in this scope.")); return box; }
     const choices = V.statusChoices(ix!);
     const act = (i: V.ReviewItem): Child => {
       if (i.flag && host.updateNote) return h("button", { class: "sm", title: "Remove this flag from the note (an engineer's decision)", onclick: () => run(i.path, { kind: "removeFlag", ...i.flag! }) }, "Resolve");
@@ -525,7 +603,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
     };
     box.append(h("table", {}, h("thead", {}, h("tr", {}, compact ? null : h("th", {}, "Severity"), h("th", {}, "Category"), h("th", {}, "Note"), h("th", {}, "Detail"), h("th", {}, ""))),
       h("tbody", {}, ...shown.map((i) => h("tr", {}, compact ? null : h("td", { class: i.severity === "high" ? "gap" : "" }, i.severity), h("td", {}, i.category), h("td", {}, i.path ? link(i.path) : ""), h("td", {}, i.category === "issue" ? "" : i.message), h("td", {}, act(i)))))));
-    if (rows.length > shown.length) box.append(h("div", { class: "more" }, `… ${rows.length - shown.length} more. Open the table in the main window.`));
+    if (rows.length > shown.length) box.append(h("div", { class: "more" }, `… ${rows.length - shown.length} more. Narrow the review scope or category.`));
     return box;
   }
   /* D-0146: the parts a BOM import left in Uncategorized, by the word their description starts with. Pick a category for a word, see what it would do, then apply. */
@@ -734,7 +812,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
   /* ---- shell ---- */
   const busy = (btn: HTMLElement, label: string, job: () => Promise<string>): void => { btn.setAttribute("disabled", ""); btn.textContent = label; job().then((m) => { msg = m; undo = null; }, (e) => { msg = "Failed: " + String((e as Error)?.message ?? e); }).finally(() => draw()); };
   const setContextPinned = (nextPinned: boolean): void => {
-    if (lens === "edit" && !nextPinned) { msg = "Editing keeps this engineering item pinned. Leave Edit to enable Follow."; draw(); return; }
+    if ((lens === "edit" || lens === "flow") && !nextPinned) { msg = "Active editing or flow keeps this engineering item pinned. Leave the editor or flow to enable Follow."; draw(); return; }
     pinned = nextPinned;
     if (!pinned) sel = followSelection(ix, sel, host.currentSelection?.(), false, false);
     draw();
@@ -743,12 +821,12 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
     const n = note(sel);
     const contextMode = h("div", { class: "contextmode", role: "group", "aria-label": "Engineering item selection mode" },
       h("span", { class: "mut", style: "font-size:12px" }, "Selection:"),
-      h("button", { type: "button", "aria-pressed": !pinned ? "true" : "false", disabled: lens === "edit" || undefined,
+      h("button", { type: "button", "aria-pressed": !pinned ? "true" : "false", disabled: lens === "edit" || lens === "flow" || undefined,
         title: "Follow engineering items selected in other notes and Canvases", onclick: () => setContextPinned(false) }, "Follow"),
       h("button", { type: "button", "aria-pressed": pinned ? "true" : "false",
         title: "Keep this engineering item fixed while working elsewhere", onclick: () => setContextPinned(true) }, "Pin"),
       pinned ? h("span", { class: "mut", style: "font-size:12px" }, "Item stays fixed") : null);
-    if (n && host.openWorkflow) contextMode.append(
+    if (n && host.openWorkflow && !compact) contextMode.append(
       h("label", { class: "mut", style: "font-size:12px", title: "Show the selected engineering item in the existing Workbench" },
         "Open item in ", h("select", {
           "aria-label": "Show selected item in workflow",
@@ -764,6 +842,21 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
         h("option", { value: "", selected: true }, "workflow…"),
         ...([["Document", "document"], ["Define", "define"], ["Structure", "structure"], ["Verify", "verify"]] as const)
           .map(([label, id]) => h("option", { value: id }, label)))));
+    if(compact&&recent.length){
+      contextMode.append(h("select",{"aria-label":"Recent engineering contexts",onchange:(e:Event)=>{
+        const pick=e.target as HTMLSelectElement,i=Number(pick.value);if(pick.value==="")return;pick.value="";const c=recent[i];if(c){const error=restoreContext(c);if(error){msg=error;draw();}}
+      }},h("option",{value:"",selected:true},"Recent contexts…"),...recent.map((c,i)=>h("option",{value:String(i)},(ix?.notes.get(c.path)?.uid===c.uid?ix.notes.get(c.path)!.title:c.path.split("/").at(-1)??c.path)+" · "+c.lens))));
+    }
+    if(compact&&n&&host.openWorkspaceSection){
+      const choices:[string,string][]=[["related","Related engineering work"],["drafts","My local drafts"],["imports","Import review"],["documents","Document history"]];
+      if(n.meta.partNumber)choices.push(["document-scan-part","Scan documents for this part"]);
+      if(n.meta.ecoNumber||n.type==="Change")choices.push(["document-scan-eco","Scan documents for this ECO"]);
+      contextMode.append(h("select",{"aria-label":"Context actions",onchange:(e:Event)=>{
+        const pick=e.target as HTMLSelectElement,v=pick.value;pick.value="";if(!v)return;
+        if(v==="related")host.openWorkspaceSection!("work","related");
+        else host.openWorkspaceSection!(v,v.startsWith("document-scan-")?n.path:undefined);
+      }},h("option",{value:"",selected:true},"Actions…"),...choices.map(([v,label])=>h("option",{value:v},label))));
+    }
     const header = h("header", {}, n ? h("div", {}, h("b", {}, n.title), " ", tag(n.type + (n.subtype ? "/" + n.subtype : "")), " ", h("span", { class: "mut" }, n.id)) : h("div", { class: "mut" }, ix ? "No model note selected. Open a note in Obsidian and this view follows it." : loading),
       ix ? h("div", { class: "mut", style: "font-size:12px" }, `${ix.notes.size} notes · ${ix.edges.length} links · ` + (ix.parser === "passed" ? "SysML checked" : ix.parser === "failed" ? "SysML check failed" : "SysML not parser-checked")) : null,
       contextMode);
@@ -798,6 +891,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
     if (lens !== "review") workArea = lensArea(lens)!;
     const goArea = (area: typeof workArea, next: V.Lens): void => {
       if (area === workArea && next === lens) return;
+      if(!permitNavigation())return;
       workArea = area;
       lens = next;
       if (next === "edit") pinned = true; else editEl = null;
@@ -812,27 +906,32 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
         }, label)),
       h("button", { type: "button", class: "review", "aria-label": "Review findings for current work",
         "aria-pressed": lens === "review" ? "true" : "false", onclick: () => {
+          if(!permitNavigation())return;
           if (lens === "review") lens = reviewReturn;
           else { reviewReturn = lens; lens = "review"; }
           draw();
         } }, lens === "review" ? "Back from Review" : "Review"));
     if (host.edit) {                                                                            // D-0169, WKB-076
-      const fm = FU.flowMenu(host.edit.files(), host.edit.store), cur = FU.currentFlow();
+      const fm = host.openWorkspaceSection?FU.flowMenu(null):FU.flowMenu(host.edit.files(), host.edit.store), cur = FU.currentFlow();
       const flowSel = h("select", { "aria-label": "Flow", class: lens === "flow" ? "cur" : "",
         title: "Start a flow on the selected note, or reopen a saved one. A flow is a guided form, section by section; submitting a section saves it in " + "_ops/Flows.",
         onchange: (e: Event) => {
           const pick = e.target as HTMLSelectElement, v = pick.value; pick.value = "";
           if (!v) return;
+          if(v==="@work"||v==="@drafts"){host.openWorkspaceSection?.(v==="@work"?"work":"drafts");return;}
+          if(!permitNavigation()){draw();return;}
           let err = "";
           if (v === "@current") err = "";
           else if (v.startsWith("open:")) err = FU.openFlowRecord(v.slice(5), host.edit!);
           else if (v.startsWith("draft:")) err = FU.openDraft(v.slice(6), host.edit!);
           else err = FU.beginFlow(v.slice(6), ix, sel, host.edit!);
           if (err) { msg = err; draw(); return; }
-          flowEl = null; lens = "flow"; msg = ""; draw();
+          flowEl = null; lens = "flow"; pinned=true; sel=FU.currentFlow()?.rec.pick??sel; msg = ""; draw();
         } },
         h("option", { value: "", selected: true }, cur ? `Flow: ${cur.rec.flowId} ▾` : "Flow…"),
         cur ? h("option", { value: "@current" }, `Back to ${cur.rec.flowId} ${cur.def.name}`) : null,
+        host.openWorkspaceSection?h("option",{value:"@work"},"Find saved flows in My work"):null,
+        host.openWorkspaceSection?h("option",{value:"@drafts"},"Resume from Local drafts"):null,
         ...fm.start.map((g) => h("optgroup", { label: "Start: " + g.group }, ...g.items.map((it) => h("option", { value: "start:" + it.id }, it.label)))),
         fm.open.length ? h("optgroup", { label: "Open a saved flow" }, ...fm.open.map((o) => h("option", { value: "open:" + o.path }, o.label))) : null,
         fm.drafts.length ? h("optgroup", { label: "Drafts on this computer" }, ...fm.drafts.map((o) => h("option", { value: "draft:" + o.guid }, o.label))) : null);
@@ -859,19 +958,12 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
     }, "Numbers"));
     // Reuse the existing ranked model-note search for this first navigation increment.
     // Full search unification, structured result metadata and performance tests remain separate passes.
-    const searchInput = h("input", { type: "search", "aria-label": "Search engineering information",
-      placeholder: "Search names, aliases, IDs, part numbers or note text…", value: searchText,
-      oninput: (e: Event) => {
-        const inp = e.target as HTMLInputElement, pos = inp.selectionStart;
-        searchText = inp.value;
-        draw();
-        const next = wrap.querySelector(".globalsearch input") as HTMLInputElement | null;
-        next?.focus(); if (pos !== null) next?.setSelectionRange(pos, pos);
-      }
-    });
-    const searchBox = h("div", { class: "globalsearch" }, searchInput);
-    if (ix && searchText.trim()) {
-      const found = V.search(ix, searchText, 21), limited = found.slice(0, 20);
+    const searchInput = h("input",{type:"search","aria-label":"Search engineering information",placeholder:"Search names, aliases, IDs, part numbers or note text…",value:searchText,oninput:(e:Event)=>{searchText=(e.target as HTMLInputElement).value;scheduleSearch(true);}});
+    const searchResults=h("div",{"aria-live":"polite"});
+    const searchBox=h("div",{class:"globalsearch"},searchInput,searchResults);
+    function renderHits(found:Note[]){
+      searchResults.replaceChildren();
+      const limited=found.slice(0,20);
       const target = host.activeCanvasPath?.() ?? null;
       const picked = (): string[] => [...searchPicked].filter((p) => ix!.notes.has(p));
       // The Canvas can be switched or closed while search remains visible. Never silently
@@ -899,11 +991,9 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
             }
           }),
           h("button", { class: "search-open", type: "button",
-            title: "Open note in a separate editor tab", onclick: () => {
-              sel = hit.path; searchText = ""; workArea = "document"; lens = "note"; editEl = null;
-              host.openNote(hit.path); draw();
-            }
+            title: "Investigate this element in Workbench", onclick: () => { const error=focusContext(hit.path);if(error){msg=error;draw();} }
           }, hit.title, h("small", {}, [hit.id, hit.type, String(hit.meta.partNumber ?? "")].filter(Boolean).join(" · "))),
+          h("button",{class:"sm",type:"button",title:"Open the note artifact in a tab",onclick:()=>host.openNote(hit.path)},"Open note"),
           host.addToCanvas ? h("button", { class: "search-add", type: "button",
             disabled: !target || undefined,
             title: target ? `Add this note to ${target}` : "Open a Canvas tab before adding results",
@@ -919,13 +1009,27 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
       if (found.length > limited.length) hits.append(h("div", { class: "mut", style: "padding:7px" }, "Showing first 20 matches; refine the search for more."));
       const actions = h("div", { class: "search-actions" },
         h("button", { class: "sm", type: "button", disabled: !limited.length || undefined,
-          onclick: () => { for (const hit of limited) searchPicked.add(hit.path); draw(); } }, "Select shown"),
+          onclick: () => { for (const hit of limited) searchPicked.add(hit.path); renderHits(found); } }, "Select shown"),
         h("button", { class: "sm", type: "button", disabled: !picked().length || undefined,
-          onclick: () => { searchPicked.clear(); draw(); } }, "Clear selection"),
+          onclick: () => { searchPicked.clear(); renderHits(found); } }, "Clear selection"),
         count, host.addToCanvas ? addSelected : null);
-      searchBox.append(h("div", { class: "mut search-target" },
+      searchResults.append(h("div", { class: "mut search-target" },
         target ? `Target Canvas: ${target}` : "No open Canvas — open a Canvas tab to add search results."), hits, actions);
     }
+    function scheduleSearch(debounce:boolean){
+      const generation=++searchGeneration,source=ix,q=searchText,normalized=q.trim().toLowerCase();
+      if(searchTimer!==null){clearTimeout(searchTimer);searchTimer=null;}
+      searchResults.replaceChildren();
+      if(!source||!normalized)return;
+      if(searchMemo?.index===source&&searchMemo.query===normalized){renderHits(searchMemo.hits);return;}
+      searchResults.append(h("div",{class:"mut"},"Searching…"));
+      const cancelled=()=>searchDisposed||generation!==searchGeneration||source!==ix||q!==searchText;
+      searchTimer=setTimeout(()=>{searchTimer=null;void V.searchAsync(source,q,21,cancelled,()=>new Promise<void>(r=>setTimeout(r,0))).then(found=>{
+        if(found===null||cancelled())return;
+        searchMemo={index:source,query:normalized,hits:found};renderHits(found);
+      }).catch(e=>{if(!cancelled())searchResults.replaceChildren(h("div",{class:"mut"},"Search unavailable: "+String(e?.message??e)));});},debounce?150:0);
+    }
+    scheduleSearch(false);
     const toolbar = h("div", { class: "fnrow" }, fnSelect);
     if (compact && ix) toolbar.append(h("button", { class: "sm", title: "Create a contextual table: BOM, where used, relationships or usages", onclick: () => { lens = "tables"; table = "bom"; draw(); } }, "Create table"));
     const acts = h("div", { class: "acts" });
@@ -948,7 +1052,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
           busy(b, "Creating…", () => host.openCanvas("tables", {
             ...spec, depth: Math.max(1, Number(spec.depth ?? allProfile.depth) || allProfile.depth),
             kinds: [] // Empty = all kinds in the Everything profile.
-          }));
+          }, sel));
         } }, "All connections canvas"));
       acts.append(allControls);
       if (host.discoverRelated && n) {
@@ -973,7 +1077,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
         }
       }
       // Tables render in the persistent Workbench, not in new editor tabs.
-      if (V.lensHasCanvas(lens)) { const b = h("button", { class: "sm pri", disabled: !n || (lens === "compare" && !cmpOther) || undefined }, lens === "compare" ? "Canvas of unique parts" : "Canvas in main window"); b.addEventListener("click", () => busy(b, "Creating…", () => host.openCanvas(lens, lens === "internal" ? ({ ...spec, inherit } as Partial<V.ViewSpec>) : lens === "compare" ? ({ ...spec, other: cmpOther } as Partial<V.ViewSpec>) : spec))); acts.append(b); }
+      if (V.lensHasCanvas(lens)) { const b = h("button", { class: "sm pri", disabled: !n || (lens === "compare" && !cmpOther) || undefined }, lens === "compare" ? "Canvas of unique parts" : "Canvas in main window"); b.addEventListener("click", () => busy(b, "Creating…", () => host.openCanvas(lens, lens === "internal" ? ({ ...spec, inherit } as Partial<V.ViewSpec>) : lens === "compare" ? ({ ...spec, other: cmpOther } as Partial<V.ViewSpec>) : spec, sel))); acts.append(b); }
       if (host.saveCanvas && host.hasPreview?.()) { const b = h("button", { class: "sm" }, "Save canvas…"); b.addEventListener("click", () => busy(b, "Saving…", () => host.saveCanvas!())); acts.append(b); }
     }
     const status = msg ? h("div", { class: "msg" }, msg, undo ? h("button", { class: "sm", style: "margin-left:8px", onclick: async () => { const u = undo!; undo = null; try { msg = await u(); markEditStale(); } catch (e) { msg = "Undo failed: " + String((e as Error)?.message ?? e); } draw(); } }, "Undo") : null) : null;
@@ -1006,25 +1110,31 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
         for (const t of ts) body.append(tableView(t, canAdd));
       }
     } catch (e) { body.append(h("div", { class: "callout flagConflict" }, h("b", {}, "This view failed to draw"), String((e as Error)?.message ?? e))); console.error(e); }
+    captureContext();
     if (compact) { wrap.classList.remove("tb"); wrap.replaceChildren(header, workareas, searchBox, toolbar, acts, ...(status ? [status] : []), body); }
     else wrap.replaceChildren(header, searchBox, lenses, ...(status ? [status] : []), body);
   }
   draw();
 
   return {
-    setIndex(i, l = "") { if (i !== ix) { termCatalog = null; termSource = null; termBuilding = null; termProgress = 0; termCommon = []; termTypes = []; } ix = i; loading = l || (i ? "" : "Reading notes…"); if (ix && sel && !ix.notes.has(sel)) sel = ""; if (!ix) editEl = null; if (lens === "edit" && editEl && ix) { editRefresh(editEl); return; } draw(); },
+    setIndex(i, l = "") { if (i !== ix) { searchMemo=null;dashboardMemo=null; termCatalog = null; termSource = null; termBuilding = null; termProgress = 0; termCommon = []; termTypes = []; } ix = i; loading = l || (i ? "" : "Reading notes…"); if(ix&&initialRestore){initialRestore=false;if(remembered?.pinned){const target=panelContextPath(ix,remembered);if(target){sel=target;workArea=remembered.area;lens=remembered.lens;table=remembered.table;pinned=true;}else msg="Previous pinned context unavailable; choose an element.";}} if (ix && sel && !ix.notes.has(sel)&&lens!=="edit"&&lens!=="flow") sel = ""; if (!ix&&lens!=="edit") editEl = null; if (lens === "edit" && editEl && ix) { editRefresh(editEl); return; } draw(); },
     editRelationship(ref) { openEditor(ref); },
-    select(p) { const next = followSelection(ix, sel, p, pinned, lens === "edit"); if (next === sel) return; sel = next; draw(); },
+    focusContext,
+    suspendFollow(suspended){followSuspended=suspended;},
+    select(p) { if(followSuspended)return;const next = followSelection(ix, sel, p, pinned, lens === "edit" || lens === "flow"); if (next === sel) return; sel = next; draw(); },
     setCanvasSelection(paths) {
-      if (pinned || lens === "edit") return; // Pinned or editing views are independent of Canvas selection.
+      if (followSuspended || pinned || lens === "edit" || lens === "flow") return; // Pinned or editing views are independent of Canvas selection.
       const same = paths.length === canvasSel.length && paths.every((p, i) => p === canvasSel[i]); canvasSel = paths; if (same) return;
       if (paths.length === 1) { if (lens === "common") lens = "note"; sel = followSelection(ix, sel, paths[0]!, pinned, false); }
       else if (paths.length >= 2) lens = "common";
       editEl = null; draw();                                                               // not editing here (returned above)
     },
-    setLens(l) { lens = l; if (l === "edit") pinned = true; editEl = null; draw(); },
+    openSavedFlow(path) {if(!host.edit)return "Flow editing unavailable";if(!permitNavigation())return "Current editor retained.";const err=FU.openFlowRecord(path,host.edit);if(err)return err;flowEl=null;lens="flow";pinned=true;sel=FU.currentFlow()?.rec.pick??sel;msg="";draw();return "";},
+    resumeDraft(guid) { if(!host.edit)return "Draft editing unavailable";if(!permitNavigation())return "Current editor retained.";const err=FU.openDraft(guid,host.edit);if(err)return err;flowEl=null;lens="flow";pinned=true;sel=FU.currentFlow()?.rec.pick??sel;msg="";draw();return ""; },
+    setLens(l) { if(l===lens)return;if(!permitNavigation())throw Error("Current editor retained.");lens = l; if (l === "edit") pinned = true; editEl = null; draw(); },
     setWorkflow(area, nextLens, selected) {
-      workArea = area; lens = nextLens; if (selected) sel = selected;
+      if(!permitNavigation())throw Error("Current editor retained.");
+      workArea = area; lens = nextLens; if (selected) {sel = selected; pinned=true;}
       if (nextLens === "edit") pinned = true;
       editEl = null; draw();
     },
@@ -1039,6 +1149,6 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
       if (!membershipDirty && !membershipApplying) loadIncluded(lens + "|" + sel, true);
     },
     lens: () => lens, selected: () => sel,
-    destroy() { termDestroyed = true; termBuilding = null; termCatalog = null; wrap.remove(); style.remove(); },
+    destroy() { searchDisposed=true;++searchGeneration;if(searchTimer!==null)clearTimeout(searchTimer);searchMemo=null;dashboardMemo=null;termDestroyed = true; termBuilding = null; termCatalog = null; wrap.remove(); style.remove(); },
   };
 }

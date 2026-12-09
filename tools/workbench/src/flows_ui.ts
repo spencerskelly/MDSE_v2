@@ -6,11 +6,13 @@ import type { ModelIndex } from "./index.ts";
 import type { EditPlan } from "./edit.ts";
 import * as F from "./flows.ts";
 import * as X from "./ext_files.ts";
+import {redlineSourceChoices,redlineOpenPath} from "./redlines.ts";
 
 /** This computer's flow database (D-0170), when the host has one. Drafts are unsaved edits between submits. */
 export interface FlowStore {
-  saveDraft(rec: F.FlowRecord): void;
-  loadDraft(guid: string): { rec: F.FlowRecord; savedAt: string } | null;
+  saveDraft(rec: F.FlowRecord,baseline?:string|null): void;
+  loadDraft(guid: string): { rec: F.FlowRecord; savedAt: string; baseline?:string|null } | null;
+  draftReview?(guid:string):{state:string;detail:string}|null;
   removeDraft(guid: string): void;
   unsaved(): Array<{ guid: string; label: string; savedAt: string }>;
   openOn(element: string, exceptGuid: string): Array<{ flow_id: string; name: string; pick_title: string; record_path: string; author: string }>;
@@ -28,6 +30,8 @@ export interface FlowHost {
   attachExternal?(notePath: string, kind: X.ExtKind, o: { flowId: string; rev: string }): Promise<X.ExtRef | null>;
   /** open a referenced external file in the computer's default app */
   openExternal?(ref: X.ExtRef): Promise<void>;
+  createRedlineCopy?(rec:F.FlowRecord,ref:X.ExtRef,expectedNote:string):Promise<{path:string;reused:boolean}>;
+  openRedlineCopy?(rec:F.FlowRecord):Promise<void>;
 }
 export interface FlowCtx {
   getIx(): ModelIndex | null;
@@ -37,13 +41,15 @@ export interface FlowCtx {
   done(message: string, undo: (() => Promise<string>) | null): void;
 }
 
-interface Current { def: F.FlowDef; rec: F.FlowRecord }
+interface Current { def: F.FlowDef; rec: F.FlowRecord; baseline:string|null }
+let flowSubmitting=false;
 let CUR: Current | null = null;
 export const currentFlow = (): Current | null => CUR;
-export const closeFlow = (): void => { CUR = null; };
+export const closeFlow = (): void => { if(!flowSubmitting)CUR = null; };
 
 /** Start a new flow on the selected note. Returns an error message, or "" when started. */
 export function beginFlow(defId: string, ix: ModelIndex | null, sel: string, host: FlowHost, now = new Date()): string {
+  if(flowSubmitting)return "A flow submission is active; wait for its result.";
   RESTORED = "";
   const def = F.flowDef(defId); if (!def) return `Unknown flow ${defId}.`;
   const author = host.author();
@@ -51,24 +57,34 @@ export function beginFlow(defId: string, ix: ModelIndex | null, sel: string, hos
   const records = F.listFlows(host.files()).map((x) => x.rec);
   const rec = F.startFlow(def, ix, ix?.notes.has(sel) ? sel : "", author, now, records), who = F.authorName(host.files(), author);
   for (const k of ["rs.by", "u.by"]) if (k in rec.vals && !rec.vals[k]) rec.vals[k] = who;            // Raised by, Tested by
-  CUR = { def, rec };
+  // Include private draft IDs so two local unfinished flows do not claim the same number.
+  const local=(host.store?.unsaved()??[]).map(d=>host.store?.loadDraft(d.guid)?.rec).filter((x):x is F.FlowRecord=>!!x);
+  rec.flowId=F.nextFlowId(def.id,now,[...records,...local]);
+  if(local.some(d=>d.guid===rec.guid))return "Local flow GUID collision; start again.";
+  try{host.store?.saveDraft(rec,null);}catch(e){return "Could not retain new local draft: "+(e instanceof Error?e.message:String(e));}
+  CUR = { def, rec, baseline:null };
   return "";
 }
 /** Reopen a saved flow record; unsaved edits kept on this computer since its last save are restored. Returns an error message, or "". */
 export function openFlowRecord(path: string, host: FlowHost): string {
+  if(flowSubmitting)return "A flow submission is active; wait for its result.";
   const text = host.files().get(path); if (text === undefined) return `${path} is not in the vault.`;
   const rec = F.parseFlowNote(text), def = rec ? F.flowDef(rec.flow) : undefined;
   if (!rec || !def) return `${path} is not a flow record this Workbench can read.`;
-  const last = rec.events[rec.events.length - 1]?.at ?? "", d = host.store?.loadDraft(rec.guid);
-  if (d && d.savedAt > last && d.rec.flowId === rec.flowId) { CUR = { def, rec: d.rec }; RESTORED = d.savedAt; }
-  else { CUR = { def, rec }; RESTORED = ""; if (d) host.store?.removeDraft(rec.guid); }
+  const d=host.store?.loadDraft(rec.guid),baseline=F.flowDraftBaseline(text);
+  if(d){const review=host.store?.draftReview?.(rec.guid);if(d.baseline!==baseline||d.rec.flowId!==rec.flowId||d.rec.author!==host.author()||review?.state==="review")return "Local draft requires review in Workspace → Local drafts. Existing work preserved.";
+    CUR={def,rec:d.rec,baseline};RESTORED=d.savedAt;
+  }else {CUR={def,rec,baseline};RESTORED="";}
   return "";
 }
 /** Reopen a flow that was never submitted, from this computer's drafts. */
 export function openDraft(guid: string, host: FlowHost): string {
+  if(flowSubmitting)return "A flow submission is active; wait for its result.";
   const d = host.store?.loadDraft(guid), def = d ? F.flowDef(d.rec.flow) : undefined;
   if (!d || !def) return "That draft is no longer on this computer.";
-  CUR = { def, rec: d.rec }; RESTORED = d.savedAt; return "";
+  const review=host.store?.draftReview?.(guid),raw=host.files().get(F.flowPath(d.rec.flowId))??null,baseline=F.flowDraftBaseline(raw);
+  if(review?.state==="review"||d.rec.author!==host.author()||(raw!==null?d.baseline!==baseline:d.baseline!==undefined&&d.baseline!==null))return review?.detail??"Draft baseline or author differs; preserve for review.";
+  CUR = { def, rec: d.rec, baseline }; RESTORED = d.savedAt; return "";
 }
 let RESTORED = "";
 /** The entries of the Flow drop-down: flows to start, by group, and saved flows to reopen. */
@@ -115,7 +131,7 @@ export function flowView(ctx: FlowCtx): HTMLElement {
     const { def, rec } = CUR, ix = ctx.getIx(), secs = F.flowSections(def);
     const subs = secs.filter(F.submittable), done = subs.filter((s) => F.sectionState(def, rec, s) === "submitted").length;
     const changed = Object.keys(rec.base).filter((k) => (rec.vals[k] ?? "") !== rec.base[k]).length;
-    const missing = subs.reduce((a, s) => a + F.missingRequired(def, rec, s).length, 0);
+    const missing = subs.reduce((a, s) => a + F.missingRequired(def, rec, s).length, 0), review=F.flowReviewFields(def,rec);
     const saved = ctx.host.files().has(F.flowPath(rec.flowId));
     const help = ctx.host.openGuide ? h("button", { class: "fhelp", "aria-label": "How to complete this flow", title: "How to complete this flow: the guide for each section",
       onclick: () => { const first = subs.find((s) => F.sectionState(def, rec, s) !== "submitted"), i = first ? secs.indexOf(first) : -1;
@@ -124,14 +140,15 @@ export function flowView(ctx: FlowCtx): HTMLElement {
       h("div", {}, h("b", {}, `${def.name} flow`), " ", h("span", { class: "chip" + (rec.status === "complete" ? " ok" : "") }, rec.status === "complete" ? "All sections submitted" : "Open")),
       h("div", { class: "ids" }, `Flow ID ${rec.flowId} · GUID ${rec.guid}`),
       h("div", { class: "cnt" }, "Works on: ", rec.pick ? h("a", { href: "#", onclick: (e: Event) => { e.preventDefault(); ctx.open(rec.pick); } }, rec.pickTitle || rec.pick) : h("i", {}, "nothing selected"), h("span", { class: "mut" }, ` (${def.pick})`)),
-      h("div", { class: "cnt" }, `${done} of ${subs.length} sections submitted · ${changed} field${changed === 1 ? "" : "s"} changed · ${missing} required field${missing === 1 ? "" : "s"} empty`),
+      h("div", { class: "cnt" }, `${done} of ${subs.length} sections submitted · ${changed} field${changed === 1 ? "" : "s"} changed · ${missing} required field${missing === 1 ? "" : "s"} empty · ${review.length} deferred for review`),
       h("div", { class: "cnt mut" }, (saved ? `Saved as ${F.flowPath(rec.flowId)}. Each submit saves it again.` : "Not saved yet. The first submitted section saves the flow.") + (ctx.host.store ? " Edits in between are kept on this computer." : "")),
       h("div", { class: "acts2" },
         saved ? h("button", { class: "sm", onclick: () => ctx.open(F.flowPath(rec.flowId)) }, "Open the record note") : null,
         h("button", { class: "sm", onclick: () => { for (const s of secs) open.add(s.key); redraw(); } }, "Expand all"),
         h("button", { class: "sm", onclick: () => { open.clear(); redraw(); } }, "Collapse all"),
-        h("button", { class: "sm", onclick: () => { closeFlow(); ctx.done("Flow closed. Saved sections stay in the record; reopen it from the Flow menu.", null); } }, "Close flow")),
+        h("button", { class: "sm", onclick: () => { if(flowSubmitting)return;closeFlow(); ctx.done("Flow closed. Saved sections stay in the record; reopen it from the Flow menu.", null); } }, "Close flow")),
       RESTORED ? h("div", { class: "cnt" }, `Restored unsaved edits from this computer (${RESTORED.slice(0, 16).replace("T", " ")}).`) : null,
+      review.length ? h("div",{class:"err"},"Outstanding review: "+review.map(f=>f.label).join("; ")+". The flow cannot complete until resolved.") : null,
       ...others(rec),
       note ? h("div", { class: "err" }, note) : null,
       !rec.pick && def.id !== "NEW" ? h("div", { class: "err" }, `No note was selected when this flow started. It expects: ${def.pick}.`) : null);
@@ -146,15 +163,14 @@ export function flowView(ctx: FlowCtx): HTMLElement {
       h("a", { href: "#", onclick: (e: Event) => { e.preventDefault(); ctx.open(x.record_path); } }, `${x.flow_id} ${x.name} (${x.author})`)]), ". Changes may collide at merge.")];
   }
   /** Keep unsaved edits on this computer (debounced), so nothing typed between submits is lost. */
-  let draftTimer: ReturnType<typeof setTimeout> | null = null;
   function touched(): void {
-    const st = ctx.host.store; if (!st || !CUR) return;
-    if (draftTimer) clearTimeout(draftTimer);
-    const rec = CUR.rec; draftTimer = setTimeout(() => { draftTimer = null; try { st.saveDraft(rec); } catch (e) { console.error(e); } }, 800);
+    const st=ctx.host.store;if(!st||!CUR||flowSubmitting)return;
+    // Capture each edit in the in-memory SQLite DB immediately; disk saves remain coalesced by the host.
+    try{st.saveDraft(CUR.rec,CUR.baseline);}catch(e){note="Local draft capture failed: "+(e instanceof Error?e.message:String(e));console.error(e);}
   }
   function section(def: F.FlowDef, rec: F.FlowRecord, s: F.FlowSection, i: number, ix: ModelIndex | null): HTMLElement {
-    const st = F.sectionState(def, rec, s), can = F.submittable(s);
-    const chip = !can ? null : st === "submitted" ? h("span", { class: "chip ok" }, "Submitted") : st === "stale" ? h("span", { class: "chip st" }, "Edited since submitted") : h("span", { class: "chip" }, "Not submitted");
+    const st = F.sectionState(def, rec, s), can = F.submittable(s), review=F.flowReviewFields(def,rec,s);
+    const chip = !can ? null : st === "submitted" ? h("span", { class: review.length?"chip st":"chip ok" }, review.length?"Submitted — Review":"Submitted") : st === "stale" ? h("span", { class: "chip st" }, "Edited since submitted") : h("span", { class: "chip" }, "Not submitted");
     const d = h("details", { class: "fs" }, h("summary", {}, `${i + 1}. ${s.title}`, chip)) as HTMLDetailsElement;
     d.open = open.has(s.key);
     d.addEventListener("toggle", () => { if (d.open) open.add(s.key); else open.delete(s.key); });
@@ -164,10 +180,10 @@ export function flowView(ctx: FlowCtx): HTMLElement {
     if (can) {
       const miss = F.missingRequired(def, rec, s);
       const box = h("input", { type: "checkbox", checked: st === "submitted" || undefined, disabled: (st === "submitted" || busy) || undefined,
-        title: miss.length ? "Fill in: " + miss.join(", ") : "Confirms this section was checked and its values are correct, and saves the flow" }) as HTMLInputElement;
+        title: miss.length ? "Fill in: " + miss.join(", ") : "Records this section, including any outstanding review items, and saves the flow" }) as HTMLInputElement;
       box.addEventListener("change", () => { if (box.checked) void submit(s.key); });
       d.append(h("label", { class: "subrow" }, box,
-        h("span", {}, h("b", {}, "Submitted"), " — I checked this section and the values are correct.",
+        h("span", {}, h("b", {}, "Submitted"), review.length?" — record progress with outstanding review items; not final acceptance.":" — I checked this section and the values are correct.",
           st === "stale" ? h("span", { class: "err" }, " Edited since it was submitted; submit it again.") : "",
           miss.length && st !== "submitted" ? h("span", { class: "hint" }, ` Required: ${miss.join(", ")}.`) : "",
           st === "submitted" ? h("span", { class: "hint" }, ` ${rec.sub[s.key]!.at.slice(0, 16).replace("T", " ")} by ${rec.sub[s.key]!.by}. Change a value to reopen it.`) : "")));
@@ -180,7 +196,7 @@ export function flowView(ctx: FlowCtx): HTMLElement {
     if (b.t === "table") return table(rec, b);
     if (b.t === "yaml") return h("div", { class: "grp" }, h("b", {}, b.title ?? "YAML"), b.note ? h("div", { class: "cap" }, b.note) : "",
       h("div", { class: "yaml" }, ...F.firmwareYaml(def, rec).map((l) => h("div", { class: l.changed ? "c" : "" }, l.line, l.changed && l.was ? h("span", { class: "was" }, `   # was ${l.was}`) : ""))));
-    if (b.t === "ext") return extBlock(rec, b);
+    if (b.t === "ext") return b.item==="redline"?redlineBlock(rec):extBlock(rec, b);
     if (b.t === "canvas") { const g = F.planGroups(rec, b); return h("div", { class: "grp" }, h("b", {}, b.title ?? "Plan"), b.note ? h("div", { class: "cap" }, b.note) : "",
       g.length ? h("ul", {}, ...g.map((x) => h("li", {}, h("b", {}, x.group + ": "), x.items.join(", ")))) : h("div", { class: "hint" }, "No test cases included yet."),
       h("div", { class: "hint" }, "The canvas file itself is not written in this version; the grouping is saved in the flow record.")); }
@@ -198,9 +214,29 @@ export function flowView(ctx: FlowCtx): HTMLElement {
     if (f.kind !== "select") (inp as HTMLInputElement).value = cur;
     const was = h("div", { class: "was" }, `${def.wasLabel} ${base || "—"}`), box = h("div", { class: chg ? "chg" : "" }, lab, inp, chg ? was : "", f.hint ? h("div", { class: "hint" }, f.hint) : "");
     const mark = (): void => { const c = base !== undefined && (rec.vals[f.id] ?? "") !== base; box.className = c ? "chg" : ""; if (c && !was.isConnected) inp.after(was); else if (!c) was.remove(); };
-    inp.addEventListener("input", () => { rec.vals[f.id] = (inp as HTMLInputElement).value; touched(); if (f.kind !== "select") mark(); });
-    inp.addEventListener("change", () => { rec.vals[f.id] = (inp as HTMLInputElement).value; note = ""; touched(); if (f.kind === "select") redraw(); else mark(); });
+    inp.addEventListener("input", () => { rec.vals[f.id] = (inp as HTMLInputElement).value; if(rec.vals[f.id]!.trim())F.setFlowReview(rec,f,false); touched(); if (f.kind !== "select") mark(); });
+    inp.addEventListener("change", () => { rec.vals[f.id] = (inp as HTMLInputElement).value; if(rec.vals[f.id]!.trim())F.setFlowReview(rec,f,false); note = ""; touched(); if (f.kind === "select") redraw(); else mark(); });
+    if(f.req&&!cur.trim())box.append(h("button",{class:"sm",onclick:()=>{F.setFlowReview(rec,f,!F.flowNeedsReview(rec,f));touched();redraw();}},F.flowNeedsReview(rec,f)?"Review — clear deferral":"Defer for review"));
     return box;
+  }
+
+  function redlineBlock(rec:F.FlowRecord):HTMLElement{
+    const text=ctx.host.files().get(rec.pick)??"",identity={flowId:rec.flowId,guid:rec.guid,author:rec.author,at:rec.created};
+    const choices=redlineSourceChoices(text),copy=rec.vals["m.link"]??"",linked=redlineOpenPath(text,identity,copy);
+    const rows=choices.map(ref=>h("div",{class:"cnt"},ref.root+": "+ref.file+" · "+ref.rev,
+      h("button",{class:"sm",disabled:busy||!!copy||!ctx.host.createRedlineCopy||rec.status==="complete"||undefined,onclick:async()=>{
+        if(busy||CUR?.rec!==rec||!ctx.host.createRedlineCopy||rec.vals["m.link"])return;
+        busy=true;root.inert=true;
+        try{const r=await ctx.host.createRedlineCopy(rec,ref,text);
+          if(CUR?.rec!==rec){note="Redline created at "+r.path+"; reopen its revision note.";return;}
+          rec.vals["m.link"]=r.path;rec.vals["m.fmt"]=/\.pdf$/i.test(r.path)?"PDF":/\.png$/i.test(r.path)?"PNG":"JPEG";touched();note="Working copy linked: "+r.path+". Open it in an editor and save changes in place.";
+        }catch(e){note=String((e as Error)?.message??e);}finally{busy=false;root.inert=false;redraw();}
+      }},"Create vault redline copy")));
+    return h("div",{class:"grp"},h("b",{},"Redline working copy"),h("div",{class:"cap"},"Exact baseline only. Original remains unchanged. Select one drawing per flow. No release authorization."),
+      linked&&ctx.host.openRedlineCopy?h("button",{class:"sm",disabled:busy||undefined,onclick:()=>{ctx.host.openRedlineCopy!(rec).catch(e=>{note=String((e as Error)?.message??e);redraw();});}},"Open working copy for editing"):null,
+      copy&&!linked?h("div",{class:"hint"},"Existing markup field is not a verified working-copy association. Review it; no new copy will overwrite it."):null,
+      choices.length?rows.length?h("div",{},...rows):null:h("div",{class:"hint"},"Select an exact revision with a fingerprinted linked PDF, PNG or JPEG drawing. Link the drawing first if needed."),
+      !ctx.host.createRedlineCopy?h("div",{class:"hint"},"Creating a copy requires the desktop Workbench."):null);
   }
 
   /** D-0173: the drawings or datasheets on the flow's note, and the search that adds one. */
@@ -242,28 +278,28 @@ export function flowView(ctx: FlowCtx): HTMLElement {
   }
 
   async function submit(key: string): Promise<void> {
-    if (!CUR || busy) return;
-    const { def } = CUR, before = CUR.rec;
+    if (!CUR || busy || flowSubmitting) return;
+    const { def,baseline } = CUR, before = CUR.rec;
+    if(F.flowDraftBaseline(ctx.host.files().get(F.flowPath(before.flowId))??null)!==baseline){note="Shared flow changed since this editing session began. Local draft retained; review before submitting.";redraw();return;}
     const r = F.submitSection(def, before, key, ctx.host.author() || before.author, new Date());
     if ("error" in r) { note = r.error; redraw(); return; }
     const plan = F.planSaveFlow(def, r.rec, ctx.host.files());
     if (plan.problems.length) { note = plan.problems[0]!; redraw(); return; }
-    busy = true; redraw();
+    busy = true;flowSubmitting=true;redraw();root.inert=true;
     try {
       const res = await ctx.host.applyPlan(plan);
-      CUR = { def, rec: r.rec }; note = ""; RESTORED = "";
-      if (draftTimer) { clearTimeout(draftTimer); draftTimer = null; }
+      CUR = { def, rec: r.rec,baseline:F.flowDraftBaseline(plan.writes[0]!.after) }; note = ""; RESTORED = "";
       ctx.host.store?.removeDraft(r.rec.guid);                                // the record now holds everything
       const flowId = r.rec.flowId;
       ctx.done(`${res.message} Section submitted.`, async () => {
         const m = await res.undo();
         const back = ctx.host.files().get(F.flowPath(flowId));
         const prev = back ? F.parseFlowNote(back) : null;
-        if (CUR && CUR.rec.flowId === flowId) CUR = prev ? { def, rec: prev } : { def, rec: before };
+        if (CUR && CUR.rec.flowId === flowId) CUR = prev ? { def, rec: prev,baseline:F.flowDraftBaseline(back??null) } : { def, rec: before,baseline };
         return m;
       });
     } catch (e) { note = "Could not save: " + String((e as Error)?.message ?? e); }
-    finally { busy = false; redraw(); }
+    finally { busy = false;flowSubmitting=false;root.inert=false;redraw(); }
   }
 
   redraw();
