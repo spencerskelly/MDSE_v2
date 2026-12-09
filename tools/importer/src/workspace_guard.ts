@@ -82,3 +82,41 @@ export async function browserAllJournalsReady(root:BrowserGuardDirectory):Promis
  });
  if(result.holds.length)throw Error("Unresolved browser import evidence: "+result.holds.slice(0,5).map(h=>h.id+" "+h.detail).join("; "));
 }
+
+/** A filesystem-state error is not permission to overwrite a different file.
+ * Retry only after fresh readback; never retry an unexpected content state.
+ * Browser read/write is not atomic compare-and-swap. */
+export function browserTransientIo(e:unknown):boolean {
+ const name=(e as {name?:string}|null)?.name;
+ return name==="InvalidStateError"||name==="NoModificationAllowedError"||name==="NotReadableError";
+}
+export async function browserReadWithRetry<T>(read:()=>Promise<T>,pause:(ms:number)=>Promise<void>,refresh:()=>void,maxRetries=3):Promise<T>{
+ for(let i=0;;i++){
+  try{return await read();}
+  catch(e){if(!browserTransientIo(e)||i>=maxRetries)throw e;refresh();await pause(100*2**i);}
+ }
+}
+export async function browserGuardedCompareWrite<T>(o:{
+ path:string;expected:T|null;next:T|null;read:()=>Promise<T|null>;equal:(a:T,b:T)=>boolean;
+ mutate:()=>Promise<void>;pause:(ms:number)=>Promise<void>;refresh:()=>void;onRetry?:(attempt:number)=>void;
+ maxRetries?:number;
+}):Promise<void>{
+ const same=(a:T|null,b:T|null)=>a===null||b===null?a===b:o.equal(a,b);
+ const limit=o.maxRetries??3;
+ for(let i=0;;i++){
+  const current=await o.read();
+  if(!same(current,o.expected))throw Error("Target changed before write; preserved: "+o.path);
+  try{await o.mutate();return;}
+  catch(e){
+   if(!browserTransientIo(e))throw e;
+   // Failed close may have committed; re-open after invalidating cached handles.
+   o.refresh();await o.pause(100*2**i);
+   const observed=await o.read();
+   if(same(observed,o.next))return; // transaction still performs independent readback
+   if(!same(observed,o.expected))throw Error("Unexpected content after transient write failure; preserved: "+o.path+" ("+String((e as Error).message||e)+")");
+   if(i>=limit)throw Error("Transient write failure after "+(i+1)+" attempt(s); original content still matches: "+o.path+" ("+String((e as Error).message||e)+")");
+   o.onRetry?.(i+1);
+   // Loop performs another fresh comparison immediately before the next mutation.
+  }
+ }
+}
