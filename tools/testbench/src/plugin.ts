@@ -33,7 +33,7 @@ class TestbenchSettingTab extends obsidian.PluginSettingTab {
   plugin: any;
   constructor(app: any, plugin: any) { super(app, plugin); this.plugin = plugin; }
   display() {
-    const el = this.containerEl, p = this.plugin, save = async () => { await p.saveData(p.settings); };
+    const el = this.containerEl, p = this.plugin, save = async () => { await p.writePersonalSettings("testbench-settings.json",p.settings); };
     el.empty(); el.createEl("h2", { text: "MDSE Testbench" });
     new obsidian.Setting(el).setName("Report folder").setDesc("Each run gets its own folder here: the report note and its evidence files.")
       .addText((t: any) => t.setPlaceholder(DEFAULTS.reportFolder).setValue(p.settings.reportFolder).onChange(async (v: string) => { p.settings.reportFolder = v.trim() || DEFAULTS.reportFolder; await save(); }));
@@ -56,7 +56,7 @@ class TestbenchLocalRecoveryModal extends obsidian.Modal {
   async onOpen(){
     this.closed=false;const el=this.contentEl;el.empty();el.createEl("h3",{text:"Recover individual test runs"});el.createEl("p",{text:"Verified checkpoints can restore missing compatible local runs. Submitted reports and existing drafts are never overwritten."});
     try{
-      const a=this.app.vault.adapter,SQL=await initSqlJs({wasmBinary:TB.base64Bytes(SQLJS_WASM_B64)});
+      const a=this.plugin.personalAdapter(),SQL=await initSqlJs({wasmBinary:TB.base64Bytes(SQLJS_WASM_B64)});
       const host={list:async(root:string)=>(await a.exists(root))?a.list(root):{files:[],folders:[]},read:async(p:string)=>(await a.exists(p))?new Uint8Array(await a.readBinary(p)):null};
       const inventory=await TB.listLocalDbCheckpoints(host,TB.TB_DB_PATH);if(this.closed)return;
       el.createEl("p",{text:inventory.candidates.length+" checkpoints · "+inventory.held.length+" held entries. Names identify content, not time."});
@@ -95,8 +95,43 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
   settings: any = { ...DEFAULTS }; files: Map<string, string> = new Map(); ix: any = null; db: any = null; author = ""; selected = "";
   views: Set<any> = new Set(); rebuildTimer: any = null; dbTimer: any = null; pairSession: any = null; rebuilding = false;
 
+  personal:any=null;
+  async loadPersonalContext(){
+    const a=this.app.vault.adapter;
+    const marker=await a.exists(".vault.yaml")?await a.read(".vault.yaml"):null;
+    const uid=TB.personalProfileUid(marker);
+    if(!uid)return {uid:null,author:TB.edAuthor(marker??""),state:null};
+    if(typeof a.getBasePath!=="function")throw Error("SharePoint identity requires desktop Obsidian");
+    const path=require("path"),os=require("os"),base=(globalThis as any).process.env.LOCALAPPDATA||path.join(os.homedir(),".local","share");
+    return TB.readPersonalDesktop(a,require("fs"),path,base);
+  }
+  async initPersonalContext(){
+    try{this.personal=await this.loadPersonalContext();this.author=this.personal.author;
+      if(this.personal.uid&&!this.author)new obsidian.Notice("MDSE: select your registered SharePoint author using Bootstrap, then restart Obsidian.",15000);
+    }catch(e){this.personal={uid:"held",author:"",state:null};this.author="";new obsidian.Notice("MDSE personal identity held: "+(e instanceof Error?e.message:String(e)),15000);}
+  }
+  personalAdapter(){
+    if(!this.personal)throw Error("Personal context not initialized");
+    if(this.personal.uid){if(!this.personal.state)throw Error("Register personal author and restart Obsidian; no shared database fallback");return this.personal.state;}
+    return this.app.vault.adapter;
+  }
+  async verifyPersonalContext(){
+    const live=await this.loadPersonalContext();
+    if(!this.personal||live.uid!==this.personal.uid||live.uid&&(!live.author||live.author!==this.author))throw Error("SharePoint identity missing or changed; restart Obsidian after review");
+  }
+  async readPersonalSettings(file:string){
+    if(!this.personal?.uid)return (await this.loadData())??{};
+    if(!this.personal.state)return {};
+    const a=this.personalAdapter();return await a.exists(file)?JSON.parse(await a.read(file)):{};
+  }
+  async writePersonalSettings(file:string,value:any){
+    await this.verifyPersonalContext();
+    if(!this.personal?.uid){await this.saveData(value);return;}
+    await this.personalAdapter().write(file,JSON.stringify(value,null,2)+"\n");
+  }
   async onload() {
-    this.settings = { ...DEFAULTS, ...((await this.loadData()) ?? {}) };
+    await this.initPersonalContext();
+    this.settings = { ...DEFAULTS, ...(await this.readPersonalSettings("testbench-settings.json")) };
     this.registerView(VIEW, (leaf: any) => new TestbenchView(leaf, this));
     this.addRibbonIcon("flask-conical", "Open MDSE Testbench", () => this.open());
     this.addCommand({ id: "open", name: "Open Testbench", callback: () => this.open() });
@@ -127,7 +162,7 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
     const files = new Map<string, string>(); let i = 0;
     for (const f of this.app.vault.getMarkdownFiles()) { files.set(f.path, await this.app.vault.cachedRead(f)); if (++i % 300 === 0) await tick(); }
     this.files = files;
-    try { this.author = TB.edAuthor(await this.app.vault.adapter.read(".vault.yaml")); } catch { this.author = ""; }
+    if(!this.personal?.uid){try { this.author = TB.edAuthor(await this.app.vault.adapter.read(".vault.yaml")); } catch { this.author = ""; }}
     await this.rebuild();
   }
   indexMetrics:any=null;
@@ -171,7 +206,7 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
   localDbSaveError="";
   async loadDb() {
     try {
-      const SQL=await initSqlJs({wasmBinary:TB.base64Bytes(SQLJS_WASM_B64)}),a=this.app.vault.adapter,p=TB.TB_DB_PATH,recovery=TB.localDbRecoveryRoot(p);
+      const SQL=await initSqlJs({wasmBinary:TB.base64Bytes(SQLJS_WASM_B64)}),a=this.personalAdapter(),p=TB.TB_DB_PATH,recovery=TB.localDbRecoveryRoot(p);
       const read=async(rel:string):Promise<Uint8Array|null>=>(await a.exists(rel))?new Uint8Array(await a.readBinary(rel)):null;
       const bytes=await read(p);
       if(bytes===null&&await a.exists(recovery))throw Error("Primary database missing with retained checkpoints; explicit recovery required");
@@ -189,6 +224,8 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
   }
   saveDbLater(ms = 1200) { clearTimeout(this.dbTimer); this.dbTimer = setTimeout(() => { this.saveDb().catch((e: unknown) => console.error(e)); }, ms); }
   async coordinateWorkspace<T>(operation:string,fn:()=>Promise<T>):Promise<T>{
+    await this.verifyPersonalContext();
+    if(this.personal?.uid&&operation==="test-db-save")return fn();
     const a=this.app.vault.adapter;
     if(typeof a.getBasePath!=="function"){if(await a.exists(".mdse-workspace.json")||await a.exists(".git")||await a.exists(".mdse/workspace-coordination.json")||await a.exists(".mdse/workspace-lease.json"))throw Error("Managed workspace requires desktop coordination");return fn();}
     const fs=require("fs"),root=a.getBasePath(),coord=TB.workspaceCoordination(fs,require("path"),root);

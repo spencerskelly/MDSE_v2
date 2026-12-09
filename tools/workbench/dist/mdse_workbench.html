@@ -306,6 +306,192 @@ const d3dag      = (() => {
   }
 })();
 
+/* ../../core/src/personal_identity.ts */
+/* Explicit SharePoint deployment profile. Local identity is a user assertion,
+ * not authentication or a distributed lock. Never regenerate historical UIDs. */
+const PERSONAL_PEOPLE="99_System/04_People";
+function personalProfileUid(marker            )            {
+ const lines=(marker??"").split(/\r?\n/),profile=lines.filter(x=>/^\s*(?:collaboration|["']collaboration["'])\s*:/.test(x));
+ if(!profile.length)return null;
+ if(profile.length!==1||!/^collaboration:\s*sharepoint\s*$/.test(profile[0] ))throw Error("Unknown or ambiguous collaboration profile; review vault configuration");
+ const u=lines.filter(x=>/^\s*(?:vault_uid|["']vault_uid["'])\s*:/.test(x));
+ const uid=u.length===1?/^vault_uid:\s*(\d{17}[a-z-]{13})\s*$/.exec(u[0] )?.[1]:null;
+ if(!uid)throw Error("SharePoint profile requires a canonical initialized vault UID");
+ return uid;
+}
+                                                              
+                                                                             
+const personalNameKey=(s       )=>s.trim().replace(/\s+/g," ").normalize("NFKC").toLowerCase();
+const personalCodeValid=(s       )=>/^[a-z][a-z-]{12}$/.test(s);
+function personalRegistry(files                                   )                 {
+ const out                 =[];
+ for(const [path,text] of files){
+  if(!path.startsWith(PERSONAL_PEOPLE+"/")||!path.endsWith(".md"))continue;
+  const fm=/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)?.[1];if(!fm)continue;
+  const codes=fm.split(/\r?\n/).filter(x=>/^\s*(?:authorCode|["']authorCode["'])\s*:/.test(x));
+  if(!codes.length)continue;
+  const code=codes.length===1?/^authorCode:\s*["']?([a-z-]{13})["']?\s*$/.exec(codes[0] )?.[1]:null;
+  const names=fm.split(/\r?\n/).filter(x=>/^\s*(?:name|["']name["'])\s*:/.test(x));
+  let name=names.length===1?/^name:\s*(.+?)\s*$/.exec(names[0] )?.[1]??"":"";
+  if(name.startsWith('"')){try{name=JSON.parse(name);}catch{name="";}}else if(name.startsWith("'")&&name.endsWith("'"))name=name.slice(1,-1).replace(/''/g,"'");
+  if(!code||!personalCodeValid(code)||typeof name!=="string"||!name.trim()||/[\x00-\x1f]/.test(name))throw Error("Malformed registered person: "+path);
+  out.push({name,code,path});
+ }
+ return out;
+}
+function requirePersonalPerson(rows                          ,name       ,code        )               {
+ const matches=rows.filter(r=>personalNameKey(r.name)===personalNameKey(name));
+ if(matches.length!==1)throw Error("Expected one registered person for "+name+"; ask the vault administrator to register or resolve duplicates");
+ const p=matches[0] ;
+ if((code!==undefined&&p.code!==code)||rows.filter(r=>r.code===p.code).length!==1)throw Error("Author code collision or identity mismatch; administrator review required");
+ return p;
+}
+function validatePersonalIdentity(raw        ,uid       ,rows                          )                 {
+ const r=raw                                  ;
+ if(!r||r.schema!==1||r.vaultUid!==uid||typeof r.name!=="string"||typeof r.code!=="string"||!personalCodeValid(r.code))throw Error("Invalid personal identity; preserve existing record and review");
+ const p=requirePersonalPerson(rows,r.name,r.code);return {schema:1,vaultUid:uid,name:p.name,code:p.code};
+}
+async function readPersonalRegistry(a    )                          {
+ if(!await a.exists(PERSONAL_PEOPLE))return [];
+ const listing=await a.list(PERSONAL_PEOPLE),files                       =[];
+ for(const p of listing.files            )if(p.endsWith(".md"))files.push([p,await a.read(p)]);
+ return personalRegistry(files);
+}
+/** Filesystem adapters receive Node modules from the desktop shell. Browser
+ * Importer uses only the pure registry/profile functions. */
+function personalLocalRoot(fs    ,path    ,base       ,vaultRoot       ,uid       ){
+ if(!/^\d{17}[a-z-]{13}$/.test(uid)||!base||!path.isAbsolute(base))throw Error("Local application-data path unavailable");
+ const local=fs.realpathSync(base),vault=fs.realpathSync(vaultRoot),root=path.join(local,"MDSE",uid),relative=path.relative(vault,root);
+ if(!relative||!relative.startsWith(".."+path.sep)&&relative!==".."&&!path.isAbsolute(relative))throw Error("Personal storage must be outside the synchronized vault");
+ return root;
+}
+function personalStateAdapter(fs    ,path    ,root       ){
+ const stat=(p       )=>{try{return fs.lstatSync(p);}catch(e    ){if(e?.code==="ENOENT")return null;throw e;}};
+ // Check every component including the local application-data path. No symlink
+ // traversal, path escapes, silent reset or creation on read.
+ const locate=(rel       ,parents=false)       =>{
+  const parts=rel.split("/");if(parts.some(x=>!x||x==="."||x===".."||/[\\<>:"|?*\x00-\x1f]/.test(x)))throw Error("Unsafe personal path");
+  const dest=path.join(root,...parts),parsed=path.parse(dest);let at=parsed.root;
+  const components=dest.slice(parsed.root.length).split(path.sep);
+  for(let i=0;i<components.length;i++){
+   at=path.join(at,components[i]);const s=stat(at),last=i===components.length-1;
+   if(s){if(s.isSymbolicLink()||!last&&!s.isDirectory())throw Error("Unsafe personal storage path");}
+   else if(parents&&!last)fs.mkdirSync(at,{mode:0o700});
+  }
+  return dest;
+ };
+ const readBytes=(rel       )           =>{const p=locate(rel),s=stat(p);if(!s||!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size>64*1024*1024)throw Error("Missing, unsafe or oversized personal file: "+rel);return new Uint8Array(fs.readFileSync(p));};
+ const writeBytes=(rel       ,b           ,exclusive=false)=>{
+  const p=locate(rel,true),s=stat(p);if(s&&(!s.isFile()||s.isSymbolicLink()||s.nlink!==1))throw Error("Unsafe personal destination");
+  if(b.length>64*1024*1024)throw Error("Personal file too large");
+  const fd=fs.openSync(p,exclusive?"wx":"w",0o600);try{fs.writeFileSync(fd,b);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+  const actual=readBytes(rel);if(actual.length!==b.length||!actual.every((v,i)=>v===b[i]))throw Error("Personal file readback differs");
+ };
+ return {
+  exists:async(rel       )=>stat(locate(rel))!==null,
+  mkdir:async(rel       )=>{const p=locate(rel,true),s=stat(p);if(s&&!s.isDirectory())throw Error("Personal directory path occupied");if(!s)fs.mkdirSync(p,{mode:0o700});},
+  list:async(rel       )=>{const p=locate(rel),s=stat(p);if(!s)return {files:[],folders:[]};if(!s.isDirectory())throw Error("Personal directory unavailable");const files         =[],folders         =[];for(const e of fs.readdirSync(p,{withFileTypes:true})){if(e.isSymbolicLink())throw Error("Unexpected link in personal storage");(e.isDirectory()?folders:files).push(rel+"/"+e.name);}return {files,folders};},
+  read:async(rel       )=>new TextDecoder("utf-8",{fatal:true}).decode(readBytes(rel)),
+  readBinary:async(rel       )=>readBytes(rel).buffer,
+  write:async(rel       ,s       )=>writeBytes(rel,new TextEncoder().encode(s)),
+  writeBinary:async(rel       ,b            )=>writeBytes(rel,new Uint8Array(b)),
+  create:async(rel       ,s       )=>writeBytes(rel,new TextEncoder().encode(s),true)
+ };
+}
+async function readPersonalDesktop(a    ,fs    ,path    ,base       ){
+ const marker=await a.read(".vault.yaml"),uid=personalProfileUid(marker);
+ if(!uid)return {uid:null,author:"",state:null,identity:null};
+ if(typeof a.getBasePath!=="function")throw Error("SharePoint personal profile requires Obsidian desktop");
+ const root=personalLocalRoot(fs,path,base,a.getBasePath(),uid),store=personalStateAdapter(fs,path,root);
+ if(!await store.exists("identity.json"))return {uid,author:"",state:null,identity:null};
+ const rows=await readPersonalRegistry(a),identity=validatePersonalIdentity(JSON.parse(await store.read("identity.json")),uid,rows);
+ return {uid,author:identity.code,state:personalStateAdapter(fs,path,path.join(root,identity.code)),identity};
+}
+async function selectPersonalDesktop(a    ,fs    ,path    ,base       ,name       ){
+ const marker=await a.read(".vault.yaml"),uid=personalProfileUid(marker);
+ if(!uid||typeof a.getBasePath!=="function")throw Error("Enable the SharePoint profile before selecting an author");
+ const person=requirePersonalPerson(await readPersonalRegistry(a),name),root=personalLocalRoot(fs,path,base,a.getBasePath(),uid),store=personalStateAdapter(fs,path,root),identity                 ={schema:1,vaultUid:uid,name:person.name,code:person.code};
+ if(await store.exists("identity.json")){
+  const existing=validatePersonalIdentity(JSON.parse(await store.read("identity.json")),uid,await readPersonalRegistry(a));
+  if(existing.code!==identity.code)throw Error("Different local identity already exists; administrator review required, no automatic switch");
+  return existing;
+ }
+ if(await a.read(".vault.yaml")!==marker)throw Error("Vault configuration changed; select again");
+ requirePersonalPerson(await readPersonalRegistry(a),identity.name,identity.code);
+ await store.create("identity.json",JSON.stringify(identity,null,2)+"\n");
+ return validatePersonalIdentity(JSON.parse(await store.read("identity.json")),uid,await readPersonalRegistry(a));
+}
+
+/** Shared registration planner: local snapshot review, not a distributed lock. */
+                                                         
+                                    
+                                   
+                                            
+                       
+                                        
+                                               
+                                                         
+ 
+function personalSnapshot(entries                                 ){
+ const sorted=[...entries].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0),keys=new Set        ();
+ for(const [p] of sorted){const k=p.normalize("NFKC").toLowerCase();if(keys.has(k))throw Error("Duplicate/case-alias people path: "+p);keys.add(k);}
+ return sorted;
+}
+function planPersonalRegistration(marker            ,entries                                 ,input                                          ){
+ const uid=personalProfileUid(marker);if(!uid)throw Error("Enable the SharePoint profile before registering people");
+ const snapshot=personalSnapshot(entries),rows=personalRegistry(snapshot.filter((e)                              =>e[1]!==null));
+ const name=input.name.trim().replace(/\s+/g," ");
+ if(!name||name.length>100||!/[a-z]/i.test(name)||!name.includes(" ")||/^[.]|[. ]$|[\\/:*?"<>|\x00-\x1f\x7f]/.test(name)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name))throw Error("Enter a valid first and last name");
+ const matches=rows.filter(p=>personalNameKey(p.name)===personalNameKey(name));
+ if(matches.length)return {kind:"existing"         ,marker,uid,snapshot,person:requirePersonalPerson(rows,name),text:null,input};
+ if(!personalCodeValid(input.code))throw Error("Invalid author code");
+ if(rows.some(p=>p.code===input.code))throw Error("Author code collision; administrator review required");
+ for(const [p,t] of snapshot){
+  if(t===null)continue;
+  const fm=/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(t)?.[1]??"";
+  const prev=/^previousCodes:[ \t]*([^\r\n]*)(?:\r?\n((?:[ \t]*-[^\r\n]*\r?\n?)*))?/m.exec(fm);
+  if(prev&&new RegExp("(?:^|[^a-z-])"+input.code+"(?:$|[^a-z-])").test((prev[1]??"")+"\n"+(prev[2]??"")))throw Error("Author code appears in previousCodes: "+p);
+ }
+ const path=PERSONAL_PEOPLE+"/"+name+".md";
+ if(snapshot.some(([p])=>p.normalize("NFKC").toLowerCase()===path.normalize("NFKC").toLowerCase()))throw Error("Person note path already exists; preserve it for review");
+ if(!/^[A-Za-z0-9_+./-]{1,100}$/.test(input.timezone))throw Error("Invalid timezone");
+ const text="---\nname: "+JSON.stringify(name)+"\nauthorCode: "+input.code+"\ntimezone: "+input.timezone+"\npreviousCodes: []\neaNames: []\ntags: [person]\n---\n# "+name+"\n";
+ return {kind:"create"         ,marker,uid,snapshot,person:{name,code:input.code,path},text,input};
+}
+async function applyPersonalRegistration(host                         ,plan                                            ){
+ await host.guard();
+ const fresh=planPersonalRegistration(await host.readMarker(),await host.entries(),plan.input);
+ if(JSON.stringify(fresh)!==JSON.stringify(plan))throw Error("Registration preview changed; refresh, no writes");
+ if(fresh.kind==="existing")return fresh.person;
+ if(await host.read(fresh.person.path)!==null)throw Error("Person note appeared; preserve it");
+ await host.create(fresh.person.path,fresh.text );
+ if(await host.read(fresh.person.path)!==fresh.text)throw Error("Person note readback differs; preserve evidence");
+ if(await host.readMarker()!==fresh.marker)throw Error("Vault profile changed; person note retained for review");
+ const rows=personalRegistry((await host.entries()).filter((e)                              =>e[1]!==null));
+ const registered=requirePersonalPerson(rows,fresh.person.name,fresh.person.code);
+ if(registered.path!==fresh.person.path)throw Error("Registration path changed; review");
+ return registered;
+}
+function planSharepointProfile(marker            ,release       ){
+ if(!marker)throw Error("Initialize the vault before enabling SharePoint");
+ const versions=marker.split(/\r?\n/).filter(x=>/^\s*(?:mdse_release|["']mdse_release["'])\s*:/.test(x));
+ if(versions.length!==1||versions[0] .trim()!=="mdse_release: "+release)throw Error("Update all clients to "+release+" before enabling SharePoint");
+ const uid=personalProfileUid(marker),after=uid?marker:marker+(marker.endsWith("\n")?"":"\n")+"collaboration: sharepoint\n";
+ return {marker,after,uid:personalProfileUid(after) ,backup:".vault.yaml.before-sharepoint",release};
+}
+async function applySharepointProfile(host                         ,plan                                         ){
+ await host.guard();
+ const fresh=planSharepointProfile(await host.readMarker(),plan.release);
+ if(JSON.stringify(fresh)!==JSON.stringify(plan))throw Error("Profile preview changed; no writes");
+ if(fresh.marker===fresh.after)return fresh.uid;
+ if(await host.read(fresh.backup)!==null)throw Error("Existing profile backup retained; administrator review required");
+ await host.create(fresh.backup,fresh.marker);
+ if(await host.read(fresh.backup)!==fresh.marker||await host.readMarker()!==fresh.marker)throw Error("Profile backup or marker changed; preserve backup");
+ await host.replaceMarker(fresh.marker,fresh.after);
+ if(await host.readMarker()!==fresh.after)throw Error("Profile readback differs; preserve backup and review");
+ return fresh.uid;
+}
+
 /* ../../importer/src/sha256.ts */
 /* Incremental SHA-256 for fingerprinting a QEAX without loading it (IMP-054). WebCrypto digests need the whole
  * buffer, which a browser tab cannot hold for a 200 MB file, so this reads bounded slices. Tested against node:crypto. */
@@ -3533,7 +3719,7 @@ function mountCollaborationPanel(root            ,host                       ,in
 /* workspace_panel.ts */
 /* Workspace management is a presentation and navigation surface, never a
  * mutation authorization. Explicit refresh; no journal scans on note selection. */
-                                                                                                                
+                                                                                                                        
                              
                                                
                                                                                           
@@ -3575,7 +3761,7 @@ function mountWorkspacePanel(root            ,host                   ){
  const refresh=action(root,"Refresh workspace status",()=>void load());
  const status=make("p","");status.setAttribute("role","status");
  const nav=make("div");nav.style.display="flex";nav.style.gap="5px";nav.style.flexWrap="wrap";
- for(const [id,label] of [["work","Engineering work"],["handoff","Handoff"],["transactions","Transactions"],["imports","Imports"],["documents","Documents"],["collaboration","Collaboration"],["drafts","Local drafts"]]         )action(nav,label,()=>host.open(id));
+ for(const [id,label] of [["work","Engineering work"],["handoff","Handoff"],["transactions","Transactions"],["imports","Imports"],["documents","Documents"],["collaboration","Collaboration"],["drafts","Local drafts"],["users","Users"]]         )action(nav,label,()=>host.open(id));
  const content=make("div");
  let disposed=false,busy=false,current                       =null;
  function section(title       ,detail       ){
@@ -18357,7 +18543,7 @@ function mountPanel(root             , host           , opt                     
   };
 }
 
-return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, createIndexRebuilder, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, allFlowDrafts, inspectFlowDraft, restoreFlowDraft, currentFlow, listLocalDbCheckpoints, inspectLocalDbCheckpoint, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, localDbRecoveryRoot, localDbSnapshots, renderLocalDbRecovery, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, planRedlineCopy, applyRedlineCopy, redlineOpenPath, REDLINE_COPY_LIMIT, prepareManagedDocument, applyManagedDocument, inspectDocumentOperations, fingerprintDocumentInventory, documentDuplicateGroups, documentSafeRelative, inspectAttachmentPayloads, createAttachmentPayloads, verifyDocumentBytes, MANAGED_DOCUMENT_ROOT, MANAGED_DOCUMENT_LIMIT, transactionEvidenceStore, assertApplicationWriteReady, inspectWorkspaceJournalHolds, assertWorkspaceJournalReady, retainedBinaryCreate, txExecute, SyncGate, SyncController, workspaceCoordination, assertDirectoryDurability, sameGitDirectory, gitReadAdapter, collaborationReview, parseCollaborationPolicy, publicationPathAllowed, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, reviewImportParentRecovery, importSnapshotPath, validateImportReview, projectImportCoverage, mountImportReview, mountCollaborationPanel, mountWorkspacePanel, mountEngineeringWorkQueue, engineeringWorkQueue, mountEngineeringHandoff, buildEngineeringHandoff, publicationReader, Sha256, workspaceVaultUid, inspectWorkspaceEnrollmentJournal, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbAppendTransaction, userDbQuery, extCheck, skippedName };
+return { personalProfileUid, readPersonalDesktop, mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, createIndexRebuilder, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, allFlowDrafts, inspectFlowDraft, restoreFlowDraft, currentFlow, listLocalDbCheckpoints, inspectLocalDbCheckpoint, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, localDbRecoveryRoot, localDbSnapshots, renderLocalDbRecovery, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, planRedlineCopy, applyRedlineCopy, redlineOpenPath, REDLINE_COPY_LIMIT, prepareManagedDocument, applyManagedDocument, inspectDocumentOperations, fingerprintDocumentInventory, documentDuplicateGroups, documentSafeRelative, inspectAttachmentPayloads, createAttachmentPayloads, verifyDocumentBytes, MANAGED_DOCUMENT_ROOT, MANAGED_DOCUMENT_LIMIT, transactionEvidenceStore, assertApplicationWriteReady, inspectWorkspaceJournalHolds, assertWorkspaceJournalReady, retainedBinaryCreate, txExecute, SyncGate, SyncController, workspaceCoordination, assertDirectoryDurability, sameGitDirectory, gitReadAdapter, collaborationReview, parseCollaborationPolicy, publicationPathAllowed, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, reviewImportParentRecovery, importSnapshotPath, validateImportReview, projectImportCoverage, mountImportReview, mountCollaborationPanel, mountWorkspacePanel, mountEngineeringWorkQueue, engineeringWorkQueue, mountEngineeringHandoff, buildEngineeringHandoff, publicationReader, Sha256, workspaceVaultUid, inspectWorkspaceEnrollmentJournal, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbAppendTransaction, userDbQuery, extCheck, skippedName };
 })();
 </script>
 <script>

@@ -41,3 +41,6 @@ Use [Pilot upgrade continuity](PILOT_UPGRADE_CONTINUITY.md). Treat all pilot wor
 ## Current team baseline
 
 0.20.69 is owner-designated on main. See the latest [Integrated Pilot baseline entry](INTEGRATED_PILOT.md) for exact source, artifact and test results. That entry supersedes older pending-build and no-merge statements above; desktop and managed Windows qualification remain pending.
+
+
+Candidate 0.20.70 adds an explicit SharePoint profile. See [SharePoint personal setup](SHAREPOINT_PERSONAL_SETUP.md). Do not enable the profile with older clients or unresolved legacy drafts; first verify candidate build and actual desktop acceptance.

@@ -59,6 +59,37 @@ try{
  await until(()=>evaluate("!operationBusy&&vaultMode==='zip'"),"Explicit ZIP reset");
  assert(await evaluate("vaultHandle===null&&!document.getElementById('genNew').disabled&&document.getElementById('bomScan').disabled"),"ZIP mode reset");
  console.log("Vault-first browser smoke PASS: layout, task switching, second BOM retains target, stale decisions cleared, read-only and ZIP gates");
+
+ // Synthetic in-memory FSA tree for GUI profile setup and registration.
+ await evaluate(String.raw`(()=>{
+  const files=new Map([[".vault.yaml","vault_uid: 20261209000000000pilot--------\nauthor: engineerpilot\nmdse_release: "+RELEASE+"\n"]]),dirs=new Set(["","99_System","99_System/04_People"]);
+  const join=(a,b)=>a?a+"/"+b:b,missing=()=>new DOMException("missing","NotFoundError");
+  const dir=p=>({name:p||"SharePoint fixture",kind:"directory",queryPermission:async()=>"granted",
+   entries:async function*(){for(const k of dirs)if(k!==p&&k.startsWith(p?p+"/":"")&&!k.slice(p?p.length+1:0).includes("/"))yield [k.split("/").at(-1),dir(k)];for(const k of files.keys())if(k.startsWith(p?p+"/":"")&&!k.slice(p?p.length+1:0).includes("/"))yield [k.split("/").at(-1),file(k)];},
+   getDirectoryHandle:async(n,o)=>{const k=join(p,n);if(files.has(k))throw new DOMException("file","TypeMismatchError");if(!dirs.has(k)){if(!o?.create)throw missing();dirs.add(k);}return dir(k);},
+   getFileHandle:async(n,o)=>{const k=join(p,n);if(dirs.has(k))throw new DOMException("directory","TypeMismatchError");if(!files.has(k)){if(!o?.create)throw missing();files.set(k,"");}return file(k);}
+  });
+  const file=k=>({kind:"file",getFile:async()=>new File([files.get(k)],k.split("/").at(-1)),createWritable:async()=>{let text="";return {write:async t=>{text=t},close:async()=>files.set(k,text)}}});
+  window.__userFiles=files;window.showDirectoryPicker=async()=>dir("");document.getElementById("pick").click();return true;
+ })()`);
+ await until(()=>evaluate("!operationBusy&&vaultReady"),"SharePoint fixture selected");
+ await evaluate("document.getElementById('usersEnable').click()");
+ await until(()=>evaluate("!operationBusy&&userPlan?.kind==='profile'"),"Profile preview");
+ assert(await evaluate("!__userFiles.has('.vault.yaml.before-sharepoint')"),"Preview does not write");
+ await evaluate("document.getElementById('usersConfirm').checked=true;document.getElementById('usersApply').click()");
+ await until(()=>evaluate("!operationBusy&&__userFiles.get('.vault.yaml').includes('collaboration: sharepoint')"),"Profile activation");
+ assert(await evaluate("__userFiles.get('.vault.yaml.before-sharepoint').includes('author: engineerpilot')&&!__userFiles.get('.vault.yaml.before-sharepoint').includes('collaboration:')"),"Original marker retained");
+ await evaluate("document.getElementById('usersName').value='Pilot Engineer';document.getElementById('usersReview').click()");
+ await until(()=>evaluate("!operationBusy&&userPlan?.plan.kind==='create'"),"New person preview");
+ await evaluate("document.getElementById('usersConfirm').checked=true;document.getElementById('usersApply').click()");
+ await until(()=>evaluate("!operationBusy&&vaultReady&&__userFiles.has('99_System/04_People/Pilot Engineer.md')"),"Registered author and restored importer readiness");
+ assert(await evaluate("person.code==='engineerpilot'&&__userFiles.get('.vault.yaml').includes('author: engineerpilot')"),"Correct author with unchanged legacy author");
+ await evaluate("document.getElementById('usersName').value='Another User';document.getElementById('usersReview').click()");
+ await until(()=>evaluate("!operationBusy&&userPlan?.plan.kind==='create'"),"Second user review");
+ await evaluate("document.getElementById('usersRegisterOnly').checked=true;document.getElementById('usersConfirm').checked=true;document.getElementById('usersApply').click()");
+ await until(()=>evaluate("!operationBusy&&vaultReady&&__userFiles.has('99_System/04_People/Another User.md')"),"Register only");
+ assert(await evaluate("person.name==='Pilot Engineer'"),"Registration did not switch active author");
+ console.log("SharePoint Users browser smoke PASS: profile preview/activation, backup, registration after held identity, register-only preserves actor");
  if(exceptions.length)throw Error("Browser JavaScript exceptions: "+exceptions.join("; "));
  console.log("Importer browser smoke PASS: author registration, synthetic BOM recognition, ZIP enabled, no leaked source, exact embedded Testbench SHA-256");
 }finally{socket?.close();browser.kill();await sleep(300);await fs.rm(profile,{recursive:true,force:true}).catch(()=>{});}

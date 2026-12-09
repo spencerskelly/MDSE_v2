@@ -43,13 +43,13 @@ export function bootstrapMain(root:string):string{
  const template=readFileSync(join(root,"tools/bootstrap/src/main.js"),"utf8").replace(/\r\n/g,"\n");
  const marker="/* MDSE_SHARED_DEPLOYMENT_READER */ null";
  if(template.split(marker).length!==2)throw Error("Bootstrap shared reader injection marker missing or repeated");
- const files=["tools/importer/src/sha256.ts","tools/core/src/transaction.ts","tools/core/src/deployment_journal.ts"];
+ const files=["tools/importer/src/sha256.ts","tools/core/src/transaction.ts","tools/core/src/deployment_journal.ts","tools/core/src/personal_identity.ts"];
  const modules=files.map(file=>{
   const code=readFileSync(join(root,file),"utf8").replace(/\r\n/g,"\n")
    .replace(/^import [^;]*;\s*$/gm,"").replace(/^export (?=(async |function|const|class|interface|type))/gm,"");
   return "/* "+file+" */\n"+stripTypeScriptTypes(code,{mode:"strip"});
  });
- const reader="(()=>{\n"+modules.join("\n")+"\nreturn Object.freeze({inspect:inspectDeploymentJournal,limit:DEPLOYMENT_RECORD_LIMIT});\n})()";
+ const reader="(()=>{\n"+modules.join("\n")+"\nreturn Object.freeze({inspect:inspectDeploymentJournal,limit:DEPLOYMENT_RECORD_LIMIT,personalProfileUid,selectPersonalDesktop,readPersonalDesktop,readPersonalRegistry,planPersonalRegistration,applyPersonalRegistration});\n})()";
  const built=template.replace(marker,()=>reader);
  // Parse the exact delivered CommonJS script during every Base Vault build.
  new Script(built,{filename:"mdse-bootstrap/main.js"});
