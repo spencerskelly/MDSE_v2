@@ -1,0 +1,36 @@
+name: Importer 0.20.74 candidate build
+on:
+  push:
+    branches: [importer-output-integrity-pilot]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.repository == 'spencerskelly/MDSE_v2' && github.ref == 'refs/heads/importer-output-integrity-pilot'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:core
+      - run: npm run test:importer
+      - run: npm run check:importer
+      - name: Record exact artifact SHA-256
+        run: sha256sum tools/importer/dist/mdse_importer.html > importer-sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mdse-importer-0.20.74-candidate
+          path: |
+            tools/importer/dist/mdse_importer.html
+            importer-sha256.txt
+            docs/IMPORTER_OUTPUT_INTEGRITY_0.20.72.md
+            docs/IMPORTER_RELIABILITY_0.20.74.md
+          if-no-files-found: error
+          retention-days: 30

@@ -316,12 +316,14 @@ test("an assembly already in the vault is not re-read: no repeat flags, only a c
   assert.ok(other.findings.some((f) => f.code === "EXISTING_OTHER_REV" && /Update an existing vault from a BOM/.test(f.message)));
 });
 
-test("the findings note lists every row of a code, with no cap (BOM-027, D-0161)", () => {
+test("the evidence ledger lists every finding of a code, with no cap (BOM-027, D-0161)", () => {
   const rows = Array.from({ length: 60 }, (_, i) => `ASM-${i}\tA\t01\tASM\tbuy\tP\t1\tPT${i}\tA\t01\tPART\tbuy\tP\t\t\t\t\t\t0\tea\tx`);
   const r = buildBom(parseDelimited([FLAT_HEAD, ...rows].join("\n")), baseOpts);
   const note = r.files.find((f) => f.path.startsWith("99_System/11_Import/BOM Findings"))!.content;
-  assert.equal((note.match(/\| QTY_ZERO \|/g) ?? []).length, 60);
-  assert.doesNotMatch(note, /more with this code/);
+  const evidence = r.files.find(f=>f.path.startsWith("99_System/11_Import/BOM Evidence"))!.content.trimEnd().split("\n").map(x=>JSON.parse(x));
+  assert.deepEqual(evidence.filter(x=>Array.isArray(x)&&x[0]==="finding"&&x[2]==="QTY_ZERO"),r.findings.filter(f=>f.code==="QTY_ZERO").map(f=>["finding",f.level,f.code,f.message]));
+  assert.match(note,/QTY_ZERO \| 60 \|/);
+  assert.match(note,/JSON Lines ledger/);
   assert.equal(r.findings.filter((f) => f.code === "QTY_ZERO").length, 60);
 });
 
@@ -421,14 +423,21 @@ test("manufacturer data from every line that uses a part is added, first line fi
   assert.equal(MDSE.validate(note, classes).length, 0);
 });
 
-test("rows that are skipped keep their content in the findings note, not capped at 40 (D-0059)", () => {
+test("rows that are skipped keep their complete content in the evidence ledger, not capped at 40 (D-0059)", () => {
   const rows = Array.from({ length: 50 }, (_, i) => `\tA\t01\tORPHAN-NAME-${i}\tbuy\tP\t1\tP-${i}\tA\t01\tPART ${i}\tbuy\tP\t\t\t\t\t\t2\tea\tx`);
   const r = buildBom(parseDelimited([FLAT_HEAD, ...FLAT_ROWS, ...rows].join("\n")), baseOpts);
   const note = r.files.find((f) => f.path.startsWith("99_System/11_Import/BOM Findings"))!.content;
-  assert.match(note, /## Skipped rows/); assert.equal((note.split("## Source row accounting")[0]!.match(/\| ROW_NO_PARENT \| [^|\n]*Parent Part Name: ORPHAN-NAME-\d+/g) ?? []).length, 50, "every skipped row is listed with its content");
-  assert.match(note, /Child Part Number: P-49/);
-  const clean = buildBom(parseDelimited([FLAT_HEAD, ...FLAT_ROWS].join("\n")), baseOpts);
-  assert.doesNotMatch(clean.files.find((f) => f.path.startsWith("99_System/11_Import/BOM Findings"))!.content, /Skipped rows/);
+  const evidence = r.files.find(f=>f.path.startsWith("99_System/11_Import/BOM Evidence"))!.content.trimEnd().split("\n").map(x=>JSON.parse(x));
+  const skipped=evidence.filter(x=>Array.isArray(x)&&x[0]==="skipped"&&x[2]==="ROW_NO_PARENT");
+  assert.equal(skipped.length,50);
+  for(let i=0;i<50;i++) {
+    assert.match(skipped[i][3],new RegExp("Parent Part Name: ORPHAN-NAME-"+i+"(?:;|$)"));
+    assert.match(skipped[i][3],new RegExp("Child Part Number: P-"+i+"(?:;|$)"));
+  }
+  assert.match(note,/Skipped source rows: 50/);
+  const clean=buildBom(parseDelimited([FLAT_HEAD,...FLAT_ROWS].join("\n")),baseOpts);
+  const cleanEvidence=clean.files.find(f=>f.path.startsWith("99_System/11_Import/BOM Evidence"))!.content.trimEnd().split("\n").map(x=>JSON.parse(x));
+  assert.equal(cleanEvidence.filter(x=>Array.isArray(x)&&x[0]==="skipped").length,0);
 });
 
 test("a row on line 1xx beside line xx is an ordinary line (D-0138)", () => {

@@ -1,6 +1,24 @@
 {
-  "version": "0.20.71",
+  "version": "0.20.74",
   "history": [
+    {
+      "version": "0.20.74",
+      "date": "2026-12-09",
+      "status": "candidate",
+      "summary": "Handle transient errors during new-file creation using same-entry and empty-byte checks; never adopt a pre-existing or ambiguous file. Guarded backups and receipts; bounded fresh target reads and strict UTF-8 scans. Historical recovery hold retained."
+    },
+    {
+      "version": "0.20.73",
+      "date": "2026-12-09",
+      "status": "candidate",
+      "summary": "Guarded browser retries for transient file-state errors; re-open and compare exact before/after bytes before retry or completion. Real content conflicts retain original recovery hold. No automatic historical recovery."
+    },
+    {
+      "version": "0.20.72",
+      "date": "2026-12-09",
+      "status": "candidate",
+      "summary": "Verified ZIP32 directory/file inventory and byte readback; block failed BOM ZIPs; direct-write preparation progress and new-vault recovery ZIP; compact Markdown findings plus lossless JSONL evidence. Candidate pending rebuilt artifact and platform validation."
+    },
     {
       "version": "0.20.71",
       "date": "2026-12-09",

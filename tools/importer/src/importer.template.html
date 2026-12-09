@@ -264,7 +264,7 @@ async function walkDir(dir, prefix, out) {
   for await (const [name, h] of dir.entries()) {
     if (name === ".git" || name === ".obsidian") continue;
     if (h.kind === "directory") await walkDir(h, prefix + name + "/", out);
-    else { allPaths.add(prefix + name); if (/\.md$/i.test(name) && !RECOVERY_COPY.test(prefix + name)) out.push([prefix + name, await (await h.getFile()).text()]); }
+    else { allPaths.add(prefix + name); if (/\.md$/i.test(name) && !RECOVERY_COPY.test(prefix + name)) out.push([prefix + name, await browserReadWithRetry(async()=>new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(await (await (await dir.getFileHandle(name)).getFile()).arrayBuffer()),sleep,()=>dirCache.delete(vaultHandle))]); }
   }
 }
 const has = async (dir,name,kind)=>{try{await (kind==="dir"?dir.getDirectoryHandle(name):dir.getFileHandle(name));return true;}catch(e){if(e.name==="NotFoundError")return false;throw e;}};
@@ -458,7 +458,7 @@ const stageAt = (i, frac, text, busy) => { P.at = i; progSet(i, frac, text, busy
 
 /* ---- Failure report ---------------------------------------------------------------------------------------------------- */
 function failureReport(e, where) {
-  const lines = ["MDSE importer failure report", `time: ${new Date().toISOString()}`, `build: ${BUILD}`, `where: ${where}`, `stage: ${e && e.stage ? e.stage : "(unknown)"}`,
+  const lines = ["MDSE importer failure report", `time: ${new Date().toISOString()}`, `build: ${BUILD}`, `importer: ${IMPORTER_VERSION}`, `base vault release: ${RELEASE}`, `where: ${where}`, `stage: ${e && e.stage ? e.stage : "(unknown)"}`,
     `source: ${source ? source.file.name + " (" + source.file.size + " bytes)" : "(none)"}`, `bom: ${bom ? bom.file.name + " (" + bom.file.size + " bytes)" : "(none)"}`, `vault folder: ${vaultHandle ? vaultHandle.name : "(none)"}${vaultHandle ? (vaultExists ? " existing vault" : " no vault yet") : ""}`,
     `message: ${e && e.message ? e.message : String(e)}`, `detail: ${e && e.detail ? JSON.stringify(e.detail) : ""}`, `browser: ${navigator.userAgent}`, "", "stack:", (e && e.stack) || "(none)", "", "run log:", $("log").textContent];
   return lines.join("\n");
@@ -524,6 +524,24 @@ async function assemble(existing, writeStage) {
 }
 const STAGES = [{ label: "Fingerprint the QEAX", w: 1 }, { label: "Translate the EA model", w: 10 }, { label: "Map the bill of materials", w: 2 }, { label: "Assemble the vault", w: 1 }, { label: "Write the files", w: 3 }];
 const wasNew = () => !(vaultHandle && vaultExists);
+const generatedBlocked = r => (r.res && r.res.status === "FAILED") || (r.bomRes && r.bomRes.status !== "WRITE_READY");
+let verifiedZipUrl = null;
+async function verifiedVaultZip(files, name = "MDSE.zip") {
+  const bad = badPaths(files);
+  if (bad.length) throw Error("Unsafe ZIP output: " + bad.slice(0, 5).join("; "));
+  const enc = new TextEncoder(), entries = files.map(f => [f.path, f.bytes || enc.encode(f.content)]);
+  stageAt(4, 0.15, "Packaging ZIP…", true); await tick();
+  const bytes = MDSE.zip(entries);
+  stageAt(4, 0.75, "Verifying every ZIP entry…", true); await tick();
+  const result = MDSE.verifyZip(bytes, entries);
+  if (result.files !== files.length) throw Error("ZIP file count mismatch");
+  if (verifiedZipUrl) URL.revokeObjectURL(verifiedZipUrl);
+  verifiedZipUrl = URL.createObjectURL(new Blob([bytes], {type:"application/zip"}));
+  const link = document.createElement("a");
+  link.href = verifiedZipUrl; link.download = name; link.textContent = "Download verified ZIP";
+  log("ZIP VERIFIED: " + JSON.stringify(result));
+  return {link, result};
+}
 
 function showTrust(where) {
   $("cTrust").classList.remove("off"); $("st4").className = "done"; $("st5").className = "now";
@@ -543,12 +561,12 @@ bindOperation("genNew","click", async () => {
     if(vaultMode!=="zip")throw Error("Select new ZIP mode first.");
     progStart(STAGES); const r = await assemble(null);
     $("genOut").innerHTML = r.summaryHtml;
-    const blocked = r.res && r.res.status !== "WRITE_READY";
-    if (blocked || !r.files.length) { progFail(); $("genStatus").innerHTML = `<span class=bad>${r.res ? r.res.status : "NOTHING_TO_WRITE"}: no ZIP was built</span>`; return; }
-    stageAt(4, 0, "Compressing the ZIP…", true); await tick();
-    const enc = new TextEncoder(), bytes = MDSE.zip(r.files.map((f) => [f.path, f.bytes || enc.encode(f.content)]));
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([bytes], { type: "application/zip" })); a.download = "MDSE.zip"; a.click();
-    progDone(`MDSE.zip built, ${r.files.length} files`); $("genStatus").innerHTML = `<span class=ok>MDSE.zip: ${r.files.length} files. Your browser has saved it.</span>`; showTrust("in MDSE.zip");
+    if (generatedBlocked(r) || (r.res && r.res.status !== "WRITE_READY") || !r.files.length) { progFail(); $("genStatus").textContent = "Import generation blocked; no ZIP built. Review source results."; return; }
+    const {link, result} = await verifiedVaultZip(r.files);
+    progDone(`ZIP verified: ${result.files} files`);
+    $("genStatus").textContent = `Verified ${result.files} files and ${result.directories} directories in memory. Save/extraction not yet verified. `;
+    $("genStatus").append(link);
+    link.click(); showTrust("in MDSE.zip");
   } catch (e) { reportFailure(e, "build ZIP"); }
 });
 /* ---- Check before import: every flag the run would write, with nothing written ------------------------------------------- */
@@ -590,12 +608,19 @@ function fsBadName(c) {
 }
 const portablePathKey = (p) => p.normalize("NFC").toLowerCase();
 function badPaths(files) {
-  const out = [], seen = new Map();
+  const out = [], seen = new Map(), directories = new Map();
   for (const f of files) {
     const key = portablePathKey(f.path), old = seen.get(key);
     if (old) { out.push(`${f.path} conflicts with ${old} on a case-insensitive/Unicode-normalizing volume`); continue; }
     seen.set(key, f.path);
-    for (const c of f.path.split("/")) {
+    if(directories.has(key))out.push(f.path+": conflicts with a planned directory");
+    const segments=f.path.split("/");
+    for(let i=1;i<segments.length;i++){
+      const dir=segments.slice(0,i).join("/"),k=portablePathKey(dir),prior=directories.get(k);
+      if(seen.has(k)||prior!==undefined&&prior!==dir)out.push(f.path+": conflicting planned directory "+dir);
+      directories.set(k,dir);
+    }
+    for (const c of segments) {
       const why = fsBadName(c); if (why) { out.push(`${f.path} (“${c}” ${why})`); break; }
     }
     // The browser hides the chosen vault root's full OS path. Keep relative paths conservative.
@@ -617,16 +642,19 @@ async function pathNameConflicts(root, paths) {
         entry.names = new Map();
         for await (const [name, h] of dir.entries()) {
           const key = portablePathKey(name);
-          if (!entry.names.has(key)) entry.names.set(key, { name, h });
+          if (!entry.names.has(key)) entry.names.set(key, { name, h }); else entry.names.get(key).ambiguous=true;
         }
       }
       const actual = entry.names.get(portablePathKey(segment));
       if (!actual) break; // Remaining segments will be newly created.
+      if (actual.ambiguous) { errors.push(path+": ambiguous existing directory entry "+segment); break; }
       if (actual.name !== segment) {
         errors.push(`${path}: existing path segment “${actual.name}” differs from requested “${segment}”`);
         break;
       }
-      if (actual.h.kind !== "directory") break;
+      const last = prefix ? prefix.slice(1) + "/" + segment === path : segment === path;
+      if (actual.h.kind !== (last ? "file" : "directory")) { errors.push(path + ": file/directory collision at " + segment); break; }
+      if (last) break;
       dir = actual.h; prefix += "/" + segment;
     }
   }
@@ -655,7 +683,8 @@ async function writeFile(root, path, text, retry = true) {   // text is a string
   for (let attempt = 0; ; attempt++) {
     try {
       const dir = await dirFor(root, parts.slice(0, -1));
-      const w = await (await dir.getFileHandle(parts.at(-1), { create: true })).createWritable(); await w.write(text); await w.close();
+      const w = await (await dir.getFileHandle(parts.at(-1), { create: true })).createWritable();
+      try { await w.write(text); await w.close(); } catch (e) { try { await w.abort(); } catch (_) {} throw e; }
       return;
     } catch (e) {
       // "state had changed since it was read from disk" (InvalidStateError) is what a virus scanner, OneDrive or the search indexer causes by touching a new file mid-write: try again
@@ -674,7 +703,8 @@ async function existingVaultFile(path) {
     return await (await dir.getFileHandle(parts.at(-1))).getFile();
   } catch (e) {
     if (e && e.name === "NotFoundError") return null;
-    throw new Error(`Cannot inspect existing target ${path}: ${e && e.message || e}`);
+    const err=new Error(`Cannot inspect existing target ${path}: ${e && e.message || e}`);
+    if(e&&e.name)err.name=e.name;throw err;
   }
 }
 const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
@@ -683,23 +713,55 @@ const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i
  * Recovery archives are intentionally left in place even after successful Apply. */
 let lastWrittenPaths = [];
 async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) {
+  const phase = async text => { if (opts.strictNew) $("bomUpdStatus").textContent=text; else stageAt(4,0,text,true); await tick(); };
+  await phase("Checking write permissions and transaction journals…");
   await browserAllJournalsReady(vaultHandle);
   lastWrittenPaths = [];
   const paths = badPaths(files);
   if (paths.length) throw new Error("Unsafe Windows/macOS output: " + paths.slice(0, 3).join("; "));
+  await phase("Checking output path collisions…");
   const caseConflicts = await pathNameConflicts(vaultHandle, files.map((f) => f.path));
   if (caseConflicts.length) throw new Error("Case/Unicode collision: " + caseConflicts.slice(0, 3).join("; "));
   const encode = new TextEncoder(), originals = new Map(), writes = [];
+  const refreshHandles=()=>dirCache.delete(vaultHandle);
+  const read = async path => browserReadWithRetry(async()=>{const file=await existingVaultFile(path);return file?new Uint8Array(await file.arrayBuffer()):null;},sleep,refreshHandles);
+  const createNew = async(path,next)=>{
+    const root=vaultHandle,parts=path.split("/"),name=parts.pop();
+    const lookup=async()=>{try{let dir=root;for(const part of parts)dir=await dir.getDirectoryHandle(part);return await dir.getFileHandle(name);}catch(e){if(e?.name==="NotFoundError")return null;throw e;}};
+    return browserCreateWithRetry({path,next,lookup,
+      create:async()=>{await browserWorkspaceWritable(root);const dir=await dirFor(root,parts);return dir.getFileHandle(name,{create:true});},
+      sameEntry:(a,b)=>a.isSameEntry(b),read:async h=>new Uint8Array(await (await h.getFile()).arrayBuffer()),
+      empty:b=>b.length===0,equal:sameBytes,
+      write:async h=>{await browserWorkspaceWritable(root);const w=await h.createWritable();try{await w.write(next);await w.close();}catch(e){try{await w.abort();}catch(_){}throw e;}},
+      pause:sleep,refresh:refreshHandles,onRetry:n=>log("New-file guarded retry "+n+": "+path)
+    });
+  };
+  const guarded = async(path,expected,next)=>{
+    if(expected===null&&next!==null)return createNew(path,next);
+    return browserGuardedCompareWrite({path,expected,next,read:()=>read(path),equal:sameBytes,
+      mutate:async()=>{
+        if(next===null){await removeVaultFile(path);return;}
+        const parts=path.split("/"),name=parts.pop();let dir=vaultHandle;
+        await browserWorkspaceWritable(vaultHandle);
+        for(const part of parts)dir=await dir.getDirectoryHandle(part);
+        const h=await dir.getFileHandle(name); // Existing targets must never be recreated if removed concurrently.
+        const current=new Uint8Array(await (await h.getFile()).arrayBuffer());
+        if(!sameBytes(current,expected))throw Error("Existing target changed; preserved: "+path);
+        const w=await h.createWritable();try{await w.write(next);await w.close();}catch(e){try{await w.abort();}catch(_){}throw e;}
+      },
+      pause:sleep,refresh:refreshHandles,onRetry:attempt=>log("Guarded retry "+attempt+" after fresh original-byte comparison: "+path)});
+  };
+  let inspected = 0;
   for (const f of files) {
-    const file = await existingVaultFile(f.path);
-    if (file) {
-      const bytes = new Uint8Array(await file.arrayBuffer());
+    if (++inspected % 100 === 0 || inspected === files.length) { await phase(`Inspecting targets (${inspected} of ${files.length})`); }
+    const bytes = await read(f.path);
+    if (bytes !== null) {
       const oldText = originallyScanned.get(f.path);
       // ADP-002: a planner that knows every file it read (BOM update) refuses a target that appeared after its scan
       if (opts.strictNew && oldText === undefined)
         throw new Error("A note was created after the scan: " + f.path + ". Scan again before Apply.");
       if (oldText !== undefined && /\.md$/i.test(f.path) &&
-          new TextDecoder().decode(bytes) !== oldText)
+          new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes) !== oldText)
         throw new Error("Engineering note was edited during import preparation: " + f.path + ". Rescan before Apply.");
       const proposed = f.bytes || encode.encode(f.content);
       if (sameBytes(bytes, proposed)) continue; // Identical output: no write or backup required.
@@ -717,40 +779,47 @@ async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) 
   const archivePaths = backups.map((b) => b.path);
   const archiveErrors = badPaths(backups).concat(await pathNameConflicts(vaultHandle, archivePaths));
   if (archiveErrors.length) throw new Error("Unsafe recovery archive: " + archiveErrors.slice(0, 3).join("; "));
-  for (const archive of archivePaths) if (await existingVaultFile(archive))
+  for (const archive of archivePaths) if (await read(archive)!==null)
     throw new Error("A recovery archive already exists: " + archive + ". Retry without overwriting it.");
   // Complete and verify ALL before-images before modifying a model file or plugin.
+  let backedUp = 0;
   for (const b of backups) {
-    await writeFile(vaultHandle, b.path, b.bytes);
-    const f = await existingVaultFile(b.path);
-    if (!f || !sameBytes(new Uint8Array(await f.arrayBuffer()), b.bytes))
+    if (++backedUp % 20 === 0 || backedUp === backups.length) { await phase(`Backing up existing files (${backedUp} of ${backups.length})`); }
+    await guarded(b.path,null,b.bytes);
+    const f = await read(b.path);
+    if (f===null || !sameBytes(f, b.bytes))
       throw new Error("Recovery archive could not be verified: " + b.path);
   }
-  const read = async path => { const file=await existingVaultFile(path); return file?new Uint8Array(await file.arrayBuffer()):null; };
   const hash = async bytes => bytes===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("");
   const journal = async (name,record) => {
     const path=journalRoot+name, data=encode.encode(JSON.stringify(record,null,2));
-    if(await existingVaultFile(path))throw Error("Transaction journal already exists: "+path);
-    await writeFile(vaultHandle,path,data,false);const check=await read(path);
+    if(await read(path)!==null)throw Error("Transaction journal already exists: "+path);
+    await guarded(path,null,data);const check=await read(path);
     if(!check||!sameBytes(check,data))throw Error("Transaction journal readback failed: "+path);
   };
   const operations=writes.map(f=>({path:f.path,before:originals.get(f.path),after:f.bytes||encode.encode(f.content)}));
   const adapter={
     read,equal:sameBytes,
-    compareWrite:async(path,expected,next)=>{
-      const cur=await read(path);
-      if(expected===null?cur!==null:cur===null||!sameBytes(cur,expected))throw Error("Target changed: "+path);
-      if(next===null)await removeVaultFile(path);else await writeFile(vaultHandle,path,next,false);
+    compareWrite:guarded,
+    prepare:async(meta,ops)=>{
+      // Bound pending crypto work; never enqueue tens of thousands of hashes at once.
+      const records=[];
+      for(let i=0;i<ops.length;i+=64){
+        const batch=ops.slice(i,i+64);
+        records.push(...await Promise.all(batch.map(async w=>({path:w.path,beforeHash:await hash(w.before),afterHash:await hash(w.after),beforeArchive:w.before===null?null:backupRoot+w.path}))));
+        await phase(`Preparing verified transaction journal (${records.length} of ${ops.length})`);
+      }
+      await journal("prepared.json",{meta,operations:records});
     },
-    prepare:async(meta,ops)=>journal("prepared.json",{meta,operations:await Promise.all(ops.map(async w=>({path:w.path,beforeHash:await hash(w.before),afterHash:await hash(w.after),beforeArchive:w.before===null?null:backupRoot+w.path})))}),
     finish:receipt=>journal("receipt.json",receipt),
     progress:async(n,total)=>{if(n%20===0||n===total){onProgress(n,total);await sleep(0);}}
   };
   try{
+    await phase("Checking transaction baseline…");
     const receipt=await txExecute(adapter,{id,actor:person.code,context:"Importer guarded write",capability:"Browser compare/read then write; no atomic CAS; no multi-file atomicity",at:new Date().toISOString()},operations);
     lastWrittenPaths=receipt.verified;for(const f of writes)noteWritten(f);
     return receipt.verified.length;
-  }catch(e){lastWrittenPaths=[];await rescanVault();throw Error(String(e.message||e)+" Recovery evidence: "+journalRoot);}
+  }catch(e){lastWrittenPaths=[];try{await rescanVault();}catch(scanError){log("Recovery rescan failed: "+String(scanError.message||scanError));}throw Object.assign(Error(String(e.message||e)+" Recovery evidence: "+journalRoot),{stage:"guarded transaction"});}
 
 }
 /* ---- D-0175: import check. After every import the vault is read again and every record of the source is looked for
@@ -833,12 +902,15 @@ bindOperation("eaPackage","click", async () => {
   finally{refreshButtons();}
 });
 bindOperation("genAdd","click", async () => {
+  let newVaultRecovery = null;
   try {
     invalidateBom();invalidateMaintenance();
     progStart(STAGES); await rescanVault();
     const unsafe = unsafeFolderReason();
     if (unsafe) throw new Error(unsafe);
     const r = await assemble(vaultExists ? { hasVault: true, files: new Map(vaultFiles), allPaths: new Set(allPaths) } : null);
+    if (generatedBlocked(r)) { $("genOut").innerHTML=r.summaryHtml; progFail(); $("genStatus").textContent="Import generation blocked; nothing written."; return; }
+    if (!vaultExists) newVaultRecovery=r.files;
     if (vaultExists) {
       if ($("toolUpd").checked) {
         const up = await planVaultUpdate({ base: BASEVAULT, read: readVaultFile, runDate: localIso() }), taken = new Set(r.files.map((f) => f.path.toLowerCase()));
@@ -856,10 +928,18 @@ bindOperation("genAdd","click", async () => {
     if (clash.length) { progFail(); $("genStatus").innerHTML = `<span class=bad>${clash.length} note(s) would replace or duplicate a different note in this folder; nothing was written.</span><pre>${esc(clash.slice(0, 25).join("\n"))}${clash.length > 25 ? "\n… and " + (clash.length - 25) + " more" : ""}</pre>`; return; }
     if (!confirm(`Write up to ${r.files.length} file(s) into "${vaultHandle.name}"? Existing files will be archived before changes; nothing will be deleted unless recovering a failed write.`)) { progFail(); $("genStatus").textContent = "Cancelled."; return; }
     const n = await safeImportWrite(r.files, new Map(vaultFiles || []), (done, total) => stageAt(4, done / total, `Writing/verifying files (${done} of ${total})`));
+    newVaultRecovery=null;
     progDone(`Wrote ${n} files`); $("genStatus").innerHTML = `<span class=ok>Wrote and verified ${n} changed file(s) into ${esc(vaultHandle.name)}. Recovery copies retained for existing files.</span>`; showTrust(`in the folder “${esc(vaultHandle.name)}”`);
     await runImportCheck({ eaRun: r.res, withBom: !!r.bomRes, written: lastWrittenPaths, afterWrite: true });   // D-0175
     await showToolset();
-  } catch (e) { reportFailure(e, "write to folder"); }
+  } catch (e) { reportFailure(e, "write to folder");
+    if (newVaultRecovery && newVaultRecovery.length) {
+      try {
+        const {link,result}=await verifiedVaultZip(newVaultRecovery,"MDSE-recovery.zip");
+        progFail(); $("genStatus").append(document.createTextNode(` · ${result.files} generated files recovered in verified ZIP. Extract into a DIFFERENT empty folder. Original target may be partial; preserve its recovery evidence. `),link);
+      }catch(zipError){progFail();log("ZIP recovery also failed: "+String(zipError.message||zipError));}
+    }
+  }
 });
 
 /* ---- Maintenance: update an existing vault ----------------------------------------------------------------------------- */
@@ -1051,6 +1131,8 @@ bindOperation("bomApply","click", async () => {
   try {
     if(await readVaultFile(".vault.yaml")!==bomScanned.packageVaultMarker)throw Error("Vault marker changed since scan. Scan again.");
     if(personalProfileUid(bomScanned.packageVaultMarker))requirePersonalPerson(await readPersonalRegistryBrowser(vaultHandle),person.name,person.code);
+    if(await fileSha256(bom.file)!==bomScanned.packageSources[0].sha256||(sales&&await fileSha256(sales.file)!==bomScanned.packageSources[1]?.sha256))throw Error("Source file changed since scan. Reselect and scan again.");
+    await browserAllJournalsReady(vaultHandle);
     invalidateMaintenance();
     const approved = bomApprovedIds(), denied = bomDeniedIds();
     let r; try { r = applyBomUpdate(bomScanned, { approved, denied, sourceName: bom.file.name, runDate: bomScanned.runDate }); } catch (e) { $("bomUpdStatus").textContent = e.message || String(e); return; }
@@ -1061,8 +1143,10 @@ bindOperation("bomApply","click", async () => {
     // check before each write, read-back after it, and rollback if anything fails
     const scanned = bomScanned; bomScanned = null;
     const n = await safeImportWrite(r.writes, scanned.scanFiles, (done, total) => { $("bomUpdStatus").textContent = `Writing and checking ${done} of ${total}…`; }, { strictNew: true });
-    $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").innerHTML = `<span class=ok>Applied ${r.applied.length} change(s); wrote and verified ${n} file(s), including the report in 99_System/11_Import. Recovery copies of replaced notes are in 99_System/11_Import. Scan again to see what is left.</span>`; log(`bom update applied: ${r.applied.length} changes, ${n} files`); await runImportCheck({ eaRun: null, withBom: true, written: lastWrittenPaths, afterWrite: true });   // D-0175
-  } catch (e) { bomScanned=null; $("bomApply").disabled = true; reportFailure(e, "apply BOM changes"); $("bomUpdStatus").innerHTML = `<span class=bad>${esc(e.message || String(e))} Scan again before applying.</span>`; }
+    $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").innerHTML = `<span class=ok>Applied ${r.applied.length} change(s); wrote and verified ${n} file(s), including the report in 99_System/11_Import. Recovery copies of replaced notes are in 99_System/11_Import. Scan again to see what is left.</span>`; log(`bom update applied: ${r.applied.length} changes, ${n} files`);
+    try{await runImportCheck({ eaRun: null, withBom: true, written: lastWrittenPaths, afterWrite: true });}
+    catch(checkError){log("POST-COMMIT CHECK FAILED: "+(checkError.message||checkError));$("bomUpdStatus").append(document.createTextNode(" Write committed and verified; separate source reconciliation failed. Run Check import before any further changes."));} // D-0175
+  } catch (e) { bomScanned=null; $("bomApply").disabled = true; reportFailure(e, "apply BOM changes"); $("bomUpdStatus").innerHTML = `<span class=bad>${esc(e.message || String(e))} Preserve recovery evidence. Resolve any unresolved transaction before rescanning and applying.</span>`; }
 });
 /* Every button press is acknowledged: the button dips for a moment and a small note names what was pressed (D-0093). */
 (() => {
