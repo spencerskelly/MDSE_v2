@@ -40,9 +40,9 @@ try{
  const hash=b=>createHash("sha256").update(b).digest("hex");
  const inventory=()=>{const map=new Map();function walk(dir){for(const e of fs.readdirSync(dir,{withFileTypes:true})){const p=path.join(dir,e.name);if(e.isDirectory())walk(p);else{assert(e.isFile());map.set(path.relative(temp,p).split(path.sep).join("/"),hash(fs.readFileSync(p)));}}}walk(temp);return map;};
  for(const [p,v] of Object.entries(oldBase))write(p,v,"wx");
- const marker=(await read(".vault.yaml")).replace(/^vault_uid: .*$/m,"vault_uid: 20261208000000000aaaaaaaaaaaaa").replace(/^vault_name: .*$/m,"vault_name: SyntheticPilot").replace(/^author: .*$/m,"author: PilotEngineer");
+ const marker=(await read(".vault.yaml")).replace(/^vault_uid: .*$/m,"vault_uid: 20261208000000000aaaaaaaaaaaaa").replace(/^vault_name: .*$/m,"vault_name: SyntheticPilot").replace(/^author: .*$/m,"author: pilotengineer");
  write(".vault.yaml",marker);
- const now=new Date("2026-12-08T12:00:00Z"),actor="PilotEngineer",uid="20261208120000000aaaaaaaaaaaaa",part="Parts/PILOT-001 A.md",casePath="Verification/Pilot case.md";
+ const now=new Date("2026-12-08T12:00:00Z"),actor="pilotengineer",uid="20261208120000000aaaaaaaaaaaaa",part="Parts/PILOT-001 A.md",casePath="Verification/Pilot case.md";
  const drawing="Drawings/PILOT-001 A.pdf",drawingBytes=new TextEncoder().encode("%PDF-1.7\nsynthetic drawing");
  const ref={kind:"drawing",root:"vault",file:drawing,rev:"A",sha256:hash(drawingBytes),size:drawingBytes.length,mtime:0,added:now.toISOString(),by:actor};
  let partText=OX.withExtRef("---\ntype: Object\nsubtype: part\nid: OBJ-00001\nuid: "+uid+"\nstatus: Draft\npartNumber: PILOT-001\nrevision: A\n---\n# Pilot component\n",ref);

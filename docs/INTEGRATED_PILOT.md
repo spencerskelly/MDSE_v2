@@ -57,3 +57,8 @@ Adds real PDF/PNG/JPEG working copy creation in the Redline flow on an exact rev
 ## Pilot upgrade continuity gate
 
 [0.20.69 build 48341089274](https://github.com/spencerskelly/MDSE_v2/actions/runs/48341089274) completed full repository tests, generated consistency and browser smoke, artifact 16303162509 (published SHA-256 dc62139d503fd62fbe4a40dfeb35c1d563a5a98047fe27d9fa5bd3a3203150ec); synchronized source at 2f0c461feb6c5d6ab1b85ede6116e16477a62d56. Earlier PR checks failed because Workbench/Importer committed artifacts were stale before sync; this is not desktop qualification. See [continuity contract](PILOT_UPGRADE_CONTINUITY.md). Added pinned upgrade gate using prior .65/.67/.69 actual source and real-file synthetic populated vault. First run pending; no live vault modified. No production or native Windows write authorization.
+
+
+## First import session — 2026-12-09
+
+Start with verified 0.20.69 artifact 16303162509; archive SHA-256 and all 219 inventoried files independently verified. First upgrade run 48342556476 passed from .65 and .67 to .69; same-version .69 redline fixture rejected invalid synthetic author code before copy. Fixed the test author to a valid registered 13-character lowercase code and rerun; no application change. For the immediate session select an intentionally standalone authorized staging vault or generate a separate ZIP, run BOM + available sales first, review classification and source coverage, retain source/decision/observation exports privately, then scan drawings. Never remove managed markers or bypass holds. Keep original package and complete private snapshots. Managed Windows writes and actual desktop acceptance remain pending.
