@@ -264,7 +264,7 @@ async function walkDir(dir, prefix, out) {
   for await (const [name, h] of dir.entries()) {
     if (name === ".git" || name === ".obsidian") continue;
     if (h.kind === "directory") await walkDir(h, prefix + name + "/", out);
-    else { allPaths.add(prefix + name); if (/\.md$/i.test(name) && !RECOVERY_COPY.test(prefix + name)) out.push([prefix + name, await (await h.getFile()).text()]); }
+    else { allPaths.add(prefix + name); if (/\.md$/i.test(name) && !RECOVERY_COPY.test(prefix + name)) out.push([prefix + name, await browserReadWithRetry(async()=>new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(await (await (await dir.getFileHandle(name)).getFile()).arrayBuffer()),sleep,()=>dirCache.delete(vaultHandle))]); }
   }
 }
 const has = async (dir,name,kind)=>{try{await (kind==="dir"?dir.getDirectoryHandle(name):dir.getFileHandle(name));return true;}catch(e){if(e.name==="NotFoundError")return false;throw e;}};
@@ -715,18 +715,36 @@ async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) 
   const caseConflicts = await pathNameConflicts(vaultHandle, files.map((f) => f.path));
   if (caseConflicts.length) throw new Error("Case/Unicode collision: " + caseConflicts.slice(0, 3).join("; "));
   const encode = new TextEncoder(), originals = new Map(), writes = [];
+  const refreshHandles=()=>dirCache.delete(vaultHandle);
+  const read = async path => browserReadWithRetry(async()=>{const file=await existingVaultFile(path);return file?new Uint8Array(await file.arrayBuffer()):null;},sleep,refreshHandles);
+  const createNew = async(path,next)=>{
+    const root=vaultHandle,parts=path.split("/"),name=parts.pop();
+    const lookup=async()=>{try{let dir=root;for(const part of parts)dir=await dir.getDirectoryHandle(part);return await dir.getFileHandle(name);}catch(e){if(e?.name==="NotFoundError")return null;throw e;}};
+    return browserCreateWithRetry({path,next,lookup,
+      create:async()=>{await browserWorkspaceWritable(root);const dir=await dirFor(root,parts);return dir.getFileHandle(name,{create:true});},
+      sameEntry:(a,b)=>a.isSameEntry(b),read:async h=>new Uint8Array(await (await h.getFile()).arrayBuffer()),
+      empty:b=>b.length===0,equal:sameBytes,
+      write:async h=>{await browserWorkspaceWritable(root);const w=await h.createWritable();try{await w.write(next);await w.close();}catch(e){try{await w.abort();}catch(_){}throw e;}},
+      pause:sleep,refresh:refreshHandles,onRetry:n=>log("New-file guarded retry "+n+": "+path)
+    });
+  };
+  const guarded = async(path,expected,next)=>{
+    if(expected===null&&next!==null)return createNew(path,next);
+    return browserGuardedCompareWrite({path,expected,next,read:()=>read(path),equal:sameBytes,
+      mutate:async()=>{if(next===null)await removeVaultFile(path);else await writeFile(vaultHandle,path,next,false);},
+      pause:sleep,refresh:refreshHandles,onRetry:attempt=>log("Guarded retry "+attempt+" after fresh original-byte comparison: "+path)});
+  };
   let inspected = 0;
   for (const f of files) {
     if (++inspected % 100 === 0 || inspected === files.length) { await phase(`Inspecting targets (${inspected} of ${files.length})`); }
-    const file = await existingVaultFile(f.path);
-    if (file) {
-      const bytes = new Uint8Array(await file.arrayBuffer());
+    const bytes = await read(f.path);
+    if (bytes !== null) {
       const oldText = originallyScanned.get(f.path);
       // ADP-002: a planner that knows every file it read (BOM update) refuses a target that appeared after its scan
       if (opts.strictNew && oldText === undefined)
         throw new Error("A note was created after the scan: " + f.path + ". Scan again before Apply.");
       if (oldText !== undefined && /\.md$/i.test(f.path) &&
-          new TextDecoder().decode(bytes) !== oldText)
+          new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes) !== oldText)
         throw new Error("Engineering note was edited during import preparation: " + f.path + ". Rescan before Apply.");
       const proposed = f.bytes || encode.encode(f.content);
       if (sameBytes(bytes, proposed)) continue; // Identical output: no write or backup required.
@@ -744,28 +762,21 @@ async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) 
   const archivePaths = backups.map((b) => b.path);
   const archiveErrors = badPaths(backups).concat(await pathNameConflicts(vaultHandle, archivePaths));
   if (archiveErrors.length) throw new Error("Unsafe recovery archive: " + archiveErrors.slice(0, 3).join("; "));
-  for (const archive of archivePaths) if (await existingVaultFile(archive))
+  for (const archive of archivePaths) if (await read(archive)!==null)
     throw new Error("A recovery archive already exists: " + archive + ". Retry without overwriting it.");
   // Complete and verify ALL before-images before modifying a model file or plugin.
   let backedUp = 0;
   for (const b of backups) {
     if (++backedUp % 20 === 0 || backedUp === backups.length) { await phase(`Backing up existing files (${backedUp} of ${backups.length})`); }
-    await writeFile(vaultHandle, b.path, b.bytes);
-    const f = await existingVaultFile(b.path);
-    if (!f || !sameBytes(new Uint8Array(await f.arrayBuffer()), b.bytes))
+    await guarded(b.path,null,b.bytes);
+    const f = await read(b.path);
+    if (f===null || !sameBytes(f, b.bytes))
       throw new Error("Recovery archive could not be verified: " + b.path);
   }
-  const refreshHandles=()=>dirCache.delete(vaultHandle);
-  const read = async path => browserReadWithRetry(async()=>{const file=await existingVaultFile(path);return file?new Uint8Array(await file.arrayBuffer()):null;},sleep,refreshHandles);
-  const guarded = async(path,expected,next)=>browserGuardedCompareWrite({
-    path,expected,next,read:()=>read(path),equal:sameBytes,
-    mutate:async()=>{if(next===null)await removeVaultFile(path);else await writeFile(vaultHandle,path,next,false);},
-    pause:sleep,refresh:refreshHandles,onRetry:attempt=>log("Guarded retry "+attempt+" after fresh original-byte comparison: "+path)
-  });
   const hash = async bytes => bytes===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("");
   const journal = async (name,record) => {
     const path=journalRoot+name, data=encode.encode(JSON.stringify(record,null,2));
-    if(await existingVaultFile(path))throw Error("Transaction journal already exists: "+path);
+    if(await read(path)!==null)throw Error("Transaction journal already exists: "+path);
     await guarded(path,null,data);const check=await read(path);
     if(!check||!sameBytes(check,data))throw Error("Transaction journal readback failed: "+path);
   };
