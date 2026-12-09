@@ -1,6 +1,6 @@
 name: Synchronize approved alignment candidate
 # Feature freeze: integrated build qualification for 0.20.63+.
-# 0.20.71: build GUI user registration and include the setup tutorial.
+# 0.20.71: verify GUI user registration, register-only and profile activation in browser.
 # Retry after correcting import review DOM element types (first diagnostic run 48045370363).
 # Retry after fixing Workbench shell context declaration and version tuples (48045600319).
 # The candidate branch is the only destination; do not publish to main.

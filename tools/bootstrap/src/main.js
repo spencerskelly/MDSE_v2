@@ -180,6 +180,7 @@ if (obsidian) {
           if(!rows.length)list.createEl("p",{text:"No registered users yet."});
         };
         const check=el.createEl("label"),confirmed=check.createEl("input",{type:"checkbox"});check.appendText(" I have coordinated registration with the administrator; no other user is registering and synchronization is current.");
+        const registerOnlyLabel=el.createEl("label"),registerOnly=registerOnlyLabel.createEl("input",{type:"checkbox"});registerOnlyLabel.appendText(" Register only (do not change my personal identity)");
         const btn=el.createEl("button",{text:"Review registration or select user"});let pending=null;
         name.oninput=()=>{pending=null;btn.setText("Review registration or select user");preview.setText("Proposed new code: "+(name.value.trim()?deriveAuthorCode(name.value):"—"));};
         btn.onclick=async()=>{
@@ -192,10 +193,11 @@ if (obsidian) {
             }
             const plan=pending;pending=null;
             const local=await api.readPersonalDesktop(a,fs,path,base);
-            if(local.author&&local.author!==plan.person.code)throw Error("Different identity already selected on this PC; use Importer to register other people, not to switch your own identity");
+            if(!registerOnly.checked&&local.author&&local.author!==plan.person.code)throw Error("Different identity already selected on this PC; choose Register only to add another person");
             if(plan.kind==="create"&&!confirmed.checked)throw Error("Confirm coordinated registration first");
             if(plan.kind==="create")await api.applyPersonalRegistration(host,plan);
             else {const fresh=api.planPersonalRegistration(await host.readMarker(),await host.entries(),plan.input);if(JSON.stringify(fresh)!==JSON.stringify(plan))throw Error("Registry changed; review again");}
+            if(registerOnly.checked){status.setText("Registered "+plan.person.name+" · "+plan.person.code+". Personal identity unchanged. Wait for synchronization.");await fill();return;}
             const identity=await api.selectPersonalDesktop(a,fs,path,base,plan.person.name);
             status.setText("Selected "+identity.name+" · "+identity.code+". Restart Obsidian before editing.");
             await fill();new Notice("MDSE author selected. Restart Obsidian before editing.",10000);
