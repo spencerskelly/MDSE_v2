@@ -1,6 +1,12 @@
 {
-  "version": "0.20.71",
+  "version": "0.20.72",
   "history": [
+    {
+      "version": "0.20.72",
+      "date": "2026-12-09",
+      "status": "candidate",
+      "summary": "Verified ZIP32 directory/file inventory and byte readback; block failed BOM ZIPs; direct-write preparation progress and new-vault recovery ZIP; compact Markdown findings plus lossless JSONL evidence. Candidate pending rebuilt artifact and platform validation."
+    },
     {
       "version": "0.20.71",
       "date": "2026-12-09",
