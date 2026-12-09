@@ -1,6 +1,6 @@
 # MDSE user testing — start here
 
-**Scope: bounded user evaluation; not a production release.** The verified reference package is 0.20.65; 0.20.67 is a separate corrective candidate until verified. Workbench 0.17.53, Testbench 0.2.26, Bootstrap 0.1.5. The package's candidate-manifest.json, successful workflow and artifact SHA-256 are the actual source and byte pins. This document is a test charter, not a test result. Do not install a package until the dedicated user-testing workflow has succeeded and its manifest has been checked.
+**Scope: bounded user evaluation; not a production release.** Historical verified candidates: 0.20.65 and 0.20.67; 0.20.69 passed the integrated build with redline working copies, desktop and upgrade acceptance pending. Use the exact manifest and approved pilot build, not the latest branch automatically. The package's candidate-manifest.json, successful workflow and artifact SHA-256 are the actual source and byte pins. This document is a test charter, not a test result. Do not install a package until the dedicated user-testing workflow has succeeded and its manifest has been checked.
 
 ## Start with one engineering task
 
@@ -31,3 +31,8 @@ If any action is unavailable or held, record it rather than circumventing the ga
 ## Stabilization decision
 
 Prioritize user-reported P0/P1 blockers, repeatability, startup, preview/export, local draft persistence and actual import accounting. New features and native-provider production migration remain separate unless they unblock a defined test safely. Persistent discrepancy and classification refinement remain high-priority pilot work, not implemented by packaging. Do not claim 26-gate acceptance or merge to main based on packaging. One approved build at a time; use exact version and source pin in every feedback record.
+
+
+## Preserve the team's work across updates
+
+Use [Pilot upgrade continuity](PILOT_UPGRADE_CONTINUITY.md). Treat all pilot work as valuable. Retain the working vault and full private snapshot, update only approved tool payloads, and prove that existing records reopen and resume. Never reinstall the Base Vault over a working vault. The update continuity regression is a new candidate gate, pending its first CI result; it does not qualify actual Windows deployment. UT-14: create and save a draft, redline, model note, review observation and test run in the previous approved build; upgrade a separate copy, compare identity and hashes, reopen and edit, then repeat the update preview (no changes). Keep old build and snapshot, report failures before distributing.

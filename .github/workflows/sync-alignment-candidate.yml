@@ -57,6 +57,17 @@ jobs:
           node --check scripts/toolset-deploy.mjs
       - name: Full repository suite before publishing or synchronizing
         run: npm test
+      - name: Upgrade continuity from every pinned pilot baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          for pin in f2f7f04955737a5d30c71e76e68510afffcc3c08 86fc5bb0e6a5c9b5ad011142822b2e291f305643 2f0c461feb6c5d6ab1b85ede6116e16477a62d56; do
+            old="$RUNNER_TEMP/mdse-upgrade-$pin"
+            git worktree add --detach "$old" "$pin"
+            (cd "$old" && npm ci)
+            node --no-warnings scripts/pilot-upgrade-compatibility.mjs "$old" "$pin"
+            git worktree remove --force "$old"
+          done
       - name: Browser import smoke (actual offline HTML)
         run: |
           node --test tools/importer/test/inline-script-json.test.mjs

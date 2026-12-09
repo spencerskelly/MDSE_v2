@@ -52,3 +52,8 @@ Added a separate read-only CI workflow for real-filesystem standalone tests on W
 ## 0.20.69 redline pilot correction
 
 Adds real PDF/PNG/JPEG working copy creation in the Redline flow on an exact revision. See DOCUMENT_DISCOVERY_AND_LINKING.md. Standalone only; source retained and initial binary evidence plus separate revision-note transaction; interrupted association requires review. No in-app annotation or physical stamp, no managed writes. Do not distribute until new package verified. All 26 acceptance gates still open.
+
+
+## Pilot upgrade continuity gate
+
+[0.20.69 build 48341089274](https://github.com/spencerskelly/MDSE_v2/actions/runs/48341089274) completed full repository tests, generated consistency and browser smoke, artifact 16303162509 (published SHA-256 dc62139d503fd62fbe4a40dfeb35c1d563a5a98047fe27d9fa5bd3a3203150ec); synchronized source at 2f0c461feb6c5d6ab1b85ede6116e16477a62d56. Earlier PR checks failed because Workbench/Importer committed artifacts were stale before sync; this is not desktop qualification. See [continuity contract](PILOT_UPGRADE_CONTINUITY.md). Added pinned upgrade gate using prior .65/.67/.69 actual source and real-file synthetic populated vault. First run pending; no live vault modified. No production or native Windows write authorization.
