@@ -328,6 +328,7 @@ class CoreFixtureBinding {
             const auto allowed=std::wstring(L".git/mdse-private-stage/private-stage-")+id;
             if(relative==allowed)return {L".",L".git",L".git/mdse-private-stage",relative};
         }
+        if(relative==L".mdse")return {L".",L".mdse"};
         if(relative==L"_ops")return {L".",L"_ops"};
         if(relative==L"_ops/Transactions")return {L".",L"_ops",L"_ops/Transactions"};
         if(relative==L"_ops/Transactions/TX-123-0123456789abcdef"||
