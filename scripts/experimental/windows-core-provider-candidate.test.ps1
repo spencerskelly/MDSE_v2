@@ -30,6 +30,8 @@ try {
         Invoke-Checked node @('scripts/check-application-write-paths.mjs')
         Invoke-Checked git @('diff','--stat')
         Invoke-Checked node @('scripts/experimental/windows-node-api/export-core-candidate.mjs')
+        # After export, further experimental changes are NOT part of the 0.20.66 artifact.
+        Invoke-Checked node @('scripts/experimental/windows-node-api/private-stage-candidate.mjs',$Binary,$Sha256)
         Write-Output 'MDSE-EXPLICIT-CORE-CANDIDATE: test, types and paired generated build passed; versioned delta ready for review; disposable only'
     } finally { Pop-Location }
 } finally {

@@ -1,0 +1,91 @@
+// CI only: patch the disposable candidate AFTER its versioned artifact export.
+// No changes to the review checkout or any real workspace.
+import fs from "node:fs";
+import path from "node:path";
+import assert from "node:assert/strict";
+import {execFileSync,spawnSync} from "node:child_process";
+import {createHash} from "node:crypto";
+const [binary,hash,...extra]=process.argv.slice(2);
+assert.equal(extra.length,0);
+assert.equal(process.platform,"win32");
+assert.equal(process.env.GITHUB_ACTIONS,"true");
+assert.match(hash,/^[a-f0-9]{64}$/);
+assert.equal(createHash("sha256").update(fs.readFileSync(binary)).digest("hex"),hash);
+const root=process.cwd();
+assert(path.basename(root).startsWith("mdse-provider-core-candidate-"));
+assert(fs.statSync(path.join(root,".git")).isFile());
+assert.equal(execFileSync("git",["branch","--show-current"],{encoding:"utf8"}).trim(),"");
+assert.equal(JSON.parse(fs.readFileSync("package.json","utf8")).version,"0.20.66");
+assert(fs.existsSync(path.join(process.env.RUNNER_TEMP,"mdse-core-candidate-exact","manifest.json")));
+function edit(file,changes){
+ let s=fs.readFileSync(file,"utf8");
+ for(const [a,b] of changes){assert.equal(s.split(a).length,2,"Changed anchor: "+a);s=s.replace(a,b);}
+ fs.writeFileSync(file,s);
+}
+edit("scripts/isolated-stage-host.mjs",[
+ ['function syncDir(p){const fd=openSync(p,"r");try{fsyncSync(fd);}finally{closeSync(fd);}}\nfunction safeDir(p){',
+  'function safeDir(p,syncDir,provider){'],
+ ['if(!existsSync(p)){mkdirSync(p,{mode:0o700});syncDir(dirname(p));}',
+  'if(!existsSync(p)){syncDir(dirname(p));mkdirSync(p,{mode:0o700});syncDir(dirname(p));provider?.registerCreatedDirectory(p);}'],
+ ['if(!st.isDirectory()||st.isSymbolicLink())throw Error("Unsafe local staging directory");',
+  'if(!st.isDirectory()||st.isSymbolicLink())throw Error("Unsafe local staging directory");syncDir(p);'],
+ ['function exclusive(p,bytes){\n const fd=',
+  'function exclusive(p,bytes,syncDir){\n syncDir(dirname(p));const fd='],
+ ['export function isolatedStageHost(root,{planPath,validate}){',
+  'export function isolatedStageHost(root,{planPath,validate,directoryProvider}){'],
+ [' assertDirectoryDurability(fs,gitDir); // private preparation needs durable intent\n safeDir(base);',
+  ' if(directoryProvider&&directoryProvider.canonicalRoot!==gitDir)throw Error("Private stage provider root mismatch");\n const syncDir=p=>assertDirectoryDurability(fs,p,directoryProvider);\n syncDir(gitDir); // private preparation needs durable intent\n safeDir(base,syncDir,directoryProvider);'],
+ ['   assertDirectoryDurability(fs,opDir(approved.id));','   syncDir(opDir(approved.id));'],
+ ['   exclusive(dest,body);','   exclusive(dest,body,syncDir);'],
+ ['   mkdirSync(opDir(intent.id),{mode:0o700});syncDir(base);exclusive(record(intent.id,"intent"),JSON.stringify(intent));},',
+  '   syncDir(base);const dir=opDir(intent.id);mkdirSync(dir,{mode:0o700});syncDir(base);directoryProvider?.registerCreatedDirectory(dir);syncDir(dir);exclusive(record(intent.id,"intent"),JSON.stringify(intent),syncDir);},'],
+ ['   const bytes=readIndex();exclusive(privateIndex,bytes);','   syncDir(opDir(id));const bytes=readIndex();exclusive(privateIndex,bytes,syncDir);'],
+ ['   git(["update-index","-z","--index-info"],','   syncDir(opDir(id));git(["update-index","-z","--index-info"],'],
+ ['finish:async outcome=>exclusive(record(outcome.id,"outcome"),JSON.stringify(outcome)),',
+  'finish:async outcome=>exclusive(record(outcome.id,"outcome"),JSON.stringify(outcome),syncDir),']
+]);
+const testFile="tools/core/test/isolated_stage.test.mjs";
+const original=fs.readFileSync(testFile,"utf8");
+const titles=[...original.matchAll(/^test\("([^"]+)",async t=>/gm)].map(m=>m[1]);
+assert.equal(titles.length,8,"Expected eight real staging cases");
+const prelude=[
+ 'import {createRequire} from "node:module";',
+ 'import {createHash} from "node:crypto";',
+ 'const nativeBinary=process.env.MDSE_SYNTHETIC_STAGE_BINARY,nativeHash=process.env.MDSE_SYNTHETIC_STAGE_SHA256;',
+ 'assert.equal(createHash("sha256").update(fs.readFileSync(nativeBinary)).digest("hex"),nativeHash);',
+ 'const addon=createRequire(import.meta.url)(nativeBinary);',
+ 'assert.equal(addon.info().syntheticOnly,true);'
+].join("\n");
+edit(testFile,[
+ ['const policy={roots:',prelude+'\nconst policy={roots:'],
+ ['const root=mkdtempSync(join(tmpdir(),"mdse-private-stage-"));t.after(()=>rmSync(root,{recursive:true,force:true}));',
+  'const root=addon.createCoreFixture();assert.equal(fs.realpathSync(root),root);assert.equal(fs.realpathSync(join(root,"..")),fs.realpathSync(tmpdir()));t.after(()=>rmSync(root,{recursive:true,force:true}));'],
+ [' const host=isolatedStageHost(root,{planPath,validate});',
+  ' addon.registerCoreDirectory(".git");\n const relative=p=>nodePath.relative(root,p).split(nodePath.sep).join("/");\n const flushes=[];\n const directoryProvider=Object.freeze({canonicalRoot:fs.realpathSync(join(root,".git")),registerCreatedDirectory(p){addon.registerCoreDirectory(relative(p));},flushDirectory(p){try{addon.flushCoreDirectory(relative(p));flushes.push(relative(p));}catch(e){throw Object.assign(e,{code:"MDSE_NATIVE_REFUSED"});}}});\n assert.throws(()=>isolatedStageHost(root,{planPath,validate}),/directory durability unavailable/);\n assert(!existsSync(join(root,".git","mdse-private-stage")));\n assert.throws(()=>isolatedStageHost(root,{planPath,validate,directoryProvider:{...directoryProvider,canonicalRoot:root}}),/provider root mismatch/);\n const host=isolatedStageHost(root,{planPath,validate,directoryProvider});\n assert(flushes.includes(".git")&&flushes.includes(".git/mdse-private-stage"));'],
+ ['return {root,git,plan,host,lease,base};','return {root,git,plan,host,lease,base,flushes};']
+]);
+fs.appendFileSync(testFile,[
+ '',
+ 'test("native replaced staging root refuses intent",async t=>{',
+ ' const f=await fixture(t),idx=readFileSync(join(f.root,".git","index")),working=readFileSync(join(f.root,path));',
+ ' const base=join(f.root,".git","mdse-private-stage"),retained=base+"-retained";',
+ ' fs.renameSync(base,retained);mkdirSync(base);',
+ ' try{',
+ '  await assert.rejects(prepareIsolatedStage(f.host,f.plan,policy,f.lease()),/MDSE_NATIVE_REFUSED/);',
+ '  assert.deepEqual(fs.readdirSync(base),[]);assert.deepEqual(fs.readdirSync(retained),[]);',
+ '  assert.deepEqual(readFileSync(join(f.root,".git","index")),idx);assert.deepEqual(readFileSync(join(f.root,path)),working);',
+ '  assert.equal(await f.host.lease.read(),null);',
+ ' }finally{fs.rmdirSync(base);fs.renameSync(retained,base);}',
+ '});',''
+].join("\n"));
+titles.push("native replaced staging root refuses intent");
+for(const title of titles){
+ const result=spawnSync(process.execPath,["--no-warnings","--test","--test-name-pattern=^"+title+"$",testFile],{
+  encoding:"utf8",env:{...process.env,MDSE_SYNTHETIC_STAGE_BINARY:path.resolve(binary),MDSE_SYNTHETIC_STAGE_SHA256:hash},timeout:60000,maxBuffer:8*1024*1024});
+ console.log(result.stdout);if(result.stderr)console.error(result.stderr);
+ if(result.error)throw result.error;
+ assert.equal(result.status,0,title);
+ assert.match(result.stdout,/# pass 1(?:\r?\n)/,title+" must actually execute");
+ assert.match(result.stdout,/# fail 0(?:\r?\n)/,title);
+}
+console.log(JSON.stringify({schema:"mdse-native-private-stage-candidate/1",cases:titles,binarySha256:hash,syntheticOnly:true,authorizesInstall:false,productionQualified:false,leaseDurabilityQualified:false,gitObjectDurabilityQualified:false}));

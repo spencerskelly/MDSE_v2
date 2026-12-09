@@ -321,6 +321,13 @@ class CoreFixtureBinding {
     using Held=std::vector<std::unique_ptr<Handle>>;
     static std::vector<std::wstring> chain(const std::wstring& relative) {
         if(relative==L".")return {L"."};
+        // Bounded Git fixture only: the root is still exclusively created natively.
+        if(relative==L".git")return {L".",L".git"};
+        if(relative==L".git/mdse-private-stage")return {L".",L".git",relative};
+        for(const auto* id:{L"000001",L"000002",L"000003",L"000004",L"000005",L"000006"}){
+            const auto allowed=std::wstring(L".git/mdse-private-stage/private-stage-")+id;
+            if(relative==allowed)return {L".",L".git",L".git/mdse-private-stage",relative};
+        }
         if(relative==L"_ops")return {L".",L"_ops"};
         if(relative==L"_ops/Transactions")return {L".",L"_ops",L"_ops/Transactions"};
         if(relative==L"_ops/Transactions/TX-123-0123456789abcdef"||
