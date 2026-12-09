@@ -248,3 +248,33 @@ test("D-0184: physical rows are accounted for once, including blanks, duplicates
  const sc=scanBomUpdate(g,opts({existing:{hasVault:true,files:new Map(r.files.map(x=>[x.path,x.content]))}}) as never);
  assert.equal(sc.result.rowAudit!.length,g.length);
 });
+
+
+test("D-0192: BOM root is assembly without commercial evidence; document-only root is not physical assembly",()=>{
+  const r=run([{p:"SYN-ROOT",pn:"EMI FILTER ASSEMBLY",line:"1",c:"SYN-CAP",cn:"CAPACITOR TEST"},
+    {p:"SYN-DOC-ROOT",pn:"BRACKET TEST",line:"1",c:"SYN-DOC",cn:"SCHEMATIC TEST",q:"0"}]);
+  const master=(pn:string)=>r.files.find(f=>f.path.endsWith("/"+pn+".md"))!;
+  const root=master("SYN-ROOT"),docRoot=master("SYN-DOC-ROOT"),leaf=master("SYN-CAP");
+  assert.match(root.path,/\/Parts\/Assembly\//);assert.match(root.content,/^objectType: Assembly$/m);
+  assert.match(root.content,/^bomRole: final$/m);assert.match(leaf.path,/\/Parts\/Part\//);
+  assert.match(docRoot.path,/\/Parts\/Part\//);
+  assert.ok(r.findings.some(f=>f.code==="CLASSIFICATION_REVIEW"));
+});
+
+test("D-0192: existing Product folder, UID, and reviewed fields are preserved when the source suggests Assembly",()=>{
+  const rows=[{p:"SYN-ROOT",pn:"FILTER ASSEMBLY",line:"1",c:"SYN-KID"}];
+  const initial=run(rows),files=new Map<string,string>();
+  for(const f of initial.files.filter(f=>f.path.startsWith("BOM/"))){
+    const p=f.path.replace("/Parts/Assembly/","/Parts/Product/");
+    const body=f.content.replace(/^objectType: Assembly$/m,"objectType: Product").replace(/^level: assembly$/m,"level: product");
+    files.set(p,body);
+  }
+  const old=[...files].find(([p])=>p.endsWith("/SYN-ROOT.md"))!;
+  const scan=scanBomUpdate(parseDelimited(flat(rows)),{...opts(),existing:{hasVault:true,files,allPaths:new Set(files.keys())}} as never);
+  assert.ok(scan.holds.some(h=>h.path===old[0]&&h.code==="CLASSIFICATION_REVIEW"));
+  assert.ok(!scan.items.some(i=>i.path===old[0]&&["objectType","level","partCategory"].includes(i.key)));
+  const applied=applyBomUpdate(scan,{approved:new Set(scan.items.map(i=>i.id)),sourceName:"repeat.tsv",runDate:"2026-12-08T12:00:00"} as never);
+  const output=applied.writes.find(w=>w.path===old[0]);
+  if(output){assert.match(output.content,/^objectType: Product$/m);assert.match(output.content,/^level: product$/m);assert.equal(/^uid: (.+)$/m.exec(output.content)?.[1],/^uid: (.+)$/m.exec(old[1])?.[1]);}
+  assert.ok(!applied.writes.some(w=>w.path.includes("/Parts/Assembly/")&&w.path.endsWith("/SYN-ROOT.md")));
+});

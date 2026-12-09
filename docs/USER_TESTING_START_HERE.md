@@ -1,6 +1,6 @@
 # MDSE user testing — start here
 
-**Scope: evaluation build 0.20.65. Not a production release.** Workbench 0.17.53, Testbench 0.2.26, Bootstrap 0.1.5. The package's candidate-manifest.json, successful workflow and artifact SHA-256 are the actual source and byte pins. This document is a test charter, not a test result. Do not install a package until the dedicated user-testing workflow has succeeded and its manifest has been checked.
+**Scope: bounded user evaluation; not a production release.** The verified reference package is 0.20.65; 0.20.67 is a separate corrective candidate until verified. Workbench 0.17.53, Testbench 0.2.26, Bootstrap 0.1.5. The package's candidate-manifest.json, successful workflow and artifact SHA-256 are the actual source and byte pins. This document is a test charter, not a test result. Do not install a package until the dedicated user-testing workflow has succeeded and its manifest has been checked.
 
 ## Start with one engineering task
 

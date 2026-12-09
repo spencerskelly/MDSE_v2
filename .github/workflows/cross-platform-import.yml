@@ -92,7 +92,7 @@ jobs:
           npm run check:workbench
 
   windows-addon-spike:
-    name: Windows Node-API addon build and load (synthetic)
+    name: Windows Node-API addon build and load (frozen 0.20.65 synthetic baseline)
     # The npm-bundled node-gyp 11.5.0 does not recognize VS 18.x.
     # Keep this experiment on VS 17.x; production regression stays on 2025.
     runs-on: windows-2022
@@ -100,7 +100,11 @@ jobs:
     outputs:
       binary_sha256: ${{ steps.build.outputs.binary_sha256 }}
     steps:
+      # Historical provider experiment uses exact last qualified source; not current app qualification.
       - uses: actions/checkout@v5
+        with:
+          ref: a40eb116c43e929927313b398d5424e9714d710f
+          persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: '22.23.5'
@@ -124,12 +128,15 @@ jobs:
           retention-days: 1
 
   windows-addon-electron:
-    name: Windows Node-API same-binary Electron load (synthetic)
+    name: Windows Node-API same-binary Electron load (frozen synthetic baseline)
     needs: windows-addon-spike
     runs-on: windows-2025
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: a40eb116c43e929927313b398d5424e9714d710f
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: mdse-synthetic-addon-win-x64

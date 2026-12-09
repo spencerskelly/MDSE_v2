@@ -2181,3 +2181,10 @@ Rules: +TBN-006.
 When importing BOMs, retain differences against existing parts even when the engineer elects not to change the vault during ingestion. Later review must be able to compare differences across all recorded imports, including conflicting descriptions and their sources. The authoritative value remains unchanged until an explicitly approved engineering change. Import-time Pending and Denied decisions do not discard the observation or resolve the discrepancy. Preserve prior evidence and provenance. The read-only preview remains read-only; observation recording is a separate explicit governed operation. This extends D-0179 and D-0184/0185, without changing the existing authority model or authorizing automatic replacement/deletion. Proposed implementation reuses D-0187's review-observation mechanism; detailed schema, transaction integration, visibility and retention require implementation review. See [BOM observation register design](../docs/BOM_OBSERVATION_REGISTER.md). Implementation pending during broader BOM pilot; not claimed shipped.
 
 Rules: +BOM-079.
+
+
+## D-0192 — Separate commercial product classification from BOM position
+
+2026-12-08 · Owner direction (classification discussion and approved stabilization increment) · Accepted direction; candidate implementation pending qualification.
+
+Product is a sold system or kit; Assembly is a subsystem, module or assembly with a physical BOM; Part is an individual component. Preserve `bomRole` as source position, not authoritative type. Initial conservative inference uses existing positive sales plus top-level family evidence and physical BOM rows (or an explicit KIT-leading description); a top-level BOM alone becomes Assembly. Document references do not establish physical structure. No BOM/sales evidence does not prove a leaf or disprove a product; flag uncertain roots for review. Existing master/revision identities, values and paths are preserved; conflicting missing classification is held for explicit review. This does not implement an authoritative explicit object-type source column, packaging hierarchy resolution, or bulk migration. Rules MOD-178, BOM-041/042/063/074.

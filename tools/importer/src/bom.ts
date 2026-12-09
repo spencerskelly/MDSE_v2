@@ -555,7 +555,18 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
   // D-0072: which parts have child lines and which are a child somewhere in the file, for the folder and for bomRole
   const childrenOf = new Map<string, number>(), parentOf = new Set<string>();
   for (const u of okUsage) { childrenOf.set(u.parent, (childrenOf.get(u.parent) ?? 0) + 1); parentOf.add(u.child); }
-  const salesIn = (pn: string, l: { name: string }): { sold: boolean; inBom: boolean; hasParent: boolean; description: string } => ({ sold: soldBy.has(pn), inBom: true, hasParent: parentOf.has(pn), description: l.name });
+  // Source classification must include valid physical observations across revisions,
+  // including a parent whose existing definition is preserved rather than generated.
+  // Document references are not physical child structure.
+  const physicalChildren=new Set<string>(), physicalParents=new Set<string>();
+  for(const u of parsed.usages) if(!bomIsDrawing(u)&&!undetermined.has(u.parent)&&!undetermined.has(u.child)){
+    physicalChildren.add(u.parent);physicalParents.add(u.child);
+  }
+  const salesIn = (pn: string, l: { name: string }): { sold: boolean; inBom: boolean; hasParent: boolean; description: string } => ({ sold: (soldBy.get(pn)?.netUnits??0)>0, inBom: true, hasParent: physicalParents.has(pn), description: l.name });
+  const productEvidence=(pn:string,l:{name:string}):boolean=>!!o.sales&&salesRoleOf(salesIn(pn,l),terms)==="product"&&(physicalChildren.has(pn)||/^\s*KIT\b/i.test(l.name));
+  const levelForPn=(pn:string,l:{name:string})=>bomLevelOf(bomRoleOf(physicalChildren.has(pn),physicalParents.has(pn)),productEvidence(pn,l));
+  const uncertainRoots=partPns.filter(pn=>physicalChildren.has(pn)&&!physicalParents.has(pn)&&!productEvidence(pn,latest.get(pn)!));
+  if(uncertainRoots.length)findings.push({level:"warn",code:"CLASSIFICATION_REVIEW",message:`${uncertainRoots.length} top-level physical BOM parent(s) lack qualifying product sales evidence. New notes are placed as Assembly; confirm commercial classification from an authoritative source. Existing notes are preserved.`});
   // NS-01 (draft): the product family of a sold top-level part comes first, even over a category the BOM file names (the owner's own BOM calls the shipped product "Product Shipped"); then BOM-062, then the words of the description (BOM-041)
   const catForPn = (pn: string, l: { name: string; category?: string }): string => (o.sales ? salesCategoryOf(salesIn(pn, l), terms) : null) ?? bomNamedCategory(l.category ?? "", catRules, seenCat) ?? catOf(l.name);
   const info = new Map<string, { id: string; base: string; path: string; fresh: boolean }>();
@@ -563,8 +574,8 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
     const ex = existingBy.get(pn);
     if (ex) { info.set(pn, { id: ex.id, base: ex.base, path: o.update ? ex.path : "", fresh: !!o.update }); continue; }
     const l = latest.get(pn)!, key = (drawingPns.has(pn) && !partPns.includes(pn) ? "d:" : "p:") + pn;
-    const isD = key.startsWith("d:"), kids = (childrenOf.get(pn) ?? 0) > 0;
-    const path = names.claim(isD ? (docTypeOf.get(pn) ?? "DWG") === "DWG" ? `${dir}/Drawings` : `${dir}/Documents/${docTypeOf.get(pn)}` : bomPartFolder(dir, bomLevelOf(bomRoleOf(kids, parentOf.has(pn))), catForPn(pn, l)), safeName(pn, pn), ".md");
+    const isD = key.startsWith("d:");
+    const path = names.claim(isD ? (docTypeOf.get(pn) ?? "DWG") === "DWG" ? `${dir}/Drawings` : `${dir}/Documents/${docTypeOf.get(pn)}` : bomPartFolder(dir, levelForPn(pn,l), catForPn(pn, l)), safeName(pn, pn), ".md");
     info.set(pn, { id: ids.get(key)!, base: path.split("/").pop()!.replace(/\.md$/i, ""), path, fresh: true });
   }
 
@@ -710,9 +721,9 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
     const rs = revsSeen.get(pn); if (rs) head.push(`- Revisions in the BOM: ${rs.map((x) => JSON.stringify(x)).join(", ")}; the latest is ${JSON.stringify(l.rev)}`);
     if (l.drawingLocation) head.push(`- Drawing location: ${l.drawingLocation}`);
     const role = bomRoleOf((childrenOf.get(pn) ?? 0) > 0, parentOf.has(pn));
-    const extra: Array<[string, string]> = isDoc ? [["docType", docTypeOf.get(pn) ?? "DOC"]] : [["bomCategory", catForPn(pn, l)], ["bomRole", role], ["level", bomLevelOf(role)], ...(bomMakeBuyOf(l.source ?? "") ? [["makeBuy", bomMakeBuyOf(l.source ?? "")!] as [string, string]] : [])];   // D-0072, BOM-061 (D-0172: none when the file gives no value)
+    const extra: Array<[string, string]> = isDoc ? [["docType", docTypeOf.get(pn) ?? "DOC"]] : [["bomCategory", catForPn(pn, l)], ["bomRole", role], ["level", levelForPn(pn,l)], ...(bomMakeBuyOf(l.source ?? "") ? [["makeBuy", bomMakeBuyOf(l.source ?? "")!] as [string, string]] : [])];   // D-0072, BOM-061 (D-0172: none when the file gives no value)
     if (revMode && !isDoc) {
-      extra.push(...bomMasterClassification(bomLevelOf(role), catForPn(pn, l)));
+      extra.push(...bomMasterClassification(levelForPn(pn,l), catForPn(pn, l)));
       if (specification(pn)) {
         const method = extra.find(x=>x[0]==="controlMethod")!; method[1]="specification";
         for (const r of inventory.get(pn) ?? []) for (const label of r.labels) {

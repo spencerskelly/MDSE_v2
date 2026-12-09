@@ -1,6 +1,6 @@
 name: Synchronize approved alignment candidate
 # Feature freeze: integrated build qualification for 0.20.63+.
-# 0.20.65: owner-requested vault-first Importer context and browser UI gate.
+# 0.20.67: D-0192 classification correction; keep 0.20.65 evaluation archive frozen.
 # Retry after correcting import review DOM element types (first diagnostic run 48045370363).
 # Retry after fixing Workbench shell context declaration and version tuples (48045600319).
 # The candidate branch is the only destination; do not publish to main.
@@ -17,7 +17,7 @@ jobs:
   synchronize:
     if: github.repository == 'spencerskelly/MDSE_v2' && github.ref == 'refs/heads/implementation/approved-alignment-20261206'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,6 +27,13 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: npm ci
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install existing test dependencies
+        run: |
+          python -m pip install -r testing/requirements.txt
+          python -m playwright install --with-deps chromium
       - name: Type and build diagnostics
         id: compile
         shell: bash
@@ -48,6 +55,8 @@ jobs:
           node --check tools/testbench/dist/plugin/main.js
           node --check tools/bootstrap/src/main.js
           node --check scripts/toolset-deploy.mjs
+      - name: Full repository suite before publishing or synchronizing
+        run: npm test
       - name: Browser import smoke (actual offline HTML)
         run: |
           node --test tools/importer/test/inline-script-json.test.mjs

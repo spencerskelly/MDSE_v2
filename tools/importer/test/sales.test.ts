@@ -127,7 +127,7 @@ test("sales wired into the BOM notes: role, family category, price and volume", 
   assert.equal(prop(prod, "avgSalePrice"), "1000"); assert.equal(prop(prod, "annualVolume"), "6"); assert.equal(prop(prod, "level"), "product");
   assert.match(kit.path, /^BOM\/Parts\/Product\/Kit\//); assert.equal(prop(kit, "salesRole"), "product");
   assert.equal(prop(comp, "salesRole"), "spare"); assert.match(comp.path, /\/Parts\/Part\//); assert.equal(prop(comp, "level"), "part");   // a sold component keeps its structural level and word-table category
-  assert.equal(prop(cable, "salesRole"), "spare"); assert.match(cable.path, /\/Parts\/Product\/Cable ASM\//);
+  assert.equal(prop(cable, "salesRole"), "spare"); assert.match(cable.path, /\/Parts\/Assembly\/Cable ASM\//);
   assert.equal(prop(pia, "salesRole"), "PIA"); assert.equal(prop(pia, "avgSalePrice"), undefined);
   assert.equal(prop(none, "salesRole"), undefined);                                                // unsold top-level part: no role
   assert.ok(r.findings.some((f) => f.code === "SALES_NO_BOM" && f.message.includes("3309873")));
@@ -146,7 +146,7 @@ test("sales wired into the BOM notes: role, family category, price and volume", 
 test("without a ledger nothing changes: no sales property, word-table folders", () => {
   const r = run(null);
   for (const f of r.files.filter((x) => x.path.startsWith("BOM/Parts/"))) assert.equal(/^(salesRole|avgSalePrice|annualVolume):/m.test(f.content), false);
-  assert.match(noteOf(r.files, "3027904").path, /\/Parts\/Product\/(?!Charger\/)/);
+  assert.match(noteOf(r.files, "3027904").path, /\/Parts\/Assembly\/(?!Charger\/)/);
 });
 
 test("a repeat import with the same BOM and ledger adds no note, and a sales-only part already in the vault is not made twice", () => {
@@ -162,7 +162,8 @@ test("the update scan adds the sales properties to a note already in the vault, 
   const o = { sourceName: "b.tsv", fingerprint: "a".repeat(64), runDate: "2026-11-09T10:00:00", authorCode: "x", classes: JSON.parse(readFileSync(ROOT + "tools/core/src/classes.json", "utf8")), existing: { hasVault: true, files: vault }, pending: [], sales: parseSales(parseDelimited(LEDGER)) } as any;
   const grid = parseDelimited(BOM_HEAD + "\n" + BOM), sc = scanRevisionUpdate(grid, o);
   const keys = sc.items.filter((i) => i.pn === "3027904" && i.category === "PART_ATTRIBUTES").map((i) => i.key).sort();
-  assert.deepEqual(keys, ["annualVolume", "avgSalePrice", "controlMethod", "objectType", "partCategory", "salesRole"]);
+  assert.deepEqual(keys, ["annualVolume", "avgSalePrice", "controlMethod", "salesRole"]);
+  assert.ok(sc.holds.some(h=>h.pn==="3027904"&&h.code==="CLASSIFICATION_REVIEW"));
   const res = applyRevisionUpdate(sc, { approved: new Set(sc.items.map((i) => i.id)), sourceName: "b.tsv", runDate: "2026-11-09T10:00:00" });
   const w = res.writes.find((x) => x.path.endsWith("/3027904.md"))!;
   assert.match(w.content as string, /^controlMethod: review$/m); assert.match(w.content as string, /^salesRole: product$/m); assert.match(w.content as string, /^avgSalePrice: 1000$/m);

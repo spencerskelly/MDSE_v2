@@ -11,7 +11,7 @@ import type { OutFile } from "./merge.ts";
 import { yamlScalar } from "./notes.ts";
 
 export type UpdateCategory = "REVISION_METADATA" | "NEW_CL2" | "SOURCE_LINES" | "NEW_PART" | "NEW_REVISION" | "DESCRIPTION" | "MANUFACTURER" | "PART_ATTRIBUTES" | "LINE_ADDED" | "LINE_REMOVED" | "LINE_CHANGED" | "DRAWING" | "SUPERSEDES" | "EARLIER_REVISIONS" | "PART_NUMBER" | "CATEGORY";
-export type HoldCode = "CONFLICT" | "NO_BASELINE" | "OLDER_IN_FILE" | "NOT_OWNED" | "SPEC_REVIEW";
+export type HoldCode = "CONFLICT" | "NO_BASELINE" | "OLDER_IN_FILE" | "NOT_OWNED" | "SPEC_REVIEW" | "CLASSIFICATION_REVIEW";
 export const UPDATE_CATEGORY_TEXT: Record<UpdateCategory, string> = {
   REVISION_METADATA: "Normalize existing revision metadata to CL1 (explicit approval)",
   NEW_CL2: "New CL2 value for a revision the vault has (added to its note)", SOURCE_LINES: "BOM source observations added to a note",
@@ -21,6 +21,7 @@ export const UPDATE_CATEGORY_TEXT: Record<UpdateCategory, string> = {
 };
 export const HOLD_TEXT: Record<HoldCode, string> = {
   SPEC_REVIEW: "Specification-controlled facts differ: engineering review required",
+  CLASSIFICATION_REVIEW: "Existing classification or folder differs from source candidate; preserve and review separately",
   CONFLICT: "SysML block not in the layout the importer writes: left alone", NO_BASELINE: "No import stamp: left alone", OLDER_IN_FILE: "File has an older revision than the vault: left alone", NOT_OWNED: "The model owns every area of the note (set at merge): left alone",
 };
 export type UpdateKind = "add" | "change" | "remove";
@@ -325,10 +326,20 @@ export function scanRevisionUpdate(grid: Grid, o: BomOptions): UpdateScan {
     if (!stamp) { out.holds.push({ code: "NO_BASELINE", path: f.path, pn, message: `${pn}: the note has no import stamp, so the scan cannot tell a BOM change from an edit.` }); continue; }
     edited = stamp !== bomOwnedHash(old);
     const before = out.items.length, title = nameOf(gen), yo = yamlOwned(old), yg = yamlOwned(gen);
+    // Compare existing metadata and current folder to the newly inferred candidate.
+    // Do not seed contradictory missing fields or relocate an existing identity.
+    const classField=(t:string,k:string):string=>{
+      const fm=/^---\n[\s\S]*?\n---/.exec(t.replace(/\r\n/g,"\n"))?.[0]??"";
+      return (new RegExp("^"+k+":\\s*(.*)$","m").exec(fm)?.[1]??"").trim().replace(/^["']|["']$/g,"").toLowerCase();
+    };
+    const inferred=classField(gen,"level"),existingLevel=classField(old,"level"),existingType=classField(old,"objectType");
+    const folderLevel=f.path.startsWith(dir+"/Parts/")?f.path.slice((dir+"/Parts/").length).split("/")[0]!.toLowerCase():"";
+    const classHeld=!rev&&!!inferred&&[existingLevel,existingType,folderLevel].some(v=>!!v&&v!==inferred);
+    if(classHeld)out.holds.push({code:"CLASSIFICATION_REVIEW",path:f.path,pn,message:`${title}: source classification candidate ${inferred}; existing type, level or path differs. No automatic reclassification or move.`});
     if (!rev && /^controlMethod:\s*["']?specification["']?\s*$/m.test(/^---\n[\s\S]*?\n---/.exec(old.replace(/\r\n/g,"\n"))?.[0] ?? "")) {
       const field = (t:string,k:string):string => new RegExp("^"+k+":\\s*(.*)$","m").exec(/^---\n[\s\S]*?\n---/.exec(t.replace(/\r\n/g,"\n"))?.[0] ?? "")?.[1]?.trim() ?? "";
       // Missing classification is metadata, not a change to qualified specification facts.
-      for (const k of ["objectType","partCategory"]) { const vG=field(gen,k); if (vG && !field(old,k)) add("PART_ATTRIBUTES",f.path,pn,`${title}: ${k} ${vG} (initial classification)`,"",vG,k,"add"); }
+      for (const k of classHeld?[]:["objectType","partCategory"]) { const vG=field(gen,k); if (vG && !field(old,k)) add("PART_ATTRIBUTES",f.path,pn,`${title}: ${k} ${vG} (initial classification)`,"",vG,k,"add"); }
       const seen = new Set(old.split("\n")), observations = gen.split("\n").filter(line=>line.startsWith("Specification revision ") && !seen.has(line));
       if (observations.length) add("EARLIER_REVISIONS",f.path,pn,`${title}: ${observations.length} specification revision observation(s) added`,"",observations.join("\n"),"specHistory","add");
       // Specification qualification cannot be inferred from a new manufacturer or structure.
@@ -352,13 +363,13 @@ export function scanRevisionUpdate(grid: Grid, o: BomOptions): UpdateScan {
       const prop = (t: string, k: string): string => /^---\n([\s\S]*?)\n---/.exec(t.replace(/\r\n?/g, "\n"))?.[1]?.split("\n").find((l) => l.startsWith(k + ":"))?.slice(k.length + 1).trim() ?? "";
       const cO = prop(old, "bomCategory"), cG = prop(gen, "bomCategory");
       if (cG && cG !== cO) { if (!cO || cO === "Uncategorized") add("CATEGORY", f.path, pn, `${pn}: category ${cG}${cO ? ` (the vault has ${cO})` : ""}`, cO, cG, "bomCategory", "add"); else add("CATEGORY", f.path, pn, `${pn}: category differs: vault ${cO}, file ${cG}`, cO, cG, "bomCategory", "change"); }
-      for (const k of ["level", "makeBuy"]) {
+      for (const k of classHeld?["makeBuy"]:["level","makeBuy"]) {
         const vO = prop(old, k), vG = prop(gen, k);
         if (vG && (!vO || (k === "makeBuy" && vO === "other" && vG !== "other"))) add("PART_ATTRIBUTES", f.path, pn, `${pn}: ${k} ${vG}`, vO, vG, k, "add");
         else if (k === "makeBuy" && vG && vO && vO !== vG && vO !== "other") add("PART_ATTRIBUTES", f.path, pn, `${pn}: makeBuy differs: vault ${vO}, file ${vG}`, vO, vG, k, "change");   // D-0172 (BOM-061): the value follows the first source unless this change is applied
       }
       // D-0180: seed missing master metadata only; never overwrite a reviewed classification or control method.
-      for (const k of ["objectType", "partCategory", "controlMethod"]) { const vO = prop(old, k), vG = prop(gen, k); if (vG && !vO) add("PART_ATTRIBUTES", f.path, pn, `${pn}: ${k} ${vG} (initial classification)`, "", vG, k, "add"); }
+      for (const k of classHeld?["controlMethod"]:["objectType","partCategory","controlMethod"]) { const vO = prop(old, k), vG = prop(gen, k); if (vG && !vO) add("PART_ATTRIBUTES", f.path, pn, `${pn}: ${k} ${vG} (initial classification)`, "", vG, k, "add"); }
       // NS-01: the sales ledger owns salesRole, avgSalePrice and annualVolume; a missing value is added and a different one is a change (the page leaves changes unticked, D-0057)
       if (o.sales) for (const k of SALES_KEYS) { const vO = prop(old, k), vG = prop(gen, k); if (vG && vG !== vO) add("PART_ATTRIBUTES", f.path, pn, `${pn}: ${k} ${vG}${vO ? ` (the vault has ${vO})` : ""}`, vO, vG, k, vO ? "change" : "add"); }
     }

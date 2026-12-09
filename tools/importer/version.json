@@ -1,6 +1,12 @@
 {
-  "version": "0.20.65",
+  "version": "0.20.67",
   "history": [
+    {
+      "version": "0.20.67",
+      "date": "2026-12-08",
+      "status": "candidate",
+      "summary": "Separate commercial Product classification from source BOM position; preserve existing paths and flag disagreements for review."
+    },
     {
       "version": "0.20.65",
       "date": "2026-12-08",

@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.67 — BOM classification correction
+
+- Separate commercial Product classification from source BOM position; preserve existing paths and flag disagreements for review. Experimental 0.20.66 Core delta remains separate and is not integrated. Rebuild and verify all paired artifacts before distribution.
+
 ### Candidate 0.20.65 — Vault-first Importer
 
 - Working vault selection follows author identification. Keep selected vault across BOM selections, switch between import and maintenance, explicitly clear sources or choose new ZIP. Invalidate stale plans on source/target/author change and lock interaction during in-flight operations. Read-only selection never retains a previous writable target. Existing-vault tool updates are opt-in; managed deployment gates unchanged. Session-only folder retention; no permanent browser authorization.
