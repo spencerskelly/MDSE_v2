@@ -555,6 +555,23 @@
         "IG-10"
       ],
       "acceptance": "pending"
+    },
+    {
+      "id": "WB-19",
+      "component": "Workbench",
+      "source": "tools/workbench/src/plugin.ts",
+      "anchor": "async confirmRedlineCopy(",
+      "domain": "engineering",
+      "disposition": "reuse",
+      "observed": "Standalone only, explicit source hash and revision; retained binary create and guarded note link; no automatic replay. Managed/Git creation refused.",
+      "target": "Qualify desktop workflow and parent recovery before managed enablement",
+      "status": "partial",
+      "gaps": [
+        "IG-01",
+        "IG-03",
+        "IG-04"
+      ],
+      "acceptance": "pending"
     }
   ],
   "priorReviewedCommit": "07681adb2277f461bf3b7e8c7160261353322cd3",

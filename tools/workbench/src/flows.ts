@@ -132,7 +132,8 @@ export function dynValue(key: string, ix: ModelIndex | null, rec: FlowRecord, de
     case "alts": return m("manufacturer2") !== "—" ? `${m("manufacturer2")} ${m("mfgPn2")}`.trim() : "None on record";
     case "items": { if (!ix || !n) return "—"; const d = n.links.filter((l) => l.field === "drives").length; return d ? `${d} item${d === 1 ? "" : "s"}` : "—"; }
     case "hw": case "repo": case "req": case "setup": case "unit": case "plan": case "method": case "phase": case "flows": case "cases":
-    case "found": case "need": case "gaps": case "designs": case "dCopy": default: return m(key);
+    case "dCopy": return rec.vals["m.link"] || "No working copy linked";
+    case "found": case "need": case "gaps": case "designs": default: return m(key);
   }
 }
 

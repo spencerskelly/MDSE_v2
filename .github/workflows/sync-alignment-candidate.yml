@@ -1,6 +1,6 @@
 name: Synchronize approved alignment candidate
 # Feature freeze: integrated build qualification for 0.20.63+.
-# 0.20.68: record-only description observation export; preserve prior evaluation archive.
+# 0.20.69: revision-bound redline copy for standalone pilot; preserve prior evaluation archive.
 # Retry after correcting import review DOM element types (first diagnostic run 48045370363).
 # Retry after fixing Workbench shell context declaration and version tuples (48045600319).
 # The candidate branch is the only destination; do not publish to main.

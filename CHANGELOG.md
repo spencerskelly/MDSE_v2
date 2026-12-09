@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.69 — Revision-bound redline working copy
+
+- Create a revision-bound vault redline working copy from a fingerprinted linked drawing; embed on the revision note and open for editing in the existing desktop editor. Standalone pilot only. Retain original source hash and initial binary transaction, never overwrite the source or an existing redline. Existing managed write gates unchanged; actual page markup editor, stamping and managed operation recovery pending.
+
 ### Candidate 0.20.68 — Record-only BOM observation export
 
 - Record-only description observation export retaining pending and denied before/observed values, source identity and related source cells without engineering writes. First slice only, no integrated cross-import register or automatic resolution. Pending build and regression qualification.

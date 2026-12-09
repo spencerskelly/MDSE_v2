@@ -1,6 +1,12 @@
 {
-  "version": "0.20.68",
+  "version": "0.20.69",
   "history": [
+    {
+      "version": "0.20.69",
+      "date": "2026-12-09",
+      "status": "candidate",
+      "summary": "Create a revision-bound vault redline working copy from a fingerprinted linked drawing; embed on the revision note and open for editing in the existing desktop editor. Standalone pilot only."
+    },
     {
       "version": "0.20.68",
       "date": "2026-12-08",

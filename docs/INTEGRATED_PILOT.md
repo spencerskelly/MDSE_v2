@@ -47,3 +47,8 @@ Added a separate read-only CI workflow for real-filesystem standalone tests on W
 ## 0.20.67 corrective candidate package
 
 [Build 48228403625](https://github.com/spencerskelly/MDSE_v2/actions/runs/48228403625) passed full repository regression, deterministic generated checks and browser smoke; source 2cc99fe188ab4a982b211f1705c198945b30d68e, generated files synchronized at 86fc5bb0e6a5c9b5ad011142822b2e291f305643. [Artifact 16249381002](https://github.com/spencerskelly/MDSE_v2/actions/runs/48228403625/artifacts/16249381002), 6,574,910 bytes, SHA-256 9e7bf77d1fd5f4c4ffa845f68d55f4d583c09f988380d6d9b664782cf676daca; independently verified exact inventory and all 219 file hashes/sizes, no native addon. Manifest desktopQualified=false and productionApproved=false. Use for comparison on disposable data; 0.20.65 remains prior reference. Bot-generated follow-on PR workflows require approval (action_required); not full production acceptance. 0.20.68 source is a distinct corrective candidate, not qualified. No live vault change.
+
+
+## 0.20.69 redline pilot correction
+
+Adds real PDF/PNG/JPEG working copy creation in the Redline flow on an exact revision. See DOCUMENT_DISCOVERY_AND_LINKING.md. Standalone only; source retained and initial binary evidence plus separate revision-note transaction; interrupted association requires review. No in-app annotation or physical stamp, no managed writes. Do not distribute until new package verified. All 26 acceptance gates still open.

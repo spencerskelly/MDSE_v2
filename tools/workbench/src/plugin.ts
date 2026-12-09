@@ -917,6 +917,8 @@ function hostFor(plugin: any): any {
       get store() { return plugin.flowStore(); },
       openGuide: (def: any, heading?: string) => plugin.openFlowGuide(def, heading),
       attachExternal: (notePath: string, kind: string, o: any) => plugin.attachExternal(notePath, kind, o),
+      createRedlineCopy: (rec:any,ref:any,expectedNote:string)=>plugin.confirmRedlineCopy(rec,ref,expectedNote),
+      openRedlineCopy: (rec:any)=>plugin.openRedlineCopy(rec),
       openExternal: (ref: any) => plugin.openExternal(ref),
     },
   };
@@ -1871,6 +1873,71 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       return WB.applyManagedDocument(host,plan,source,policy,crypto.randomUUID(),{binary:plan.action==="create"?tx():null,note:plan.before!==plan.after?tx():null});
     });
     const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});return run;
+  }
+  /** Bounded standalone pilot only. Shared managed workspace policy is unchanged. */
+  redlineFileHost(basePath:string){
+    const fs=require("fs"),path=require("path"),base=fs.realpathSync(basePath);
+    const locate=async(rel:string,parents=false):Promise<string|null>=>{
+      if(!WB.documentSafeRelative(rel))throw Error("Unsafe redline path");
+      const parts=rel.split("/");let at=base;
+      for(let i=0;i<parts.length;i++){
+        const part=parts[i]!,names:string[]=await fs.promises.readdir(at);
+        if(names.some(n=>n!==part&&n.normalize("NFKC").toLowerCase()===part.normalize("NFKC").toLowerCase()))throw Error("Case or Unicode alias: "+rel);
+        at=path.join(at,part);
+        try{const st=await fs.promises.lstat(at);if(st.isSymbolicLink()||(i<parts.length-1&&!st.isDirectory()))throw Error("Unsafe redline path: "+rel);}
+        catch(e:any){if(e?.code!=="ENOENT")throw e;if(i===parts.length-1)return at;if(!parents)return null;await fs.promises.mkdir(at,{mode:0o700});}
+      }
+      return at;
+    };
+    const read=async(rel:string):Promise<Uint8Array|null>=>{
+      const p=await locate(rel);if(!p)return null;let st:any;
+      try{st=await fs.promises.lstat(p,{bigint:true});}catch(e:any){if(e?.code==="ENOENT")return null;throw e;}
+      const safe=(s:any)=>s.isFile()&&!s.isSymbolicLink()&&s.nlink===1n&&s.ino!==0n&&s.size<=BigInt(WB.REDLINE_COPY_LIMIT);
+      const same=(a:any,b:any)=>safe(a)&&safe(b)&&a.dev===b.dev&&a.ino===b.ino&&a.size===b.size&&a.mtimeNs===b.mtimeNs&&a.ctimeNs===b.ctimeNs;
+      if(!safe(st))throw Error("Unsafe or oversized redline file");
+      const fd=await fs.promises.open(p,"r");
+      try{const opened=await fd.stat({bigint:true});if(!same(st,opened))throw Error("File changed before read");const bytes=new Uint8Array(await fd.readFile());const after=await fd.stat({bigint:true}),live=await fs.promises.lstat(p,{bigint:true});
+        if(!same(opened,after)||!same(after,live)||BigInt(bytes.length)!==after.size)throw Error("File changed during read");return bytes;
+      }finally{await fd.close();}
+    };
+    const create=async(rel:string,bytes:Uint8Array)=>{
+      if(!rel.startsWith("Redlines/")&&!/^_ops\/Transactions\/TX-\d+-[a-f0-9]{16}\/(?:after\.bin|prepared\.json|receipt\.json)$/.test(rel))throw Error("Redline output outside allowed paths");
+      const p=await locate(rel,true);if(!p)throw Error("Redline destination unavailable");
+      const fd=await fs.promises.open(p,"wx",0o600);try{await fd.writeFile(bytes);await fd.sync();}finally{await fd.close();}
+      const actual=await read(rel);if(!actual||actual.length!==bytes.length||!actual.every((v,i)=>v===bytes[i]))throw Error("Redline output readback failed");
+    };
+    return {locate,read,create};
+  }
+  async confirmRedlineCopy(rec:any,ref:any,expectedNote:string){
+    const a=this.app.vault.adapter;
+    if(typeof a.getBasePath!=="function")throw Error("Desktop vault required");
+    const fs=require("fs"),path=require("path"),root=a.getBasePath();
+    const standalone=()=>{const c=WB.workspaceCoordination(fs,path,root);if(c.requiresCoordination()||c.managed())throw Error("Redline copy is limited to a new standalone evaluation vault; managed workspace write qualification remains pending.");};
+    standalone();
+    const guarded=()=>this.withEngineeringMutation(async()=>{
+      standalone();await this.managedTransactionEvidence();
+      if(rec.flow!=="RDL"||rec.author!==this.author||rec.status==="complete"||rec.vals["m.link"])throw Error("Open your own unlinked redline draft first.");
+      const identity={flowId:rec.flowId,guid:rec.guid,author:rec.author,at:rec.created},plan=WB.planRedlineCopy(rec.pick,expectedNote,ref,identity),files=this.redlineFileHost(root);
+      const note=async(rel:string)=>{const file=this.app.vault.getAbstractFileByPath(rel);return file?.extension==="md"?await this.app.vault.read(file):null;};
+      return WB.applyRedlineCopy({
+        note,readCopy:files.read,readSource:async(r:any)=>{const sourceRoot=this.extRootOf(r);if(!sourceRoot?.path)throw Error("Drawing root unavailable");return this.redlineFileHost(sourceRoot.path).read(r.file);},
+        createCopy:async(rel:string,bytes:Uint8Array)=>{
+          standalone();
+          const id="TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join("");
+          await WB.retainedBinaryCreate({read:files.read,create:files.create,retain:files.create,record:async(p:string,v:unknown)=>files.create(p,new TextEncoder().encode(JSON.stringify(v)))},{id,actor:rec.author,context:"Redline working copy "+rec.guid,capability:"Standalone exclusive create, file flush and readback; no directory power-loss claim",at:new Date().toISOString()},rel,bytes);
+        },
+        link:async(p:any)=>{standalone();await this.runNoteTransaction("Link draft redline "+rec.guid,[{path:p.notePath,before:p.before,after:p.after}]);}
+      },plan);
+    });
+    const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});return run;
+  }
+  async openRedlineCopy(rec:any){
+    const a=this.app.vault.adapter;if(typeof a.getBasePath!=="function")throw Error("Desktop vault required");
+    const f=this.app.vault.getAbstractFileByPath(rec.pick),note=f?.extension==="md"?await this.app.vault.read(f):null,rel=rec.vals["m.link"];
+    if(!note||!WB.redlineOpenPath(note,{flowId:rec.flowId,guid:rec.guid,author:rec.author,at:rec.created},rel))throw Error("Verified redline association required");
+    const files=this.redlineFileHost(a.getBasePath());if(!await files.read(rel))throw Error("Working copy missing");
+    const abs=await files.locate(rel);if(!abs)throw Error("Working copy unavailable");
+    const err=await require("electron").shell.openPath(abs);if(err)throw Error(err);
   }
   async attachExternal(notePath: string, kind: string, o: any = {}): Promise<any> {
     if ((await this.noteText(notePath)) === undefined) throw new Error(`${notePath} is not in the vault.`);
