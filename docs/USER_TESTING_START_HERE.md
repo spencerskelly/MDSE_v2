@@ -36,3 +36,8 @@ Prioritize user-reported P0/P1 blockers, repeatability, startup, preview/export,
 ## Preserve the team's work across updates
 
 Use [Pilot upgrade continuity](PILOT_UPGRADE_CONTINUITY.md). Treat all pilot work as valuable. Retain the working vault and full private snapshot, update only approved tool payloads, and prove that existing records reopen and resume. Never reinstall the Base Vault over a working vault. The update continuity regression is a new candidate gate, pending its first CI result; it does not qualify actual Windows deployment. UT-14: create and save a draft, redline, model note, review observation and test run in the previous approved build; upgrade a separate copy, compare identity and hashes, reopen and edit, then repeat the update preview (no changes). Keep old build and snapshot, report failures before distributing.
+
+
+## Current team baseline
+
+0.20.69 is owner-designated on main. See the latest [Integrated Pilot baseline entry](INTEGRATED_PILOT.md) for exact source, artifact and test results. That entry supersedes older pending-build and no-merge statements above; desktop and managed Windows qualification remain pending.
