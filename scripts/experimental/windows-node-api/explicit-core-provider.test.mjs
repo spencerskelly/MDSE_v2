@@ -52,6 +52,11 @@ let passed=false;
 try{
  assert.throws(()=>transactionEvidenceStore(fs,path,root,{...provider,canonicalRoot:root+"-wrong"}),/provider root mismatch/);
  cases.push("foreign provider root: refused");
+ // An absent provider must still refuse the ordinary Windows directory path.
+ const unbound=transactionEvidenceStore(fs,path,root);
+ assert.throws(()=>unbound.create(dir1+"/prepared.json",encode(prepared(id))),/directory durability unavailable/);
+ assert.deepEqual(fs.readdirSync(root),[]);
+ cases.push("unbound Windows writer: refused before mutation");
  const store=transactionEvidenceStore(fs,path,root,provider);
  assert.throws(()=>store.create(dir1+"/prepared.json",encode(prepared(id))),/MDSE_PROVIDER_UNAVAILABLE/);
  assert.deepEqual(fs.readdirSync(root),[]);
@@ -71,7 +76,18 @@ try{
  const review=await store.reviewWithEligibility(id);
  assert.equal(review.eligibility.state,"eligible");assert.equal(review.eligibility.authorizesWrite,false);
  assert.throws(()=>store.assertClear(),/Unresolved/);
+ const reviewRecord=await store.recordReview(id,review,"reviewer-a","Synthetic observed after");
+ assert.equal(reviewRecord.disposition,"observed-after");
+ assert.equal(reviewRecord.blocking,true);
+ const reviewFile=path.join(root,dir1,"review.json");
+ const reviewBytes=fs.readFileSync(reviewFile);
+ assert.deepEqual(JSON.parse(reviewBytes.toString("utf8")),reviewRecord);
+ assert.throws(()=>store.assertClear(),/Unresolved/);
+ await assert.rejects(store.recordReview(id,review,"reviewer-a","Duplicate observation"),/not-yet-reviewed/);
+ assert.deepEqual(fs.readFileSync(reviewFile),reviewBytes);
+ cases.push("actual Core exclusive observation retained, hold remains: passed");
  const p=await store.previewTerminal(id);
+ assert.equal(p.reviewHash,createHash("sha256").update(reviewBytes).digest("hex"));
  await assert.rejects(store.recordTerminal(id,p,"reviewer-a","Synthetic refusal",async()=>{throw Error("authority refused");}),/authority refused/);
  assert(!fs.existsSync(path.join(root,dir1,"resolution.json")));
  cases.push("recovery authority refusal: passed");
@@ -80,7 +96,31 @@ try{
  assert.equal(fs.readFileSync(path.join(root,"Parts/A.md"),"utf8"),"after");
  assert.equal(store.inspect()[0].state,"completed");store.assertClear();
  assert(!fs.existsSync(path.join(root,dir1,"receipt.json")));
+ assert.deepEqual(fs.readFileSync(reviewFile),reviewBytes);
  cases.push("actual Core reviewed terminal evidence: passed");
+ const witness=await store.inspectCompletedChild(id);
+ assert.equal(witness.terminalKind,"reviewed-resolution");
+ assert.equal(witness.authorizesWrite,false);
+ assert.equal(witness.targets.length,1);
+ assert.equal(witness.targets[0].afterHash,createHash("sha256").update("after").digest("hex"));
+ assert.deepEqual(store.inspectHistoricalCompletedChild(id),witness);
+ cases.push("native-backed completed child witness: passed");
+ // These intentional external fixture edits are NOT managed writes.
+ // Historical evidence remains valid, but fresh current-state authorization fails.
+ const target=path.join(root,"Parts/A.md");
+ fs.writeFileSync(target,"later fixture edit");
+ assert.deepEqual(store.inspectHistoricalCompletedChild(id),witness);
+ await assert.rejects(store.inspectCompletedChild(id),/current targets do not match/);
+ fs.writeFileSync(target,"after");
+ assert.deepEqual(await store.inspectCompletedChild(id),witness);
+ cases.push("historical child witness distinguished from current target: passed");
+ // A changed retained observation must invalidate the terminal binding.
+ fs.writeFileSync(reviewFile,Buffer.concat([reviewBytes,Buffer.from("\n")]));
+ assert.throws(()=>store.inspectHistoricalCompletedChild(id),/lacks valid completed terminal evidence/);
+ assert.throws(()=>store.assertClear(),/Unresolved/);
+ fs.writeFileSync(reviewFile,reviewBytes);
+ assert.deepEqual(await store.inspectCompletedChild(id),witness);
+ cases.push("changed retained observation invalidates child witness: passed");
  store.create(dir2+"/prepared.json",encode(prepared(id2)));
  // Demonstrate genuine native rejection of a replaced registered directory.
  const retained=path.join(root,base,"retained");
@@ -105,7 +145,7 @@ try{
  passed=true;
 }finally{
  if(passed){
-  for(const [dir,files] of [[dir1,["prepared.json","resolution.json"]],[dir2,["prepared.json","receipt.json"]]]){
+  for(const [dir,files] of [[dir1,["prepared.json","review.json","resolution.json"]],[dir2,["prepared.json","receipt.json"]]]){
    for(const file of files)fs.unlinkSync(path.join(root,dir,file));
    fs.rmdirSync(path.join(root,dir));
   }
