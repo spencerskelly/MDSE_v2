@@ -185,6 +185,15 @@ if (obsidian) {
   module.exports = class MdseBootstrap extends Plugin {
     async onload() {
       this.unloaded = false; this.running = false;
+      this.addCommand({id:"personal-author",name:"Select my registered SharePoint author",callback:async()=>{try{
+        if(!bootstrapDeploymentReader)throw Error("Use the bundled Bootstrap from the approved build");
+        const a=this.app.vault.adapter,uid=bootstrapDeploymentReader.personalProfileUid(await a.read(".vault.yaml"));if(!uid)throw Error("Administrator must enable the SharePoint profile first");
+        const name=await new Promise(res=>{const mo=new NameModal(this.app,res);mo.onClose=()=>{mo.contentEl.empty();res(null);};mo.open();});
+        if(!name)return;
+        const path=require("path"),os=require("os"),base=process.env.LOCALAPPDATA||path.join(os.homedir(),".local","share");
+        const identity=await bootstrapDeploymentReader.selectPersonalDesktop(a,require("fs"),path,base,name);
+        new Notice("MDSE personal author: "+identity.name+" · "+identity.code+". Restart Obsidian before editing.",15000);
+      }catch(e){new Notice("Personal identity held: "+(e.message||e),15000);}}});
       this.addCommand({id:"toolset-status",name:"Toolset versions and activation status",callback:()=>new ToolsetStatusModal(this.app,this).open()});
       this.addCommand({ id: "check-vault", name: "Check and repair this vault", callback: () => this.run(true) });
       this.addCommand({ id: "inspect-release", name: "Inspect locked release (read-only)", callback: () => this.run(true,true) });
@@ -279,6 +288,7 @@ if (obsidian) {
     }
     async ensureAuthor(guard=()=>assertBootstrapWritable(this.app.vault.adapter)) {
       const y = await this.readText(".vault.yaml"); if (y === null) return;
+      if(bootstrapDeploymentReader&&bootstrapDeploymentReader.personalProfileUid(y)){new Notice("SharePoint profile: use Select my registered SharePoint author; shared author remains unchanged.");return;}
       const m = /^author:\s*(\S*)\s*$/m.exec(y);
       if (m && m[1] && m[1] !== "UNINITIALIZED") return;
       const name = await new Promise((res) => { const mo = new NameModal(this.app, res); mo.onClose = () => { mo.contentEl.empty(); res(null); }; mo.open(); });

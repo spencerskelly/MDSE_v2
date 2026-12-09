@@ -273,6 +273,13 @@ function clearVaultContext(mode){
 }
 function vaultUidOf(marker){const uid=/^vault_uid:\s*["']?([^\s"']+)/m.exec(marker??"")?.[1];return uid&&uid!=="UNINITIALIZED"?uid:null;}
 function renderVaultStatus(){$("vaultStatus").textContent=vaultHandle.name+" · "+(vaultExists?"existing vault":"empty / uninitialized folder")+" · "+(vaultMode==="write"?"read & write":"read-only")+(selectedVaultUid?" · UID "+selectedVaultUid:"");}
+async function readPersonalRegistryBrowser(root){
+ const files=[];
+ try{let dir=root;for(const part of PERSONAL_PEOPLE.split("/"))dir=await dir.getDirectoryHandle(part);
+  for await(const [name,entry] of dir.entries())if(entry.kind==="file"&&name.endsWith(".md"))files.push([PERSONAL_PEOPLE+"/"+name,await (await entry.getFile()).text()]);
+ }catch(e){if(e?.name!=="NotFoundError")throw e;}
+ return personalRegistry(files);
+}
 async function rescanVault(){
  if(!vaultHandle)return;
  vaultReady=false;
@@ -283,6 +290,7 @@ async function rescanVault(){
   const exists=marker!==null||await has(vaultHandle,".obsidian","dir");
   allPaths.clear();const files=[];await walkDir(vaultHandle,"",files);
   if(await readVaultFile(".vault.yaml")!==marker)throw Error("Vault marker changed during scan; rescan.");
+  if(personalProfileUid(marker))requirePersonalPerson(personalRegistry(files),person?.name??"",person?.code??"");
   vaultFiles=files;vaultIndex=null;vaultExists=exists;selectedVaultUid=uid;vaultReady=true;renderVaultStatus();refreshButtons();
  }catch(e){vaultReady=false;invalidateBom();invalidateMaintenance();$("vaultStatus").textContent="Vault access held: "+(e.message||e);refreshButtons();throw e;}
 }
@@ -950,6 +958,7 @@ bindOperation("bomPackage","click", async () => {
   $("bomPackage").disabled=true;
   try{
     if(!scanMatches(sc)||!sc.packageVaultMarker)throw Error("Rescan the same BOM and target vault with a .vault.yaml marker");
+    if(personalProfileUid(sc.packageVaultMarker))requirePersonalPerson(await readPersonalRegistryBrowser(vaultHandle),person.name,person.code);
     const approved=bomApprovedIds(),denied=bomDeniedIds();
     const r=applyBomUpdate(sc,{approved,denied,sourceName:bom.file.name,runDate:sc.runDate});
     const writes=r.writes.filter(f=>importSnapshotPath(f.path)).map(f=>{if(f.bytes)throw Error("Binary import handoff unavailable");return {path:f.path,before:sc.scanFiles.get(f.path)??null,after:f.content};}).filter(w=>w.before!==w.after);
@@ -965,6 +974,7 @@ bindOperation("bomApply","click", async () => {
   if (!scanMatches(bomScanned)||vaultMode!=="write") return;
   try {
     if(await readVaultFile(".vault.yaml")!==bomScanned.packageVaultMarker)throw Error("Vault marker changed since scan. Scan again.");
+    if(personalProfileUid(bomScanned.packageVaultMarker))requirePersonalPerson(await readPersonalRegistryBrowser(vaultHandle),person.name,person.code);
     invalidateMaintenance();
     const approved = bomApprovedIds(), denied = bomDeniedIds();
     let r; try { r = applyBomUpdate(bomScanned, { approved, denied, sourceName: bom.file.name, runDate: bomScanned.runDate }); } catch (e) { $("bomUpdStatus").textContent = e.message || String(e); return; }

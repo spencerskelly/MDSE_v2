@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.70 — SharePoint personal identity
+
+- Explicit SharePoint profile with registered personal author, local identity/settings and separate draft database storage; validate Importer author against registry. Preserve legacy data; no cross-PC transaction guarantee.
+
 ### Candidate 0.20.69 — Revision-bound redline working copy
 
 - Create a revision-bound vault redline working copy from a fingerprinted linked drawing; embed on the revision note and open for editing in the existing desktop editor. Standalone pilot only. Retain original source hash and initial binary transaction, never overwrite the source or an existing redline. Existing managed write gates unchanged; actual page markup editor, stamping and managed operation recovery pending.

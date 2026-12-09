@@ -1,6 +1,12 @@
 {
-  "version": "0.20.69",
+  "version": "0.20.70",
   "history": [
+    {
+      "version": "0.20.70",
+      "date": "2026-12-09",
+      "status": "candidate",
+      "summary": "Explicit SharePoint profile with registered personal author, local identity/settings and separate draft database storage; validate Importer author against registry. Preserve legacy data; no cross-PC transaction guarantee."
+    },
     {
       "version": "0.20.69",
       "date": "2026-12-09",

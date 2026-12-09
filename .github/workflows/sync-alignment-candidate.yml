@@ -1,12 +1,12 @@
 name: Synchronize approved alignment candidate
 # Feature freeze: integrated build qualification for 0.20.63+.
-# 0.20.69: retry upgrade gate with a valid registered 13-character fixture author.
+# 0.20.70: SharePoint author and personal state isolation; preserve team baseline.
 # Retry after correcting import review DOM element types (first diagnostic run 48045370363).
 # Retry after fixing Workbench shell context declaration and version tuples (48045600319).
 # The candidate branch is the only destination; do not publish to main.
 on:
   push:
-    branches: [implementation/approved-alignment-20261206]
+    branches: [implementation/sharepoint-personal-identity]
     paths: [.github/workflows/sync-alignment-candidate.yml]
 permissions:
   contents: write
@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   synchronize:
-    if: github.repository == 'spencerskelly/MDSE_v2' && github.ref == 'refs/heads/implementation/approved-alignment-20261206'
+    if: github.repository == 'spencerskelly/MDSE_v2' && github.ref == 'refs/heads/implementation/sharepoint-personal-identity'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
