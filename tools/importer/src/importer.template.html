@@ -617,18 +617,19 @@ const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i
  * Recovery archives are intentionally left in place even after successful Apply. */
 let lastWrittenPaths = [];
 async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) {
-  stageAt(4, 0, "Checking write permissions and transaction journals…", true); await tick();
+  const phase = async text => { if (opts.strictNew) $("bomUpdStatus").textContent=text; else stageAt(4,0,text,true); await tick(); };
+  await phase("Checking write permissions and transaction journals…");
   await browserAllJournalsReady(vaultHandle);
   lastWrittenPaths = [];
   const paths = badPaths(files);
   if (paths.length) throw new Error("Unsafe Windows/macOS output: " + paths.slice(0, 3).join("; "));
-  stageAt(4, 0, "Checking output path collisions…", true); await tick();
+  await phase("Checking output path collisions…");
   const caseConflicts = await pathNameConflicts(vaultHandle, files.map((f) => f.path));
   if (caseConflicts.length) throw new Error("Case/Unicode collision: " + caseConflicts.slice(0, 3).join("; "));
   const encode = new TextEncoder(), originals = new Map(), writes = [];
   let inspected = 0;
   for (const f of files) {
-    if (++inspected % 100 === 0 || inspected === files.length) { stageAt(4, 0, `Inspecting targets (${inspected} of ${files.length})`, true); await tick(); }
+    if (++inspected % 100 === 0 || inspected === files.length) { await phase(`Inspecting targets (${inspected} of ${files.length})`); }
     const file = await existingVaultFile(f.path);
     if (file) {
       const bytes = new Uint8Array(await file.arrayBuffer());
@@ -660,7 +661,7 @@ async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) 
   // Complete and verify ALL before-images before modifying a model file or plugin.
   let backedUp = 0;
   for (const b of backups) {
-    if (++backedUp % 20 === 0 || backedUp === backups.length) { stageAt(4, 0, `Backing up existing files (${backedUp} of ${backups.length})`, true); await tick(); }
+    if (++backedUp % 20 === 0 || backedUp === backups.length) { await phase(`Backing up existing files (${backedUp} of ${backups.length})`); }
     await writeFile(vaultHandle, b.path, b.bytes);
     const f = await existingVaultFile(b.path);
     if (!f || !sameBytes(new Uint8Array(await f.arrayBuffer()), b.bytes))
@@ -688,7 +689,7 @@ async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) 
       for(let i=0;i<ops.length;i+=64){
         const batch=ops.slice(i,i+64);
         records.push(...await Promise.all(batch.map(async w=>({path:w.path,beforeHash:await hash(w.before),afterHash:await hash(w.after),beforeArchive:w.before===null?null:backupRoot+w.path}))));
-        stageAt(4,0,`Preparing verified transaction journal (${records.length} of ${ops.length})`,true);await tick();
+        await phase(`Preparing verified transaction journal (${records.length} of ${ops.length})`);
       }
       await journal("prepared.json",{meta,operations:records});
     },
@@ -696,7 +697,7 @@ async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) 
     progress:async(n,total)=>{if(n%20===0||n===total){onProgress(n,total);await sleep(0);}}
   };
   try{
-    stageAt(4,0,"Checking transaction baseline…",true);await tick();
+    await phase("Checking transaction baseline…");
     const receipt=await txExecute(adapter,{id,actor:person.code,context:"Importer guarded write",capability:"Browser compare/read then write; no atomic CAS; no multi-file atomicity",at:new Date().toISOString()},operations);
     lastWrittenPaths=receipt.verified;for(const f of writes)noteWritten(f);
     return receipt.verified.length;
