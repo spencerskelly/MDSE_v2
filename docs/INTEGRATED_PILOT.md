@@ -23,3 +23,8 @@ The first user pilot showed source code displayed in the Importer and a selected
 ## PILOT-007 — persistent cross-import discrepancies
 
 Owner requires deferred/denied BOM observations to be available across imports for later engineering review, without changing authoritative values. See D-0191 / BOM-079 and [design](BOM_OBSERVATION_REGISTER.md). Carry into corrective candidate alongside manufacturer/root/document reconciliation, source-heading and count improvements. Preserve existing source evidence during ongoing pilot; no feature implementation in this documentation increment.
+
+
+## User testing stabilization checkpoint
+
+The next bounded package is 0.20.65, not the experimental 0.20.66 Core delta or the withdrawn 0.20.63 archive. Use [User testing — start here](USER_TESTING_START_HERE.md) for the current scope and the read-only user-testing package workflow for a new source-pinned package. No acceptance or production qualification is implied by this checkpoint. The earlier pilot runbook is historical; do not reuse its artifact pin.
