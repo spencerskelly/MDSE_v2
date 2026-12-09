@@ -34,7 +34,7 @@ edit("scripts/isolated-stage-host.mjs",[
  ['export function isolatedStageHost(root,{planPath,validate}){',
   'export function isolatedStageHost(root,{planPath,validate,directoryProvider}){'],
  [' assertDirectoryDurability(fs,gitDir); // private preparation needs durable intent\n safeDir(base);',
-  ' if(directoryProvider&&directoryProvider.canonicalRoot!==gitDir)throw Error("Private stage provider root mismatch");\n const syncDir=p=>assertDirectoryDurability(fs,p,directoryProvider);\n syncDir(gitDir); // private preparation needs durable intent\n safeDir(base,syncDir,directoryProvider);'],
+  ' if(directoryProvider&&!sameGitDirectory(fs,directoryProvider.canonicalRoot,gitDir))throw Error("Private stage provider root mismatch");\n const syncDir=p=>{if(directoryProvider&&!sameGitDirectory(fs,directoryProvider.canonicalRoot,gitDir))throw Error("Private stage provider root mismatch");assertDirectoryDurability(fs,p,directoryProvider);};\n syncDir(gitDir); // private preparation needs durable intent\n safeDir(base,syncDir,directoryProvider);'],
  ['   assertDirectoryDurability(fs,opDir(approved.id));','   syncDir(opDir(approved.id));'],
  ['   exclusive(dest,body);','   exclusive(dest,body,syncDir);'],
  ['   mkdirSync(opDir(intent.id),{mode:0o700});syncDir(base);exclusive(record(intent.id,"intent"),JSON.stringify(intent));},',
@@ -79,13 +79,14 @@ fs.appendFileSync(testFile,[
  '});',''
 ].join("\n"));
 titles.push("native replaced staging root refuses intent");
+const results=[];
 for(const title of titles){
  const result=spawnSync(process.execPath,["--no-warnings","--test","--test-name-pattern=^"+title+"$",testFile],{
   encoding:"utf8",env:{...process.env,MDSE_SYNTHETIC_STAGE_BINARY:path.resolve(binary),MDSE_SYNTHETIC_STAGE_SHA256:hash},timeout:60000,maxBuffer:8*1024*1024});
  console.log(result.stdout);if(result.stderr)console.error(result.stderr);
- if(result.error)throw result.error;
- assert.equal(result.status,0,title);
- assert.match(result.stdout,/# pass 1(?:\r?\n)/,title+" must actually execute");
- assert.match(result.stdout,/# fail 0(?:\r?\n)/,title);
+ const passed=!result.error&&result.status===0&&/# pass 1(?:\r?\n)/.test(result.stdout??"")&&/# fail 0(?:\r?\n)/.test(result.stdout??"");
+ results.push({title,passed,status:result.status,signal:result.signal,error:result.error?.message??null});
 }
-console.log(JSON.stringify({schema:"mdse-native-private-stage-candidate/1",cases:titles,binarySha256:hash,syntheticOnly:true,authorizesInstall:false,productionQualified:false,leaseDurabilityQualified:false,gitObjectDurabilityQualified:false}));
+console.log(JSON.stringify({schema:"mdse-native-private-stage-candidate/1",cases:results,binarySha256:hash,syntheticOnly:true,authorizesInstall:false,productionQualified:false,leaseDurabilityQualified:false,gitObjectDurabilityQualified:false}));
+assert.equal(results.length,9);
+assert(results.every(r=>r.passed),"Native staging failures: "+results.filter(r=>!r.passed).map(r=>r.title).join("; "));
