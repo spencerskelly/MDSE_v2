@@ -1035,6 +1035,12 @@ class PanelView extends obsidian.ItemView {
       }
       const area=review.createDiv();
       if(section==="overview")this.workspaceMounted=WB.mountWorkspacePanel(area,{inspect:()=>this.plugin.workspaceOverview(),open:(next:string,target?:string)=>this.showWorkspace(next,target)});
+      else if(section==="users"){
+        area.createEl("h3",{text:"MDSE users"});
+        area.createEl("p",{text:"Current author: "+(this.plugin.author||"not selected")+". Registration and personal selection use Bootstrap. Restart Obsidian after selection."});
+        const button=area.createEl("button",{text:"Manage SharePoint users"});
+        button.onclick=()=>{const bootstrap=this.plugin.app.plugins?.plugins?.["mdse-bootstrap"];if(typeof bootstrap?.openPersonalUsers!=="function"){new obsidian.Notice("Enable matching MDSE Bootstrap first.");return;}bootstrap.openPersonalUsers();};
+      }
       else if(section==="work")this.workspaceMounted=WB.mountEngineeringWorkQueue(area,{inspect:async()=>{await this.plugin.ensureIndex();return WB.engineeringWorkQueue(this.plugin.files,this.plugin.ix,this.plugin.author,this.app_.selected()||this.plugin.selected||"");},openFlow:(path:string)=>{const error=this.app_.openSavedFlow(path);if(error){new obsidian.Notice(error,8000);return;}this.showWorkspace("engineering");},openNote:(path:string)=>{const file=this.plugin.app.vault.getAbstractFileByPath(path);if(file?.extension==="md")void openArtifact(this.plugin.app,file);else new obsidian.Notice("Record unavailable; refresh work queue");},openCollaboration:()=>this.showWorkspace("collaboration"),openDrafts:()=>this.showWorkspace("drafts"),openHandoff:(path:string)=>this.showWorkspace("handoff",path)},id==="related"?"related":"mine");
       else if(section==="handoff")this.workspaceMounted=WB.mountEngineeringHandoff(area,{preview:(request:any,observe:boolean)=>this.plugin.previewEngineeringHandoff(request,observe),openGit:()=>this.showWorkspace("collaboration"),openWork:()=>this.showWorkspace("work")},id);
       else if(section==="transactions")this.workspaceMounted=mountTransactionEvidence(area,this.plugin,id);

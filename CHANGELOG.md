@@ -4,6 +4,10 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate 0.20.71 — User registration UI
+
+- GUI user registration and selection in Importer and Bootstrap; explicit SharePoint profile activation in Importer; Workbench Users route; shared preview, validation and preservation of prior author identity.
+
 ### Candidate 0.20.70 — SharePoint personal identity
 
 - Explicit SharePoint profile with registered personal author, local identity/settings and separate draft database storage; validate Importer author against registry. Preserve legacy data; no cross-PC transaction guarantee.

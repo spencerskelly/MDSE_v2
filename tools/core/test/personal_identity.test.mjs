@@ -36,3 +36,29 @@ test("three PC profiles preserve shared marker, isolate identity and personal da
  assert.equal(shared.get(".vault.yaml"),marker);assert.equal(fs.readdirSync(vault).length,0);
  await assert.rejects(selectPersonalDesktop(a,fs,path,vault,"Alice One"),/outside/);
 });
+
+import {planPersonalRegistration,applyPersonalRegistration,planSharepointProfile,applySharepointProfile} from "../src/personal_identity.ts";
+const fullMarker=marker+"mdse_release: 0.20.71\n";
+function registrationFixture(initial=fullMarker,records=people){
+ const files=new Map([[".vault.yaml",initial],...records]),writes=[];
+ const host={readMarker:async()=>files.get(".vault.yaml")??null,entries:async()=>[...files].filter(([p])=>p.startsWith("99_System/04_People/")),guard:async()=>{},read:async p=>files.get(p)??null,create:async(p,t)=>{if(files.has(p))throw Error("exists");writes.push(p);files.set(p,t);},replaceMarker:async(a,b)=>{assert.equal(files.get(".vault.yaml"),a);writes.push(".vault.yaml");files.set(".vault.yaml",b);}};
+ return {files,writes,host};
+}
+const input={name:"Dan Four",code:"fourdan------",timezone:"UTC"};
+test("preview then register, reuse existing code, reject stale snapshot and collisions",async()=>{
+ const {files,writes,host}=registrationFixture(),plan=planPersonalRegistration(fullMarker,await host.entries(),input);
+ assert.equal(plan.kind,"create");assert.equal(writes.length,0);
+ const p=await applyPersonalRegistration(host,plan);assert.equal(p.code,input.code);assert.equal(files.get(".vault.yaml"),fullMarker);assert.equal(writes.length,1);
+ await assert.rejects(applyPersonalRegistration(host,plan),/preview changed/);assert.equal(writes.length,1);
+ const existing=planPersonalRegistration(fullMarker,await host.entries(),{...input,code:"aaaaaaaaaaaaa"});assert.equal(existing.kind,"existing");assert.equal(existing.person.code,input.code);
+ assert.throws(()=>planPersonalRegistration(fullMarker,[...people],{...input,code:"onealice-----"}),/collision/);
+ assert.throws(()=>planPersonalRegistration(fullMarker,[...people,["99_System/04_People/Other.md",'---\nname: "Other Person"\nauthorCode: otherperson--\npreviousCodes: [fourdan------]\n---\n']],input),/previousCodes/);
+ assert.throws(()=>planPersonalRegistration(fullMarker,[...people,["99_System/04_People/dan four.md",null]],input),/path already exists/);
+});
+test("profile activation preserves marker and backup; no activation of earlier release",async()=>{
+ const legacy=fullMarker.replace("collaboration: sharepoint\n",""),{files,writes,host}=registrationFixture(legacy);
+ assert.throws(()=>planSharepointProfile(legacy,"0.20.70"),/Update all clients/);
+ const plan=planSharepointProfile(legacy,"0.20.71");assert.equal(writes.length,0);
+ await applySharepointProfile(host,plan);assert.equal(files.get(plan.backup),legacy);assert.equal(files.get(".vault.yaml"),legacy+"collaboration: sharepoint\n");
+ await assert.rejects(applySharepointProfile(host,plan),/preview changed/);
+});

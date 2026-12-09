@@ -49,7 +49,7 @@ export function bootstrapMain(root:string):string{
    .replace(/^import [^;]*;\s*$/gm,"").replace(/^export (?=(async |function|const|class|interface|type))/gm,"");
   return "/* "+file+" */\n"+stripTypeScriptTypes(code,{mode:"strip"});
  });
- const reader="(()=>{\n"+modules.join("\n")+"\nreturn Object.freeze({inspect:inspectDeploymentJournal,limit:DEPLOYMENT_RECORD_LIMIT,personalProfileUid,selectPersonalDesktop});\n})()";
+ const reader="(()=>{\n"+modules.join("\n")+"\nreturn Object.freeze({inspect:inspectDeploymentJournal,limit:DEPLOYMENT_RECORD_LIMIT,personalProfileUid,selectPersonalDesktop,readPersonalDesktop,readPersonalRegistry,planPersonalRegistration,applyPersonalRegistration});\n})()";
  const built=template.replace(marker,()=>reader);
  // Parse the exact delivered CommonJS script during every Base Vault build.
  new Script(built,{filename:"mdse-bootstrap/main.js"});

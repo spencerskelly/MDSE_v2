@@ -8,7 +8,7 @@ const [rootArg,...args]=process.argv.slice(2),apply=args.includes("--apply"),nam
 if(!rootArg||!names.length||args.filter(x=>x==="--apply").length>1)throw Error('Usage: node scripts/sharepoint-setup.mjs "<vault>" "First Last" "First Last" [--apply]');
 const root=fs.realpathSync(rootArg),markerPath=path.join(root,".vault.yaml");
 for(const p of [".git",".mdse-workspace.json",".mdse/workspace-coordination.json",".mdse/workspace-lease.json"])if(fs.existsSync(path.join(root,p)))throw Error("Managed/Git marker present; no downgrade: "+p);
-const marker=fs.readFileSync(markerPath,"utf8"),release=/^mdse_release:\s*(\S+)\s*$/m.exec(marker)?.[1];if(release!=="0.20.70")throw Error("Install approved 0.20.70 on all PCs before enabling SharePoint profile");
+const marker=fs.readFileSync(markerPath,"utf8"),release=/^mdse_release:\s*(\S+)\s*$/m.exec(marker)?.[1];if(release!=="0.20.71")throw Error("Install approved 0.20.71 on all PCs before enabling SharePoint profile");
 const next=personalProfileUid(marker)?marker:marker.replace(/\s*$/,"\n")+"collaboration: sharepoint\n";personalProfileUid(next);
 const folder=path.join(root,...PERSONAL_PEOPLE.split("/")),records=[];
 if(fs.existsSync(folder))for(const e of fs.readdirSync(folder,{withFileTypes:true}))if(e.isFile()&&e.name.endsWith(".md"))records.push([PERSONAL_PEOPLE+"/"+e.name,fs.readFileSync(path.join(folder,e.name),"utf8")]);

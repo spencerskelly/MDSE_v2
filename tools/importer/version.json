@@ -1,6 +1,12 @@
 {
-  "version": "0.20.70",
+  "version": "0.20.71",
   "history": [
+    {
+      "version": "0.20.71",
+      "date": "2026-12-09",
+      "status": "candidate",
+      "summary": "GUI user registration and selection in Importer and Bootstrap; explicit SharePoint profile activation in Importer; Workbench Users route; shared preview, validation and preservation of prior author identity."
+    },
     {
       "version": "0.20.70",
       "date": "2026-12-09",

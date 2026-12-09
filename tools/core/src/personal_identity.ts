@@ -112,3 +112,73 @@ export async function selectPersonalDesktop(a:any,fs:any,path:any,base:string,na
  await store.create("identity.json",JSON.stringify(identity,null,2)+"\n");
  return validatePersonalIdentity(JSON.parse(await store.read("identity.json")),uid,await readPersonalRegistry(a));
 }
+
+/** Shared registration planner: local snapshot review, not a distributed lock. */
+export type PersonalRegistryEntry=readonly [string,string|null];
+export interface PersonalRegistrationHost {
+ readMarker():Promise<string|null>;
+ entries():Promise<PersonalRegistryEntry[]>;
+ guard():Promise<void>;
+ read(path:string):Promise<string|null>;
+ create(path:string,text:string):Promise<void>;
+ replaceMarker(before:string,after:string):Promise<void>;
+}
+function personalSnapshot(entries:readonly PersonalRegistryEntry[]){
+ const sorted=[...entries].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0),keys=new Set<string>();
+ for(const [p] of sorted){const k=p.normalize("NFKC").toLowerCase();if(keys.has(k))throw Error("Duplicate/case-alias people path: "+p);keys.add(k);}
+ return sorted;
+}
+export function planPersonalRegistration(marker:string|null,entries:readonly PersonalRegistryEntry[],input:{name:string;code:string;timezone:string}){
+ const uid=personalProfileUid(marker);if(!uid)throw Error("Enable the SharePoint profile before registering people");
+ const snapshot=personalSnapshot(entries),rows=personalRegistry(snapshot.filter((e):e is readonly [string,string]=>e[1]!==null));
+ const name=input.name.trim().replace(/\s+/g," ");
+ if(!name||name.length>100||!/[a-z]/i.test(name)||!name.includes(" ")||/^[.]|[. ]$|[\\/:*?"<>|\x00-\x1f\x7f]/.test(name)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name))throw Error("Enter a valid first and last name");
+ const matches=rows.filter(p=>personalNameKey(p.name)===personalNameKey(name));
+ if(matches.length)return {kind:"existing" as const,marker,uid,snapshot,person:requirePersonalPerson(rows,name),text:null,input};
+ if(!personalCodeValid(input.code))throw Error("Invalid author code");
+ if(rows.some(p=>p.code===input.code))throw Error("Author code collision; administrator review required");
+ for(const [p,t] of snapshot){
+  if(t===null)continue;
+  const fm=/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(t)?.[1]??"";
+  const prev=/^previousCodes:[ \t]*([^\r\n]*)(?:\r?\n((?:[ \t]*-[^\r\n]*\r?\n?)*))?/m.exec(fm);
+  if(prev&&new RegExp("(?:^|[^a-z-])"+input.code+"(?:$|[^a-z-])").test((prev[1]??"")+"\n"+(prev[2]??"")))throw Error("Author code appears in previousCodes: "+p);
+ }
+ const path=PERSONAL_PEOPLE+"/"+name+".md";
+ if(snapshot.some(([p])=>p.normalize("NFKC").toLowerCase()===path.normalize("NFKC").toLowerCase()))throw Error("Person note path already exists; preserve it for review");
+ if(!/^[A-Za-z0-9_+./-]{1,100}$/.test(input.timezone))throw Error("Invalid timezone");
+ const text="---\nname: "+JSON.stringify(name)+"\nauthorCode: "+input.code+"\ntimezone: "+input.timezone+"\npreviousCodes: []\neaNames: []\ntags: [person]\n---\n# "+name+"\n";
+ return {kind:"create" as const,marker,uid,snapshot,person:{name,code:input.code,path},text,input};
+}
+export async function applyPersonalRegistration(host:PersonalRegistrationHost,plan:ReturnType<typeof planPersonalRegistration>){
+ await host.guard();
+ const fresh=planPersonalRegistration(await host.readMarker(),await host.entries(),plan.input);
+ if(JSON.stringify(fresh)!==JSON.stringify(plan))throw Error("Registration preview changed; refresh, no writes");
+ if(fresh.kind==="existing")return fresh.person;
+ if(await host.read(fresh.person.path)!==null)throw Error("Person note appeared; preserve it");
+ await host.create(fresh.person.path,fresh.text!);
+ if(await host.read(fresh.person.path)!==fresh.text)throw Error("Person note readback differs; preserve evidence");
+ if(await host.readMarker()!==fresh.marker)throw Error("Vault profile changed; person note retained for review");
+ const rows=personalRegistry((await host.entries()).filter((e):e is readonly [string,string]=>e[1]!==null));
+ const registered=requirePersonalPerson(rows,fresh.person.name,fresh.person.code);
+ if(registered.path!==fresh.person.path)throw Error("Registration path changed; review");
+ return registered;
+}
+export function planSharepointProfile(marker:string|null,release:string){
+ if(!marker)throw Error("Initialize the vault before enabling SharePoint");
+ const versions=marker.split(/\r?\n/).filter(x=>/^\s*(?:mdse_release|["']mdse_release["'])\s*:/.test(x));
+ if(versions.length!==1||versions[0]!.trim()!=="mdse_release: "+release)throw Error("Update all clients to "+release+" before enabling SharePoint");
+ const uid=personalProfileUid(marker),after=uid?marker:marker+(marker.endsWith("\n")?"":"\n")+"collaboration: sharepoint\n";
+ return {marker,after,uid:personalProfileUid(after)!,backup:".vault.yaml.before-sharepoint",release};
+}
+export async function applySharepointProfile(host:PersonalRegistrationHost,plan:ReturnType<typeof planSharepointProfile>){
+ await host.guard();
+ const fresh=planSharepointProfile(await host.readMarker(),plan.release);
+ if(JSON.stringify(fresh)!==JSON.stringify(plan))throw Error("Profile preview changed; no writes");
+ if(fresh.marker===fresh.after)return fresh.uid;
+ if(await host.read(fresh.backup)!==null)throw Error("Existing profile backup retained; administrator review required");
+ await host.create(fresh.backup,fresh.marker);
+ if(await host.read(fresh.backup)!==fresh.marker||await host.readMarker()!==fresh.marker)throw Error("Profile backup or marker changed; preserve backup");
+ await host.replaceMarker(fresh.marker,fresh.after);
+ if(await host.readMarker()!==fresh.after)throw Error("Profile readback differs; preserve backup and review");
+ return fresh.uid;
+}
