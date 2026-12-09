@@ -120,3 +120,40 @@ export async function browserGuardedCompareWrite<T>(o:{
   }
  }
 }
+
+/** New-file creation has a distinct intermediate state: create:true may
+ * leave an empty file before createWritable/close succeeds. Retry only a
+ * placeholder whose handle this invocation acquired from an absent path,
+ * whose identity still matches, and whose content is still zero bytes.
+ * The browser cannot prove exclusive creation; use only in an isolated
+ * single-writer folder. No automatic deletion of an ambiguous placeholder. */
+export async function browserCreateWithRetry<H,T>(o:{
+ path:string;next:T;lookup:()=>Promise<H|null>;create:()=>Promise<H>;
+ sameEntry:(a:H,b:H)=>Promise<boolean>;read:(h:H)=>Promise<T>;empty:(v:T)=>boolean;
+ equal:(a:T,b:T)=>boolean;write:(h:H)=>Promise<void>;pause:(ms:number)=>Promise<void>;
+ refresh:()=>void;onRetry?:(attempt:number)=>void;maxRetries?:number;
+}):Promise<void>{
+ let owned:H|null=null;
+ const limit=o.maxRetries??3;
+ for(let i=0;;i++){
+  try{
+   const found=await o.lookup();
+   if(owned===null){
+    if(found!==null)throw Error("New target appeared; preserved: "+o.path);
+    owned=await o.create();
+   }else if(found===null||!await o.sameEntry(owned,found))throw Error("New target identity changed; preserved: "+o.path);
+   const fresh=await o.lookup();
+   if(fresh===null||!await o.sameEntry(owned,fresh))throw Error("New target identity changed; preserved: "+o.path);
+   const current=await o.read(fresh);
+   if(o.equal(current,o.next))return;
+   if(!o.empty(current))throw Error("New target is no longer empty; preserved: "+o.path);
+   await o.write(fresh);
+   return;
+  }catch(e){
+   if(!browserTransientIo(e)||i>=limit)throw e;
+   o.refresh();await o.pause(100*2**i);o.onRetry?.(i+1);
+   // No handle returned means creation could have failed after creating a
+   // file. A later lookup finding one must hold, not adopt it.
+  }
+ }
+}
