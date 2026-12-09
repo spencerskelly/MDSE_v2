@@ -6257,14 +6257,14 @@ const FLOW_DEFS            = [
   "id": "RDL",
   "name": "Redline",
   "group": "Change",
-  "pick": "Drawing (Document note)",
+  "pick": "Part or drawing revision note",
   "copy": false,
   "wasLabel": "Was:",
   "files": [
    {
     "f": "Stamped redline copy",
     "a": "Create",
-    "fmt": "PDF or PNG (uncontrolled)",
+    "fmt": "PDF / PNG / JPEG (vault working copy; uncontrolled)",
     "loc": "Redlines"
    },
    {
@@ -6287,7 +6287,7 @@ const FLOW_DEFS            = [
     "title": "Identify the drawing",
     "codes": "Not in EA yet",
     "who": "Anyone who finds an issue on a drawing.",
-    "intro": "Pick the drawing. The tool shows its current rev, its status and any redlines already open, so the same issue is not raised twice. Changing the drawing reloads the form."
+    "intro": "Select the exact part or drawing revision in Workbench before starting. Review its linked drawings and existing redlines. The original drawing remains unchanged."
    },
    {
     "t": "group",
@@ -6407,7 +6407,12 @@ const FLOW_DEFS            = [
     "title": "Make the markup copy",
     "codes": "Not in EA yet",
     "who": "Redline author.",
-    "intro": "The tool exports a copy of the released drawing at its rev, stamped REDLINE and not controlled. Mark up the copy; the released drawing is never edited. The tool links the copy and the markup, and files stay in PDM."
+    "intro": "Create a vault working copy from a linked drawing at the selected baseline revision. Edit the copy in your PDF or image editor, not the PDM original. The revision note embeds the working copy. Pilot: standalone desktop vault only; no automatic page stamp or production approval."
+   },
+   {
+    "t": "ext",
+    "item": "redline",
+    "title": "Create or open redline working copy"
    },
    {
     "t": "group",
@@ -6457,14 +6462,15 @@ const FLOW_DEFS            = [
       "v": "PDF",
       "opts": [
        "PDF",
-       "PNG"
+       "PNG",
+       "JPEG"
       ]
      },
      {
       "id": "m.stamp",
       "label": "Stamp",
       "kind": "read",
-      "v": "Drawing number, rev, redline ID and date"
+      "v": "Revision note label and provenance record; page stamp not yet automated"
      },
      {
       "id": "m.stale",
@@ -9376,7 +9382,8 @@ function dynValue(key        , ix                   , rec            , def      
     case "alts": return m("manufacturer2") !== "—" ? `${m("manufacturer2")} ${m("mfgPn2")}`.trim() : "None on record";
     case "items": { if (!ix || !n) return "—"; const d = n.links.filter((l) => l.field === "drives").length; return d ? `${d} item${d === 1 ? "" : "s"}` : "—"; }
     case "hw": case "repo": case "req": case "setup": case "unit": case "plan": case "method": case "phase": case "flows": case "cases":
-    case "found": case "need": case "gaps": case "designs": case "dCopy": default: return m(key);
+    case "dCopy": return rec.vals["m.link"] || "No working copy linked";
+    case "found": case "need": case "gaps": case "designs": default: return m(key);
   }
 }
 
@@ -9669,6 +9676,7 @@ function h(tag        , attrs                          = {}, ...kids         )  
 
 const F = { FLOWS_DIR, FLOW_GROUPS, flowDefs, flowDef, flowSections, allFields, noteValue, dynValue, linkedRequirements, verificationRequirements, verificationContext, verificationRows, flowTableRows, authorName, nextFlowId, flowPath, flowDraftBaseline, startFlow, flowShown, submittable, fieldOptions, sectionContent, flowHash, sectionState, flowNeedsReview, flowReviewFields, setFlowReview, missingRequired, submitSection, firmwareYaml, planGroups, renderFlowNote, parseFlowNote, flowListVersion, listFlows, planSaveFlow };
 const X = { EXT_BLOCK, EXT_KINDS, EXT_HEADING, DEFAULT_EXT_ROOTS, renderExtBlock, parseExtBlock, extRefsOf, nameMatchesPn, drawingRevisionMatches, isRedlineName, revFromName, EXT_FILE_TYPES, skippedName, findExtFiles, userZoneEnd, withExtRef, withoutExtRef, planAddExtRef, planRemoveExtRef, extTargetOf, extCheck, matchDocumentToPart, planAddExtRefs, planCurrentDrawing };
+
 /** This computer's flow database (D-0170), when the host has one. Drafts are unsaved edits between submits. */
                      
                                                            
@@ -9691,6 +9699,8 @@ const X = { EXT_BLOCK, EXT_KINDS, EXT_HEADING, DEFAULT_EXT_ROOTS, renderExtBlock
                                                                                                                    
                                                                       
                                               
+                                                                                                              
+                                                   
  
                    
                              
@@ -9855,7 +9865,7 @@ function flowView(ctx         )              {
     if (b.t === "table") return table(rec, b);
     if (b.t === "yaml") return h("div", { class: "grp" }, h("b", {}, b.title ?? "YAML"), b.note ? h("div", { class: "cap" }, b.note) : "",
       h("div", { class: "yaml" }, ...F.firmwareYaml(def, rec).map((l) => h("div", { class: l.changed ? "c" : "" }, l.line, l.changed && l.was ? h("span", { class: "was" }, `   # was ${l.was}`) : ""))));
-    if (b.t === "ext") return extBlock(rec, b);
+    if (b.t === "ext") return b.item==="redline"?redlineBlock(rec):extBlock(rec, b);
     if (b.t === "canvas") { const g = F.planGroups(rec, b); return h("div", { class: "grp" }, h("b", {}, b.title ?? "Plan"), b.note ? h("div", { class: "cap" }, b.note) : "",
       g.length ? h("ul", {}, ...g.map((x) => h("li", {}, h("b", {}, x.group + ": "), x.items.join(", ")))) : h("div", { class: "hint" }, "No test cases included yet."),
       h("div", { class: "hint" }, "The canvas file itself is not written in this version; the grouping is saved in the flow record.")); }
@@ -9877,6 +9887,25 @@ function flowView(ctx         )              {
     inp.addEventListener("change", () => { rec.vals[f.id] = (inp                    ).value; if(rec.vals[f.id] .trim())F.setFlowReview(rec,f,false); note = ""; touched(); if (f.kind === "select") redraw(); else mark(); });
     if(f.req&&!cur.trim())box.append(h("button",{class:"sm",onclick:()=>{F.setFlowReview(rec,f,!F.flowNeedsReview(rec,f));touched();redraw();}},F.flowNeedsReview(rec,f)?"Review — clear deferral":"Defer for review"));
     return box;
+  }
+
+  function redlineBlock(rec             )            {
+    const text=ctx.host.files().get(rec.pick)??"",identity={flowId:rec.flowId,guid:rec.guid,author:rec.author,at:rec.created};
+    const choices=redlineSourceChoices(text),copy=rec.vals["m.link"]??"",linked=redlineOpenPath(text,identity,copy);
+    const rows=choices.map(ref=>h("div",{class:"cnt"},ref.root+": "+ref.file+" · "+ref.rev,
+      h("button",{class:"sm",disabled:busy||!!copy||!ctx.host.createRedlineCopy||rec.status==="complete"||undefined,onclick:async()=>{
+        if(busy||CUR?.rec!==rec||!ctx.host.createRedlineCopy||rec.vals["m.link"])return;
+        busy=true;root.inert=true;
+        try{const r=await ctx.host.createRedlineCopy(rec,ref,text);
+          if(CUR?.rec!==rec){note="Redline created at "+r.path+"; reopen its revision note.";return;}
+          rec.vals["m.link"]=r.path;rec.vals["m.fmt"]=/\.pdf$/i.test(r.path)?"PDF":/\.png$/i.test(r.path)?"PNG":"JPEG";touched();note="Working copy linked: "+r.path+". Open it in an editor and save changes in place.";
+        }catch(e){note=String((e         )?.message??e);}finally{busy=false;root.inert=false;redraw();}
+      }},"Create vault redline copy")));
+    return h("div",{class:"grp"},h("b",{},"Redline working copy"),h("div",{class:"cap"},"Exact baseline only. Original remains unchanged. Select one drawing per flow. No release authorization."),
+      linked&&ctx.host.openRedlineCopy?h("button",{class:"sm",disabled:busy||undefined,onclick:()=>{ctx.host.openRedlineCopy (rec).catch(e=>{note=String((e         )?.message??e);redraw();});}},"Open working copy for editing"):null,
+      copy&&!linked?h("div",{class:"hint"},"Existing markup field is not a verified working-copy association. Review it; no new copy will overwrite it."):null,
+      choices.length?rows.length?h("div",{},...rows):null:h("div",{class:"hint"},"Select an exact revision with a fingerprinted linked PDF, PNG or JPEG drawing. Link the drawing first if needed."),
+      !ctx.host.createRedlineCopy?h("div",{class:"hint"},"Creating a copy requires the desktop Workbench."):null);
   }
 
   /** D-0173: the drawings or datasheets on the flow's note, and the search that adds one. */

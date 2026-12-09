@@ -10672,6 +10672,98 @@ async function recordDocumentParentResolution(host                             ,
  return r;
 }
 
+/* redlines.ts */
+/* Revision-bound redline working copies, distinct from immutable managed documents.
+ * The original link and bytes are never modified. The edited copy is not a release. */
+
+
+
+
+
+const REDLINE_ROOT="Redlines";
+const REDLINE_COPY_LIMIT=25*1024*1024;
+                                                                                 
+                                                                                                                                                        
+function redlineTarget(note       ){
+ const n=MDSE.parse(note),m=n.meta;
+ if(!["Object","Document"].includes(m.type??"")||!m.id||!/^\d{17}[a-z-]{13}$/.test(m.uid??"")||!m.partNumber||!m.revision||new Set(n.keys).size!==n.keys.length)throw Error("Select a governed part or drawing note with an explicit baseline revision; not a part master.");
+ return {uid:m.uid ,revision:m.revision ,pn:m.partNumber };
+}
+function redlineSourceChoices(note       )         {
+ try{
+  const t=redlineTarget(note);
+  return extRefsOf(note).map(x=>x.ref).filter(r=>r.kind==="drawing"&&r.drawingRole!=="redline"&&!isRedlineName(r.file)&&!r.file.toLowerCase().startsWith("redlines/")&&documentSafeRelative(r.file)&&/\.(pdf|png|jpe?g)$/i.test(r.file)&&/^[a-f0-9]{64}$/.test(r.sha256)&&Number.isSafeInteger(r.size)&&r.size>0&&r.size<=REDLINE_COPY_LIMIT&&drawingRevisionMatches(t.revision,r.rev));
+ }catch{return [];}
+}
+function redlineFlowValid(flow                    ){
+ if(!/^RDL-\d{4}-\d{4,}$/.test(flow.flowId)||!/^\d{17}[a-z-]{13}$/.test(flow.guid)||!/^[A-Za-z0-9_-]{3,80}$/.test(flow.author)||!Number.isFinite(Date.parse(flow.at)))throw Error("Explicit redline flow GUID, author and date required");
+}
+function planRedlineCopy(notePath       ,before       ,source       ,flow                    )                {
+ redlineFlowValid(flow);const t=redlineTarget(before);
+ if(!documentSafeRelative(notePath)||!notePath.endsWith(".md"))throw Error("Unsafe revision note path");
+ const matches=redlineSourceChoices(before).filter(r=>JSON.stringify(r)===JSON.stringify(source));
+ if(matches.length!==1)throw Error("Select exactly one linked, fingerprinted drawing matching the baseline revision.");
+ const ext=source.file.slice(source.file.lastIndexOf(".")+1).toLowerCase();
+ const key=sha256Text(JSON.stringify([source.root,source.file,source.sha256]));
+ const copyPath=REDLINE_ROOT+"/"+t.uid+"/"+flow.guid+"/"+key+"-REDLINE."+ext;
+ const marker="<!-- mdse-redline:"+flow.guid+":"+key+" -->",embed="![["+copyPath+"]]";
+ const existing=before.split(marker).length-1;
+ if(existing>1||existing===1&&before.split(embed).length!==2||existing===0&&before.includes(copyPath))throw Error("Conflicting redline association; review existing record.");
+ let after=before;
+ if(!existing){
+  const record={schema:1,kind:"redline-working-copy",targetUid:t.uid,partNumber:t.pn,baselineRevision:t.revision,flowId:flow.flowId,flowGuid:flow.guid,author:flow.author,createdAt:flow.at,sourceRoot:source.root,sourceFile:source.file,sourceRevision:source.rev,sourceSha256:source.sha256,sourceSize:source.size,copyPath,productionApproved:false};
+  const nl=before.includes("\r\n")?"\r\n":"\n",normalized=before.replace(/\r\n/g,"\n"),at=userZoneEnd(normalized),head=normalized.slice(0,at),tail=normalized.slice(at);
+  const section=["","## Redline working copy — "+flow.flowId,"","> [!warning] REDLINE — draft; not a released drawing. Edit only the vault working copy.","",marker,"",embed,"","[["+copyPath+"|Open redline working copy]]","","\x60\x60\x60mdse-redline",JSON.stringify(record),"\x60\x60\x60",""].join("\n");
+  after=(head+(head.endsWith("\n")?"":"\n")+section+"\n"+tail).replace(/\n/g,nl);
+ }
+ return {notePath,before,after,copyPath,uid:t.uid,revision:t.revision,source:{...source},flow:{...flow}};
+}
+function redlineOpenPath(note       ,flow                    ,copyPath       )        {
+ try{redlineFlowValid(flow);const t=redlineTarget(note),prefix=REDLINE_ROOT+"/"+t.uid+"/"+flow.guid+"/";
+ if(!copyPath.startsWith(prefix))return false;
+ const suffix=copyPath.slice(prefix.length),key=/^([a-f0-9]{64})-REDLINE\.(?:pdf|png|jpe?g)$/.exec(suffix)?.[1];
+ return !!key&&note.split("<!-- mdse-redline:"+flow.guid+":"+key+" -->").length===2&&note.split("![["+copyPath+"]]").length===2;
+ }catch{return false;}
+}
+function validateRedlineBytes(bytes           ,path       ){
+ if(!bytes.length||bytes.length>REDLINE_COPY_LIMIT)throw Error("Redline file must be 1 byte–25 MiB");
+ const starts=(v         )=>v.every((x,i)=>bytes[i]===x);
+ if(/\.pdf$/i.test(path)&&starts([37,80,68,70,45])||/\.png$/i.test(path)&&starts([137,80,78,71,13,10,26,10])||/\.jpe?g$/i.test(path)&&starts([255,216,255]))return;
+ throw Error("Unsupported drawing signature");
+}
+                           
+                                        
+                                                 
+                                                
+                                                        
+                                          
+ 
+async function applyRedlineCopy(host                ,plan                ){
+ const fresh=await host.note(plan.notePath);
+ if(fresh!==plan.before||JSON.stringify(planRedlineCopy(plan.notePath,plan.before,plan.source,plan.flow))!==JSON.stringify(plan))throw Error("Revision note or proposal changed; review again.");
+ const existing=await host.readCopy(plan.copyPath);
+ if(plan.before===plan.after){
+  if(!existing)throw Error("Linked redline copy is missing; preserve the association for review.");
+  validateRedlineBytes(existing,plan.copyPath);
+  return {path:plan.copyPath,reused:true};
+ }
+ if(existing!==null)throw Error("Redline destination already exists without this association; preserve it for review: "+plan.copyPath);
+ const source=await host.readSource(plan.source);
+ if(!source||!await verifyDocumentBytes(source,plan.source))throw Error("Original drawing changed or is unavailable; review and relink before copying.");
+ validateRedlineBytes(source,plan.copyPath);
+ if(await host.note(plan.notePath)!==plan.before)throw Error("Revision note changed before copy; review again.");
+ // Host retains the exact initial binary image in the normal transaction journal.
+ // Separate note transaction: if association fails, preserve the copy; no rollback or overwrite.
+ await host.createCopy(plan.copyPath,new Uint8Array(source));
+ try{
+  if(!await verifyDocumentBytes(await host.readCopy(plan.copyPath),plan.source))throw Error("Initial copy readback differs");
+  if(await host.note(plan.notePath)!==plan.before)throw Error("Revision note changed");
+  await host.link(plan);
+  if(await host.note(plan.notePath)!==plan.after)throw Error("Association readback differs");
+ }catch(e){throw Error("Preserve copied redline for review: "+plan.copyPath+" — "+(e instanceof Error?e.message:String(e)));}
+ return {path:plan.copyPath,reused:false};
+}
+
 /* flow_defs.ts */
 /* Flow definitions (D-0169). Converted on 2026-11-26 from the PLM flow prototype (claude.ai canvas, prototype v2):
  * the prototype's sample values became placeholders, its sample rows were dropped (template rows such as disciplines and
@@ -12707,14 +12799,14 @@ const FLOW_DEFS            = [
   "id": "RDL",
   "name": "Redline",
   "group": "Change",
-  "pick": "Drawing (Document note)",
+  "pick": "Part or drawing revision note",
   "copy": false,
   "wasLabel": "Was:",
   "files": [
    {
     "f": "Stamped redline copy",
     "a": "Create",
-    "fmt": "PDF or PNG (uncontrolled)",
+    "fmt": "PDF / PNG / JPEG (vault working copy; uncontrolled)",
     "loc": "Redlines"
    },
    {
@@ -12737,7 +12829,7 @@ const FLOW_DEFS            = [
     "title": "Identify the drawing",
     "codes": "Not in EA yet",
     "who": "Anyone who finds an issue on a drawing.",
-    "intro": "Pick the drawing. The tool shows its current rev, its status and any redlines already open, so the same issue is not raised twice. Changing the drawing reloads the form."
+    "intro": "Select the exact part or drawing revision in Workbench before starting. Review its linked drawings and existing redlines. The original drawing remains unchanged."
    },
    {
     "t": "group",
@@ -12857,7 +12949,12 @@ const FLOW_DEFS            = [
     "title": "Make the markup copy",
     "codes": "Not in EA yet",
     "who": "Redline author.",
-    "intro": "The tool exports a copy of the released drawing at its rev, stamped REDLINE and not controlled. Mark up the copy; the released drawing is never edited. The tool links the copy and the markup, and files stay in PDM."
+    "intro": "Create a vault working copy from a linked drawing at the selected baseline revision. Edit the copy in your PDF or image editor, not the PDM original. The revision note embeds the working copy. Pilot: standalone desktop vault only; no automatic page stamp or production approval."
+   },
+   {
+    "t": "ext",
+    "item": "redline",
+    "title": "Create or open redline working copy"
    },
    {
     "t": "group",
@@ -12907,14 +13004,15 @@ const FLOW_DEFS            = [
       "v": "PDF",
       "opts": [
        "PDF",
-       "PNG"
+       "PNG",
+       "JPEG"
       ]
      },
      {
       "id": "m.stamp",
       "label": "Stamp",
       "kind": "read",
-      "v": "Drawing number, rev, redline ID and date"
+      "v": "Revision note label and provenance record; page stamp not yet automated"
      },
      {
       "id": "m.stale",
@@ -15825,7 +15923,8 @@ function dynValue(key        , ix                   , rec            , def      
     case "alts": return m("manufacturer2") !== "—" ? `${m("manufacturer2")} ${m("mfgPn2")}`.trim() : "None on record";
     case "items": { if (!ix || !n) return "—"; const d = n.links.filter((l) => l.field === "drives").length; return d ? `${d} item${d === 1 ? "" : "s"}` : "—"; }
     case "hw": case "repo": case "req": case "setup": case "unit": case "plan": case "method": case "phase": case "flows": case "cases":
-    case "found": case "need": case "gaps": case "designs": case "dCopy": default: return m(key);
+    case "dCopy": return rec.vals["m.link"] || "No working copy linked";
+    case "found": case "need": case "gaps": case "designs": default: return m(key);
   }
 }
 
@@ -16103,6 +16202,7 @@ function planSaveFlow(def         , rec            , files                     )
 
 const F = { FLOWS_DIR, FLOW_GROUPS, flowDefs, flowDef, flowSections, allFields, noteValue, dynValue, linkedRequirements, verificationRequirements, verificationContext, verificationRows, flowTableRows, authorName, nextFlowId, flowPath, flowDraftBaseline, startFlow, flowShown, submittable, fieldOptions, sectionContent, flowHash, sectionState, flowNeedsReview, flowReviewFields, setFlowReview, missingRequired, submitSection, firmwareYaml, planGroups, renderFlowNote, parseFlowNote, flowListVersion, listFlows, planSaveFlow };
 const X = { EXT_BLOCK, EXT_KINDS, EXT_HEADING, DEFAULT_EXT_ROOTS, renderExtBlock, parseExtBlock, extRefsOf, nameMatchesPn, drawingRevisionMatches, isRedlineName, revFromName, EXT_FILE_TYPES, skippedName, findExtFiles, userZoneEnd, withExtRef, withoutExtRef, planAddExtRef, planRemoveExtRef, extTargetOf, extCheck, matchDocumentToPart, planAddExtRefs, planCurrentDrawing };
+
 /** This computer's flow database (D-0170), when the host has one. Drafts are unsaved edits between submits. */
                      
                                                            
@@ -16125,6 +16225,8 @@ const X = { EXT_BLOCK, EXT_KINDS, EXT_HEADING, DEFAULT_EXT_ROOTS, renderExtBlock
                                                                                                                    
                                                                       
                                               
+                                                                                                              
+                                                   
  
                    
                              
@@ -16289,7 +16391,7 @@ function flowView(ctx         )              {
     if (b.t === "table") return table(rec, b);
     if (b.t === "yaml") return h("div", { class: "grp" }, h("b", {}, b.title ?? "YAML"), b.note ? h("div", { class: "cap" }, b.note) : "",
       h("div", { class: "yaml" }, ...F.firmwareYaml(def, rec).map((l) => h("div", { class: l.changed ? "c" : "" }, l.line, l.changed && l.was ? h("span", { class: "was" }, `   # was ${l.was}`) : ""))));
-    if (b.t === "ext") return extBlock(rec, b);
+    if (b.t === "ext") return b.item==="redline"?redlineBlock(rec):extBlock(rec, b);
     if (b.t === "canvas") { const g = F.planGroups(rec, b); return h("div", { class: "grp" }, h("b", {}, b.title ?? "Plan"), b.note ? h("div", { class: "cap" }, b.note) : "",
       g.length ? h("ul", {}, ...g.map((x) => h("li", {}, h("b", {}, x.group + ": "), x.items.join(", ")))) : h("div", { class: "hint" }, "No test cases included yet."),
       h("div", { class: "hint" }, "The canvas file itself is not written in this version; the grouping is saved in the flow record.")); }
@@ -16311,6 +16413,25 @@ function flowView(ctx         )              {
     inp.addEventListener("change", () => { rec.vals[f.id] = (inp                    ).value; if(rec.vals[f.id] .trim())F.setFlowReview(rec,f,false); note = ""; touched(); if (f.kind === "select") redraw(); else mark(); });
     if(f.req&&!cur.trim())box.append(h("button",{class:"sm",onclick:()=>{F.setFlowReview(rec,f,!F.flowNeedsReview(rec,f));touched();redraw();}},F.flowNeedsReview(rec,f)?"Review — clear deferral":"Defer for review"));
     return box;
+  }
+
+  function redlineBlock(rec             )            {
+    const text=ctx.host.files().get(rec.pick)??"",identity={flowId:rec.flowId,guid:rec.guid,author:rec.author,at:rec.created};
+    const choices=redlineSourceChoices(text),copy=rec.vals["m.link"]??"",linked=redlineOpenPath(text,identity,copy);
+    const rows=choices.map(ref=>h("div",{class:"cnt"},ref.root+": "+ref.file+" · "+ref.rev,
+      h("button",{class:"sm",disabled:busy||!!copy||!ctx.host.createRedlineCopy||rec.status==="complete"||undefined,onclick:async()=>{
+        if(busy||CUR?.rec!==rec||!ctx.host.createRedlineCopy||rec.vals["m.link"])return;
+        busy=true;root.inert=true;
+        try{const r=await ctx.host.createRedlineCopy(rec,ref,text);
+          if(CUR?.rec!==rec){note="Redline created at "+r.path+"; reopen its revision note.";return;}
+          rec.vals["m.link"]=r.path;rec.vals["m.fmt"]=/\.pdf$/i.test(r.path)?"PDF":/\.png$/i.test(r.path)?"PNG":"JPEG";touched();note="Working copy linked: "+r.path+". Open it in an editor and save changes in place.";
+        }catch(e){note=String((e         )?.message??e);}finally{busy=false;root.inert=false;redraw();}
+      }},"Create vault redline copy")));
+    return h("div",{class:"grp"},h("b",{},"Redline working copy"),h("div",{class:"cap"},"Exact baseline only. Original remains unchanged. Select one drawing per flow. No release authorization."),
+      linked&&ctx.host.openRedlineCopy?h("button",{class:"sm",disabled:busy||undefined,onclick:()=>{ctx.host.openRedlineCopy (rec).catch(e=>{note=String((e         )?.message??e);redraw();});}},"Open working copy for editing"):null,
+      copy&&!linked?h("div",{class:"hint"},"Existing markup field is not a verified working-copy association. Review it; no new copy will overwrite it."):null,
+      choices.length?rows.length?h("div",{},...rows):null:h("div",{class:"hint"},"Select an exact revision with a fingerprinted linked PDF, PNG or JPEG drawing. Link the drawing first if needed."),
+      !ctx.host.createRedlineCopy?h("div",{class:"hint"},"Creating a copy requires the desktop Workbench."):null);
   }
 
   /** D-0173: the drawings or datasheets on the flow's note, and the search that adds one. */
@@ -18236,7 +18357,7 @@ function mountPanel(root             , host           , opt                     
   };
 }
 
-return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, createIndexRebuilder, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, allFlowDrafts, inspectFlowDraft, restoreFlowDraft, currentFlow, listLocalDbCheckpoints, inspectLocalDbCheckpoint, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, localDbRecoveryRoot, localDbSnapshots, renderLocalDbRecovery, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, prepareManagedDocument, applyManagedDocument, inspectDocumentOperations, fingerprintDocumentInventory, documentDuplicateGroups, documentSafeRelative, inspectAttachmentPayloads, createAttachmentPayloads, verifyDocumentBytes, MANAGED_DOCUMENT_ROOT, MANAGED_DOCUMENT_LIMIT, transactionEvidenceStore, assertApplicationWriteReady, inspectWorkspaceJournalHolds, assertWorkspaceJournalReady, retainedBinaryCreate, txExecute, SyncGate, SyncController, workspaceCoordination, assertDirectoryDurability, sameGitDirectory, gitReadAdapter, collaborationReview, parseCollaborationPolicy, publicationPathAllowed, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, reviewImportParentRecovery, importSnapshotPath, validateImportReview, projectImportCoverage, mountImportReview, mountCollaborationPanel, mountWorkspacePanel, mountEngineeringWorkQueue, engineeringWorkQueue, mountEngineeringHandoff, buildEngineeringHandoff, publicationReader, Sha256, workspaceVaultUid, inspectWorkspaceEnrollmentJournal, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbAppendTransaction, userDbQuery, extCheck, skippedName };
+return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, createIndexRebuilder, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, allFlowDrafts, inspectFlowDraft, restoreFlowDraft, currentFlow, listLocalDbCheckpoints, inspectLocalDbCheckpoint, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, localDbRecoveryRoot, localDbSnapshots, renderLocalDbRecovery, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, planRedlineCopy, applyRedlineCopy, redlineOpenPath, REDLINE_COPY_LIMIT, prepareManagedDocument, applyManagedDocument, inspectDocumentOperations, fingerprintDocumentInventory, documentDuplicateGroups, documentSafeRelative, inspectAttachmentPayloads, createAttachmentPayloads, verifyDocumentBytes, MANAGED_DOCUMENT_ROOT, MANAGED_DOCUMENT_LIMIT, transactionEvidenceStore, assertApplicationWriteReady, inspectWorkspaceJournalHolds, assertWorkspaceJournalReady, retainedBinaryCreate, txExecute, SyncGate, SyncController, workspaceCoordination, assertDirectoryDurability, sameGitDirectory, gitReadAdapter, collaborationReview, parseCollaborationPolicy, publicationPathAllowed, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, reviewImportParentRecovery, importSnapshotPath, validateImportReview, projectImportCoverage, mountImportReview, mountCollaborationPanel, mountWorkspacePanel, mountEngineeringWorkQueue, engineeringWorkQueue, mountEngineeringHandoff, buildEngineeringHandoff, publicationReader, Sha256, workspaceVaultUid, inspectWorkspaceEnrollmentJournal, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbAppendTransaction, userDbQuery, extCheck, skippedName };
 })();
 </script>
 <script>
