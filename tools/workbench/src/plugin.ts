@@ -1530,7 +1530,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   personal:any=null;
   async loadPersonalContext(){
     const a=this.app.vault.adapter;
-    const marker=await a.read(".vault.yaml").catch(()=>null);
+    const marker=await a.exists(".vault.yaml")?await a.read(".vault.yaml"):null;
     const uid=WB.personalProfileUid(marker);
     if(!uid)return {uid:null,author:WB.edAuthor(marker??""),state:null};
     if(typeof a.getBasePath!=="function")throw Error("SharePoint identity requires desktop Obsidian");
@@ -1557,8 +1557,9 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const a=this.personalAdapter();return await a.exists(file)?JSON.parse(await a.read(file)):{};
   }
   async writePersonalSettings(file:string,value:any){
+    await this.verifyPersonalContext();
     if(!this.personal?.uid){await this.saveData(value);return;}
-    await this.verifyPersonalContext();await this.personalAdapter().write(file,JSON.stringify(value,null,2)+"\n");
+    await this.personalAdapter().write(file,JSON.stringify(value,null,2)+"\n");
   }
   async saveSettings() { if(this.personal?.uid)this.settings.dbOwner=this.author;await this.writePersonalSettings("workbench-settings.json",this.settings); }
 
