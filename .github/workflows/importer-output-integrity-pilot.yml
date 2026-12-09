@@ -1,4 +1,4 @@
-name: Importer 0.20.73 candidate build
+name: Importer 0.20.74 candidate build
 on:
   push:
     branches: [importer-output-integrity-pilot]
@@ -26,7 +26,7 @@ jobs:
         run: sha256sum tools/importer/dist/mdse_importer.html > importer-sha256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: mdse-importer-0.20.73-candidate
+          name: mdse-importer-0.20.74-candidate
           path: |
             tools/importer/dist/mdse_importer.html
             importer-sha256.txt
