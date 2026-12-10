@@ -1,5 +1,7 @@
 # Persistent BOM observation and discrepancy register
 
+> **Superseded 2026-12-09 by D-0198:** observations are entries of the import record (IMP-141, JSON receipt per import); resolutions go to each reviewer's review-observation file; there is no separate register. The user need and acceptance cases below still apply.
+
 Status: owner requirement recorded in D-0191 / BOM-079; implementation pending. Initial target: corrective candidate 0.20.65 or next appropriate version after representative BOM pilot review. No code, schema or vault migration in this documentation commit.
 
 ## User need

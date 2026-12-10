@@ -102,7 +102,7 @@ Apply to every import into an existing vault (EA re-import and BOM import). Rule
 9. **Conflict:** a replaced value that was edited in the vault, or whose source is unknown, is applied, recorded and flagged with `flagConflict`; an engineer resolves it in the Workbench import review (IMP-083, WKB-084).
 10. **Older child revision:** no flag. The parent's body lists each part it calls at an older revision than the latest (BOM-012, BOM-046).
 11. **Missing source record:** reported with `flagImport`; never deleted.
-12. **Changelog:** exactly one dated changelog per run, linking each changed file.
+12. **Changelog and import record:** exactly one dated changelog per run, linking each changed file and the run's import record, which holds every replaced value and its sources (IMP-075, IMP-141).
 13. **Engineer edits:** importer-owned values may be replaced and stay available to restore; engineer content that is not importer-owned is never changed (IMP-086).
 14. **Repeat import:** the same input again produces no changes and no changelog.
 

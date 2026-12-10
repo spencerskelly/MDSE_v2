@@ -2252,3 +2252,18 @@ Rules: ~GOV-032 ~GOV-025. Open: +OD-51 +OD-52 +OD-53 +OD-54, C-12 updated.
 Not verified: that Rovo reads only current file contents and not Git history.
 
 Rules: +MOD-192 ~TST-010.
+
+## D-0198 — The import record is an extended JSON import receipt; no new database
+
+2026-12-09 · Spencer · Accepted (owner, MDSE project chat 2026-12-09, choosing option A of four: JSON receipt, SQLite file per import, one shared register database, history inside each note)
+
+1. **Form and place.** Each import writes one JSON receipt (schema 3) at `_ops/ImportReceipts/<import id>.json`, created once and never edited, written last so its presence means the run finished. Its SHA-256 is in the run's changelog note. One readable import id per run replaces fingerprint-named receipts and step ids as the name people see.
+2. **Content, minimal.** A created note gets one line; a replaced, conflicting or not-written value gets a field entry with previous and imported values and their sources; the earlier import that last wrote a field is referenced, not copied; unchanged fields are not stored.
+3. **One home per kind of information.** Import changes: receipt. Resolutions: each reviewer's review-observation file (D-0187). Review lists: local Workbench index built from receipts, each receipt indexed once. Human and Rovo summary: changelog note (links, counts, receipt link; no values). Crash-recovery full-file copies: outside the vault on the importing PC, deleted after the import check passes; Git history or SharePoint version history is the further safety net.
+4. **Retired by this decision:** the separate BOM observation register design (D-0191 implementation proposal, `docs/BOM_OBSERVATION_REGISTER.md`), the 0.20.68 standalone description-observation export once receipts carry observations, full-file `Replaced/` copies of imports inside the vault, and values repeated in the changelog note. The D-0197 local-database exception for import records is withdrawn.
+5. **Git vaults commit receipts.** This reverses the base vault's `.gitignore` entry for `_ops/ImportReceipts/` ("private transaction recovery evidence; never publish"); `_ops/Transactions/` stays ignored. Toolset-update backups (`99_System/11_Import/Update …/Replaced`) are not affected.
+6. **Existing vaults.** Nothing is migrated. Schema-2 receipts and older `99_System/11_Import` records stay and stay readable; fields last written before this change show their previous source as unknown.
+
+Not verified: whether Rovo can be set to skip `_ops/` (receipts in search answers would be noise); the SharePoint library's version-history settings.
+
+Rules: ~IMP-141 ~IMP-075 ~TST-010 ~BOM-079 ~WKB-084. Open: −OD-48. Not built: Core receipt schema 3, browser importer receipt writing and local recovery copies, Workbench receipt index and resolution storage, base vault `.gitignore`.
