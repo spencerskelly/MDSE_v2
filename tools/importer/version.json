@@ -1,6 +1,12 @@
 {
-  "version": "0.20.82",
+  "version": "0.20.83",
   "history": [
+    {
+      "version": "0.20.83",
+      "date": "2026-12-10",
+      "status": "candidate",
+      "summary": "Previous-value source from import records (D-0199)"
+    },
     {
       "version": "0.20.82",
       "date": "2026-12-10",

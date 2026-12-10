@@ -57,3 +57,15 @@ export function renderImportReceipt(r:ImportReceipt):string{
 export const importReceiptSha256=(text:string):string=>new Sha256().update(new TextEncoder().encode(text)).hex();
 /** The line the run's changelog note carries (IMP-075). */
 export const importReceiptLine=(id:string,sha256:string):string=>`Import record: \`${importReceiptPath(id)}\` · SHA-256 \`${sha256}\``;
+/** Review 2026-12-10 item 10 (D-0199): the value each note field last received from an import,
+ * keyed by `path + "\u0000" + field`, from the import records in time order. A value written by the
+ * import (filled, added, replaced) or offered for review (accepted in the Workbench it equals that
+ * value) counts. A field no record mentions is absent, so callers fall back to the note's stamp. */
+export const IMPORTED_VALUE_ACTIONS:ReadonlySet<ReceiptAction>=new Set(["filled","added","replaced","review"]);
+export const importedValueKey=(path:string,field:string):string=>path+"\u0000"+field;
+export function lastImportedValues(receipts:readonly ImportReceipt[]):Map<string,string|null>{
+ const out=new Map<string,string|null>(),t=(r:ImportReceipt):number=>{const n=Date.parse(r.at);return Number.isNaN(n)?0:n;};
+ for(const r of [...receipts].sort((a,b)=>t(a)-t(b)||(a.importId<b.importId?-1:a.importId>b.importId?1:0)))
+  for(const e of r.entries)if(IMPORTED_VALUE_ACTIONS.has(e.action))out.set(importedValueKey(e.path,e.field),e.imported);
+ return out;
+}

@@ -23,3 +23,18 @@ test("one flag per note per import; an item already open is not added again, so 
   const withWrite = addImportReviewFlags([{ path: "BOM/A.md", content: note + "added\n" }], new Map(), r, "IMP-261209-231500-spencerkelly", "T.xlsx");
   assert.equal(withWrite.writes.length, 1); assert.ok(withWrite.writes[0]!.content.includes("added") && withWrite.writes[0]!.content.includes("flagConflict"));
 });
+test("item 10: with import records, the existing value is an earlier import only when it equals the last imported value", async () => {
+  const { lastImportedValues, importedValueKey } = await import("../../core/src/import_receipt.ts");
+  const rec = (id: string, at: string, entries: any[]) => ({ schema: 3, importId: id, actor: "spencerkelly", at, tool: "t", vaultMode: "sharepoint", sources: [], written: [], held: [], entries }) as any;
+  const e = (action: string, imported: string | null, field = "DESCRIPTION") => ({ path: "BOM/A.md", uid: null, field, action, previous: null, imported, previousSource: null, at: null, detail: "" });
+  const h = lastImportedValues([rec("IMP-261210-090000-spencerkelly", "2026-12-10T09:00:00-08:00", [e("review", "RES 10K")]), rec("IMP-261209-090000-spencerkelly", "2026-12-09T09:00:00-08:00", [e("added", "RES 1K"), e("not-written", "X", "PART")])]);
+  assert.equal(h.get(importedValueKey("BOM/A.md", "DESCRIPTION")), "RES 10K", "the later record wins");
+  assert.equal(h.has(importedValueKey("BOM/A.md", "PART")), false, "not-written values never count");
+  // the note was edited by a person (stamp mismatch) but its value is what the last import offered and was accepted: earlier import
+  assert.equal(bomReviewItems(scan([item("u1", "change", { edited: true })]), new Set(), h)[0]!.previousSource, "earlier-import");
+  // the stamp matches but the value differs from the last import: a person changed it
+  const other = new Map([[importedValueKey("BOM/A.md", "DESCRIPTION"), "RES 22K"]]);
+  assert.equal(bomReviewItems(scan([item("u1", "change")]), new Set(), other)[0]!.previousSource, "edited");
+  // no record for the field: the stamp decides
+  assert.equal(bomReviewItems(scan([item("u1", "change", { baseUnknown: true })]), new Set(), new Map())[0]!.previousSource, "unknown");
+});

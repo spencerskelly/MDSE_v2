@@ -932,6 +932,14 @@ bindOperation("genAdd","click", async () => {
 
 /* ---- Maintenance: update an existing vault ----------------------------------------------------------------------------- */
 let pendingUpdate = null;
+/** The vault's schema-3 import records (IMP-141); an unreadable or invalid one is skipped and logged. */
+async function vaultReceipts() {
+  const out = [];
+  for (const p of [...allPaths].filter((x) => /^_ops\/ImportReceipts\/IMP-[^/]+\.json$/.test(x)).sort()) {
+    try { const t = await readVaultFile(p); if (t !== null) out.push(validateImportReceipt(t, p.slice(p.lastIndexOf("/") + 1, -5))); } catch (e) { log("import record skipped: " + p + " (" + (e.message || e) + ")"); }
+  }
+  return out;
+}
 async function readVaultFile(path, root = vaultHandle) {
   try {
     let dir = root;
@@ -1129,7 +1137,7 @@ bindOperation("bomApply","click", async () => {
     const approved = bomApprovedIds(), denied = bomDeniedIds();
     let r; try { r = applyBomUpdate(bomScanned, { approved, denied, sourceName: bom.file.name, runDate: bomScanned.runDate }); } catch (e) { $("bomUpdStatus").textContent = e.message || String(e); return; }
     // D-0199: differences are flagged on the note and recorded, never applied; an item already open on the note is not repeated
-    const importId = await freshImportId(), review = bomReviewItems(bomScanned, denied);
+    const importId = await freshImportId(), review = bomReviewItems(bomScanned, denied, lastImportedValues(await vaultReceipts()));
     const flagged = addImportReviewFlags(r.writes, bomScanned.scanFiles, review, importId, bom.file.name); r.writes = flagged.writes;
     const bad = badPaths(r.writes); if (bad.length) { $("bomUpdStatus").innerHTML = `<span class=bad>${bad.length} file name(s) cannot be written; nothing was written.</span>`; return; }
     if (!confirm(`Flag ${flagged.added.length} new review item(s) and apply ${r.applied.length} addition(s)${r.alsoAdded.length ? ` (including ${r.alsoAdded.length} new part note(s) that an approved change refers to)` : ""}? ${denied.size} denied proposal(s) will be recorded. ${r.writes.length} file(s) will be written into "${vaultHandle.name}" (${r.writes.length - 1} notes and a report). No note files are deleted.`)) { $("bomUpdStatus").textContent = "Cancelled."; return; }

@@ -1646,6 +1646,18 @@ function renderImportReceipt(r              )       {
 const importReceiptSha256=(text       )       =>new Sha256().update(new TextEncoder().encode(text)).hex();
 /** The line the run's changelog note carries (IMP-075). */
 const importReceiptLine=(id       ,sha256       )       =>`Import record: \`${importReceiptPath(id)}\` · SHA-256 \`${sha256}\``;
+/** Review 2026-12-10 item 10 (D-0199): the value each note field last received from an import,
+ * keyed by `path + "\u0000" + field`, from the import records in time order. A value written by the
+ * import (filled, added, replaced) or offered for review (accepted in the Workbench it equals that
+ * value) counts. A field no record mentions is absent, so callers fall back to the note's stamp. */
+const IMPORTED_VALUE_ACTIONS                           =new Set(["filled","added","replaced","review"]);
+const importedValueKey=(path       ,field       )       =>path+"\u0000"+field;
+function lastImportedValues(receipts                         )                        {
+ const out=new Map                    (),t=(r              )       =>{const n=Date.parse(r.at);return Number.isNaN(n)?0:n;};
+ for(const r of [...receipts].sort((a,b)=>t(a)-t(b)||(a.importId<b.importId?-1:a.importId>b.importId?1:0)))
+  for(const e of r.entries)if(IMPORTED_VALUE_ACTIONS.has(e.action))out.set(importedValueKey(e.path,e.field),e.imported);
+ return out;
+}
 
 /* ../core/src/import_history.ts */
 /* Import history is evidence, not a retry engine. Transaction receipt and

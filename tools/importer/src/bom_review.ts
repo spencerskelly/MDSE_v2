@@ -13,10 +13,17 @@ export const REVIEW_HOLDS = new Set(["CONFLICT", "SPEC_REVIEW", "CLASSIFICATION_
 const brField = (i: UpdateItem): string => i.category + (i.key ? " " + i.key : "");
 /** True when an item would replace or remove existing content: it is reviewed, never applied at import. */
 export const isReviewKind = (i: UpdateItem): boolean => i.kind !== "add";
-export function bomReviewItems(scan: UpdateScan, denied: ReadonlySet<string>): BomReviewItem[] {
+/** Where the existing value came from (D-0199). With import records (item 10): "earlier-import" only when it equals
+ * the value the last record gave that field, otherwise "edited". Without a record for the field: the note's import stamp. */
+export function bomPreviousSource(i: UpdateItem, history?: ReadonlyMap<string, string | null>): BomReviewItem["previousSource"] {
+  const key = i.path + "\u0000" + brField(i);
+  if (history && history.has(key)) return (history.get(key) ?? null) === (i.before || null) ? "earlier-import" : "edited";
+  return i.baseUnknown ? "unknown" : i.edited ? "edited" : "earlier-import";
+}
+export function bomReviewItems(scan: UpdateScan, denied: ReadonlySet<string>, history?: ReadonlyMap<string, string | null>): BomReviewItem[] {
   const out: BomReviewItem[] = [];
   for (const i of scan.items) if (isReviewKind(i) && !denied.has(i.id))
-    out.push({ path: i.path, field: brField(i), previous: i.before || null, imported: i.after || null, previousSource: i.baseUnknown ? "unknown" : i.edited ? "edited" : "earlier-import", detail: i.summary });
+    out.push({ path: i.path, field: brField(i), previous: i.before || null, imported: i.after || null, previousSource: bomPreviousSource(i, history), detail: i.summary });
   for (const h of scan.holds) if (REVIEW_HOLDS.has(h.code))
     out.push({ path: h.path, field: h.code, previous: null, imported: h.code === "CONFLICT" ? scan.generated.get(h.path) ?? null : null, previousSource: "unknown", detail: h.message });
   return out;
