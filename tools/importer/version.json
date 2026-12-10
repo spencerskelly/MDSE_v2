@@ -1,6 +1,12 @@
 {
-  "version": "0.20.86",
+  "version": "0.20.87",
   "history": [
+    {
+      "version": "0.20.87",
+      "date": "2026-12-10",
+      "status": "candidate",
+      "summary": "EA conflicts: one review callout per import (IMP-083)"
+    },
     {
       "version": "0.20.86",
       "date": "2026-12-10",

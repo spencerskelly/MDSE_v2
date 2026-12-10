@@ -105,9 +105,17 @@ test("re-import is additive: engineer edits survive, a differing source value be
   const second = await run({ existing: { hasVault: true, files, allPaths: new Set(first.files.map((f) => f.path)) } });
   const out = second.files.find((f) => f.path === target)!.content;
   assert.match(out, /status: Approved/); assert.match(out, /Engineer wrote this\./); assert.match(out, /subtype: software/);
-  assert.match(out, /\[!flagConflict\] Source differs: subtype/);
+  // review 2026-12-10 item 14: one flagConflict per import, one bullet per value (IMP-083), placed before the managed sections
+  assert.match(out, /> \[!flagConflict\] Import [^:]+: 1 value\(s\) to review\n> Source: [^\n]+\n> - subtype: `software` → `[^`]+`/);
+  assert.ok(out.indexOf("[!flagConflict]") < out.indexOf("## Source: EA") && !out.includes("Source differs: subtype"));
   const third = await run({ existing: { hasVault: true, files: new Map([...files, [target, out]]), allPaths: new Set(first.files.map((f) => f.path)) } });
   assert.equal(third.status, "NO_CHANGES", "flags must be idempotent");
+  // a note flagged by an earlier version (one callout per field, same values) is not flagged again
+  const src = /> - subtype: `software` → `([^`]+)`/.exec(out)![1]!;
+  const legacy = out.replace(/> \[!flagConflict\] Import [^\n]+\n(?:>.*\n)*/, `> [!flagConflict] Source differs: subtype\n> Note has \`software\`, source has \`${src}\`. Nothing was changed.\n`);
+  assert.ok(legacy !== out && legacy.includes("Source differs: subtype"));
+  const fourth = await run({ existing: { hasVault: true, files: new Map([...files, [target, legacy]]), allPaths: new Set(first.files.map((f) => f.path)) } });
+  assert.equal(fourth.status, "NO_CHANGES", "a legacy flag with the same values counts as open");
 });
 
 import { ELEMENT_RULES, RELATIONSHIP_RULES, CODES, codeBase, elementRule } from "../src/translation.ts";

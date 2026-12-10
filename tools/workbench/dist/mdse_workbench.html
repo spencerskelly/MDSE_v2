@@ -17352,6 +17352,7 @@ function mountEngineeringHandoff(root            ,host                 ,seed="")
  * again, so an identical re-import changes nothing (IMP-076). */
 
 
+
                          
                                                                                 
                                                                                  
@@ -17376,10 +17377,31 @@ function bomReviewItems(scan            , denied                     , history  
     out.push({ path: h.path, field: h.code, previous: null, imported: h.code === "CONFLICT" ? scan.generated.get(h.path) ?? null : null, previousSource: "unknown", detail: h.message });
   return out;
 }
-const brShort = (v               )         => { const t = (v ?? "").replace(/\s+/g, " ").trim(); return t.length > 80 ? t.slice(0, 77) + "..." : t; };
-const brTick = (v               )         => "`" + brShort(v).replace(/`/g, "'") + "`";
+/* A long value is shortened on the note. Since review 2026-12-10 item 14 the shortened form ends with the first 8 hex digits of
+ * the full value's SHA-256, so two long values that start alike (SysML blocks) are different items. Bullets written before
+ * (no hash) are still recognised. */
+const brFlat = (v               )         => (v ?? "").replace(/\s+/g, " ").trim();
+const brShort = (v               )         => { const t = brFlat(v); return t.length > 80 ? t.slice(0, 66) + "... #" + sha256Text(v ?? "").slice(0, 8) : t; };
+const brShortLegacy = (v               )         => { const t = brFlat(v); return t.length > 80 ? t.slice(0, 77) + "..." : t; };
+const brTick = (v               , f = brShort)         => "`" + f(v).replace(/`/g, "'") + "`";
 /** One bullet per item; the same text identifies an item already open on a note. */
 const reviewBullet = (r               )         => `> - ${r.field}: ${brTick(r.previous)} → ${brTick(r.imported)}`;
+/** The bullet as written before 0.20.88 (no hash on long values); equal to reviewBullet for short values. */
+const legacyReviewBullet = (r               )         => `> - ${r.field}: ${brTick(r.previous, brShortLegacy)} → ${brTick(r.imported, brShortLegacy)}`;
+/** The note line of an open review item (current or legacy form), or -1. */
+function reviewBulletLine(lines                   , r               )         { const a = lines.indexOf(reviewBullet(r)); return a >= 0 ? a : lines.indexOf(legacyReviewBullet(r)); }
+const reviewBulletOpen = (note        , r               )          => note.includes(reviewBullet(r)) || note.includes(legacyReviewBullet(r));
+/** Adds one flagConflict callout for `items` not already open on the note, at the end of the user zone (before the first of
+ * `## SysML v2` / `## Source: EA`). Used by BOM updates and EA merges alike (IMP-083). */
+function addReviewCallout(note        , items                          , importId        , sourceName        )                                           {
+  const fresh                  = [], seen = new Set        ();
+  for (const r of items) { const b = reviewBullet(r); if (!seen.has(b) && !reviewBulletOpen(note, r)) { seen.add(b); fresh.push(r); } }
+  if (!fresh.length) return { text: note, added: [] };
+  const callout = [`> [!flagConflict] Import ${importId}: ${fresh.length} value(s) to review`, `> Source: \`${sourceName.replace(/`/g, "'")}\`. Not changed by the import; resolve in the Workbench review.`, ...fresh.map(reviewBullet)].join("\n");
+  const m = /^## (?:SysML v2|Source: EA)[ \t]*$/m.exec(note);
+  const text = m ? note.slice(0, m.index).replace(/\n+$/, "") + "\n\n" + callout + "\n\n\n\n" + note.slice(m.index) : note.replace(/\n+$/, "") + "\n\n" + callout + "\n";
+  return { text, added: fresh };
+}
 /** Adds one flagConflict callout per note for the items not already listed on it. Returns the writes and the items actually added. */
 function addImportReviewFlags(writes           , current                             , review                          , importId        , sourceName        )                                                {
   const byPath = new Map                         ();
@@ -17388,13 +17410,10 @@ function addImportReviewFlags(writes           , current                        
   for (const [path, items] of byPath) {
     const i = at.get(path), base = i !== undefined ? out[i] .content : current.get(path);
     if (base === undefined) continue;
-    const fresh = items.filter((r) => !base.includes(reviewBullet(r)));
-    if (!fresh.length) continue;
-    const callout = [`> [!flagConflict] Import ${importId}: ${fresh.length} value(s) to review`, `> Source: \`${sourceName.replace(/`/g, "'")}\`. Not changed by the import; resolve in the Workbench review.`, ...fresh.map(reviewBullet)].join("\n");
-    const cut = base.indexOf("\n\n\n\n## Source: EA");
-    const next = cut >= 0 ? base.slice(0, cut).replace(/\n+$/, "") + "\n\n" + callout + base.slice(cut) : base.replace(/\n+$/, "") + "\n\n" + callout + "\n";
-    if (i !== undefined) out[i] = { ...out[i] , content: next }; else { at.set(path, out.length); out.push({ path, content: next }); }
-    added.push(...fresh);
+    const r = addReviewCallout(base, items, importId, sourceName);
+    if (!r.added.length) continue;
+    if (i !== undefined) out[i] = { ...out[i] , content: r.text }; else { at.set(path, out.length); out.push({ path, content: r.text }); }
+    added.push(...r.added);
   }
   return { writes: out, added };
 }
@@ -17423,8 +17442,9 @@ function crGroup(field       )       {return crIsEa(field)?"EA "+field:field.spl
 function crKey(importId       ,e                                                )       {return JSON.stringify([importId,e.path,e.field,e.imported??""]);}
 /** Whether the item's marker is still on the note. */
 function crMarkerOpen(note       ,e                                                         )        {
- if(crIsEa(e.field))return note.includes("> [!flagConflict] Source differs: "+e.field+"\n")||note.endsWith("> [!flagConflict] Source differs: "+e.field);
- return note.includes(reviewBullet({path:"",field:e.field,previous:e.previous,imported:e.imported,previousSource:null,detail:""}));
+ // since 0.20.88 EA conflicts are bullets in one callout per import, like BOM; the older one-callout-per-field form is still read
+ if(reviewBulletOpen(note,{path:"",field:e.field,previous:e.previous,imported:e.imported,previousSource:null,detail:""}))return true;
+ return crIsEa(e.field)&&(note.includes("> [!flagConflict] Source differs: "+e.field+"\n")||note.endsWith("> [!flagConflict] Source differs: "+e.field));
 }
 /** All review items of all valid schema-3 records, with status from the notes and resolution records. */
 function loadChangeItems(receipts                                         ,notes                           ,resolutions                                                     )                                     {
@@ -17474,13 +17494,13 @@ const crScalar=(v       )=>/^[\w .,/()+%-]*$/.test(v)&&v.trim()===v&&v!==""&&!/^
 const crUnquote=(v       )=>{const t=v.trim();if(t.startsWith("\"")){try{return String(JSON.parse(t));}catch{return t;}}if(t.startsWith("'")&&t.endsWith("'"))return t.slice(1,-1).replace(/''/g,"'");return t;};
 /** Removes the item's marker; a BOM callout without bullets is removed whole, otherwise its count is updated. */
 function removeMarker(note       ,item                                                         )       {
- const lines=note.split("\n");
- if(crIsEa(item.field)){
+ const lines=note.split("\n"),bulletAt=reviewBulletLine(lines,{path:"",field:item.field,previous:item.previous,imported:item.imported,previousSource:null,detail:""});
+ if(bulletAt<0&&crIsEa(item.field)){
   const at=lines.findIndex(l=>l==="> [!flagConflict] Source differs: "+item.field);if(at<0)return note;
   let end=at+1;while(end<lines.length&&lines[end] .startsWith(">"))end++;
   lines.splice(at,end-at);
  }else{
-  const bullet=reviewBullet({path:"",field:item.field,previous:item.previous,imported:item.imported,previousSource:null,detail:""}),at=lines.indexOf(bullet);if(at<0)return note;
+  const at=bulletAt;if(at<0)return note;
   lines.splice(at,1);
   let head=at-1;while(head>=0&&!/^> \[!flagConflict\] Import IMP-/.test(lines[head] )&&lines[head] .startsWith(">"))head--;
   if(head>=0&&/^> \[!flagConflict\] Import IMP-/.test(lines[head] )){

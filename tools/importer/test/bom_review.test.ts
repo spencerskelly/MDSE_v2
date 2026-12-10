@@ -38,3 +38,17 @@ test("item 10: with import records, the existing value is an earlier import only
   // no record for the field: the stamp decides
   assert.equal(bomReviewItems(scan([item("u1", "change", { baseUnknown: true })]), new Set(), new Map())[0]!.previousSource, "unknown");
 });
+test("item 14: long values that start alike are different bullets; bullets written before 0.20.88 are still recognised; the callout goes before the managed sections", async () => {
+  const { legacyReviewBullet, reviewBulletOpen, addReviewCallout } = await import("../src/bom_review.ts");
+  const head = "part def Charger {\n  attribute ratedPower : Real = 3000;\n  attribute ratedVoltage : Real = 48;\n  attribute";
+  const a = { path: "M.md", field: "sysml", previous: head + " x = 1; }", imported: head + " x = 2; }", previousSource: null, detail: "" } as const;
+  const b = { ...a, imported: head + " x = 3; }" };
+  assert.notEqual(reviewBullet(a), reviewBullet(b));
+  assert.match(reviewBullet(a), /\.\.\. #[0-9a-f]{8}`/);
+  assert.ok(reviewBulletOpen("x\n" + legacyReviewBullet(a) + "\n", a), "an old-form bullet is still an open item");
+  const note = "---\nid: M\n---\n# M\n\nEngineer text.\n\n\n\n## SysML v2\n\n```sysml\n```\n\n\n\n## Source: EA\n\n- x\n";
+  const r = addReviewCallout(note, [a, a], "IMP-261210-110000-spencerkelly", "m.qeax");
+  assert.equal(r.added.length, 1, "duplicates in one run are listed once");
+  assert.ok(r.text.indexOf("[!flagConflict]") > r.text.indexOf("Engineer text.") && r.text.indexOf("[!flagConflict]") < r.text.indexOf("## SysML v2"));
+  assert.equal(addReviewCallout(r.text, [a], "IMP-261210-120000-spencerkelly", "m.qeax").added.length, 0, "an open item is not listed again");
+});

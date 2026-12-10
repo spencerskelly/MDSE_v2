@@ -2,6 +2,8 @@
  * otherwise a flagConflict is added to the note. A source row that has vanished gets a flagImport. Identical input = no writes. */
 import MDSE from "../../core/src/mdse_core.js";
 import { flagCallout } from "./notes.ts";
+import { addReviewCallout } from "./bom_review.ts";
+import type { BomReviewItem } from "./bom_review.ts";
 
 export interface OutFile { path: string; content: string; /** binary file (attachment); content is empty */ bytes?: Uint8Array }
 export interface ExistingVault { hasVault: boolean; files: Map<string, string>; /** every file path in the vault, any type; attachments are never overwritten */ allPaths?: Set<string> }
@@ -15,6 +17,8 @@ export interface MergeInput {
   runLabel: string;
   sourceName: string;
   presentGuids: Set<string>;
+  /** IMP-083: the import id named in the note's review callout (the run label when not given) */
+  importId?: string;
 }
 export interface MergePlan { writes: OutFile[]; changes: ChangeEntry[]; changed: boolean; created: number; unchanged: number; updated: number; conflicts: number; changelog: string }
 
@@ -49,7 +53,8 @@ function mergeOne(ex: string, gen: string, path: string, o: MergeInput, changes:
   const log = (kind: ChangeEntry["kind"], field: string, detail: string, previous?: string, imported?: string): void => { changes.push({ path, kind, field, detail, ...(previous !== undefined ? { previous } : {}), ...(imported !== undefined ? { imported } : {}) }); };
   const E = fmLines(text), G = fmLines(gen);
   const eMap = new Map<string, number>(); E.lines.forEach((l, i) => { if (i > 0 && i < E.close) { const k = keyOf(l); if (k) eMap.set(k, i); } });
-  const conflictFlags: string[] = [];
+  const review: BomReviewItem[] = [];   // IMP-083, review 2026-12-10 item 14: one callout per import, one bullet per value
+  const conflict = (field: string, previous: string, imported: string, detail: string): void => { review.push({ path, field, previous, imported, previousSource: null, detail }); };
   const inserts: string[] = [];
   for (let i = 1; i < G.close; i++) {
     const gl = G.lines[i]!, k = keyOf(gl); if (!k || SKIP_KEYS.has(k)) continue;
@@ -60,8 +65,8 @@ function mergeOne(ex: string, gen: string, path: string, o: MergeInput, changes:
     const eVal = el.slice(k.length + 1).trim(), gVal = gl.slice(k.length + 1).trim();
     if (!eVal) { E.lines[at] = gl; log("filled", k, `filled ${gVal}`, "", gVal); continue; }
     if (o.preApproved.includes(k)) { E.lines[at] = gl; log("changed", k, `${eVal} -> ${gVal} (pre-approved)`); continue; }
-    const title = `Source differs: ${k}`;
-    if (!hasFlag(ex, "flagConflict", title)) { conflictFlags.push(flagCallout("flagConflict", title, o.sourceLink, [`Note has \`${eVal}\`, source has \`${gVal}\`. Nothing was changed.`])); log("conflict", k, `${eVal} vs ${gVal}`, eVal, gVal); }
+    // a note flagged before 0.20.88 with the same values (one callout per field) is not flagged again (IMP-076)
+    if (!(hasFlag(ex, "flagConflict", `Source differs: ${k}`) && ex.includes(`Note has \`${eVal}\`, source has \`${gVal}\``))) conflict(k, eVal, gVal, `${eVal} vs ${gVal}`);
   }
   if (inserts.length) E.lines.splice(E.close, 0, ...inserts);
   text = E.lines.join("\n");
@@ -71,7 +76,6 @@ function mergeOne(ex: string, gen: string, path: string, o: MergeInput, changes:
   for (const m of gn.text.slice(gn.fmEnd).matchAll(/^> \[!(flag\w+)\] (.+)\n(?:>.*(?:\n|$))*/gm)) {
     if (!hasFlag(text, m[1]!, m[2]!)) { text = addFlag(text, m[0].replace(/\n+$/, "")); log("flagged", m[1]!, m[2]!); }
   }
-  for (const f of conflictFlags) text = addFlag(text, f);
 
   // Source: EA - append lines the note does not have; never remove
   const have = new Set(sourceLinesOf(text)), add = sourceLinesOf(gen).filter((l) => !have.has(l));
@@ -92,13 +96,13 @@ function mergeOne(ex: string, gen: string, path: string, o: MergeInput, changes:
     if (eS === null) { text = MDSE.replaceSysmlBlock(text, gS); log("filled", "sysml", "block added"); }
     else if (eS.replace(/\s+$/, "") !== gS.replace(/\s+$/, "")) {
       if (o.preApproved.includes("sysml")) { text = MDSE.replaceSysmlBlock(text, gS); log("changed", "sysml", "block replaced (pre-approved)"); }
-      else if (!hasFlag(text, "flagConflict", "Source differs: sysml")) {
-        text = addFlag(text, flagCallout("flagConflict", "Source differs: sysml", o.sourceLink, ["The SysML v2 block in this note differs from the source. Nothing was changed."]));
-        log("conflict", "sysml", "block differs", eS, gS);
-      }
+      else if (!hasFlag(text, "flagConflict", "Source differs: sysml")) conflict("sysml", eS, gS, "block differs");
     }
   }
-  return text;
+  // the differences not already open on the note: one flagConflict for this import (IMP-083, D-0199)
+  const r = addReviewCallout(text, review, o.importId ?? o.runLabel, o.sourceName);
+  for (const c of r.added) log("conflict", c.field, c.detail, c.previous ?? "", c.imported ?? "");
+  return r.text;
 }
 
 export function planMerge(o: MergeInput): MergePlan {

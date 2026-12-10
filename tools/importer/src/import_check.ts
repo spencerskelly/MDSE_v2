@@ -6,7 +6,7 @@ import type { LedgerRow } from "./run.ts";
 import type { UpdateScan } from "./bom_update.ts";
 import { UPDATE_CATEGORY_TEXT, HOLD_TEXT } from "./bom_update.ts";
 import type { SkippedRow } from "./bom.ts";
-import { reviewBullet, isReviewKind, REVIEW_HOLDS } from "./bom_review.ts";
+import { reviewBulletOpen, isReviewKind, REVIEW_HOLDS } from "./bom_review.ts";
 
 export type CheckStatus =
   | "written"     // in the vault, written by this run
@@ -87,7 +87,7 @@ export function checkBomImport(source: string, scan: UpdateScan, skipped: Skippe
   const lines: CheckLine[] = [];
   for (const it of scan.items) {
     // D-0199: a change or removal is never applied at import; once it is listed on the note it is accounted for (review 2026-12-10)
-    const flagged = isReviewKind(it) && (scan.current.get(it.path) ?? "").includes(reviewBullet({ path: it.path, field: it.category + (it.key ? " " + it.key : ""), previous: it.before || null, imported: it.after || null, previousSource: null, detail: "" }));
+    const flagged = isReviewKind(it) && reviewBulletOpen(scan.current.get(it.path) ?? "", { path: it.path, field: it.category + (it.key ? " " + it.key : ""), previous: it.before || null, imported: it.after || null, previousSource: null, detail: "" });
     const status: CheckStatus = flagged ? "review" : it.kind === "add" ? "missing" : it.kind === "change" ? "differs" : "extra";
     lines.push({ status, record: it.pn || it.path, target: it.path, why: `${UPDATE_CATEGORY_TEXT[it.category] ?? it.category}: ${it.summary.replace((it.pn || "") + ": ", "")}` });
   }

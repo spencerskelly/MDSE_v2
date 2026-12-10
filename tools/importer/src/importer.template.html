@@ -396,7 +396,7 @@ const tz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone
 
 /* ---- Step 4: build ----------------------------------------------------------------------------------------------------- */
 const textOf = (f) => (f.bytes ? null : f.content);
-async function assemble(existing, writeStage) {
+async function assemble(existing, writeStage, importId = null) {
   // stages: fingerprint, EA translate, BOM, assemble, write
   const runDate = localIso(), vaultName = $("vname").value.trim() || "MDSE Vault", code = person.code;
   let res = null, files = [], notes = [], summaryHtml = "";
@@ -405,7 +405,7 @@ async function assemble(existing, writeStage) {
     stageAt(1, 0, "Translating the EA model (this is the long step)…", true); await tick();
     const opts = { sourceName: source.file.name, fingerprint, runDate, lineage: $("lineage").value.trim() || "EA", vaultName, collaboration: $("collab").value,
       authors: { authorMap: {}, fallbackCode: code, unmappedNames: ["", "7.1.0-2"] }, omitRootPackages: ["Model", "IPC !"], person: { name: person.name, timezone: tz() },
-      releaseVersion: RELEASE, classes: CLASSES, mapping: MAPPING, tags: TAGS, baseFiles: BASEVAULT, existing, preApproved: [], emitNative: true };
+      releaseVersion: RELEASE, classes: CLASSES, mapping: MAPPING, tags: TAGS, baseFiles: BASEVAULT, existing, preApproved: [], emitNative: true, ...(importId ? { importId } : {}) };
     res = await runImport(source.reader, opts);
     if (res.status === "WRITE_READY") files = res.files.slice();
     const d = res.summary.dispositions;
@@ -942,7 +942,8 @@ bindOperation("genAdd","click", async () => {
     progStart(STAGES); await rescanVault();
     const unsafe = unsafeFolderReason();
     if (unsafe) throw new Error(unsafe);
-    const r = await assemble(vaultExists ? { hasVault: true, files: new Map(vaultFiles), allPaths: new Set(allPaths) } : null);
+    const importId = vaultExists ? await freshImportId() : null;   // named in the review callouts the merge adds (IMP-083) and in the record
+    const r = await assemble(vaultExists ? { hasVault: true, files: new Map(vaultFiles), allPaths: new Set(allPaths) } : null, undefined, importId);
     if (vaultExists) {
       if ($("toolUpd").checked) {
         const up = await planVaultUpdate({ base: BASEVAULT, read: readVaultFile, runDate: localIso() }), taken = new Set(r.files.map((f) => f.path.toLowerCase()));
@@ -960,7 +961,7 @@ bindOperation("genAdd","click", async () => {
     if (clash.length) { progFail(); $("genStatus").innerHTML = `<span class=bad>${clash.length} note(s) would replace or duplicate a different note in this folder; nothing was written.</span><pre>${esc(clash.slice(0, 25).join("\n"))}${clash.length > 25 ? "\n… and " + (clash.length - 25) + " more" : ""}</pre>`; return; }
     if (!confirm(`${$("stageOnly").checked ? "Stage" : "Write"} up to ${r.files.length} file(s) for "${vaultHandle.name}"? The run is kept in the local work folder until it is finished; a file that cannot be written does not stop the others, and a note changed since the scan is not overwritten.`)) { progFail(); $("genStatus").textContent = "Cancelled."; return; }
     const sources = await receiptSources([["qeax", source && source.file], ["bom", bom && bom.file], ["sales", sales && sales.file]]);
-    const n = await safeImportWrite(r.files, new Map(vaultFiles || []), (done, total) => stageAt(4, done / total, `Writing/verifying files (${done} of ${total})`), { stage: $("stageOnly").checked, receipt: { sources, entries: eaReceiptEntries(r.res) } });
+    const n = await safeImportWrite(r.files, new Map(vaultFiles || []), (done, total) => stageAt(4, done / total, `Writing/verifying files (${done} of ${total})`), { ...(importId ? { importId } : {}), stage: $("stageOnly").checked, receipt: { sources, entries: eaReceiptEntries(r.res) } });
     progDone($("stageOnly").checked ? "Staged" : `Wrote ${n} files`); $("genStatus").innerHTML = ($("stageOnly").checked ? `<span class=ok>Staged ${esc(lastRun ? lastRun.id : "")} in the work folder; promote it from the work folder list.</span>` : `<span class=ok>Wrote and verified ${n} changed file(s) into ${esc(vaultHandle.name)}.</span>`) + receiptHtml() + heldHtml() + pipelineHtml(); showTrust(`in the folder “${esc(vaultHandle.name)}”`);
     const check = await runImportCheck({ eaRun: r.res, withBom: !!r.bomRes, written: lastWrittenPaths, afterWrite: true });   // D-0175
     await settleRun(lastRun, check);   // D-0202

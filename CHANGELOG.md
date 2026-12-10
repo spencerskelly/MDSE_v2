@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.88 — EA conflicts (2026-12-10)
+
+- **Workbench 0.17.58 / Importer and toolset 0.20.88:** EA conflicts: one review callout per import (IMP-083)
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.87 — Import check counts review items (2026-12-10)
 
 - **Importer and toolset 0.20.87:** Import check counts review items; copies kept until complete (D-0202)

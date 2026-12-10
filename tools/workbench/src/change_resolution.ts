@@ -5,7 +5,7 @@
  * transaction and records who resolved it in the resolver's review-observation file. */
 import {validateImportReceipt} from "../../core/src/import_receipt.ts";
 import type {ImportReceipt,ReceiptEntry} from "../../core/src/import_receipt.ts";
-import {reviewBullet} from "../../importer/src/bom_review.ts";
+import {reviewBulletOpen,reviewBulletLine} from "../../importer/src/bom_review.ts";
 export type ResolutionChoice="keep"|"accept"|"enter";
 export interface ChangeItem {
  key:string;importId:string;importAt:string;source:string;path:string;uid:string|null;field:string;group:string;
@@ -21,8 +21,9 @@ export function crGroup(field:string):string{return crIsEa(field)?"EA "+field:fi
 export function crKey(importId:string,e:{path:string;field:string;imported:string|null}):string{return JSON.stringify([importId,e.path,e.field,e.imported??""]);}
 /** Whether the item's marker is still on the note. */
 export function crMarkerOpen(note:string,e:{field:string;previous:string|null;imported:string|null}):boolean{
- if(crIsEa(e.field))return note.includes("> [!flagConflict] Source differs: "+e.field+"\n")||note.endsWith("> [!flagConflict] Source differs: "+e.field);
- return note.includes(reviewBullet({path:"",field:e.field,previous:e.previous,imported:e.imported,previousSource:null,detail:""}));
+ // since 0.20.88 EA conflicts are bullets in one callout per import, like BOM; the older one-callout-per-field form is still read
+ if(reviewBulletOpen(note,{path:"",field:e.field,previous:e.previous,imported:e.imported,previousSource:null,detail:""}))return true;
+ return crIsEa(e.field)&&(note.includes("> [!flagConflict] Source differs: "+e.field+"\n")||note.endsWith("> [!flagConflict] Source differs: "+e.field));
 }
 /** All review items of all valid schema-3 records, with status from the notes and resolution records. */
 export function loadChangeItems(receipts:ReadonlyArray<{path:string;text:string}>,notes:ReadonlyMap<string,string>,resolutions:ReadonlyArray<{text:string;author:string;at:string}>):{items:ChangeItem[];issues:string[]}{
@@ -72,13 +73,13 @@ const crScalar=(v:string)=>/^[\w .,/()+%-]*$/.test(v)&&v.trim()===v&&v!==""&&!/^
 const crUnquote=(v:string)=>{const t=v.trim();if(t.startsWith("\"")){try{return String(JSON.parse(t));}catch{return t;}}if(t.startsWith("'")&&t.endsWith("'"))return t.slice(1,-1).replace(/''/g,"'");return t;};
 /** Removes the item's marker; a BOM callout without bullets is removed whole, otherwise its count is updated. */
 export function removeMarker(note:string,item:{field:string;previous:string|null;imported:string|null}):string{
- const lines=note.split("\n");
- if(crIsEa(item.field)){
+ const lines=note.split("\n"),bulletAt=reviewBulletLine(lines,{path:"",field:item.field,previous:item.previous,imported:item.imported,previousSource:null,detail:""});
+ if(bulletAt<0&&crIsEa(item.field)){
   const at=lines.findIndex(l=>l==="> [!flagConflict] Source differs: "+item.field);if(at<0)return note;
   let end=at+1;while(end<lines.length&&lines[end]!.startsWith(">"))end++;
   lines.splice(at,end-at);
  }else{
-  const bullet=reviewBullet({path:"",field:item.field,previous:item.previous,imported:item.imported,previousSource:null,detail:""}),at=lines.indexOf(bullet);if(at<0)return note;
+  const at=bulletAt;if(at<0)return note;
   lines.splice(at,1);
   let head=at-1;while(head>=0&&!/^> \[!flagConflict\] Import IMP-/.test(lines[head]!)&&lines[head]!.startsWith(">"))head--;
   if(head>=0&&/^> \[!flagConflict\] Import IMP-/.test(lines[head]!)){

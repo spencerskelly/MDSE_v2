@@ -48,6 +48,8 @@ export interface ImportOptions {
   releaseVersion: string;
   /** GOV-032, D-0196: the collaboration mode recorded in a new vault's .vault.yaml */
   collaboration?: "git" | "sharepoint";
+  /** IMP-141: the import id of this run, named in the review callouts it adds to notes (IMP-083) */
+  importId?: string;
   classes: ClassTable;
   mapping: FamilyMapping;
   tags: TagTable;                                  // EA tag dispositions, ea-tag-dispositions.json (IMP-003, IMP-005)
@@ -834,7 +836,7 @@ async function runImportInner(reader: ReaderLike, o: ImportOptions, track: { sta
 
   track.stage = "write plan";
   // ---- merge / write plan --------------------------------------------------------------------------------------------------
-  const plan = planMerge({ generated: [...generated.values()].map((x) => ({ path: x.path, text: x.text, guid: x.guid })), existing, preApproved: o.preApproved, sourceLink, runLabel,
+  const plan = planMerge({ generated: [...generated.values()].map((x) => ({ path: x.path, text: x.text, guid: x.guid })), existing, preApproved: o.preApproved, sourceLink, runLabel, ...(o.importId ? { importId: o.importId } : {}),
     sourceName: o.sourceName, presentGuids: new Set(g.objects.map((x) => x.guid).concat([...g.packages.values()].map((p) => p.guid))) });
   const sysFiles: OutFile[] = [];
   if (plan.changed || !existing) {
