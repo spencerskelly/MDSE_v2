@@ -2267,3 +2267,15 @@ Rules: +MOD-192 ~TST-010.
 Not verified: whether Rovo can be set to skip `_ops/` (receipts in search answers would be noise); the SharePoint library's version-history settings.
 
 Rules: ~IMP-141 ~IMP-075 ~TST-010 ~BOM-079 ~WKB-084. Open: −OD-48. Not built: Core receipt schema 3, browser importer receipt writing and local recovery copies, Workbench receipt index and resolution storage, base vault `.gitignore`.
+
+## D-0199 — Imports are controlled sources: differing values become review items, never overwritten; no ECO for imports
+
+2026-12-09 · Spencer · Accepted (owner, MDSE project chat 2026-12-09, answering OD-49 "partially")
+
+1. **No overwrite.** When a different value already exists, a new import lists the difference as a point to review; it does not overwrite. This applies to every existing value, including one written by an earlier import. Imports still create notes, fill empty values and add content and structure lines that are not there yet, in every note, so no note is skipped because it was edited.
+2. **Purpose.** Existing data is imported so that all of it can be reviewed in the ways defined (D-0193 item 5, D-0194). Further filters to make review faster or more rigorous may be added.
+3. **Resolution.** Keep existing, Accept imported, or Enter value. Bulk Accept imported only for a group whose existing values all came unchanged from an earlier import; items whose existing value was edited in the vault or is of unknown source are resolved one at a time.
+4. **Controlled sources, no ECO.** Imports are controlled sources. An import, and the resolution of its review items, documents changes that already exist in part histories and improves that data; it is not a new change and needs no ECO. ECOs govern new changes made in the vault (D-0176 item 4 does not apply to imports).
+5. **Conflicts (GOV-033).** Supersedes D-0193 items 1, 4 and 5's resolution list (imports wrote the new value; Keep imported / Restore previous) and D-0195's bulk criterion. Changes IMP-081, IMP-083, IMP-084, IMP-086, IMP-141, BOM-032, BOM-033, BOM-079, WKB-084 and MDSE_DEFINITION items 7, 8, 9, 13 again. Unchanged: the import record (D-0198), the two review views (D-0194), the holds for older BOM revisions and `bomOwns: []`.
+
+Rules: ~IMP-081 ~IMP-083 ~IMP-084 ~IMP-086 ~IMP-141 ~BOM-032 ~BOM-033 ~BOM-079 ~WKB-084. Open: −OD-49.
