@@ -152,9 +152,8 @@ export function buildBaseVault(o: BaseVaultOptions): Record<string, string> {
 .obsidian/plugins/*/data.json
 # Each user's local MDSE databases and recovery/deployment evidence stay local.
 .mdse/
-# Private transaction recovery evidence; never publish.
+# Private transaction recovery evidence; never publish. Import records in _ops/ImportReceipts/ are committed (D-0198).
 _ops/Transactions/
-_ops/ImportReceipts/
 # Temporary Workbench views (one scratch canvas). Saved views in 99_System/23_Saved_Views ARE committed.
 99_System/22_Views/*
 !99_System/22_Views/README.md

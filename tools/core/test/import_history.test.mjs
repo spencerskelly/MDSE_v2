@@ -149,3 +149,12 @@ test("approved EA attachments remain held even with completed note child",async(
  f.records.set(f.prefix+".intent.json",JSON.stringify(f.intent));await assert.rejects(f.preview(),/attachment transactions lack explicit/);
  assert(!f.records.has(f.prefix+".resolution.json"));
 });
+test("schema-3 import records are finished entries; an invalid one is unresolved",async()=>{
+ const {renderImportReceipt}=await import("../src/import_receipt.ts");
+ const id="IMP-261209-231500-spencerkelly",text=renderImportReceipt({schema:3,importId:id,actor:"spencerkelly",at:"2026-12-09T23:15:00-08:00",tool:"0.20.72",vaultMode:"sharepoint",sources:[{kind:"bom",name:"A.xlsx",sha256:"c".repeat(64)}],written:["BOM/A.md"],held:[],entries:[]});
+ const files=new Map([[IMPORT_HISTORY_ROOT+"/"+id+".json",text],[IMPORT_HISTORY_ROOT+"/IMP-261209-231600-spencerkelly.json","{\"schema\":3}"]]);
+ const store={list:async()=>[...files.keys()].map(p=>p.split("/").pop()),read:async p=>files.get(p)??null};
+ const rows=await inspectImportHistory(store);
+ assert.deepEqual(rows.map(r=>[r.fingerprint,r.state]),[[id,"applied"],["IMP-261209-231600-spencerkelly","unresolved"]]);
+ assert.equal(rows[0].targetCount,1);assert.equal(rows[0].source,"A.xlsx");
+});

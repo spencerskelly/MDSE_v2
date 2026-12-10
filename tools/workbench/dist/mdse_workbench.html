@@ -2146,6 +2146,7 @@ async function verifyImportTarget(pack              ,vaultMarker       ,files   
 
 
 
+
 const IMPORT_HISTORY_ROOT="_ops/ImportReceipts";
                         
                                                                                                                     
@@ -2198,8 +2199,11 @@ function validateHistoricalImportReconciliation(i             ,key       ,rr    
  if(rr.recovery!==undefined&&(rr.recovery.kind!=="reconstructed-current-evidence"||typeof rr.recovery.actor!=="string"||typeof rr.recovery.reason!=="string"||!rr.recovery.reason.trim()))throw Error("Invalid recovery disposition");
 }
 async function inspectImportHistory(store                   )                              {
- const names=await store.list(),keys=new Set        ();
- for(const name of names){const m=/^([a-f0-9]{64})(?:\.(?:intent|reconciliation|resolution))?\.json$/.exec(name);if(!m)throw Error("Unexpected import evidence file; inspect local history");keys.add(m[1] );}
+ const names=await store.list(),keys=new Set        (),receipts         =[];
+ for(const name of names){
+  if(/^IMP-[0-9]{6}-[0-9]{6}-[a-z][a-z-]{2,39}\.json$/.test(name)){receipts.push(name);continue;}   // schema-3 import records (IMP-141, D-0198)
+  const m=/^([a-f0-9]{64})(?:\.(?:intent|reconciliation|resolution))?\.json$/.exec(name);if(!m)throw Error("Unexpected import evidence file; inspect local history");keys.add(m[1] );
+ }
  if(keys.size>250)throw Error("Import history exceeds 250 packages; administrative archive review required");
  const result                     =[];
  for(const key of keys){
@@ -2236,6 +2240,15 @@ async function inspectImportHistory(store                   )                   
     }
    }
   }catch(e){entry.state="unresolved";entry.detail=e instanceof Error?e.message:"Import evidence unreadable";}
+  result.push(entry);
+ }
+ for(const name of receipts.sort()){
+  const id=name.slice(0,-5),entry                   ={fingerprint:id,txId:null,decision:"approved",actor:"",at:"",source:"",state:"unresolved",detail:"",counts:null,targetCount:0};
+  try{
+   const text=await store.read(IMPORT_HISTORY_ROOT+"/"+name);if(text===null)throw Error("Import record disappeared during inspection");
+   const r=validateImportReceipt(text,id);
+   Object.assign(entry,{actor:r.actor,at:r.at,source:r.sources[0]?.name??"",targetCount:r.written.length,state:"applied",detail:"Schema-3 import record; written last, so the run finished"+(r.held.length?"; "+r.held.length+" file(s) held":"")});
+  }catch(e){entry.detail=e instanceof Error?e.message:String(e);}
   result.push(entry);
  }
  return result.sort((a,b)=>b.at.localeCompare(a.at)||a.fingerprint.localeCompare(b.fingerprint));

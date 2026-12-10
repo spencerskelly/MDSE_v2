@@ -598,7 +598,24 @@ const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i
  * A missed permission/race/conflict aborts instead of silently overwriting an edited note.
  * Recovery archives are intentionally left in place even after successful Apply. */
 let lastWrittenPaths = [];
-let lastHeldPaths = [], lastHolds = [];
+let lastHeldPaths = [], lastHolds = [], lastReceipt = null;
+/** The run's changelog-type note, which carries the import record line (IMP-075). */
+const RUN_NOTE = /^99_System\/11_Import\/(?:Changelog |Import Run |BOM Update )[^/]*\.md$/;
+const RECEIPT_ACTION = { created: "created", filled: "filled", changed: "replaced", appended: "added", conflict: "review", flagged: "added" };
+/** EA merge changes (D-0198). Values are not yet carried by the merge plan (step 3); the description is. */
+function eaReceiptEntries(res) {
+  return (res && Array.isArray(res.changes) ? res.changes : []).filter((c) => c.kind !== "created").map((c) => ({ path: c.path, uid: null, field: c.field || "", action: RECEIPT_ACTION[c.kind] || "added", previous: null, imported: null, previousSource: null, at: null, detail: c.detail || "" }));
+}
+/** BOM update items and holds: written items, and every item or hold that was not written (D-0191, D-0198). */
+function bomReceiptEntries(scan, applied) {
+  const done = new Set(applied.map((i) => i.id)), out = [];
+  for (const i of scan.items) out.push({ path: i.path, uid: null, field: i.category + (i.key ? " " + i.key : ""), action: done.has(i.id) ? (i.kind === "add" ? "added" : "replaced") : "not-written", previous: i.before || null, imported: i.after || null, previousSource: i.kind === "add" ? null : i.edited ? "edited" : "earlier-import", at: null, detail: i.summary });
+  for (const h of scan.holds) out.push({ path: h.path, uid: null, field: h.code, action: "not-written", previous: null, imported: null, previousSource: null, at: null, detail: h.message });
+  return out;
+}
+async function receiptSources(list) {
+  const out = []; for (const [kind, file] of list) if (file) out.push({ kind, name: file.name, sha256: await fileSha256(file) }); return out;
+}
 /** IMP-143: unfinished operations hold only the notes they name and the notes that refer to them; the rest is written. */
 async function splitImportHolds(files) {
   const holds = await browserImportHolds(vaultHandle), split = splitHeldWrites(files, holds);
@@ -607,13 +624,16 @@ async function splitImportHolds(files) {
   if (lastHeldPaths.length) log(`held ${lastHeldPaths.length} file(s) named by unfinished operations: ` + holds.map((h) => `${h.kind} ${h.id}: ${h.detail}`).slice(0, 5).join("; "));
   return split.write;
 }
+function receiptHtml() {
+  return lastReceipt ? `<p class=mut>Import record: <code>${esc(lastReceipt.path)}</code> · SHA-256 <code>${esc(lastReceipt.sha.slice(0, 16))}…</code></p>` : "";
+}
 function heldHtml() {
   if (!lastHeldPaths.length) return "";
   return `<p class=warn>${lastHeldPaths.length} file(s) held because an unfinished operation names them or they refer to one; they were not written. Resolve the operation, then import again.</p><pre>${esc(lastHeldPaths.slice(0, 25).join("\n"))}${lastHeldPaths.length > 25 ? "\n… and " + (lastHeldPaths.length - 25) + " more" : ""}</pre>`;
 }
 async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) {
   await browserAllJournalsReady(vaultHandle);
-  lastWrittenPaths = []; lastHeldPaths = []; lastHolds = [];
+  lastWrittenPaths = []; lastHeldPaths = []; lastHolds = []; lastReceipt = null;
   files = await splitImportHolds(files);
   const paths = badPaths(files);
   if (paths.length) throw new Error("Unsafe Windows/macOS output: " + paths.slice(0, 3).join("; "));
@@ -638,6 +658,19 @@ async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) 
     writes.push(f);
   }
   if (!writes.length) return 0;
+  // IMP-141, D-0198: the run's import record. Built from the actual writes; its hash goes into the changelog; it is written last.
+  let receipt = null;
+  if (opts.receipt) {
+    const importId = makeImportId(new Date(), person.code), path = importReceiptPath(importId);
+    if (await existingVaultFile(path)) throw new Error("Import record already exists: " + path + ". Wait a second and retry.");
+    const uidOf = (f) => f.bytes ? null : (/^uid:\s*(\S+)\s*$/m.exec(f.content)?.[1] ?? null), held = new Set(lastHeldPaths);
+    const created = writes.filter((f) => originals.get(f.path) === null).map((f) => ({ path: f.path, uid: uidOf(f), field: "note", action: "created", previous: null, imported: null, previousSource: null, at: null, detail: "New file" }));
+    const entries = opts.receipt.entries.map((e) => held.has(e.path) ? { ...e, action: "held" } : e);
+    const text = renderImportReceipt({ schema: 3, importId, actor: person.code, at: localIso(), tool: IMPORTER_VERSION, vaultMode: vaultModeOf(await readVaultFile(".vault.yaml")), sources: opts.receipt.sources, written: writes.map((f) => f.path), held: [...lastHeldPaths], entries: [...created, ...entries] });
+    const sha = importReceiptSha256(text), line = importReceiptLine(importId, sha);
+    for (const f of writes) if (!f.bytes && RUN_NOTE.test(f.path)) f.content = f.content.replace(/\n*$/, "\n\n" + line + "\n");
+    receipt = { path, text, sha, importId };
+  }
   const stamp = localIso().replace("T", " ").replace(/:/g, ".");
   const id = "TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join("");
   const journalRoot = `99_System/11_Import/Import ${stamp} ${id}/`, backupRoot = journalRoot+"Replaced/";
@@ -677,9 +710,14 @@ async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) 
     progress:async(n,total)=>{if(n%20===0||n===total){onProgress(n,total);await sleep(0);}}
   };
   try{
-    const receipt=await txExecute(adapter,{id,actor:person.code,context:"Importer guarded write",capability:"Browser compare/read then write; no atomic CAS; no multi-file atomicity",at:new Date().toISOString()},operations);
-    lastWrittenPaths=receipt.verified;for(const f of writes)noteWritten(f);
-    return receipt.verified.length;
+    const txReceipt=await txExecute(adapter,{id,actor:person.code,context:"Importer guarded write",capability:"Browser compare/read then write; no atomic CAS; no multi-file atomicity",at:new Date().toISOString()},operations);
+    lastWrittenPaths=txReceipt.verified;for(const f of writes)noteWritten(f);
+    if(receipt){
+      await writeFile(vaultHandle,receipt.path,receipt.text);
+      if(await readVaultFile(receipt.path)!==receipt.text)throw Error("Import record readback failed: "+receipt.path);
+      lastReceipt=receipt;log("import record "+receipt.importId+" sha256 "+receipt.sha);
+    }
+    return txReceipt.verified.length;
   }catch(e){lastWrittenPaths=[];await rescanVault();throw Error(String(e.message||e)+" Recovery evidence: "+journalRoot);}
 
 }
@@ -785,8 +823,9 @@ bindOperation("genAdd","click", async () => {
     const clash = writeClashes(r.files);
     if (clash.length) { progFail(); $("genStatus").innerHTML = `<span class=bad>${clash.length} note(s) would replace or duplicate a different note in this folder; nothing was written.</span><pre>${esc(clash.slice(0, 25).join("\n"))}${clash.length > 25 ? "\n… and " + (clash.length - 25) + " more" : ""}</pre>`; return; }
     if (!confirm(`Write up to ${r.files.length} file(s) into "${vaultHandle.name}"? Existing files will be archived before changes; nothing will be deleted unless recovering a failed write.`)) { progFail(); $("genStatus").textContent = "Cancelled."; return; }
-    const n = await safeImportWrite(r.files, new Map(vaultFiles || []), (done, total) => stageAt(4, done / total, `Writing/verifying files (${done} of ${total})`));
-    progDone(`Wrote ${n} files`); $("genStatus").innerHTML = `<span class=ok>Wrote and verified ${n} changed file(s) into ${esc(vaultHandle.name)}. Recovery copies retained for existing files.</span>` + heldHtml(); showTrust(`in the folder “${esc(vaultHandle.name)}”`);
+    const sources = await receiptSources([["qeax", source && source.file], ["bom", bom && bom.file], ["sales", sales && sales.file]]);
+    const n = await safeImportWrite(r.files, new Map(vaultFiles || []), (done, total) => stageAt(4, done / total, `Writing/verifying files (${done} of ${total})`), { receipt: { sources, entries: eaReceiptEntries(r.res) } });
+    progDone(`Wrote ${n} files`); $("genStatus").innerHTML = `<span class=ok>Wrote and verified ${n} changed file(s) into ${esc(vaultHandle.name)}. Recovery copies retained for existing files.</span>` + receiptHtml() + heldHtml(); showTrust(`in the folder “${esc(vaultHandle.name)}”`);
     await runImportCheck({ eaRun: r.res, withBom: !!r.bomRes, written: lastWrittenPaths, afterWrite: true });   // D-0175
     await showToolset();
   } catch (e) { reportFailure(e, "write to folder"); }
@@ -990,8 +1029,9 @@ bindOperation("bomApply","click", async () => {
     // ADP-002: the same guarded write as an import: collision checks, verified recovery copies, an unchanged-since-scan
     // check before each write, read-back after it, and rollback if anything fails
     const scanned = bomScanned; bomScanned = null;
-    const n = await safeImportWrite(r.writes, scanned.scanFiles, (done, total) => { $("bomUpdStatus").textContent = `Writing and checking ${done} of ${total}…`; }, { strictNew: true });
-    $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").innerHTML = `<span class=ok>Applied ${r.applied.length} change(s); wrote and verified ${n} file(s), including the report in 99_System/11_Import. Recovery copies of replaced notes are in 99_System/11_Import. Scan again to see what is left.</span>`; $("bomUpdOut").innerHTML = heldHtml(); log(`bom update applied: ${r.applied.length} changes, ${n} files`); await runImportCheck({ eaRun: null, withBom: true, written: lastWrittenPaths, afterWrite: true });   // D-0175
+    const sources = await receiptSources([["bom", bom.file]]);
+    const n = await safeImportWrite(r.writes, scanned.scanFiles, (done, total) => { $("bomUpdStatus").textContent = `Writing and checking ${done} of ${total}…`; }, { strictNew: true, receipt: { sources, entries: bomReceiptEntries(scanned, r.applied) } });
+    $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").innerHTML = `<span class=ok>Applied ${r.applied.length} change(s); wrote and verified ${n} file(s), including the report in 99_System/11_Import. Recovery copies of replaced notes are in 99_System/11_Import. Scan again to see what is left.</span>`; $("bomUpdOut").innerHTML = receiptHtml() + heldHtml(); log(`bom update applied: ${r.applied.length} changes, ${n} files`); await runImportCheck({ eaRun: null, withBom: true, written: lastWrittenPaths, afterWrite: true });   // D-0175
   } catch (e) { bomScanned=null; $("bomApply").disabled = true; reportFailure(e, "apply BOM changes"); $("bomUpdStatus").innerHTML = `<span class=bad>${esc(e.message || String(e))} Scan again before applying.</span>`; }
 });
 /* Every button press is acknowledged: the button dips for a moment and a small note names what was pressed (D-0093). */

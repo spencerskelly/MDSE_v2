@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.73 — IMP-141 import record (2026-12-09)
+
+- **Bootstrap 0.1.6 / Importer and toolset 0.20.73:** IMP-141 import record: schema-3 JSON receipt written last, hash in the changelog; Workbench reads schema-3 receipts; Git vaults commit receipts (D-0198)
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.72 — IMP-143 import write guard (2026-12-09)
 
 - **Importer and toolset 0.20.72:** IMP-143 import write guard: finished logs and receipts never block; unfinished operations hold only their notes (D-0201)
