@@ -1,6 +1,12 @@
 {
-  "version": "0.20.88",
+  "version": "0.20.89",
   "history": [
+    {
+      "version": "0.20.89",
+      "date": "2026-12-10",
+      "status": "candidate",
+      "summary": "Importer output integrity: ZIP32 path/collision hardening and explicit directories; every ZIP verified entry by entry before download; failed EA/BOM generation writes nothing; recovery ZIP if a new-vault write fails; write-phase progress"
+    },
     {
       "version": "0.20.88",
       "date": "2026-12-10",

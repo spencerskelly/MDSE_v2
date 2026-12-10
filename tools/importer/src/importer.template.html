@@ -444,6 +444,24 @@ async function assemble(existing, writeStage, importId = null) {
 }
 const STAGES = [{ label: "Fingerprint the QEAX", w: 1 }, { label: "Translate the EA model", w: 10 }, { label: "Map the bill of materials", w: 2 }, { label: "Assemble the vault", w: 1 }, { label: "Write the files", w: 3 }];
 const wasNew = () => !(vaultHandle && vaultExists);
+const generatedBlocked = r => (r.res && r.res.status === "FAILED") || (r.bomRes && r.bomRes.status !== "WRITE_READY");
+let verifiedZipUrl = null;
+async function verifiedVaultZip(files, name = "MDSE.zip") {
+  const bad = badPaths(files);
+  if (bad.length) throw Error("Unsafe ZIP output: " + bad.slice(0, 5).join("; "));
+  const enc = new TextEncoder(), entries = files.map(f => [f.path, f.bytes || enc.encode(f.content)]);
+  stageAt(4, 0.15, "Packaging ZIP…", true); await tick();
+  const bytes = MDSE.zip(entries);
+  stageAt(4, 0.75, "Verifying every ZIP entry…", true); await tick();
+  const result = MDSE.verifyZip(bytes, entries);
+  if (result.files !== files.length) throw Error("ZIP file count mismatch");
+  if (verifiedZipUrl) URL.revokeObjectURL(verifiedZipUrl);
+  verifiedZipUrl = URL.createObjectURL(new Blob([bytes], {type:"application/zip"}));
+  const link = document.createElement("a");
+  link.href = verifiedZipUrl; link.download = name; link.textContent = "Download verified ZIP";
+  log("ZIP VERIFIED: " + JSON.stringify(result));
+  return {link, result};
+}
 
 function showTrust(where) {
   $("cTrust").classList.remove("off"); $("st4").className = "done"; $("st5").className = "now";
@@ -463,12 +481,12 @@ bindOperation("genNew","click", async () => {
     if(vaultMode!=="zip")throw Error("Select new ZIP mode first.");
     progStart(STAGES); const r = await assemble(null);
     $("genOut").innerHTML = r.summaryHtml;
-    const blocked = r.res && r.res.status !== "WRITE_READY";
-    if (blocked || !r.files.length) { progFail(); $("genStatus").innerHTML = `<span class=bad>${r.res ? r.res.status : "NOTHING_TO_WRITE"}: no ZIP was built</span>`; return; }
-    stageAt(4, 0, "Compressing the ZIP…", true); await tick();
-    const enc = new TextEncoder(), bytes = MDSE.zip(r.files.map((f) => [f.path, f.bytes || enc.encode(f.content)]));
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([bytes], { type: "application/zip" })); a.download = "MDSE.zip"; a.click();
-    progDone(`MDSE.zip built, ${r.files.length} files`); $("genStatus").innerHTML = `<span class=ok>MDSE.zip: ${r.files.length} files. Your browser has saved it.</span>`; showTrust("in MDSE.zip");
+    if (generatedBlocked(r) || (r.res && r.res.status !== "WRITE_READY") || !r.files.length) { progFail(); $("genStatus").textContent = "Import generation blocked; no ZIP built. Review source results."; return; }
+    const {link, result} = await verifiedVaultZip(r.files);
+    progDone(`ZIP verified: ${result.files} files`);
+    $("genStatus").textContent = `Verified ${result.files} files and ${result.directories} directories in memory. Save/extraction not yet verified. `;
+    $("genStatus").append(link);
+    link.click(); showTrust("in MDSE.zip");
   } catch (e) { reportFailure(e, "build ZIP"); }
 });
 /* ---- Check before import: every flag the run would write, with nothing written ------------------------------------------- */
@@ -683,11 +701,14 @@ const vaultEnv = (onProgress) => ({
   progress: async (n, total) => { if (onProgress && (n % 20 === 0 || n === total)) { onProgress(n, total); await sleep(0); } }
 });
 async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) {
+  const phase = async text => { if (opts.strictNew) $("bomUpdStatus").textContent=text; else stageAt(4,0,text,true); await tick(); };
+  await phase("Checking write permissions and transaction journals…");
   await browserAllJournalsReady(vaultHandle);
   lastWrittenPaths = []; lastHeldPaths = []; lastHolds = []; lastReceipt = null; lastPipeline = null; lastRun = null;
   files = await splitImportHolds(files);
   const paths = badPaths(files);
   if (paths.length) throw new Error("Unsafe Windows/macOS output: " + paths.slice(0, 3).join("; "));
+  await phase("Checking output path collisions…");
   const caseConflicts = await pathNameConflicts(vaultHandle, files.map((f) => f.path));
   if (caseConflicts.length) throw new Error("Case/Unicode collision: " + caseConflicts.slice(0, 3).join("; "));
   await requireWorkFolder();
@@ -936,6 +957,7 @@ bindOperation("eaPackage","click", async () => {
   finally{refreshButtons();}
 });
 bindOperation("genAdd","click", async () => {
+  let newVaultRecovery = null;
   await ensureWorkAccess();
   try {
     invalidateBom();invalidateMaintenance();
@@ -944,6 +966,8 @@ bindOperation("genAdd","click", async () => {
     if (unsafe) throw new Error(unsafe);
     const importId = vaultExists ? await freshImportId() : null;   // named in the review callouts the merge adds (IMP-083) and in the record
     const r = await assemble(vaultExists ? { hasVault: true, files: new Map(vaultFiles), allPaths: new Set(allPaths) } : null, undefined, importId);
+    if (generatedBlocked(r)) { $("genOut").innerHTML=r.summaryHtml; progFail(); $("genStatus").textContent="Import generation blocked; nothing written."; return; }
+    if (!vaultExists) newVaultRecovery=r.files;
     if (vaultExists) {
       if ($("toolUpd").checked) {
         const up = await planVaultUpdate({ base: BASEVAULT, read: readVaultFile, runDate: localIso() }), taken = new Set(r.files.map((f) => f.path.toLowerCase()));
@@ -962,11 +986,19 @@ bindOperation("genAdd","click", async () => {
     if (!confirm(`${$("stageOnly").checked ? "Stage" : "Write"} up to ${r.files.length} file(s) for "${vaultHandle.name}"? The run is kept in the local work folder until it is finished; a file that cannot be written does not stop the others, and a note changed since the scan is not overwritten.`)) { progFail(); $("genStatus").textContent = "Cancelled."; return; }
     const sources = await receiptSources([["qeax", source && source.file], ["bom", bom && bom.file], ["sales", sales && sales.file]]);
     const n = await safeImportWrite(r.files, new Map(vaultFiles || []), (done, total) => stageAt(4, done / total, `Writing/verifying files (${done} of ${total})`), { ...(importId ? { importId } : {}), stage: $("stageOnly").checked, receipt: { sources, entries: eaReceiptEntries(r.res) } });
+    newVaultRecovery=null;
     progDone($("stageOnly").checked ? "Staged" : `Wrote ${n} files`); $("genStatus").innerHTML = ($("stageOnly").checked ? `<span class=ok>Staged ${esc(lastRun ? lastRun.id : "")} in the work folder; promote it from the work folder list.</span>` : `<span class=ok>Wrote and verified ${n} changed file(s) into ${esc(vaultHandle.name)}.</span>`) + receiptHtml() + heldHtml() + pipelineHtml(); showTrust(`in the folder “${esc(vaultHandle.name)}”`);
     const check = await runImportCheck({ eaRun: r.res, withBom: !!r.bomRes, written: lastWrittenPaths, afterWrite: true });   // D-0175
     await settleRun(lastRun, check);   // D-0202
     await showToolset();
-  } catch (e) { reportFailure(e, "write to folder"); }
+  } catch (e) { reportFailure(e, "write to folder");
+    if (newVaultRecovery && newVaultRecovery.length) {
+      try {
+        const {link,result}=await verifiedVaultZip(newVaultRecovery,"MDSE-recovery.zip");
+        progFail(); $("genStatus").append(document.createTextNode(` · ${result.files} generated files recovered in verified ZIP. Extract into a DIFFERENT empty folder. Original target may be partial; preserve its recovery evidence. `),link);
+      }catch(zipError){progFail();log("ZIP recovery also failed: "+String(zipError.message||zipError));}
+    }
+  }
 });
 
 /* ---- Maintenance: update an existing vault ----------------------------------------------------------------------------- */

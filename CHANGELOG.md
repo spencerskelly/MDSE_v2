@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.90 — Importer output integrity (2026-12-10)
+
+- **Importer and toolset 0.20.90:** Importer output integrity: ZIP32 path/collision hardening and explicit directories; every ZIP verified entry by entry before download; failed EA/BOM generation writes nothing; recovery ZIP if a new-vault write fails; write-phase progress
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.89 — Base vault (2026-12-10)
 
 - **Bootstrap 0.1.7 / Importer and toolset 0.20.89:** Base vault: SysML v2 relationship reference notes in 99_System/04_Language/Relationships (generated, not model authority); review-only endpoint matrix and EA crosswalk in governance/language

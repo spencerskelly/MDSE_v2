@@ -218,22 +218,78 @@ const MDSE = (() => {
     return { text: crlf(text, out), removed: true, reason: "" };
   }
 
-  function zip(entries) { // entries: [[path, Uint8Array]]
-    const enc = new TextEncoder(), parts = [], central = []; let off = 0;
-    const u16 = (v) => [v & 255, (v >>> 8) & 255], u32 = (v) => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  // ZIP32, stored. Explicit DOS directory and archive attributes for Windows Explorer.
+  // Reject unrepresentable archives rather than truncating fields into a corrupt ZIP.
+  function zip(entries) {
+    const enc = new TextEncoder(), parts = [], central = [], files = new Map(), dirs = new Map();
+    const fold = p => p.normalize("NFC").toLowerCase();
+    const safe = p => typeof p === "string" && p.split("/").every(s => s && s !== "." && s !== ".." && !/[\\<>:"|?*\x00-\x1f]|[. ]$/.test(s) && !/^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/i.test(s));
     for (const [path, data] of entries) {
+      if (!safe(path) || !(data instanceof Uint8Array)) throw Error("Invalid ZIP entry: " + path);
+      const key = fold(path);
+      if (files.has(key) || dirs.has(key)) throw Error("Duplicate or conflicting ZIP path: " + path);
+      files.set(key, [path, data]);
+      const seg = path.split("/");
+      for (let i = 1; i < seg.length; i++) {
+        const dir = seg.slice(0, i).join("/"), k = fold(dir);
+        if (files.has(k) || (dirs.has(k) && dirs.get(k) !== dir)) throw Error("Conflicting ZIP directory: " + dir);
+        dirs.set(k, dir);
+      }
+    }
+    const inventory = [...Array.from(dirs.values(), p => [p + "/", new Uint8Array(0), true]), ...Array.from(files.values(), ([p, d]) => [p, d, false])];
+    const max = 0xffffffff, limit = (n, m, label) => { if (!Number.isSafeInteger(n) || n >= m) throw Error("ZIP32 limit exceeded: " + label); };
+    limit(inventory.length, 0xffff, "entry count (including directories)");
+    let off = 0;
+    const u16 = v => [v & 255, (v >>> 8) & 255], u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+    for (const [path, data, directory] of inventory) {
       const name = enc.encode(path), crc = crc32(data);
+      limit(name.length, 0xffff, path); limit(data.length, max, path);
       const local = new Uint8Array([0x50, 0x4b, 3, 4, ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), ...u16(0)]);
       parts.push(local, name, data);
-      central.push(new Uint8Array([0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), name);
-      off += local.length + name.length + data.length;
+      central.push(new Uint8Array([0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(directory ? 0x10 : 0x20), ...u32(off)]), name);
+      off += local.length + name.length + data.length; limit(off, max, "local records");
     }
     const cdSize = central.reduce((s, x) => s + x.length, 0);
-    const end = new Uint8Array([0x50, 0x4b, 5, 6, 0, 0, 0, 0, ...u16(entries.length), ...u16(entries.length), ...u32(cdSize), ...u32(off), 0, 0]);
-    const all = [...parts, ...central, end], total = all.reduce((s, x) => s + x.length, 0), out = new Uint8Array(total); let p = 0;
-    for (const x of all) { out.set(x, p); p += x.length; } return out;
+    limit(cdSize, max, "central directory"); limit(off + cdSize + 22, max, "archive size");
+    const end = new Uint8Array([0x50, 0x4b, 5, 6, 0, 0, 0, 0, ...u16(inventory.length), ...u16(inventory.length), ...u32(cdSize), ...u32(off), 0, 0]);
+    const out = new Uint8Array(off + cdSize + end.length); let p = 0;
+    for (const x of [...parts, ...central, end]) { out.set(x, p); p += x.length; }
+    return out;
   }
-  return { SYSML_HEADING, SOURCE_HEADING, EA_OWNED_KEYS, parse, extractSysml, qualifiedNames, validate, renderSysmlSection, replaceSysmlBlock, mergeNote, indexByUid, crc32, zip, setFrontmatterField, removeFlag };
+  // Read actual output, not the writer's inventory; reconcile every file's bytes.
+  function verifyZip(bytes, entries) {
+    const expected = new Map(entries);
+    if (expected.size !== entries.length) throw Error("Duplicate expected ZIP paths");
+    const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), u16 = p => v.getUint16(p, true), u32 = p => v.getUint32(p, true);
+    const dec = new TextDecoder("utf-8", {fatal:true}), seen = new Set(), dirs = new Set(), required = new Set();
+    for (const path of expected.keys()) { const s = path.split("/"); for (let i=1;i<s.length;i++) required.add(s.slice(0,i).join("/")+"/"); }
+    const end = bytes.length - 22;
+    if (end < 0 || u32(end) !== 0x06054b50 || u16(end+4) || u16(end+6) || u16(end+20) || u16(end+8)!==u16(end+10)) throw Error("Invalid ZIP end record");
+    const count=u16(end+10), start=u32(end+16);
+    if (start+u32(end+12)!==end || count!==expected.size+required.size) throw Error("ZIP inventory mismatch");
+    let p=start, localEnd=0, payloadBytes=0;
+    for (let i=0;i<count;i++) {
+      if (p+46>end || u32(p)!==0x02014b50) throw Error("Invalid central record");
+      const n=u16(p+28), extra=u16(p+30), comment=u16(p+32), size=u32(p+24), crc=u32(p+16), off=u32(p+42);
+      if (p+46+n+extra+comment>end || extra || comment || u16(p+8)!==0x0800 || u16(p+10)!==0 || u32(p+20)!==size || off!==localEnd || off+30>start || u32(off)!==0x04034b50) throw Error("Invalid ZIP entry metadata");
+      const name=dec.decode(bytes.subarray(p+46,p+46+n)), dataStart=off+30+n;
+      if (u16(off+6)!==0x0800 || u16(off+8)!==0 || u32(off+14)!==crc || u32(off+18)!==size || u32(off+22)!==size || u16(off+26)!==n || u16(off+28)!==0 || dataStart+size>start || dec.decode(bytes.subarray(off+30,dataStart))!==name) throw Error("ZIP local/central mismatch: "+name);
+      const data=bytes.subarray(dataStart,dataStart+size);
+      if (crc32(data)!==crc || seen.has(name) || dirs.has(name)) throw Error("ZIP CRC or duplicate entry: "+name);
+      if (name.endsWith("/")) {
+        if (!required.has(name) || size!==0 || !(u32(p+38)&0x10)) throw Error("Invalid ZIP directory: "+name);
+        dirs.add(name);
+      } else {
+        const original=expected.get(name);
+        if (!original || !(u32(p+38)&0x20) || original.length!==size || !data.every((b,j)=>b===original[j])) throw Error("ZIP file differs: "+name);
+        seen.add(name); payloadBytes+=size;
+      }
+      localEnd=dataStart+size; p+=46+n+extra+comment;
+    }
+    if (p!==end || localEnd!==start || seen.size!==expected.size || dirs.size!==required.size) throw Error("ZIP file count or layout mismatch");
+    return {files:seen.size,directories:dirs.size,payloadBytes,archiveBytes:bytes.length};
+  }
+  return { SYSML_HEADING, SOURCE_HEADING, EA_OWNED_KEYS, parse, extractSysml, qualifiedNames, validate, renderSysmlSection, replaceSysmlBlock, mergeNote, indexByUid, crc32, zip, verifyZip, setFrontmatterField, removeFlag };
 })();
 
 const CLASSES = {"Actor":{"prefix":"ACT","subtype":[]},"Artifact":{"prefix":"ART","subtype":[]},"Behavior":{"prefix":"BEH","subtype":["function","activity","action","step"]},"Condition":{"prefix":"COND","subtype":["state","state machine","mode","design"]},"Diagram":{"prefix":"DIA","subtype":["custom","logical","use case","composite structure","statechart","activity","sequence","package"]},"Document":{"prefix":"DOC","subtype":[]},"Failure Mode":{"prefix":"FM","subtype":[]},"Functional Flow":{"prefix":"FFLOW","subtype":[]},"Info":{"prefix":"INFO","subtype":["change","decision","goal","task",""],"prefixBySubtype":{"change":"ECO"}},"Issue":{"prefix":"ISS","subtype":["engineering issue","lifecycle risk"]},"Item Flow":{"prefix":"IFLOW","subtype":["information","energy","material"]},"Object":{"prefix":"OBJ","subtype":["electrical","circuit","mechanical","software","firmware","part","interface"]},"Plan":{"prefix":"PLAN","subtype":[]},"Procedure":{"prefix":"PROC","subtype":["test","assembly","configuration","commissioning","calibration","maintenance","repair","decommissioning"]},"Requirement":{"prefix":"REQ","subtype":["functional","design","standard","stakeholder","engineering"],"prefixBySubtype":{"standard":"STD","stakeholder":"STK"}},"Result":{"prefix":"RES","subtype":[]},"Setup":{"prefix":"SETUP","subtype":[]},"Use Case":{"prefix":"UC","subtype":["what","where","why","when","who"]},"Verification":{"prefix":"VER","subtype":["test","analysis","inspection","demonstration"]},"modelCheck":{"prefix":"MC","subtype":["StateNode","Change","Boundary","Decision","ActivityPartition","Trigger","Synchronization","Sequence","ActionPin","ProxyConnector","Event","ActivityParameter","Package","Review"]}};

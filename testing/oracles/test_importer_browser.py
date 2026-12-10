@@ -313,7 +313,7 @@ class FullVaultBuild(unittest.TestCase):
             self.assertIn("skellyspencer", z.read("99_System/04_People/Spencer Skelly.md").decode())
             self.assertIn("mdse-bootstrap", z.read(".obsidian/community-plugins.json").decode())
             self.assertIn("99_System/05_Templates", z.read(".obsidian/plugins/templater-obsidian/data.json").decode())
-            parts = [n for n in names if n.startswith("BOM/Parts/")]
+            parts = [n for n in names if n.startswith("BOM/Parts/") and not n.endswith("/")]   # the ZIP also carries explicit directory entries
             self.assertEqual(len(parts), 6, "3 part numbers and a note for each CL1 (D-0135)")
             self.assertTrue(any(n.startswith("99_System/11_Import/BOM Findings") for n in names))
             self.assertIn("Trust author and enable plugins", pg.inner_text("#trustBody"))
