@@ -341,19 +341,26 @@ class InterruptedExistingImportBrowser(unittest.TestCase):
             pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom.tsv')")
             pg.uncheck("#toolUpd")
             pg.evaluate("""() => {
-              const original = writeFile; let n = 0;
+              const original = writeFile; let n = 0; window.__originalWriteFile = original;
               writeFile = async (root, path, data) => {
                 if (path.startsWith('BOM/Parts/') && ++n === 2) throw Error('Injected BOM import interruption');
                 return original(root, path, data);
               };
             }""")
             pg.click("#genAdd")
-            pg.wait_for_function("document.getElementById('genStatus').textContent.includes('recovered:')")
+            # D-0200: one failed file pauses the run; the rest is written, the user's note is untouched, Resume finishes it
+            pg.wait_for_function("document.getElementById('genStatus').textContent.includes('could not be written')")
             self.assertIn("Injected BOM import interruption", pg.inner_text("#genStatus"))
             self.assertEqual(pg.evaluate("window.__read('10_Model/Charger.md')"), "my note\n")
-            self.assertNotIn("INCOMPLETE rollback", pg.inner_text("#genStatus"))
-            self.assertIsNone(pg.evaluate("window.__readPart('81076-002')"),
-                              "no partially imported part should remain after a successful rollback")
+            self.assertIn("Unfinished IMP-", pg.inner_text("#workOut"))
+            self.assertFalse(pg.evaluate("(async () => { try { const r = await navigator.storage.getDirectory(); await (await r.getDirectoryHandle('_ops')).getDirectoryHandle('ImportReceipts'); return true; } catch (e) { return false; } })()"),
+                             "no import record until the run is finished")
+            pg.evaluate("() => { writeFile = window.__originalWriteFile; }")
+            pg.click("#workOut >> text=Resume")
+            pg.wait_for_function("document.getElementById('workMsg').textContent.includes('wrote')")
+            self.assertIsNotNone(pg.evaluate("window.__readPart('81076-002')"), "the paused part is written by Resume")
+            self.assertNotIn("Unfinished", pg.inner_text("#workOut"))
+            self.assertIn("Import record:", pg.inner_text("#workMsg"))
             b.close()
         self.assertEqual(errors, [])
 
@@ -451,8 +458,8 @@ class BomUpdateBrowser(unittest.TestCase):
         pg.evaluate("""() => { window.__partPath = async (pn) => { const root = await navigator.storage.getDirectory(); const walk = async (d, pre) => { for await (const [n, h] of d.entries()) { if (h.kind === 'directory') { const r = await walk(h, pre + n + '/'); if (r) return r; } else if (n === pn + '.md' && pre.startsWith('BOM/Parts/')) return pre + n; } return null; }; return await walk(root, ''); }; }""")
         return b, pg
 
-    def test_bom_apply_refuses_a_note_edited_after_the_scan(self):
-        """ADP-002: Apply checks each note against the scan before writing it and leaves an edit in place."""
+    def test_bom_apply_keeps_a_note_edited_after_the_scan_and_writes_the_rest(self):
+        """D-0200: a note changed since the scan is not overwritten; it is re-planned by a new scan; the rest is written."""
         errors = []
         with tempfile.TemporaryDirectory() as d, sync_playwright() as pw:
             b, pg = self._scanned_update(pw, d, errors)
@@ -461,37 +468,35 @@ class BomUpdateBrowser(unittest.TestCase):
             edited = pg.evaluate("window.__read(%r)" % path) + "\nEdited by hand after the scan.\n"
             pg.evaluate("([p, t]) => window.__write(p, t)", [path, edited])
             pg.click("#bomApply")
-            pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('Scan again')")
-            self.assertIn("edited during import preparation", pg.inner_text("#bomUpdStatus"))
+            pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('Applied')")
             self.assertEqual(pg.evaluate("window.__read(%r)" % path), edited, "the edit made after the scan is kept")
-            self.assertNotIn("CABLE ASSEMBLY", pg.evaluate("window.__read(%r)" % path))
+            self.assertIn("changed since the scan were not overwritten", pg.inner_text("#bomUpdOut"))
             b.close()
         self.assertEqual(errors, [])
 
-    def test_bom_apply_rolls_back_when_a_write_fails(self):
-        """ADP-002: a failure partway through restores the notes already written and keeps verified recovery copies."""
+    def test_bom_apply_pauses_when_a_write_fails_and_resume_finishes(self):
+        """D-0200: a failure pauses the run without rolling back verified writes; Resume writes the rest and the record last."""
         errors = []
         with tempfile.TemporaryDirectory() as d, sync_playwright() as pw:
             b, pg = self._scanned_update(pw, d, errors)
-            path = pg.evaluate("window.__partPath('81076-002 -N')")
-            before = pg.evaluate("window.__read(%r)" % path)
             pg.evaluate("""() => {
-              const original = writeFile;
+              window.__originalWriteFile = writeFile; let n = 0;
               writeFile = async (root, p, data) => {
-                if (p.startsWith('99_System/11_Import/BOM Update ')) throw Error('Injected BOM update interruption');   // the report, written after the notes
-                return original(root, p, data);
+                if (p.startsWith('BOM/') && ++n === 1) throw Error('Injected BOM update interruption');
+                return window.__originalWriteFile(root, p, data);
               };
             }""")
             pg.click("#bomApply")
-            pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('recovered:')")
-            status = pg.inner_text("#bomUpdStatus")
-            self.assertIn("Injected BOM update interruption", status); self.assertNotIn("INCOMPLETE rollback", status)
-            self.assertEqual(pg.evaluate("window.__read(%r)" % path), before, "the note is as it was before Apply")
-            self.assertTrue(pg.is_disabled("#bomApply"), "a failed Apply needs a new scan")
+            pg.wait_for_function("document.getElementById('bomUpdOut').textContent.includes('could not be written')")
+            self.assertIn("Injected BOM update interruption", pg.inner_text("#bomUpdOut"))
+            self.assertIn("Unfinished IMP-", pg.inner_text("#workOut"))
+            pg.evaluate("() => { writeFile = window.__originalWriteFile; }")
+            pg.click("#workOut >> text=Resume")
+            pg.wait_for_function("document.getElementById('workMsg').textContent.includes('wrote')")
+            self.assertIn("Import record:", pg.inner_text("#workMsg"))
+            self.assertNotIn("Unfinished", pg.inner_text("#workOut"))
             b.close()
         self.assertEqual(errors, [])
-        self.assertEqual(errors, [])
-
 
     def test_second_bom_into_a_folder_the_page_filled_sees_a_vault_and_never_replaces_notes(self):
         # D-0069: the folder was empty when picked; after the first write it is a vault, and the second run must read it
@@ -633,3 +638,36 @@ class RedlineXlsxInBrowser(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipIf(sync_playwright is None or not HTML.exists(), "playwright or built importer unavailable")
+class StagedImportBrowser(unittest.TestCase):
+    def test_stage_writes_nothing_then_promote_writes_and_records(self):
+        """D-0200 Staged: the import is kept in the local work folder; later plans see it; Promote writes it and its record."""
+        errors = []
+        with tempfile.TemporaryDirectory() as d, sync_playwright() as pw:
+            src = pathlib.Path(d) / "bom.tsv"; src.write_text(BOM_TSV)
+            b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium" if pathlib.Path("/opt/pw-browsers/chromium").is_file() else None)
+            pg = b.new_page()
+            pg.on("pageerror", lambda e: errors.append(str(e)))
+            pg.route("https://mdse.test/importer.html", lambda r: r.fulfill(status=200, content_type="text/html", body=HTML.read_text()))
+            pg.goto("https://mdse.test/importer.html")
+            pg.fill("#whoName", "Pat Example"); pg.click("#whoSave")
+            pg.evaluate(SEED)
+            pg.click("#pick"); pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")
+            pg.wait_for_function("!document.querySelector('main').inert")
+            # a separate local work folder (browser-private storage stands in for C:\\MDSE_Work)
+            pg.evaluate("(async () => { const r = await navigator.storage.getDirectory(); await setWorkFolder(await r.getDirectoryHandle('mdse-work-test', {create: true}), false); })()")
+            self.assertIn("mdse-work-test", pg.inner_text("#workStatus"))
+            pg.set_input_files("#bomFile", str(src)); pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom.tsv')")
+            pg.uncheck("#toolUpd"); pg.check("#stageOnly")
+            pg.click("#genAdd"); pg.wait_for_function("document.getElementById('genStatus').textContent.includes('Staged')")
+            self.assertIsNone(pg.evaluate("window.__readPart('81076-002')"), "staging writes nothing into the vault")
+            self.assertIn("Staged IMP-", pg.inner_text("#workOut"))
+            pg.click("#workOut >> text=Promote")
+            pg.wait_for_function("document.getElementById('workMsg').textContent.includes('wrote')")
+            self.assertIsNotNone(pg.evaluate("window.__readPart('81076-002')"))
+            self.assertIn("Import record:", pg.inner_text("#workMsg"))
+            self.assertNotIn("Staged", pg.inner_text("#workOut"))
+            b.close()
+        self.assertEqual(errors, [])

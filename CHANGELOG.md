@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.79 — IMP-142 import pipeline (2026-12-10)
+
+- **Importer and toolset 0.20.79:** IMP-142 import pipeline: local work folder, children first, failed files pause the run with Resume, changed notes not overwritten, Stage only and Promote, about 30 s write retries
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.78 — WKB-084 change resolution (2026-12-10)
 
 - **Workbench 0.17.57 / Importer and toolset 0.20.78:** WKB-084 change resolution: note-by-note and change-type views over import records, filters by import and status, Keep existing / Accept imported / Enter value with comment, bulk Accept for earlier-import values, resolver recorded

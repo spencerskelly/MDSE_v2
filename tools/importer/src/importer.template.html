@@ -59,6 +59,10 @@ ol.how{padding-left:20px;margin:8px 0}ol.how li{margin:6px 0}
 <p class="mut" style="margin:8px 0 0">In an existing vault a note found by <code>uid</code> keeps your text, <code>status</code> and <code>tags</code>; only EA-owned keys, <code>## Source: EA</code> and <code>## SysML v2</code> refresh. Part numbers that already have a BOM note are left as they are.</p>
 <p class="mut" style="margin:8px 0 0">On Windows keep the path short: write to a folder such as <code>C:\MDSE</code> that OneDrive does not sync, or extract the ZIP to a short path (not Downloads). Windows refuses paths over 260 characters, and cloud sync or antivirus can interrupt writes to a synced folder.</p>
 <div id="vaultOut"></div>
+<div id="workBox" class="sub" style="margin-top:12px"><b>Local work folder</b> <span id="workStatus" class="mut"></span> <button id="workPick" class="alt" type="button">Choose local work folder…</button>
+ <p class="mut" style="margin:6px 0 0">A folder on this PC outside OneDrive, for example <code>C:\MDSE_Work</code>. Each import is kept there until it is finished, so a stopped import can resume (D-0200). For a SharePoint vault: pause OneDrive sync, keep the vault's files on this device, and ask everyone else to close Obsidian before writing.</p>
+ <label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px"><input type="checkbox" id="stageOnly" style="margin-top:4px"><span>Stage only: keep the import in the work folder and promote it later. Later imports are planned on top of staged ones, so several imports can be promoted together.</span></label>
+ <div id="workOut"></div><div id="workMsg"></div></div>
 <div id="toolBox" hidden style="margin-top:12px"><h3 style="margin-top:0">Toolset in this vault</h3><div id="toolOut"></div>
  <label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="toolUpd" style="margin-top:4px"><span>Optionally include toolset update in this import (off by default for existing vaults). Or choose Maintain toolset separately.</span></label>
  <p class="mut" id="toolHint" style="margin:6px 0 0"></p></div></section>
@@ -283,7 +287,7 @@ async function rescanVault(){
   const exists=marker!==null||await has(vaultHandle,".obsidian","dir");
   allPaths.clear();const files=[];await walkDir(vaultHandle,"",files);
   if(await readVaultFile(".vault.yaml")!==marker)throw Error("Vault marker changed during scan; rescan.");
-  vaultFiles=files;vaultIndex=null;vaultExists=exists;selectedVaultUid=uid;vaultReady=true;renderVaultStatus();refreshButtons();
+  vaultFiles=files;try{const st=(await stagedRuns()).filter(r=>r.staged);if(st.length){vaultFiles=overlayStaged(files,st);log("planning on top of "+st.length+" staged import(s)");}}catch(e){log("staged imports unreadable: "+(e.message||e));}vaultIndex=null;vaultExists=exists;selectedVaultUid=uid;vaultReady=true;renderVaultStatus();refreshButtons();
  }catch(e){vaultReady=false;invalidateBom();invalidateMaintenance();$("vaultStatus").textContent="Vault access held: "+(e.message||e);refreshButtons();throw e;}
 }
 /* Refuses a write that would replace a note with a different one (another uid) or reuse an id that another note holds. */
@@ -321,7 +325,7 @@ async function chooseVault(mode){
  let selected;try{selected=await window.showDirectoryPicker({mode:mode==="write"?"readwrite":"read"});}catch(e){if(e.name!=="AbortError")log("Folder selection failed: "+e.message);return;}
  clearVaultContext(mode);vaultHandle=selected;selectTask("import");await rescanVault();
  if(vaultExists)reportVault(vaultFiles);else $("vaultOut").textContent="No vault in this folder. An empty writable folder can be initialized.";
- await showToolset();
+ await showToolset();await renderWork();
 }
 bindOperation("pick","click",()=>chooseVault("write"));
 bindOperation("pickRead","click",()=>chooseVault("read"));
@@ -576,7 +580,7 @@ async function writeFile(root, path, text, retry = true) {   // text is a string
     } catch (e) {
       // "state had changed since it was read from disk" (InvalidStateError) is what a virus scanner, OneDrive or the search indexer causes by touching a new file mid-write: try again
       const transient = e && (e.name === "InvalidStateError" || e.name === "NoModificationAllowedError" || e.name === "NotReadableError");
-      if (retry && transient && attempt < 6) { dirCache.delete(root); await sleep(60 * 2 ** attempt); continue; }
+      if (retry && transient && attempt < 9) { dirCache.delete(root); await sleep(60 * 2 ** attempt); continue; }   // D-0200: about 30 s in all, for sync and antivirus locks
       const err = new Error(`${e && e.name ? e.name + ": " : ""}${e && e.message ? e.message : e} [path: ${path}${attempt ? `, after ${attempt + 1} tries` : ""}]`);
       if (e && e.name) err.name = e.name; throw err;
     }
@@ -638,95 +642,140 @@ function heldHtml() {
   if (!lastHeldPaths.length) return "";
   return `<p class=warn>${lastHeldPaths.length} file(s) held because an unfinished operation names them or they refer to one; they were not written. Resolve the operation, then import again.</p><pre>${esc(lastHeldPaths.slice(0, 25).join("\n"))}${lastHeldPaths.length > 25 ? "\n… and " + (lastHeldPaths.length - 25) + " more" : ""}</pre>`;
 }
+/* ---- IMP-142, D-0200: the import pipeline. A run is saved in the local work folder (outside the vault), written children
+ * first, file by file with readback; a failed or changed file never stops the rest. The run notes and the import record are
+ * written last, once nothing is left pending. A stopped run resumes; a staged run is promoted later. ---- */
+let workHandle = null, memoryWork = new Map(), lastRun = null, lastPipeline = null;
+const idbOpen = () => new Promise((ok, no) => { const r = indexedDB.open("mdse-importer", 1); r.onupgradeneeded = () => r.result.createObjectStore("handles"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function idbSet(key, value) { const db = await idbOpen(); await new Promise((ok, no) => { const t = db.transaction("handles", "readwrite"); t.objectStore("handles").put(value, key); t.oncomplete = ok; t.onerror = () => no(t.error); }); }
+async function idbGet(key) { const db = await idbOpen(); return new Promise((ok, no) => { const r = db.transaction("handles").objectStore("handles").get(key); r.onsuccess = () => ok(r.result ?? null); r.onerror = () => no(r.error); }); }
+function workStore() {
+  if (!workHandle) return { put: async (p, b) => { memoryWork.set(p, b); }, get: async (p) => memoryWork.get(p) ?? null,
+    list: async (dir) => [...new Set([...memoryWork.keys()].filter((k) => k.startsWith(dir + "/")).map((k) => k.slice(dir.length + 1).split("/")[0]))],
+    remove: async (p) => { for (const k of [...memoryWork.keys()]) if (k === p || k.startsWith(p + "/")) memoryWork.delete(k); } };
+  const dirOf = async (parts, create) => { let d = workHandle; for (const x of parts) d = await d.getDirectoryHandle(x, { create }); return d; };
+  return {
+    put: async (p, b) => { const parts = p.split("/"), d = await dirOf(parts.slice(0, -1), true); const w = await (await d.getFileHandle(parts.at(-1), { create: true })).createWritable(); await w.write(b); await w.close();
+      const back = new Uint8Array(await (await (await d.getFileHandle(parts.at(-1))).getFile()).arrayBuffer()); if (!sameBytes(back, b)) throw new Error("Work folder readback failed: " + p); },
+    get: async (p) => { try { const parts = p.split("/"), d = await dirOf(parts.slice(0, -1), false); return new Uint8Array(await (await (await d.getFileHandle(parts.at(-1))).getFile()).arrayBuffer()); } catch (e) { if (e.name === "NotFoundError" || e.name === "TypeMismatchError") return null; throw e; } },
+    list: async (dir) => { try { const d = await dirOf(dir.split("/"), false), out = []; for await (const [n] of d.entries()) out.push(n); return out; } catch (e) { if (e.name === "NotFoundError") return []; throw e; } },
+    remove: async (p) => { const parts = p.split("/"); try { const d = await dirOf(parts.slice(0, -1), false); await d.removeEntry(parts.at(-1), { recursive: true }); } catch (e) { if (e.name !== "NotFoundError") throw e; } }
+  };
+}
+/** Test and administration hook: use this directory handle as the local work folder. */
+async function setWorkFolder(handle, remember = true) { workHandle = handle; if (remember) { try { await idbSet("work", handle); } catch (_) { /* remembering is a convenience */ } } renderWork(); }
+async function requireWorkFolder() {
+  if (workHandle) { if (typeof workHandle.queryPermission === "function" && await workHandle.queryPermission({ mode: "readwrite" }) !== "granted" && await workHandle.requestPermission({ mode: "readwrite" }) !== "granted") throw new Error("Allow access to the local work folder, or choose it again."); return; }
+  if (vaultModeOf(await readVaultFile(".vault.yaml")) === "sharepoint") throw new Error("Choose a local work folder outside OneDrive first (D-0200): an import into a SharePoint vault keeps its run there so it can resume.");
+  log("no local work folder: this run is kept in memory only and cannot resume after the page closes");
+}
+const vaultEnv = (onProgress) => ({
+  read: async (p) => { const f = await existingVaultFile(p); return f ? new Uint8Array(await f.arrayBuffer()) : null; },
+  write: async (p, b) => { await writeFile(vaultHandle, p, b); const f = await existingVaultFile(p); if (!f || !sameBytes(new Uint8Array(await f.arrayBuffer()), b)) throw new Error("Readback failed: " + p); },
+  progress: async (n, total) => { if (onProgress && (n % 20 === 0 || n === total)) { onProgress(n, total); await sleep(0); } }
+});
 async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) {
   await browserAllJournalsReady(vaultHandle);
-  lastWrittenPaths = []; lastHeldPaths = []; lastHolds = []; lastReceipt = null;
+  lastWrittenPaths = []; lastHeldPaths = []; lastHolds = []; lastReceipt = null; lastPipeline = null; lastRun = null;
   files = await splitImportHolds(files);
   const paths = badPaths(files);
   if (paths.length) throw new Error("Unsafe Windows/macOS output: " + paths.slice(0, 3).join("; "));
   const caseConflicts = await pathNameConflicts(vaultHandle, files.map((f) => f.path));
   if (caseConflicts.length) throw new Error("Case/Unicode collision: " + caseConflicts.slice(0, 3).join("; "));
-  const encode = new TextEncoder(), originals = new Map(), writes = [];
+  await requireWorkFolder();
+  const encode = new TextEncoder(), ops = [], runNotes = [], created = [];
   for (const f of files) {
-    const file = await existingVaultFile(f.path);
-    if (file) {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const oldText = originallyScanned.get(f.path);
-      // ADP-002: a planner that knows every file it read (BOM update) refuses a target that appeared after its scan
-      if (opts.strictNew && oldText === undefined)
-        throw new Error("A note was created after the scan: " + f.path + ". Scan again before Apply.");
-      if (oldText !== undefined && /\.md$/i.test(f.path) &&
-          new TextDecoder().decode(bytes) !== oldText)
-        throw new Error("Engineering note was edited during import preparation: " + f.path + ". Rescan before Apply.");
-      const proposed = f.bytes || encode.encode(f.content);
-      if (sameBytes(bytes, proposed)) continue; // Identical output: no write or backup required.
-      originals.set(f.path, bytes);
-    } else { if (originallyScanned.has(f.path)) throw new Error("Scanned note disappeared: " + f.path); originals.set(f.path, null); }
-    writes.push(f);
+    const after = f.bytes || encode.encode(f.content), scanned = originallyScanned.get(f.path);
+    // before: what the plan was made against. A target changed since then is re-planned, never overwritten (D-0200).
+    let before;
+    if (scanned !== undefined && /\.md$/i.test(f.path)) before = encode.encode(scanned);
+    else if (opts.strictNew) before = null;
+    else { const cur = await existingVaultFile(f.path); before = cur ? new Uint8Array(await cur.arrayBuffer()) : null; }
+    if (before !== null && sameBytes(before, after)) continue;   // identical output: nothing to write
+    if (before === null) created.push(f);
+    if (!f.bytes && RUN_NOTE.test(f.path)) runNotes.push({ path: f.path, content: f.content, before: before === null ? null : new TextDecoder().decode(before) });
+    else ops.push({ path: f.path, before, after });
   }
-  if (!writes.length) return 0;
-  // IMP-141, D-0198: the run's import record. Built from the actual writes; its hash goes into the changelog; it is written last.
+  if (!ops.length && !runNotes.length) return 0;
+  const importId = opts.importId || await freshImportId();
+  const uidOf = (f) => f.bytes ? null : (/^uid:\s*(\S+)\s*$/m.exec(f.content)?.[1] ?? null);
+  const meta = { importId, sources: opts.receipt ? opts.receipt.sources : [], entries: opts.receipt ? opts.receipt.entries : [], record: !!opts.receipt, held143: [...lastHeldPaths], runNotes,
+    created: created.filter((f) => !RUN_NOTE.test(f.path)).map((f) => ({ path: f.path, uid: uidOf(f) })) };
+  const run = { id: importId, ops, createdAt: localIso(), staged: !!opts.stage }, store = workStore();
+  await saveRun(store, run); await store.put("runs/" + importId + "/meta.json", encode.encode(JSON.stringify(meta)));
+  lastRun = run;
+  if (opts.stage) { log(`staged ${importId}: ${ops.length} file(s); promote to write them`); await renderWork(); return 0; }
+  return await continueRun(run, meta, onProgress);
+}
+/** Writes what is pending; finishes the run (run notes, then the import record) when nothing is left except re-plans. */
+async function continueRun(run, meta, onProgress) {
+  const res = await runPipeline(vaultEnv(onProgress), run, new Set());
+  lastPipeline = res; lastRun = run;
+  for (const op of run.ops) if (res.written.includes(op.path)) noteWritten(/\.md$/i.test(op.path) ? { path: op.path, content: new TextDecoder().decode(op.after) } : { path: op.path, bytes: op.after });
+  lastWrittenPaths = [...res.written];
+  if (res.failed.length) { await renderWork(); log(`import ${run.id} paused: ${res.failed.length} file(s) failed, ${res.held.length} held; Resume continues`); return res.written.length; }
+  // Finished, apart from notes changed since the scan: those (and the notes that refer to them) are re-planned by a new scan.
+  const handedOn = new Set([...res.changed, ...res.held]), heldAll = [...new Set([...meta.held143, ...handedOn])];
+  const encode = new TextEncoder(), written = run.ops.filter((o) => !handedOn.has(o.path)).map((o) => o.path);
   let receipt = null;
-  if (opts.receipt) {
-    const importId = opts.importId || await freshImportId(), path = importReceiptPath(importId);
-    if (await existingVaultFile(path)) throw new Error("Import record already exists: " + path + ". Wait a second and retry.");
-    const uidOf = (f) => f.bytes ? null : (/^uid:\s*(\S+)\s*$/m.exec(f.content)?.[1] ?? null), held = new Set(lastHeldPaths);
-    const created = writes.filter((f) => originals.get(f.path) === null).map((f) => ({ path: f.path, uid: uidOf(f), field: "note", action: "created", previous: null, imported: null, previousSource: null, at: null, detail: "New file" }));
-    const entries = opts.receipt.entries.map((e) => held.has(e.path) ? { ...e, action: "held" } : e);
-    const text = renderImportReceipt({ schema: 3, importId, actor: person.code, at: localIso(), tool: IMPORTER_VERSION, vaultMode: vaultModeOf(await readVaultFile(".vault.yaml")), sources: opts.receipt.sources, written: writes.map((f) => f.path), held: [...lastHeldPaths], entries: [...created, ...entries] });
-    const sha = importReceiptSha256(text), line = importReceiptLine(importId, sha);
-    for (const f of writes) if (!f.bytes && RUN_NOTE.test(f.path)) f.content = f.content.replace(/\n*$/, "\n\n" + line + "\n");
-    receipt = { path, text, sha, importId };
+  if (meta.record) {
+    const held = new Set(heldAll), createdSet = new Set(meta.created.map((c) => c.path));
+    const entries = [
+      ...meta.created.filter((c) => !held.has(c.path)).map((c) => ({ path: c.path, uid: c.uid, field: "note", action: "created", previous: null, imported: null, previousSource: null, at: null, detail: "New file" })),
+      ...meta.entries.filter((e) => !createdSet.has(e.path) || e.action !== "added").map((e) => held.has(e.path) ? { ...e, action: "held" } : e)];
+    const text = renderImportReceipt({ schema: 3, importId: run.id, actor: person.code, at: localIso(), tool: IMPORTER_VERSION, vaultMode: vaultModeOf(await readVaultFile(".vault.yaml")),
+      sources: meta.sources, written: [...written, ...meta.runNotes.map((n) => n.path)], held: heldAll, entries });
+    const sha = importReceiptSha256(text); receipt = { path: importReceiptPath(run.id), text, sha, importId: run.id };
+    if (await existingVaultFile(receipt.path)) throw new Error("Import record already exists: " + receipt.path);
+    for (const n of meta.runNotes) n.final = n.content.replace(/\n*$/, "\n\n" + importReceiptLine(run.id, sha) + "\n");
+  } else for (const n of meta.runNotes) n.final = n.content;
+  const env = vaultEnv(null);
+  for (const n of meta.runNotes) {
+    const cur = await env.read(n.path), want = encode.encode(n.final);
+    if (cur !== null && sameBytes(cur, want)) continue;
+    if (!(n.before === null ? cur === null : cur !== null && new TextDecoder().decode(cur) === n.before)) throw new Error("The run note changed since the scan: " + n.path + ". Scan again.");
+    await env.write(n.path, want); noteWritten({ path: n.path, content: n.final }); lastWrittenPaths.push(n.path);
   }
-  const stamp = localIso().replace("T", " ").replace(/:/g, ".");
-  const id = "TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join("");
-  const journalRoot = `99_System/11_Import/Import ${stamp} ${id}/`, backupRoot = journalRoot+"Replaced/";
-  const backups = [...originals].filter(([, b]) => b !== null).map(([path, bytes]) => ({
-    path: backupRoot + path, bytes
-  }));
-  const archivePaths = backups.map((b) => b.path);
-  const archiveErrors = badPaths(backups).concat(await pathNameConflicts(vaultHandle, archivePaths));
-  if (archiveErrors.length) throw new Error("Unsafe recovery archive: " + archiveErrors.slice(0, 3).join("; "));
-  for (const archive of archivePaths) if (await existingVaultFile(archive))
-    throw new Error("A recovery archive already exists: " + archive + ". Retry without overwriting it.");
-  // Complete and verify ALL before-images before modifying a model file or plugin.
-  for (const b of backups) {
-    await writeFile(vaultHandle, b.path, b.bytes);
-    const f = await existingVaultFile(b.path);
-    if (!f || !sameBytes(new Uint8Array(await f.arrayBuffer()), b.bytes))
-      throw new Error("Recovery archive could not be verified: " + b.path);
+  if (receipt) { await env.write(receipt.path, encode.encode(receipt.text)); lastReceipt = receipt; log("import record " + receipt.importId + " sha256 " + receipt.sha); }
+  lastHeldPaths = heldAll;
+  if (res.changed.length) log(`import ${run.id}: ${res.changed.length} note(s) changed since the scan were not overwritten; scan again to re-plan them`);
+  await removeRun(workStore(), run.id);   // the vault and the record now hold everything; the saved copies are no longer needed
+  await renderWork();
+  return written.length;
+}
+async function resumeRun(id) {
+  const store = workStore(), run = await loadRun(store, id), metaBytes = await store.get("runs/" + id + "/meta.json");
+  if (!run || !metaBytes) throw new Error("Import run " + id + " is not in the work folder");
+  await browserAllJournalsReady(vaultHandle);
+  run.staged = false;
+  const n = await continueRun(run, JSON.parse(new TextDecoder().decode(metaBytes)), null);
+  await rescanVault(); return n;
+}
+async function stagedRuns() {
+  const store = workStore(), out = [];
+  for (const id of await listRuns(store)) { try { const r = await loadRun(store, id); if (r) out.push(r); } catch (e) { log("work folder: " + (e.message || e)); } }
+  return out;
+}
+async function renderWork() {
+  const box = $("workOut"); if (!box) return;
+  $("workStatus").textContent = workHandle ? "Local work folder: " + workHandle.name : "No local work folder chosen (runs are kept in memory only).";
+  box.replaceChildren();
+  let runs = []; try { runs = await stagedRuns(); } catch (e) { box.textContent = "Work folder unreadable: " + (e.message || e); return; }
+  for (const r of runs) {
+    const row = document.createElement("p"), b = document.createElement("button"), x = document.createElement("button");
+    row.textContent = (r.staged ? "Staged " : "Unfinished ") + r.id + " · " + r.ops.length + " file(s) ";
+    b.className = "alt"; b.textContent = r.staged ? "Promote" : "Resume"; x.className = "alt"; x.textContent = "Discard";
+    b.onclick = async () => { try { const n = await resumeRun(r.id); $("workMsg").innerHTML = `<span class=ok>${esc(r.id)}: wrote ${n} file(s).</span>` + receiptHtml() + heldHtml() + pipelineHtml(); } catch (e) { $("workMsg").innerHTML = `<span class=bad>${esc(e.message || String(e))}</span>`; } };
+    x.onclick = async () => { if (!confirm("Discard " + r.id + "? Files already written stay in the vault; nothing is rolled back.")) return; await removeRun(workStore(), r.id); await renderWork(); };
+    row.append(b, " ", x); box.appendChild(row);
   }
-  const read = async path => { const file=await existingVaultFile(path); return file?new Uint8Array(await file.arrayBuffer()):null; };
-  const hash = async bytes => bytes===null?null:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("");
-  const journal = async (name,record) => {
-    const path=journalRoot+name, data=encode.encode(JSON.stringify(record,null,2));
-    if(await existingVaultFile(path))throw Error("Transaction journal already exists: "+path);
-    await writeFile(vaultHandle,path,data,false);const check=await read(path);
-    if(!check||!sameBytes(check,data))throw Error("Transaction journal readback failed: "+path);
-  };
-  const operations=writes.map(f=>({path:f.path,before:originals.get(f.path),after:f.bytes||encode.encode(f.content)}));
-  const adapter={
-    read,equal:sameBytes,
-    compareWrite:async(path,expected,next)=>{
-      const cur=await read(path);
-      if(expected===null?cur!==null:cur===null||!sameBytes(cur,expected))throw Error("Target changed: "+path);
-      if(next===null)await removeVaultFile(path);else await writeFile(vaultHandle,path,next,false);
-    },
-    prepare:async(meta,ops)=>journal("prepared.json",{meta,operations:await Promise.all(ops.map(async w=>({path:w.path,beforeHash:await hash(w.before),afterHash:await hash(w.after),beforeArchive:w.before===null?null:backupRoot+w.path})))}),
-    finish:receipt=>journal("receipt.json",receipt),
-    progress:async(n,total)=>{if(n%20===0||n===total){onProgress(n,total);await sleep(0);}}
-  };
-  try{
-    const txReceipt=await txExecute(adapter,{id,actor:person.code,context:"Importer guarded write",capability:"Browser compare/read then write; no atomic CAS; no multi-file atomicity",at:new Date().toISOString()},operations);
-    lastWrittenPaths=txReceipt.verified;for(const f of writes)noteWritten(f);
-    if(receipt){
-      await writeFile(vaultHandle,receipt.path,receipt.text);
-      if(await readVaultFile(receipt.path)!==receipt.text)throw Error("Import record readback failed: "+receipt.path);
-      lastReceipt=receipt;log("import record "+receipt.importId+" sha256 "+receipt.sha);
-    }
-    return txReceipt.verified.length;
-  }catch(e){lastWrittenPaths=[];await rescanVault();throw Error(String(e.message||e)+" Recovery evidence: "+journalRoot);}
-
+}
+function pipelineHtml() {
+  const r = lastPipeline; if (!r) return "";
+  const parts = [];
+  if (r.failed.length) parts.push(`<p class=bad>${r.failed.length} file(s) could not be written (for example ${esc(r.failed[0].path)}: ${esc(r.failed[0].error)}). The run is paused in the work folder: use Resume.</p>`);
+  if (r.changed.length) parts.push(`<p class=warn>${r.changed.length} note(s) changed since the scan were not overwritten. Scan again to re-plan them.</p>`);
+  return parts.join("");
 }
 /* ---- D-0175: import check. After every import the vault is read again and every record of the source is looked for
  * in it; the result is written to 99_System/11_Import/Import Check <time>.md (after a write) or offered as a file. ---- */
@@ -829,10 +878,10 @@ bindOperation("genAdd","click", async () => {
     if (bad.length) { progFail(); $("genStatus").innerHTML = `<span class=bad>${bad.length} file name(s) cannot be written by the browser; nothing was written.</span><pre>${esc(bad.slice(0, 25).join("\n"))}${bad.length > 25 ? "\n… and " + (bad.length - 25) + " more" : ""}</pre>`; return; }
     const clash = writeClashes(r.files);
     if (clash.length) { progFail(); $("genStatus").innerHTML = `<span class=bad>${clash.length} note(s) would replace or duplicate a different note in this folder; nothing was written.</span><pre>${esc(clash.slice(0, 25).join("\n"))}${clash.length > 25 ? "\n… and " + (clash.length - 25) + " more" : ""}</pre>`; return; }
-    if (!confirm(`Write up to ${r.files.length} file(s) into "${vaultHandle.name}"? Existing files will be archived before changes; nothing will be deleted unless recovering a failed write.`)) { progFail(); $("genStatus").textContent = "Cancelled."; return; }
+    if (!confirm(`${$("stageOnly").checked ? "Stage" : "Write"} up to ${r.files.length} file(s) for "${vaultHandle.name}"? The run is kept in the local work folder until it is finished; a file that cannot be written does not stop the others, and a note changed since the scan is not overwritten.`)) { progFail(); $("genStatus").textContent = "Cancelled."; return; }
     const sources = await receiptSources([["qeax", source && source.file], ["bom", bom && bom.file], ["sales", sales && sales.file]]);
-    const n = await safeImportWrite(r.files, new Map(vaultFiles || []), (done, total) => stageAt(4, done / total, `Writing/verifying files (${done} of ${total})`), { receipt: { sources, entries: eaReceiptEntries(r.res) } });
-    progDone(`Wrote ${n} files`); $("genStatus").innerHTML = `<span class=ok>Wrote and verified ${n} changed file(s) into ${esc(vaultHandle.name)}. Recovery copies retained for existing files.</span>` + receiptHtml() + heldHtml(); showTrust(`in the folder “${esc(vaultHandle.name)}”`);
+    const n = await safeImportWrite(r.files, new Map(vaultFiles || []), (done, total) => stageAt(4, done / total, `Writing/verifying files (${done} of ${total})`), { stage: $("stageOnly").checked, receipt: { sources, entries: eaReceiptEntries(r.res) } });
+    progDone($("stageOnly").checked ? "Staged" : `Wrote ${n} files`); $("genStatus").innerHTML = ($("stageOnly").checked ? `<span class=ok>Staged ${esc(lastRun ? lastRun.id : "")} in the work folder; promote it from the work folder list.</span>` : `<span class=ok>Wrote and verified ${n} changed file(s) into ${esc(vaultHandle.name)}.</span>`) + receiptHtml() + heldHtml() + pipelineHtml(); showTrust(`in the folder “${esc(vaultHandle.name)}”`);
     await runImportCheck({ eaRun: r.res, withBom: !!r.bomRes, written: lastWrittenPaths, afterWrite: true });   // D-0175
     await showToolset();
   } catch (e) { reportFailure(e, "write to folder"); }
@@ -1045,8 +1094,8 @@ bindOperation("bomApply","click", async () => {
     // check before each write, read-back after it, and rollback if anything fails
     const scanned = bomScanned; bomScanned = null;
     const sources = await receiptSources([["bom", bom.file]]);
-    const n = await safeImportWrite(r.writes, scanned.scanFiles, (done, total) => { $("bomUpdStatus").textContent = `Writing and checking ${done} of ${total}…`; }, { strictNew: true, importId, receipt: { sources, entries: bomReceiptEntries(scanned, r.applied, flagged.added, denied) } });
-    $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").innerHTML = `<span class=ok>Applied ${r.applied.length} addition(s) and flagged ${flagged.added.length} value(s) for review; wrote and verified ${n} file(s), including the report in 99_System/11_Import. Recovery copies of replaced notes are in 99_System/11_Import. Scan again to see what is left.</span>`; $("bomUpdOut").innerHTML = receiptHtml() + heldHtml(); log(`bom update applied: ${r.applied.length} changes, ${n} files`); await runImportCheck({ eaRun: null, withBom: true, written: lastWrittenPaths, afterWrite: true });   // D-0175
+    const n = await safeImportWrite(r.writes, scanned.scanFiles, (done, total) => { $("bomUpdStatus").textContent = `Writing and checking ${done} of ${total}…`; }, { strictNew: true, importId, stage: $("stageOnly").checked, receipt: { sources, entries: bomReceiptEntries(scanned, r.applied, flagged.added, denied) } });
+    $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").innerHTML = `<span class=ok>Applied ${r.applied.length} addition(s) and flagged ${flagged.added.length} value(s) for review; wrote and verified ${n} file(s), including the report in 99_System/11_Import. Scan again to see what is left.</span>`; $("bomUpdOut").innerHTML = receiptHtml() + heldHtml() + pipelineHtml(); log(`bom update applied: ${r.applied.length} changes, ${n} files`); await runImportCheck({ eaRun: null, withBom: true, written: lastWrittenPaths, afterWrite: true });   // D-0175
   } catch (e) { bomScanned=null; $("bomApply").disabled = true; reportFailure(e, "apply BOM changes"); $("bomUpdStatus").innerHTML = `<span class=bad>${esc(e.message || String(e))} Scan again before applying.</span>`; }
 });
 /* Every button press is acknowledged: the button dips for a moment and a small note names what was pressed (D-0093). */
@@ -1061,5 +1110,11 @@ bindOperation("bomApply","click", async () => {
   }, true);
 })();
 { const saved = store.get("mdse.importer.name"); if (saved && validName(saved)) { person = { name: saved, code: deriveAuthorCode(saved) }; renderWho(); } else { renderWho(); askName(); } }
+bindOperation("workPick","click",async()=>{
+  if(!window.showDirectoryPicker){log("Choosing a work folder requires Chrome or Edge.");return;}
+  let h;try{h=await window.showDirectoryPicker({mode:"readwrite",id:"mdse-work"});}catch(e){if(e.name!=="AbortError")log("Work folder selection failed: "+e.message);return;}
+  await setWorkFolder(h);
+});
+(async()=>{try{const h=await idbGet("work");if(h){workHandle=h;}}catch(_){/* remembering is a convenience */}renderWork();})();
 refreshButtons();
 </script></body></html>
