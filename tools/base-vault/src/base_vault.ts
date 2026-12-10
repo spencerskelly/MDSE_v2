@@ -106,6 +106,7 @@ export function buildBaseVault(o: BaseVaultOptions): Record<string, string> {
   };
   copyTree("governance/ai", "99_System/02_AI");
   copyTree("governance/language/sysml-v2", "99_System/04_Language");           // D-0028: one note per SysML v2 construct
+  copyTree("governance/language/relationship-reference", "99_System/04_Language/Relationships"); // generated reference, not model authority
   copyTree("governance/schemas", "99_System/03_Schemas", (rel) => rel === "ea-family-mapping.json");
 
   put(".vault.yaml", [
@@ -170,7 +171,7 @@ desktop.ini
   put("99_System/23_Saved_Views/README.md", "# Saved views\n\nCanvases you chose to save from the Workbench. This is the default folder; you can save into any project folder instead. Views are pictures of the model, not model content: delete or regenerate them at any time.\n");
   put(CATEGORY_RULES_PATH, renderCategoryRules());   // D-0076: yours to edit; a vault update never overwrites it
   put("99_System/11_Import/README.md", "# Import\n\nRun records, ledgers and review tables written by the importer. Do not edit; fix the source or the mapping and re-import.\n");
-  put("README.md", `# MDSE vault\n\nMarkdown Systems Engineering vault (release ${o.release}). SysML v2 text in the last \`## SysML v2\` block of a note is authoritative; everything else is YAML and Markdown.\n\n- AI tools: start at \`99_System/02_AI/AI_INSTRUCTIONS.md\`.\n- Schemas: \`99_System/03_Schemas\`.\n- Imports: \`99_System/11_Import\`.\n`);
+  put("README.md", `# MDSE vault\n\nMarkdown Systems Engineering vault (release ${o.release}). SysML v2 text in the last \`## SysML v2\` block of a note is authoritative; everything else is YAML and Markdown.\n\n- AI tools: start at \`99_System/02_AI/AI_INSTRUCTIONS.md\`.\n- Schemas: \`99_System/03_Schemas\`.\n- Relationship reference: [SysML v2 relationships](<99_System/04_Language/Relationships/Relationship Index.md>).\n- Imports: \`99_System/11_Import\`.\n`);
   return Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
