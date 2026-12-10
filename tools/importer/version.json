@@ -1,6 +1,12 @@
 {
-  "version": "0.20.79",
+  "version": "0.20.80",
   "history": [
+    {
+      "version": "0.20.80",
+      "date": "2026-12-10",
+      "status": "candidate",
+      "summary": "Import pipeline and guard find BOM parents by note id (linear index); iterative children-first order"
+    },
     {
       "version": "0.20.79",
       "date": "2026-12-10",

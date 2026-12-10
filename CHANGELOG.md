@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.80 — Import pipeline and guard find BOM parents by note id (linear index) (2026-12-10)
+
+- **Importer and toolset 0.20.80:** Import pipeline and guard find BOM parents by note id (linear index); iterative children-first order
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.79 — IMP-142 import pipeline (2026-12-10)
 
 - **Importer and toolset 0.20.79:** IMP-142 import pipeline: local work folder, children first, failed files pause the run with Resume, changed notes not overwritten, Stage only and Promote, about 30 s write retries

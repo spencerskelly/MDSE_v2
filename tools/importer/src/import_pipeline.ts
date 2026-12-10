@@ -13,29 +13,25 @@ export interface PipelineEnv {
   progress?(done: number, total: number): void | Promise<void>;
 }
 export interface PipelineResult { done: string[]; written: string[]; pending: string[]; changed: string[]; failed: Array<{ path: string; error: string }>; held: string[] }
+import { noteReferences } from "../../core/src/note_refs.ts";
 const ipSame = (a: Uint8Array | null, b: Uint8Array | null): boolean => a === null || b === null ? a === b : a.length === b.length && a.every((v, i) => v === b[i]);
-const ipBase = (p: string): string => p.split("/").pop()!.replace(/\.md$/i, "").normalize("NFKC").toLowerCase();
-const ipText = (b: Uint8Array): string => { try { return new TextDecoder("utf-8", { fatal: true }).decode(b).normalize("NFKC").toLowerCase(); } catch { return ""; } };
-/** Notes a note refers to, among the run's own targets, by file name (as BOM parents name their children). */
+const ipText = (b: Uint8Array): string | null => { try { return new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { return null; } };
+/** Notes a note refers to, among the run's own targets: by note id (BOM parents) or wiki-link (linear time). */
 export function pipelineDependencies(ops: readonly PipelineOp[]): Map<string, string[]> {
-  const byBase = new Map<string, string>(), deps = new Map<string, string[]>();
-  for (const o of ops) { const b = ipBase(o.path); if (b.length >= 4) byBase.set(b, o.path); }
-  for (const o of ops) {
-    if (!/\.md$/i.test(o.path)) { deps.set(o.path, []); continue; }
-    const text = ipText(o.after), mine = ipBase(o.path), list: string[] = [];
-    for (const [b, p] of byBase) if (b !== mine && text.includes(b)) list.push(p);
-    deps.set(o.path, list);
-  }
-  return deps;
+  return noteReferences(ops.map((o) => ({ path: o.path, text: /\.md$/i.test(o.path) ? ipText(o.after) : null })));
 }
-/** Children before parents; cycles keep their input order. */
+/** Children before parents; cycles keep their input order. Iterative, so deep assemblies cannot overflow the stack. */
 export function orderChildrenFirst(ops: readonly PipelineOp[]): PipelineOp[] {
   const deps = pipelineDependencies(ops), byPath = new Map(ops.map((o) => [o.path, o])), out: PipelineOp[] = [], state = new Map<string, 1 | 2>();
-  const visit = (p: string): void => {
-    if (state.get(p) === 2 || state.get(p) === 1) return;
-    state.set(p, 1); for (const d of deps.get(p) ?? []) visit(d); state.set(p, 2); out.push(byPath.get(p)!);
-  };
-  for (const o of ops) visit(o.path);
+  for (const o of ops) {
+    if (state.has(o.path)) continue;
+    const stack: Array<[string, number]> = [[o.path, 0]]; state.set(o.path, 1);
+    while (stack.length) {
+      const top = stack[stack.length - 1]!, list = deps.get(top[0]) ?? [];
+      if (top[1] < list.length) { const d = list[top[1]++]!; if (!state.has(d)) { state.set(d, 1); stack.push([d, 0]); } continue; }
+      stack.pop(); state.set(top[0], 2); out.push(byPath.get(top[0])!);
+    }
+  }
   return out;
 }
 /** Current state of each target, from the vault. */

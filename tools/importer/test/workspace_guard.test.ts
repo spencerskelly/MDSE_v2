@@ -74,3 +74,9 @@ test("a Workbench import whose log is on another PC is finished when its decisio
  const unfinished=guardTree({_ops:{ImportReceipts:{[key+".intent.json"]:intent}}});
  assert.deepEqual((await browserImportHolds(unfinished)).map(h=>h.paths),[[rel]]);
 });
+test("a held BOM child holds the parent that names it by note id (IMP-143)",()=>{
+ const writes=[{path:"BOM/Parts/Part/Screw/P1 -A.md",content:"---\nid: OBJ_00002\n---\n"},{path:"BOM/Parts/Assembly/X/TOP-1 -A.md",content:"---\nid: OBJ_00012\n---\npart s : OBJ_00002::P_P1__A;\n"},{path:"BOM/Parts/Part/Screw/P9.md",content:"---\nid: OBJ_00099\n---\n"}];
+ const split=splitHeldWrites(writes,[{kind:"transaction",id:"TX",detail:"x",paths:["BOM/Parts/Part/Screw/P1 -A.md"]}]);
+ assert.deepEqual(split.held.map(w=>w.path),writes.slice(0,2).map(w=>w.path));
+ assert.deepEqual(split.write.map(w=>w.path),["BOM/Parts/Part/Screw/P9.md"]);
+});

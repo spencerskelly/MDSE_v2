@@ -4,6 +4,7 @@
  * cannot be read holds the whole run. No recovery, replay or authorization. */
 import {Sha256} from "../../importer/src/sha256.ts";
 import {inspectLegacyBrowserImports,LEGACY_BROWSER_IMPORT_ROOT} from "./legacy_import_journal.ts";
+import {noteReferences} from "./note_refs.ts";
 export interface BrowserJournalEntry {name:string;kind:"file"|"directory"}
 export interface BrowserJournalStore {
  /** Entries of a vault folder; [] when the folder does not exist. */
@@ -81,22 +82,18 @@ export async function browserNoteHolds(store:BrowserJournalStore):Promise<NoteHo
  }
  return holds;
 }
-/** The writes to make and the writes held: held notes, and every note that refers to a held note's name. */
+/** The writes to make and the writes held: held notes, and every note that refers to a held note (by id or wiki-link), transitively. */
 export function splitHeldWrites<T extends {path:string;content?:string}>(writes:readonly T[],holds:readonly NoteHold[]):{write:T[];held:T[];blocked:NoteHold[]}{
  const blocked=holds.filter(h=>h.paths===null);
  if(blocked.length)return {write:[],held:[...writes],blocked};
- const key=(p:string)=>p.normalize("NFKC").toLowerCase();
- const heldKeys=new Set(holds.flatMap(h=>h.paths!).map(key)),held=new Set<T>();
- const names=new Set<string>();
- for(const w of writes)if(heldKeys.has(key(w.path))){held.add(w);}
- for(const p of heldKeys){const b=p.split("/").pop()!.replace(/\.md$/,"");if(b.length>=4)names.add(b);}
- for(let changed=true,round=0;changed&&round<64;round++){
-  changed=false;
-  for(const w of writes){
-   if(held.has(w)||typeof w.content!=="string")continue;
-   const text=w.content.normalize("NFKC").toLowerCase();
-   for(const n of names)if(text.includes(n)){held.add(w);names.add(key(w.path).split("/").pop()!.replace(/\.md$/,""));changed=true;break;}
-  }
- }
- return {write:writes.filter(w=>!held.has(w)),held:writes.filter(w=>held.has(w)),blocked:[]};
+ const key=(p:string)=>p.normalize("NFKC").toLowerCase(),heldPaths=new Set(holds.flatMap(h=>h.paths!).map(key));
+ if(!heldPaths.size)return {write:[...writes],held:[],blocked:[]};
+ // held notes not in this run are known by file name only
+ const notes=writes.map(w=>({path:w.path,text:typeof w.content==="string"?w.content:null}));
+ for(const p of heldPaths)if(!writes.some(w=>key(w.path)===p))notes.push({path:p,text:null});
+ const refs=noteReferences(notes),referrers=new Map<string,string[]>();
+ for(const [from,tos] of refs)for(const to of tos)(referrers.get(key(to))??referrers.set(key(to),[]).get(key(to))!).push(from);
+ const held=new Set<string>(),queue=[...heldPaths];
+ while(queue.length){const p=queue.pop()!;if(held.has(p))continue;held.add(p);for(const r of referrers.get(p)??[])queue.push(key(r));}
+ return {write:writes.filter(w=>!held.has(key(w.path))),held:writes.filter(w=>held.has(key(w.path))),blocked:[]};
 }

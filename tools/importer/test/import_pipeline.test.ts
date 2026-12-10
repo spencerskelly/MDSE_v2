@@ -35,3 +35,15 @@ test("runs are saved outside the vault and reload exactly; staged runs overlay t
   assert.deepEqual(overlayStaged([["BOM/P/33330000.md", "other v1"], ["X.md", "x"]], [back]).find(([p]) => p === "BOM/P/33330000.md")![1], "other v2");
   await removeRun(store, "IMP-3"); assert.deepEqual(await listRuns(store), []);
 });
+test("BOM parents name children by note id: the child is written first and a failed child holds the parent", async () => {
+  const child = { path: "BOM/Parts/Part/Screw/P1 -A.md", before: null, after: e("---\nid: OBJ_00002\n---\n# P1 -A\n") };
+  const parent = { path: "BOM/Parts/Assembly/X/TOP-1 -A.md", before: null, after: e("---\nid: OBJ_00012\n---\n```sysml\n        part screw : OBJ_00002::P_P1__A {\n```\n") };
+  assert.deepEqual(orderChildrenFirst([parent, child]).map((o) => o.path), [child.path, parent.path]);
+  const v = vault({}); v.failOn(child.path);
+  const r = await runPipeline(v.env, { id: "IMP-4", ops: [parent, child], createdAt: "t", staged: false });
+  assert.deepEqual(r.held, [parent.path]);
+});
+test("dependency indexing is linear: 20,000 notes in well under a few seconds", () => {
+  const many = Array.from({ length: 20000 }, (_, i) => ({ path: `BOM/P/N${i}.md`, before: null, after: e(`---\nid: OBJ_${i}\n---\npart x : OBJ_${(i + 1) % 20000}::P;\n`) }));
+  const t = Date.now(); orderChildrenFirst(many); assert.ok(Date.now() - t < 5000, "took " + (Date.now() - t) + " ms");
+});
