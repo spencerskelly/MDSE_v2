@@ -604,13 +604,15 @@ const RUN_NOTE = /^99_System\/11_Import\/(?:Changelog |Import Run |BOM Update )[
 const RECEIPT_ACTION = { created: "created", filled: "filled", changed: "replaced", appended: "added", conflict: "review", flagged: "added" };
 /** EA merge changes (D-0198). Values are not yet carried by the merge plan (step 3); the description is. */
 function eaReceiptEntries(res) {
-  return (res && Array.isArray(res.changes) ? res.changes : []).filter((c) => c.kind !== "created").map((c) => ({ path: c.path, uid: null, field: c.field || "", action: RECEIPT_ACTION[c.kind] || "added", previous: null, imported: null, previousSource: null, at: null, detail: c.detail || "" }));
+  return (res && Array.isArray(res.changes) ? res.changes : []).filter((c) => c.kind !== "created").map((c) => ({ path: c.path, uid: null, field: c.field || "", action: RECEIPT_ACTION[c.kind] || "added", previous: c.previous ?? null, imported: c.imported ?? null, previousSource: c.kind === "conflict" ? "unknown" : null, at: null, detail: c.detail || "" }));
 }
 /** BOM update items and holds: written items, and every item or hold that was not written (D-0191, D-0198). */
-function bomReceiptEntries(scan, applied) {
-  const done = new Set(applied.map((i) => i.id)), out = [];
-  for (const i of scan.items) out.push({ path: i.path, uid: null, field: i.category + (i.key ? " " + i.key : ""), action: done.has(i.id) ? (i.kind === "add" ? "added" : "replaced") : "not-written", previous: i.before || null, imported: i.after || null, previousSource: i.kind === "add" ? null : i.edited ? "edited" : "earlier-import", at: null, detail: i.summary });
-  for (const h of scan.holds) out.push({ path: h.path, uid: null, field: h.code, action: "not-written", previous: null, imported: null, previousSource: null, at: null, detail: h.message });
+function bomReceiptEntries(scan, applied, review, denied) {
+  const out = [];
+  for (const i of applied) out.push({ path: i.path, uid: null, field: i.category + (i.key ? " " + i.key : ""), action: "added", previous: i.before || null, imported: i.after || null, previousSource: null, at: null, detail: i.summary });
+  for (const r of review) out.push({ path: r.path, uid: null, field: r.field, action: "review", previous: r.previous, imported: r.imported, previousSource: r.previousSource, at: null, detail: r.detail });
+  for (const i of scan.items) if (denied.has(i.id)) out.push({ path: i.path, uid: null, field: i.category + (i.key ? " " + i.key : ""), action: "not-written", previous: i.before || null, imported: i.after || null, previousSource: null, at: null, detail: "Denied at import: " + i.summary });
+  for (const h of scan.holds) if (!REVIEW_HOLDS.has(h.code)) out.push({ path: h.path, uid: null, field: h.code, action: "not-written", previous: null, imported: null, previousSource: null, at: null, detail: h.message });
   return out;
 }
 async function receiptSources(list) {
@@ -661,7 +663,7 @@ async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) 
   // IMP-141, D-0198: the run's import record. Built from the actual writes; its hash goes into the changelog; it is written last.
   let receipt = null;
   if (opts.receipt) {
-    const importId = makeImportId(new Date(), person.code), path = importReceiptPath(importId);
+    const importId = opts.importId || makeImportId(new Date(), person.code), path = importReceiptPath(importId);
     if (await existingVaultFile(path)) throw new Error("Import record already exists: " + path + ". Wait a second and retry.");
     const uidOf = (f) => f.bytes ? null : (/^uid:\s*(\S+)\s*$/m.exec(f.content)?.[1] ?? null), held = new Set(lastHeldPaths);
     const created = writes.filter((f) => originals.get(f.path) === null).map((f) => ({ path: f.path, uid: uidOf(f), field: "note", action: "created", previous: null, imported: null, previousSource: null, at: null, detail: "New file" }));
@@ -918,22 +920,25 @@ bindOperation("updApply","click", async () => {
 /* ---- Update an existing vault from a BOM (D-0051) ------------------------------------------------------------------------ */
 let bomScanned = null;
 const CAP = 200;
-function bomApprovedIds() { return new Set(bomScanned ? [...bomScanned.decisions].filter(([, d]) => d === "approve").map(([id]) => id) : []); }
+/** D-0199: only additions are applied at import; a change or removal is a review item ("review") or denied for a wrong source. */
+function bomDecisionFor(it, d) { return it.kind === "add" ? (d === "review" ? "approve" : d) : (d === "deny" ? "deny" : "review"); }
+function bomApprovedIds() { return new Set(bomScanned ? [...bomScanned.decisions].filter(([id, d]) => d === "approve" && bomScanned.itemById.get(id)?.kind === "add").map(([id]) => id) : []); }
+function bomReviewCount() { return bomScanned ? [...bomScanned.decisions.values()].filter((d) => d === "review").length : 0; }
 function bomDeniedIds() { return new Set(bomScanned ? [...bomScanned.decisions].filter(([, d]) => d === "deny").map(([id]) => id) : []); }
 function bomSyncButtons() {
   const n = bomApprovedIds().size, d = bomDeniedIds().size;
-  $("bomApply").disabled = !(vaultMode==="write"&&scanMatches(bomScanned)&&(n||d));
+  $("bomApply").disabled = !(vaultMode==="write"&&scanMatches(bomScanned)&&(n||d||bomReviewCount()));
   $("bomPackage").disabled = !(scanMatches(bomScanned)&&n);
   $("bomObservations").disabled = !(scanMatches(bomScanned)&&bomScanned.items.some(i=>i.category==="DESCRIPTION"));
-  $("bomApply").textContent = n || d ? "Apply " + n + " approved / record " + d + " denied" : "Apply decisions";
+  $("bomApply").textContent = "Apply " + n + " addition(s) · flag " + bomReviewCount() + " for review · record " + d + " denied";
   const status = $("bomDecisionCount");
-  if (status) status.textContent = n + " approved · " + d + " denied · " + (bomScanned.items.length - n - d) + " pending";
+  if (status) status.textContent = n + " additions approved · " + bomReviewCount() + " to review in the Workbench · " + d + " denied · " + (bomScanned.items.length - n - d - bomReviewCount()) + " pending";
 }
-function bomDecisionOptions(value) {
-  return [["pending","Pending"],["approve","Approve"],["deny","Deny"]].map(([v,label]) => '<option value="' + v + '"' + (v === value ? ' selected' : '') + '>' + label + '</option>').join("");
+function bomDecisionOptions(value, it) {
+  return (it && it.kind !== "add" ? [["review","Review in Workbench"],["deny","Deny (wrong source)"]] : [["pending","Pending"],["approve","Approve"],["deny","Deny"]]).map(([v,label]) => '<option value="' + v + '"' + (v === value ? ' selected' : '') + '>' + label + '</option>').join("");
 }
 function bomDecisionRows(list) {
-  return list.map(it => '<tr><td><select class="decision" aria-label="Decision for ' + esc(it.id) + '" data-id="' + esc(it.id) + '">' + bomDecisionOptions(bomScanned.decisions.get(it.id)) + '</select></td><td><code>' + esc(it.path.split("/").pop().replace(/\.md$/i,"")) + '</code></td><td>' + esc(it.summary) + (it.edited && !it.summary.includes("edited since") ? ' [edited since last import]' : '') + '</td></tr>').join("");
+  return list.map(it => '<tr><td><select class="decision" aria-label="Decision for ' + esc(it.id) + '" data-id="' + esc(it.id) + '">' + bomDecisionOptions(bomScanned.decisions.get(it.id), it) + '</select></td><td><code>' + esc(it.path.split("/").pop().replace(/\.md$/i,"")) + '</code></td><td>' + esc(it.summary) + (it.edited && !it.summary.includes("edited since") ? ' [edited since last import]' : '') + '</td></tr>').join("");
 }
 function bomBulkButtons(attr, key) {
   return ["approve","deny","pending"].map(d => '<button type="button" class="alt bomBulk" data-' + attr + '="' + key + '" data-decision="' + d + '">' + (d === "approve" ? "Approve all" : d === "deny" ? "Deny all" : "Reset to pending") + '</button>').join(" ");
@@ -945,7 +950,8 @@ bindOperation("bomScan","click", async () => {
     const sc = scanBomUpdate(bom.grid, { sourceName: bom.file.name, fingerprint: fp, runDate, authorCode: person.code, classes: CLASSES, existing: { hasVault: true, files: new Map(vaultFiles), allPaths: new Set(allPaths) }, pending: [], revisionNotes: true, sales: sales ? sales.totals : null, salesSource: sales ? sales.file.name : undefined });
     if (sc.result.status !== "WRITE_READY") { $("bomUpdStatus").innerHTML = `<span class=bad>${esc(sc.result.problems.join(" ") || "The BOM cannot be read.")}</span>`; return; }
     bomScanned = sc; sc.actor=person.code; sc.runDate = runDate; sc.scanFiles = new Map(vaultFiles); sc.packageRoot=vaultHandle; sc.packageBom=bom; sc.packageSales=sales; sc.packageSources=[{kind:"BOM",name:bom.file.name,sha256:fp}]; if(sales)sc.packageSources.push({kind:"sales",name:sales.file.name,sha256:await fileSha256(sales.file)}); sc.packageVaultMarker=await readVaultFile(".vault.yaml");
-    sc.decisions = new Map(sc.items.map(it => [it.id, it.kind === "add" && !it.edited ? "approve" : "pending"]));
+    sc.itemById = new Map(sc.items.map(it => [it.id, it]));
+    sc.decisions = new Map(sc.items.map(it => [it.id, it.kind === "add" ? "approve" : "review"]));
     sc.byCat = new Map(); for (const it of sc.items) (sc.byCat.get(it.category) ?? sc.byCat.set(it.category, []).get(it.category)).push(it);
     let html = "<p>" + sc.items.length + " change(s) proposed · " + sc.unchanged + " note(s) already match · " + sc.holds.length + " left alone</p>";
     if (sc.rowChecks) { const counts = {}; for (const r of sc.rowChecks) counts[r.status]=(counts[r.status]||0)+1; html += "<p>Source row verification: "+esc(Object.entries(counts).map(([k,v])=>k+": "+v).join("; "))+". Generated relationships and note identities only; unresolved rows remain reviewable.</p>"; }
@@ -961,13 +967,13 @@ bindOperation("bomScan","click", async () => {
     }
     const byHold = new Map(); for (const h of sc.holds) (byHold.get(h.code) ?? byHold.set(h.code, []).get(h.code)).push(h);
     for (const [code, list] of byHold) html += `<details><summary><b>${esc(HOLD_TEXT[code])}</b> · ${list.length}</summary><ul>${list.slice(0, 40).map((h) => `<li>${esc(h.message)}</li>`).join("")}</ul>${list.length > 40 ? `<p class=mut>${list.length - 40} more not shown.</p>` : ""}</details>`;
-    $("bomUpdOut").innerHTML = html; $("bomUpdStatus").innerHTML = "Unedited additions are approved by default. Changes, removals and edited notes start pending. Approve or deny individually, by type or by category. Nothing has been written."; bomSyncButtons();
+    $("bomUpdOut").innerHTML = html; $("bomUpdStatus").innerHTML = "Additions are applied by default (D-0199). Changes and removals are never applied at import: they are flagged on the note and recorded for review in the Workbench, unless denied as a wrong source. Nothing has been written."; bomSyncButtons();
     log(`bom update scan ${bom.file.name}: ${sc.items.length} changes, ${sc.holds.length} held, ${sc.unchanged} unchanged`);
   } catch (e) { reportFailure(e, "scan BOM changes"); }
 });
 $("bomUpdOut").addEventListener("change", (ev) => {
   if (!bomScanned || !ev.target.classList.contains("decision")) return;
-  bomScanned.decisions.set(ev.target.dataset.id, ev.target.value);
+  bomScanned.decisions.set(ev.target.dataset.id, bomDecisionFor(bomScanned.itemById.get(ev.target.dataset.id), ev.target.value));
   bomSyncButtons();
 });
 $("bomUpdOut").addEventListener("click", (ev) => {
@@ -976,7 +982,7 @@ $("bomUpdOut").addEventListener("click", (ev) => {
   if (!t) return;
   if (t.classList.contains("bomBulk")) {
     const items = t.dataset.cat ? bomScanned.byCat.get(t.dataset.cat) : bomScanned.items.filter(it => it.kind === t.dataset.kind);
-    for (const it of items) bomScanned.decisions.set(it.id, t.dataset.decision);
+    for (const it of items) bomScanned.decisions.set(it.id, bomDecisionFor(it, t.dataset.decision));
     for (const el of $("bomUpdOut").querySelectorAll("select.decision")) el.value = bomScanned.decisions.get(el.dataset.id);
     bomSyncButtons();
   } else if (t.classList.contains("bomMore")) {
@@ -1023,15 +1029,18 @@ bindOperation("bomApply","click", async () => {
     invalidateMaintenance();
     const approved = bomApprovedIds(), denied = bomDeniedIds();
     let r; try { r = applyBomUpdate(bomScanned, { approved, denied, sourceName: bom.file.name, runDate: bomScanned.runDate }); } catch (e) { $("bomUpdStatus").textContent = e.message || String(e); return; }
+    // D-0199: differences are flagged on the note and recorded, never applied; an item already open on the note is not repeated
+    const importId = makeImportId(new Date(), person.code), review = bomReviewItems(bomScanned, denied);
+    const flagged = addImportReviewFlags(r.writes, bomScanned.scanFiles, review, importId, bom.file.name); r.writes = flagged.writes;
     const bad = badPaths(r.writes); if (bad.length) { $("bomUpdStatus").innerHTML = `<span class=bad>${bad.length} file name(s) cannot be written; nothing was written.</span>`; return; }
-    if (!confirm(`Apply ${r.applied.length} change(s)${r.alsoAdded.length ? ` (including ${r.alsoAdded.length} new part note(s) that an approved change refers to)` : ""}? ${denied.size} denied proposal(s) will be recorded. ${r.writes.length} file(s) will be written into "${vaultHandle.name}" (${r.writes.length - 1} notes and a report). No note files are deleted.`)) { $("bomUpdStatus").textContent = "Cancelled."; return; }
+    if (!confirm(`Flag ${flagged.added.length} new review item(s) and apply ${r.applied.length} addition(s)${r.alsoAdded.length ? ` (including ${r.alsoAdded.length} new part note(s) that an approved change refers to)` : ""}? ${denied.size} denied proposal(s) will be recorded. ${r.writes.length} file(s) will be written into "${vaultHandle.name}" (${r.writes.length - 1} notes and a report). No note files are deleted.`)) { $("bomUpdStatus").textContent = "Cancelled."; return; }
     $("bomApply").disabled = true;
     // ADP-002: the same guarded write as an import: collision checks, verified recovery copies, an unchanged-since-scan
     // check before each write, read-back after it, and rollback if anything fails
     const scanned = bomScanned; bomScanned = null;
     const sources = await receiptSources([["bom", bom.file]]);
-    const n = await safeImportWrite(r.writes, scanned.scanFiles, (done, total) => { $("bomUpdStatus").textContent = `Writing and checking ${done} of ${total}…`; }, { strictNew: true, receipt: { sources, entries: bomReceiptEntries(scanned, r.applied) } });
-    $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").innerHTML = `<span class=ok>Applied ${r.applied.length} change(s); wrote and verified ${n} file(s), including the report in 99_System/11_Import. Recovery copies of replaced notes are in 99_System/11_Import. Scan again to see what is left.</span>`; $("bomUpdOut").innerHTML = receiptHtml() + heldHtml(); log(`bom update applied: ${r.applied.length} changes, ${n} files`); await runImportCheck({ eaRun: null, withBom: true, written: lastWrittenPaths, afterWrite: true });   // D-0175
+    const n = await safeImportWrite(r.writes, scanned.scanFiles, (done, total) => { $("bomUpdStatus").textContent = `Writing and checking ${done} of ${total}…`; }, { strictNew: true, importId, receipt: { sources, entries: bomReceiptEntries(scanned, r.applied, flagged.added, denied) } });
+    $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").innerHTML = `<span class=ok>Applied ${r.applied.length} addition(s) and flagged ${flagged.added.length} value(s) for review; wrote and verified ${n} file(s), including the report in 99_System/11_Import. Recovery copies of replaced notes are in 99_System/11_Import. Scan again to see what is left.</span>`; $("bomUpdOut").innerHTML = receiptHtml() + heldHtml(); log(`bom update applied: ${r.applied.length} changes, ${n} files`); await runImportCheck({ eaRun: null, withBom: true, written: lastWrittenPaths, afterWrite: true });   // D-0175
   } catch (e) { bomScanned=null; $("bomApply").disabled = true; reportFailure(e, "apply BOM changes"); $("bomUpdStatus").innerHTML = `<span class=bad>${esc(e.message || String(e))} Scan again before applying.</span>`; }
 });
 /* Every button press is acknowledged: the button dips for a moment and a small note names what was pressed (D-0093). */

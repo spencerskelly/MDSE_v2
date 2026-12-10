@@ -71,11 +71,13 @@ test("a new revision replaces the assembly as one item; an older revision in the
   const back = scan(v2, V1); assert.ok(back.holds.some((h) => h.code === "OLDER_IN_FILE" && h.pn === "A-100")); assert.ok(!back.items.some((i) => i.pn === "A-100" && i.category === "NEW_REVISION"));
 });
 
-test("a note without a stamp is held back and never proposed", () => {
-  const v = vaultFrom(bom(V1)), bpath = [...v.keys()].find((k) => k.endsWith("/B-200.md"))!;
-  v.set(bpath, v.get(bpath)!.replace(/^importHash: .*\n/m, ""));
+test("a note without a stamp is compared, not held; its items carry an unknown previous source (D-0199)", () => {
+  const v = vaultFrom(bom(V1)), apath = [...v.keys()].find((k) => k.endsWith("/A-100.md"))!;
+  v.set(apath, v.get(apath)!.replace(/^importHash: .*\n/m, ""));
   const s = scan(v, [{ p: "A-100", line: "1", c: "B-200", q: "9" }, { p: "A-100", line: "2", c: "C-300" }, { p: "A-100", line: "3", c: "D-400", q: "5", u: "m" }]);
-  assert.deepEqual(s.holds.map((h) => h.code), ["NO_BASELINE"]); assert.ok(!s.items.some((i) => i.pn === "B-200"));
+  assert.ok(!s.holds.some((h) => h.code === "NO_BASELINE"));
+  const mine = s.items.filter((i) => i.pn === "A-100");
+  assert.ok(mine.length > 0); assert.ok(mine.every((i) => i.baseUnknown && i.edited));
 });
 
 test("a note edited by hand is still scanned: the file's value is offered back, marked as an edit, never ticked, and applying restamps it (BOM-033)", () => {

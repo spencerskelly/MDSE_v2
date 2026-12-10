@@ -5,7 +5,7 @@ import { flagCallout } from "./notes.ts";
 
 export interface OutFile { path: string; content: string; /** binary file (attachment); content is empty */ bytes?: Uint8Array }
 export interface ExistingVault { hasVault: boolean; files: Map<string, string>; /** every file path in the vault, any type; attachments are never overwritten */ allPaths?: Set<string> }
-export interface ChangeEntry { path: string; kind: "created" | "filled" | "changed" | "appended" | "conflict" | "flagged"; field: string; detail: string }
+export interface ChangeEntry { path: string; kind: "created" | "filled" | "changed" | "appended" | "conflict" | "flagged"; field: string; detail: string; /** IMP-141: values, when the change has them */ previous?: string; imported?: string }
 
 export interface MergeInput {
   generated: Array<{ path: string; text: string; guid: string }>;
@@ -46,7 +46,7 @@ function sourceLinesOf(text: string): string[] {
 
 function mergeOne(ex: string, gen: string, path: string, o: MergeInput, changes: ChangeEntry[]): string {
   let text = ex;
-  const log = (kind: ChangeEntry["kind"], field: string, detail: string): void => { changes.push({ path, kind, field, detail }); };
+  const log = (kind: ChangeEntry["kind"], field: string, detail: string, previous?: string, imported?: string): void => { changes.push({ path, kind, field, detail, ...(previous !== undefined ? { previous } : {}), ...(imported !== undefined ? { imported } : {}) }); };
   const E = fmLines(text), G = fmLines(gen);
   const eMap = new Map<string, number>(); E.lines.forEach((l, i) => { if (i > 0 && i < E.close) { const k = keyOf(l); if (k) eMap.set(k, i); } });
   const conflictFlags: string[] = [];
@@ -54,14 +54,14 @@ function mergeOne(ex: string, gen: string, path: string, o: MergeInput, changes:
   for (let i = 1; i < G.close; i++) {
     const gl = G.lines[i]!, k = keyOf(gl); if (!k || SKIP_KEYS.has(k)) continue;
     const at = eMap.get(k);
-    if (at === undefined) { inserts.push(gl); log("filled", k, `added ${gl.slice(k.length + 1).trim()}`); continue; }
+    if (at === undefined) { inserts.push(gl); log("filled", k, `added ${gl.slice(k.length + 1).trim()}`, "", gl.slice(k.length + 1).trim()); continue; }
     const el = E.lines[at]!;
     if (el === gl) continue;
     const eVal = el.slice(k.length + 1).trim(), gVal = gl.slice(k.length + 1).trim();
-    if (!eVal) { E.lines[at] = gl; log("filled", k, `filled ${gVal}`); continue; }
+    if (!eVal) { E.lines[at] = gl; log("filled", k, `filled ${gVal}`, "", gVal); continue; }
     if (o.preApproved.includes(k)) { E.lines[at] = gl; log("changed", k, `${eVal} -> ${gVal} (pre-approved)`); continue; }
     const title = `Source differs: ${k}`;
-    if (!hasFlag(ex, "flagConflict", title)) { conflictFlags.push(flagCallout("flagConflict", title, o.sourceLink, [`Note has \`${eVal}\`, source has \`${gVal}\`. Nothing was changed.`])); log("conflict", k, `${eVal} vs ${gVal}`); }
+    if (!hasFlag(ex, "flagConflict", title)) { conflictFlags.push(flagCallout("flagConflict", title, o.sourceLink, [`Note has \`${eVal}\`, source has \`${gVal}\`. Nothing was changed.`])); log("conflict", k, `${eVal} vs ${gVal}`, eVal, gVal); }
   }
   if (inserts.length) E.lines.splice(E.close, 0, ...inserts);
   text = E.lines.join("\n");
@@ -94,7 +94,7 @@ function mergeOne(ex: string, gen: string, path: string, o: MergeInput, changes:
       if (o.preApproved.includes("sysml")) { text = MDSE.replaceSysmlBlock(text, gS); log("changed", "sysml", "block replaced (pre-approved)"); }
       else if (!hasFlag(text, "flagConflict", "Source differs: sysml")) {
         text = addFlag(text, flagCallout("flagConflict", "Source differs: sysml", o.sourceLink, ["The SysML v2 block in this note differs from the source. Nothing was changed."]));
-        log("conflict", "sysml", "block differs");
+        log("conflict", "sysml", "block differs", eS, gS);
       }
     }
   }

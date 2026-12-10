@@ -1,6 +1,12 @@
 {
-  "version": "0.20.73",
+  "version": "0.20.74",
   "history": [
+    {
+      "version": "0.20.74",
+      "date": "2026-12-09",
+      "status": "candidate",
+      "summary": "D-0199 BOM updates: additions applied; changes and removals flagged on the note and recorded as review items, never applied; unstamped notes compared, not skipped; EA receipt entries carry values"
+    },
     {
       "version": "0.20.73",
       "date": "2026-12-09",

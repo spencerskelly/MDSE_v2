@@ -26,7 +26,7 @@ export const HOLD_TEXT: Record<HoldCode, string> = {
   CONFLICT: "SysML block not in the layout the importer writes: left alone", NO_BASELINE: "No import stamp: left alone", OLDER_IN_FILE: "File has an older revision than the vault: left alone", NOT_OWNED: "The model owns every area of the note (set at merge): left alone",
 };
 export type UpdateKind = "add" | "change" | "remove";
-export interface UpdateItem { id: string; /** D-0057: an addition puts data in the note that it lacks; a change replaces a value; a removal takes a line out. Additions are ticked by default in the page. */ kind: UpdateKind; category: UpdateCategory; path: string; pn: string; summary: string; before: string; after: string; /** the SysML entry the item concerns, "" for a whole-note item */ key: string; /** BOM-033: the note's BOM-owned content was edited after the last import; applying this item replaces that edit */ edited: boolean }
+export interface UpdateItem { id: string; /** D-0057: an addition puts data in the note that it lacks; a change replaces a value; a removal takes a line out. Additions are ticked by default in the page. */ kind: UpdateKind; category: UpdateCategory; path: string; pn: string; summary: string; before: string; after: string; /** the SysML entry the item concerns, "" for a whole-note item */ key: string; /** BOM-033: the note's BOM-owned content was edited after the last import; applying this item replaces that edit */ edited: boolean; /** D-0199: the note has no import stamp, so where its value came from is unknown */ baseUnknown?: boolean }
 export interface UpdateHold { code: HoldCode; path: string; pn: string; message: string }
 export interface UpdateScan {
   items: UpdateItem[]; holds: UpdateHold[]; unchanged: number; result: BomResult;
@@ -100,16 +100,16 @@ export function scanBomUpdate(grid: Grid, o: BomOptions): UpdateScan {
   const pnOf = (t: string): string => /^- BOM Part Number: (.+)$/m.exec(t)?.[1]?.trim() ?? "";
   let idPn: Map<string, string> | null = null;   // note id -> part number, read from the vault only when a revision is replaced
   const nameOfId = (id: string): string => { if (!idPn) { idPn = new Map(); for (const [, t] of vault) { const i = /^id: (\S+)$/m.exec(t)?.[1]; if (i) idPn.set(i, pnOf(t)); } for (const f of result.files) { const i = /^id: (\S+)$/m.exec(f.content)?.[1]; if (i && !idPn.has(i)) idPn.set(i, pnOf(f.content)); } } return idPn.get(id) ?? ""; };
-  let n = 0, curEdited = false; const add = (category: UpdateCategory, path: string, pn: string, summary: string, before: string, after: string, key = "", kind: UpdateKind = "change"): void => { out.items.push({ id: `u${++n}`, kind, category, path, pn, summary: curEdited ? `${summary} [edited since last import]` : summary, before, after, key, edited: curEdited }); };
+  let n = 0, curEdited = false, curNoBase = false; const add = (category: UpdateCategory, path: string, pn: string, summary: string, before: string, after: string, key = "", kind: UpdateKind = "change"): void => { out.items.push({ id: `u${++n}`, kind, category, path, pn, summary: curEdited ? `${summary} [edited since last import]` : summary, before, after, key, edited: curEdited, baseUnknown: curNoBase }); };
   for (const f of result.files) {
     if (!f.path.startsWith(dir + "/")) continue;
-    curEdited = false;
+    curEdited = false; curNoBase = false;
     out.generated.set(f.path, f.content);
     const old = vault.get(f.path), pn = pnOf(f.content);
     if (old === undefined) { add("NEW_PART", f.path, pn, `${pn}: new note`, "", f.content, "", "add"); continue; }
     out.current.set(f.path, old);
     const stamp = importHashOf(old);
-    if (!stamp) { out.holds.push({ code: "NO_BASELINE", path: f.path, pn, message: `${pn}: the note has no import stamp, so the scan cannot tell a BOM change from an edit.` }); continue; }
+    curNoBase = !stamp;   // D-0199: an unstamped note is compared like an edited one; its items carry an unknown previous source
     const owns = bomOwnsOf(old);
     // D-0058: lines of earlier assembly revisions the file gives and the note lacks are offered as additions to the note body (not part of the hash, so a body edit is not an "edit")
     const earlierItem = (): boolean => {
@@ -314,17 +314,17 @@ export function scanRevisionUpdate(grid: Grid, o: BomOptions): UpdateScan {
   const out: UpdateScan = { items: [], holds: [], unchanged: 0, result, generated: new Map(), current: new Map(), replaced: new Map(), shape: "revision" };
   if (result.status !== "WRITE_READY") return out;
   const vault = new Map<string, string>(o.existing?.files ?? []);
-  let n = 0, edited = false;
-  const add = (category: UpdateCategory, path: string, pn: string, summary: string, before: string, after: string, key = "", kind: UpdateKind = "change"): void => { out.items.push({ id: `u${++n}`, kind, category, path, pn, summary, before, after, key, edited }); };
+  let n = 0, edited = false, noBase = false;
+  const add = (category: UpdateCategory, path: string, pn: string, summary: string, before: string, after: string, key = "", kind: UpdateKind = "change"): void => { out.items.push({ id: `u${++n}`, kind, category, path, pn, summary, before, after, key, edited, baseUnknown: noBase }); };
   const nameOf = (t: string): string => /^# (.+)$/m.exec(t)?.[1]?.trim() ?? "";
   for (const f of result.files) {
     if (!f.path.startsWith(dir + "/")) continue;
     const gen = f.content, old = vault.get(f.path), rev = isRevNote(gen), pn = rev ? /^- BOM revision of: (.+)$/m.exec(gen)![1]!.trim() : (/^- BOM Part Number: (.+)$/m.exec(gen)?.[1]?.trim() ?? nameOf(gen));
-    out.generated.set(f.path, gen);
+    out.generated.set(f.path, gen); noBase = false; edited = false;
     if (old === undefined) { add(rev ? "NEW_REVISION" : "NEW_PART", f.path, pn, rev ? `${nameOf(gen)}: new revision note` : `${pn}: new note`, "", gen, "", "add"); continue; }
     out.current.set(f.path, old);
     const stamp = importHashOf(old);
-    if (!stamp) { out.holds.push({ code: "NO_BASELINE", path: f.path, pn, message: `${pn}: the note has no import stamp, so the scan cannot tell a BOM change from an edit.` }); continue; }
+    noBase = !stamp;   // D-0199: compared like an edited note; previous source unknown
     edited = stamp !== bomOwnedHash(old);
     const before = out.items.length, title = nameOf(gen), yo = yamlOwned(old), yg = yamlOwned(gen);
     // Compare existing metadata and current folder to the newly inferred candidate.

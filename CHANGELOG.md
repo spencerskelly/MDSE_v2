@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.74 — D-0199 BOM updates (2026-12-09)
+
+- **Importer and toolset 0.20.74:** D-0199 BOM updates: additions applied; changes and removals flagged on the note and recorded as review items, never applied; unstamped notes compared, not skipped; EA receipt entries carry values
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.73 — IMP-141 import record (2026-12-09)
 
 - **Bootstrap 0.1.6 / Importer and toolset 0.20.73:** IMP-141 import record: schema-3 JSON receipt written last, hash in the changelog; Workbench reads schema-3 receipts; Git vaults commit receipts (D-0198)
