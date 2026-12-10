@@ -158,3 +158,12 @@ test("schema-3 import records are finished entries; an invalid one is unresolved
  assert.deepEqual(rows.map(r=>[r.fingerprint,r.state]),[[id,"applied"],["IMP-261209-231600-spencerkelly","unresolved"]]);
  assert.equal(rows[0].targetCount,1);assert.equal(rows[0].source,"A.xlsx");
 });
+test("rows kept as source history in a note are accounted for; a missing note is not (D-0205)",()=>{
+ const ev={decisions:[],rows:[
+  {row:1,disposition:"revision-history",reason:"Alternate child revision; not selected structure pin",target:path,proposals:[],evidence:"",required:[],member:null,held:false},
+  {row:2,disposition:"historical-structure",reason:"Not selected for generated CL1 structure; source row retained here",target:path,proposals:[],evidence:"",required:[],member:null,held:false},
+  {row:3,disposition:"held",reason:"Specification-controlled assembly requires review",target:path,proposals:[],evidence:"",required:[],member:null,held:false}]};
+ const files=new Map([[path,base]]);
+ assert.deepEqual(reconcileImportEvidence(ev,files).map(r=>r.status),["by-rule","by-rule","held"],"a real hold still counts");
+ files.delete(path);assert.deepEqual(reconcileImportEvidence(ev,files).map(r=>r.status).slice(0,2),["missing","missing"]);
+});

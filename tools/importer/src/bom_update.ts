@@ -126,6 +126,7 @@ export function scanBomUpdate(grid: Grid, o: BomOptions): UpdateScan {
     const catItem = (): boolean => {   // D-0072: bomCategory follows the description in the file; bomRole depends on every BOM read, so a single file only adds it when the note has none and never changes it. Neither is in the hash.
       const g = (t: string, k: string): string => new RegExp(`^${k}: (.*)$`, "m").exec(t)?.[1] ?? "", wc = g(f.content, "bomCategory"), wr = g(f.content, "bomRole"), hc = g(old, "bomCategory"), hr = g(old, "bomRole");
       if (!wc || !/^description: /m.test(f.content) || (wc === hc && hr)) return false;   // a file that gives no name for the part says nothing about its category
+      if (hc && wc !== hc && hr && result.categoryFromWords?.has(pn)) return false;   // D-0204: a guess from the description words never contests a category the note already has
       const was = curEdited; curEdited = false; add("CATEGORY", f.path, pn, `${pn}: ${hc ? (wc === hc ? `role ${wr} added` : `category ${hc} becomes ${wc}`) : `category ${wc}, role ${wr} added`}`, hc ? `bomCategory: ${hc}` : "", `bomCategory: ${wc}${hr ? "" : `\nbomRole: ${wr}`}`, "", hc && wc !== hc ? "change" : "add"); curEdited = was; return true;
     };
     if (!owns.size) { out.holds.push({ code: "NOT_OWNED", path: f.path, pn, message: `${pn}: at the merge the model was given every area of this note (bomOwns is empty), so BOM changes are not applied.` }); continue; }
@@ -363,7 +364,7 @@ export function scanRevisionUpdate(grid: Grid, o: BomOptions): UpdateScan {
     if (!rev) {   // the part number note: category, level and make/buy are added where the vault lacks them
       const prop = (t: string, k: string): string => /^---\n([\s\S]*?)\n---/.exec(t.replace(/\r\n?/g, "\n"))?.[1]?.split("\n").find((l) => l.startsWith(k + ":"))?.slice(k.length + 1).trim() ?? "";
       const cO = prop(old, "bomCategory"), cG = prop(gen, "bomCategory");
-      if (cG && cG !== cO) { if (!cO || cO === "Uncategorized") add("CATEGORY", f.path, pn, `${pn}: category ${cG}${cO ? ` (the vault has ${cO})` : ""}`, cO, cG, "bomCategory", "add"); else add("CATEGORY", f.path, pn, `${pn}: category differs: vault ${cO}, file ${cG}`, cO, cG, "bomCategory", "change"); }
+      if (cG && cG !== cO && !(cO && cO !== "Uncategorized" && result.categoryFromWords?.has(pn))) { if (!cO || cO === "Uncategorized") add("CATEGORY", f.path, pn, `${pn}: category ${cG}${cO ? ` (the vault has ${cO})` : ""}`, cO, cG, "bomCategory", "add"); else add("CATEGORY", f.path, pn, `${pn}: category differs: vault ${cO}, file ${cG}`, cO, cG, "bomCategory", "change"); }
       for (const k of classHeld?["makeBuy"]:["level","makeBuy"]) {
         const vO = prop(old, k), vG = prop(gen, k);
         if (vG && (!vO || (k === "makeBuy" && vO === "other" && vG !== "other"))) add("PART_ATTRIBUTES", f.path, pn, `${pn}: ${k} ${vG}`, vO, vG, k, "add");
@@ -391,16 +392,16 @@ export function scanRevisionUpdate(grid: Grid, o: BomOptions): UpdateScan {
       const vO = new Set(cl2Of(old)), newCl2 = cl2Of(gen).filter((v) => !vO.has(v)), lab = new Set(labelsOf(old)), newLab = labelsOf(gen).filter((l) => !lab.has(l));
       if (newCl2.length) add("NEW_CL2", f.path, pn, `${title}: CL2 value${newCl2.length > 1 ? "s" : ""} ${newCl2.join(", ")} added (the vault has ${[...vO].join(", ") || "none"})`, [...vO].join(", "), newCl2.map((v) => cl2Block(gen, v)).join("\n\n"), "", "add");
       else if (newLab.length) add("NEW_CL2", f.path, pn, `${title}: revision label${newLab.length > 1 ? "s" : ""} ${newLab.map((x) => JSON.stringify(x)).join(", ")} added to the list of revisions`, "", newLab.join(", "), "", "add");
-      // structure: lines by line number; the latest CL2 value's structure is the one written, so with a new CL2 value only missing lines are added (CL2_STRUCTURE_DIFF)
+      // structure: lines by line number; a missing line is an addition, a differing or removed line a review item (D-0199), with or without a new CL2 value (D-0205)
       const dO = ownedOf(pO, new Set<BomArea>(["structure"])).filter((d) => d.kind === "usage" || d.kind === "ref"), dG = ownedOf(pG, new Set<BomArea>(["structure"])).filter((d) => d.kind === "usage" || d.kind === "ref");
-      const mO = new Map(dO.map((d) => [d.key, d])), mG = new Map(dG.map((d) => [d.key, d])), differ: string[] = [];
+      const mO = new Map(dO.map((d) => [d.key, d])), mG = new Map(dG.map((d) => [d.key, d]));
       for (const d of dG) {
         const x = mO.get(d.key);
         if (!x) add("LINE_ADDED", f.path, pn, `${title}: line ${lineNo(d)} added: ${lineWord(d)}`, "", d.lines.join("\n"), d.key, "add");
-        else if (bodyOf(x) !== bodyOf(d)) { if (newCl2.length) differ.push(`line ${lineNo(d)} differs`); else add("LINE_CHANGED", f.path, pn, `${title}: line ${lineNo(d)} differs: vault ${lineWord(x)}, file ${lineWord(d)}`, x.lines.join("\n"), d.lines.join("\n"), d.key, "change"); }
+        // D-0205: with a new CL2 value too, a differing line is offered (review only, D-0199); hidden here it surfaced only on the next scan
+        else if (bodyOf(x) !== bodyOf(d)) { add("LINE_CHANGED", f.path, pn, `${title}: line ${lineNo(d)} differs: vault ${lineWord(x)}, file ${lineWord(d)}`, x.lines.join("\n"), d.lines.join("\n"), d.key, "change"); }
       }
-      for (const d of dO) if (!mG.has(d.key)) { if (newCl2.length) differ.push(`line ${lineNo(d)} not in the file`); else add("LINE_REMOVED", f.path, pn, `${title}: line ${lineNo(d)} no longer listed: ${lineWord(d)}`, d.lines.join("\n"), "", d.key, "remove"); }
-      if (differ.length) result.findings.push({ level: "info", code: "CL2_STRUCTURE_DIFF", message: `${title}: the file's structure (CL2 ${cl2Of(gen).join(", ")}) differs from the vault's in ${differ.length} place(s): ${differ.slice(0, 6).join("; ")}${differ.length > 6 ? " …" : ""}. Only missing lines were offered as additions.` });
+      for (const d of dO) if (!mG.has(d.key)) { add("LINE_REMOVED", f.path, pn, `${title}: line ${lineNo(d)} no longer listed: ${lineWord(d)}`, d.lines.join("\n"), "", d.key, "remove"); }
       const haveAlt = new Set(altLines(old)), missAlt = altLines(gen).filter((l) => !haveAlt.has(l));
       if (missAlt.length) add("SOURCE_LINES", f.path, pn, `${title}: ${missAlt.length} BOM source observation(s) added`, "", missAlt.join("\n"), "", "add");
     }
@@ -503,6 +504,8 @@ export function reconcileBomRows(scan:UpdateScan,vault:Map<string,string>):BomRo
   const target=a.target??"", relevant=[...new Set([target,a.parentMasterTarget??"",a.childMasterTarget??"",a.childTarget??""].filter(Boolean))], proposals=[...new Set(relevant.flatMap(p=>(byPath.get(p)??[]).map(i=>i.id)))];
   const row=(status:BomRowCheck["status"],reason:string):BomRowCheck=>({row:a.row,status,target,reason,proposals});
   if(["blank","header","preamble","marker","duplicate","removed"].includes(a.disposition))return row("by-rule",a.reason);
+  // D-0205: a row kept on purpose as source history in its note is accounted for when that note exists
+  if(["revision-history","historical-structure","alternate","root"].includes(a.disposition))return target&&!vault.has(target)?row("missing","Missing note holding the retained source row: "+target):row("by-rule",a.reason);
   if(a.disposition!=="generated-part"&&a.disposition!=="generated-document")return row("held",a.reason);
   if(!target||!a.memberName||!a.childTarget||!a.parentMasterTarget||!a.childMasterTarget)return row("held","Missing generated identity or relationship evidence");
   const absent=relevant.filter(p=>!vault.has(p));if(absent.length)return row("missing","Missing required note(s): "+absent.join("; "));

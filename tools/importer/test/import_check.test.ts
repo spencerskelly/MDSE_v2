@@ -115,3 +115,21 @@ test("BOM: a difference flagged on the note for review is accounted for, so the 
   assert.ok(c.complete, JSON.stringify(c.lines));
   assert.ok(c.counts.review > 0 && !c.lines.some((l) => l.status === "differs"));
 });
+
+test("GOV-034: the report lists every record, with no cap", () => {
+  const lines = Array.from({ length: 650 }, (_, i) => ({ status: "missing" as const, record: "P-" + i, target: "BOM/Parts/P-" + i + ".md", why: "New part" }));
+  const c: C.ImportCheck = { source: "b.tsv", kind: "BOM", counts: { written: 0, present: 0, missing: 650, differs: 0, review: 0, held: 0, "by-rule": 0, extra: 0 }, lines, complete: false };
+  const t = C.renderImportCheck([c], { label: "x", runDate: "2026-12-10T12:00:00", afterWrite: true });
+  assert.match(t, /\| P-649 \|/); assert.doesNotMatch(t, /more \| \| \|/);
+});
+
+test("D-0205: an alternate child revision kept as history in the parent note is accounted for; the check is complete", () => {
+  // line 20 names 1000003 at two revisions: the later is the structure pin, the earlier is kept in the parent's body as revision history
+  const rows = [...ROWS, "1000001\tA\t01\tFRAME ASSY\tmake\tPRODUCTIONPREPARATION\t20\t1000003\tA\t01\tBOLT M6\tbuy\tARCHIVED\t\t\t\t2/Jan/18\t1/Jan/19\t4\tea\t1000001A01"];
+  const g = grid(rows), built = buildBom(g, opts(new Map())), vault = vaultOf(built.files);
+  const scan = scanBomUpdate(g, opts(vault));
+  const kept = scan.rowChecks!.filter((r) => /revision|retained|historical/i.test(r.reason));
+  assert.ok(kept.length >= 1, JSON.stringify(scan.rowChecks)); assert.ok(kept.every((r) => r.status === "by-rule"), JSON.stringify(kept));
+  const c = C.checkBomImport("bom.tsv", scan, parseBom(g).skipped, new Set(built.files.map((f) => f.path)));
+  assert.deepEqual(c.lines.filter((l) => C.CHECK_PROBLEM.has(l.status)), []); assert.ok(c.complete);
+});

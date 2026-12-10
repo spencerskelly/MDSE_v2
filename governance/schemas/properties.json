@@ -495,6 +495,13 @@
       "source": "BOM category column or BOM description"
     },
     {
+      "name": "bomType",
+      "owner": "bom",
+      "appliesTo": "BOM part notes",
+      "meaning": "The part's type as the BOM file's `Type` (or `Child Type`) column gives it, for example Electronic Component; a query property, not a folder. Absent when the file has no type for the part (D-0204).",
+      "source": "BOM Type column"
+    },
+    {
       "name": "bomRole",
       "owner": "bom",
       "appliesTo": "BOM part notes",

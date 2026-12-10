@@ -2141,6 +2141,7 @@ function engineeringResolution(host               ,gate         ,policy         
                                                                                                                    
                                                                                                                                            
 const rowByRule=new Set(["blank","header","preamble","marker","duplicate","removed"]);
+const rowRetained=new Set(["revision-history","historical-structure","alternate","root"]);
 const rowDispositions=new Set([...rowByRule,"alternate","root","rejected","revision-history","historical-structure","held","existing-review","generated-part","generated-document","review"]);
 const importMemberBody=(lines         )=>lines.map((l,i)=>i===0?l.replace(/^( {8}(?:part|ref item) )\w+/,"$1_"):l).join("\n");
 function evidencePath(p        )            {return typeof p==="string"&&p.length>0&&!p.startsWith("/")&&!p.includes("\\")&&!/[\x00-\x1f\x7f<>:"|?*]/.test(p)&&p.split("/").every(x=>!!x&&!x.startsWith(".")&&!x.endsWith(" ")&&!x.endsWith("."));}
@@ -2165,6 +2166,9 @@ function reconcileImportEvidence(e                  ,files                      
   const relatedDecisions=r.proposals.map(p=>decisions.get(p) ),changedTargets=r.required.map(n=>n.path).filter(p=>written.has(p));
   const row=(status                ,reason       )                =>({row:r.row,status,reason,target:r.target,relatedDecisions,changedTargets});
   if(rowByRule.has(r.disposition))return row("by-rule",r.reason);
+  // D-0205: rows the import keeps on purpose as source history in the note (earlier revisions, alternate pins,
+  // manufacturer alternates, a redline root) are accounted for; a missing target note still counts as missing
+  if(rowRetained.has(r.disposition))return r.target&&!files.has(r.target)?row("missing","Missing note holding the retained source row: "+r.target):row("by-rule",r.reason);
   if(!["generated-part","generated-document"].includes(r.disposition))return row("held",r.reason);
   if(!r.member||!r.required.length)return row("held","Missing generated identity or relationship witness");
   const absent=r.required.filter(n=>!files.has(n.path));if(absent.length)return row("missing","Missing required note(s): "+absent.map(n=>n.path).join("; "));
@@ -3238,7 +3242,7 @@ const R = (category        , words        , also           )               => ({
 /* D-0144: the categories are the owner's own (the Field Station BOM, 2026-11-07). The word nearest the start of the description decides, since a description starts with what the part is (SCREW MACH ... CONE WASHER is a screw); the table's order breaks a tie between two categories that share a word. */
 const DEFAULT_CATEGORY_RULES                 = [
   R("Terminal Block", "BLOCK"),
-  R("Cable Mgmt", "CLAMP TIE"),
+  R("Cable Mgmt", "CLAMP TIE", ["Cable Tie Tie Mount"]),
   R("Schematic", "SCHEMATIC SCH"),
   R("Gerber", "GERBER"),
   R("EE BOM", "BOM"),
@@ -3246,21 +3250,21 @@ const DEFAULT_CATEGORY_RULES                 = [
   R("Firmware", "FIRMWARE SOFTWARE"),
   R("Requirements", "REQUIREMENTS"),
   R("Label", "LABEL LBL DECAL NAMEPLATE"),
-  R("Cable ASM", "CBL CORDSET"),
-  R("Tubing", "TUBING SHRINK SLEEVE"),
-  R("Adhesive", "ADH ADHESIVE TAPE FOAM COMPOUND SEAL COATING"),
+  R("Cable ASM", "CBL CORDSET", ["Cable Assembly"]),
+  R("Tubing", "TUBING SHRINK SLEEVE", ["Heat-Shrink Tubing Sleeving"]),
+  R("Adhesive", "ADH ADHESIVE TAPE FOAM COMPOUND SEAL COATING", ["Adhesive Sealant Potting"]),
   R("Packaging", "SHIPPING BUBBLE WRAP BAG STRAP STRAPS STRAPPING"),
   R("Nut", "NUT"),
   R("Washer", "WASHER SPLOCK SPLIT"),
   R("Bolt", "BOLT"),
   R("Stud", "STUD"),
-  R("Spacer", "SPACER STANDOFF SPCR"),
+  R("Spacer", "SPACER STANDOFF SPCR", ["Standoff Spacer"]),
   R("Rivet", "RIVET"),
   R("Screw", "SCREW SCR MACH PHP PPH"),
   R("Lug", "LUG"),
   R("Crimp", "CRIMP"),
   R("Connector", "CONNECTOR CONN SHROUD HSG HSNG HOUSING PIN"),
-  R("Bracket", "BRKT BRACKET SHELF"),
+  R("Bracket", "BRKT BRACKET SHELF", ["Bracket Mount"]),
   R("Gasket", "GASKET GSKT"),
   R("Bus Bar", "BAR BUSBAR"),
   R("Switch", "SWITCH"),
@@ -3269,18 +3273,18 @@ const DEFAULT_CATEGORY_RULES                 = [
   R("Fuse", "FUSE"),
   R("Heatsink", "HEATSINK"),
   R("Transformer", "XFMR TRANSFORMER"),
-  R("Inductor", "INDUCTOR CHOKE"),
+  R("Inductor", "INDUCTOR CHOKE", ["Inductor Ferrite Choke"]),
   R("Capacitor", "CAPACITOR CAP"),
   R("Sensor", "SENSOR TRANSDUCER THERMISTOR"),
   R("Fitting", "FITTING"),
   R("ME Part", "PANEL LID DOOR BAFFLE ENCL ENCLOSURE DUCTING", ["Panel", "Lid", "Door"]),
   R("PCBA", "PCBA"),
-  R("PCB", "PCB"),
+  R("PCB", "PCB", ["Bare PCB"]),
   R("Wire", "WIRE PVC IRRADPVC CORD"),
   R("Contactor", "CONTACTOR"),
   R("IGBT", "IGBT"),
   R("Display", "DSPL DISPLAY"),
-  R("Power Supply", "PWRSPLY CONVERTER"),
+  R("Power Supply", "PWRSPLY CONVERTER", ["Power Supply Converter"]),
   R("Bushing", "BUSHING"),
   R("Isolator", "ISOLATOR INSOLATION"),
 ];
@@ -3306,9 +3310,13 @@ function bomNamedCategory(named        , rules                , seen            
   const t = named.trim().replace(/\s+/g, " "); if (!t) return null;
   const k = t.toLowerCase();
   if (k === NO_CATEGORY.toLowerCase()) return NO_CATEGORY;
-  const inTable = rules.find((r) => r.category.toLowerCase() === k || r.also?.some((a) => a.toLowerCase() === k))?.category;
+  // a folder name: no reserved characters, and (Windows) no trailing dot or space, also after the 60-character cut
+  const safe = t.replace(/[\\/:*?"<>|#^[\]]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60).replace(/[. ]+$/, "");
+  // the table's spelling wins; a name matches as written or in its folder form ("Bracket / Mount" is "Bracket Mount", D-0204)
+  const ks = safe.toLowerCase(), hit = (n        )          => { const x = n.toLowerCase(); return x === k || x === ks; };
+  const inTable = rules.find((r) => hit(r.category) || r.also?.some(hit))?.category;
   if (inTable) return inTable;
-  const safe = t.replace(/[\\/:*?"<>|#^[\]]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60); if (!safe) return null;
+  if (!safe) return null;
   if (!seen) return safe;
   if (!seen.has(k)) seen.set(k, safe);
   return seen.get(k) ;

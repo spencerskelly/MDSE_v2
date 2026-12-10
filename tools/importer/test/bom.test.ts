@@ -471,6 +471,25 @@ test("a category column, the BOM-063 keywords and the source column set the fold
   assert.ok(r.findings.some((x) => x.code === "MAKEBUY_OTHER" && /"Fab" 1/.test(x.message)), "the other source values are reported");
 });
 
+test("a Subtype column is the category column and Type is kept as bomType (D-0204, BOM-062)", () => {
+  // the layout of the all-BOMs export: Business Line, Type and Subtype classify the child part
+  const H = "Business Line\tType\tSubtype\tParent Part Number\tParent CL1\tParent CL2\tParent Part Name\tParent Source\tParent State\tLinenumber\tChild Part Number\tChild CL1\tChild CL2\tChild Name\tChild Source\tChild State\tSSC\tReference Designator\tChild Notes\tFrom\tTO\tAmount\tUnit\tParentCL1CL2";
+  const row = (type: string, sub: string, pn: string, cn: string): string => ["EVSE", type, sub, "TOP-1", "A", "01", "TOP ASSEMBLY", "make", "PRODUCTION", "1", pn, "A", "01", cn, "buy", "PRODUCTION", "", "", "", "", "", "1", "ea", "TOP-1A01"].join("\t");
+  const g = parseDelimited([H, row("Mechanical", "Enclosure / Housing", "HSG-1", "11KW HOUSING CPL"), row("Electronic Component", "Resistor", "R-1", "RES 10K 0603"), row("Standard Hardware", "Screw", "S-1", "PLASTIC SCREW 3X10")].join("\n"));
+  const r = buildBom(g, baseOpts), f = (pn: string) => r.files.find((x) => x.path.endsWith(`/${pn}.md`))!;
+  assert.equal(f("HSG-1").path, "BOM/Parts/Part/Enclosure Housing/HSG-1.md", "the file's Subtype decides, not the word HOUSING (Connector); a slash is not a folder");
+  assert.equal(f("R-1").path, "BOM/Parts/Part/Resistor/R-1.md", "a part the word table leaves Uncategorized is placed by its Subtype");
+  assert.equal(f("S-1").path, "BOM/Parts/Part/Screw/S-1.md", "a Subtype the table knows keeps the table's spelling");
+  assert.match(f("HSG-1").content, /^bomType: Mechanical$/m);
+  assert.match(f("R-1").content, /^bomType: Electronic Component$/m);
+  assert.doesNotMatch(f("TOP-1").content, /^bomType:/m, "a parent the file gives no Type for gets none");
+  // one folder per kind: the file's name for a table category files under the table's folder
+  assert.equal(bomNamedCategory("Cable Assembly", DEFAULT_CATEGORY_RULES), "Cable ASM");
+  assert.equal(bomNamedCategory("Bracket / Mount", DEFAULT_CATEGORY_RULES), "Bracket");
+  assert.equal(bomNamedCategory("Inductor / Ferrite / Choke", DEFAULT_CATEGORY_RULES), "Inductor");
+  assert.equal(bomNamedCategory("Strain Relief / Grommet / Bushing", DEFAULT_CATEGORY_RULES), "Strain Relief Grommet Bushing", "a broader subtype keeps its own name");
+});
+
 test("the vault's own category list sorts the parts; a bad list is ignored with a warning (D-0076)", () => {
   const H = "Parent Part Number\tParent CL1\tParent CL2\tParent Part Name\tParent Source\tParent State\tLinenumber\tChild Part Number\tChild CL1\tChild CL2\tChild Name\tChild Source\tChild State\tSSC\tReference Designator\tCild Notes\tFrom\tTO\tAmount\tUnit\tParent Rev";
   const row = (p: string, pn: string, l: string, c: string, cn: string): string => [p, "-A", "01", pn, "make", "PRODUCTION", l, c, "-A", "01", cn, "buy", "PRODUCTION", "", "", "", "", "", "1", "ea", p + "-A01"].join("\t");
@@ -579,4 +598,9 @@ test("revision notes: several CL2 values under one CL1 are compact body lines", 
   const c1 = r.files.find((f) => f.path.endsWith("C1 A.md"))?.content ?? "";
   assert.match(c1, /^CL2 value 01: seen in/m, "one CL2 value: listed in the body, no section");
   assert.doesNotMatch(c1, /^### CL2/m);
+});
+test("a named category is a valid Windows folder name, also after the 60-character cut", () => {
+  assert.equal(bomNamedCategory("Misc.", DEFAULT_CATEGORY_RULES), "Misc");
+  const long = "A".repeat(59) + " B";
+  assert.equal(bomNamedCategory(long, DEFAULT_CATEGORY_RULES), "A".repeat(59), "no trailing space after the cut");
 });

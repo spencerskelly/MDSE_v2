@@ -1,6 +1,12 @@
 {
-  "version": "0.20.91",
+  "version": "0.20.92",
   "history": [
+    {
+      "version": "0.20.92",
+      "date": "2026-12-10",
+      "status": "candidate",
+      "summary": "Toolset review: BOM folders follow the file's Subtype column (D-0204); import check accounts for kept history rows and lists everything; redline dates kept in revision notes; line differences offered with a new CL2 (D-0205); Windows-safe category names, scan read retry, writable released on failure"
+    },
     {
       "version": "0.20.91",
       "date": "2026-12-10",

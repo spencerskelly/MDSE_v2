@@ -250,7 +250,7 @@ function reportVault(files) { // files: [[path, text]]
   const governed = seenUid.size;
   $("vaultOut").innerHTML = `<p>${md.length} Markdown files · ${withFm} with frontmatter · <b>${governed}</b> governed notes (have <code>type</code> and <code>uid</code>) · ` +
     (bad.length ? `<span class=bad>${bad.length} with issues</span>` : `<span class=ok>no format issues</span>`) + `</p>` +
-    (bad.length ? "<table><tr><th>Note</th><th>Issues</th></tr>" + bad.slice(0, 200).map(([p, i]) => `<tr><td><code>${esc(p)}</code></td><td>${i.join(", ")}</td></tr>`).join("") + "</table>" + (bad.length > 200 ? `<p class=mut>${bad.length - 200} more not shown</p>` : "") : "");
+    (bad.length ? "<table><tr><th>Note</th><th>Issues</th></tr>" + bad.map(([p, i]) => `<tr><td><code>${esc(p)}</code></td><td>${i.join(", ")}</td></tr>`).join("") + "</table>" : "");
   log(`vault check: ${md.length} md, ${governed} governed, ${bad.length} with issues`);
   return { governed, bad: bad.length };
 }
@@ -268,7 +268,7 @@ async function walkDir(dir, prefix, out) {
   for await (const [name, h] of dir.entries()) {
     if (name === ".git" || name === ".obsidian") continue;
     if (h.kind === "directory") await walkDir(h, prefix + name + "/", out);
-    else { allPaths.add(prefix + name); if (/\.md$/i.test(name) && !RECOVERY_COPY.test(prefix + name)) out.push([prefix + name, await (await h.getFile()).text()]); }
+    else { allPaths.add(prefix + name); if (/\.md$/i.test(name) && !RECOVERY_COPY.test(prefix + name)) out.push([prefix + name, await browserReadWithRetry(async () => (await (await dir.getFileHandle(name)).getFile()).text(), sleep, () => {})]); }   // a sync/antivirus lock during the scan is retried, not fatal
   }
 }
 const has = async (dir,name,kind)=>{try{await (kind==="dir"?dir.getDirectoryHandle(name):dir.getFileHandle(name));return true;}catch(e){if(e.name==="NotFoundError")return false;throw e;}};
@@ -451,7 +451,7 @@ const stageAt = (i, frac, text, busy) => { P.at = i; progSet(i, frac, text, busy
 
 /* ---- Failure report ---------------------------------------------------------------------------------------------------- */
 function failureReport(e, where) {
-  const lines = ["MDSE importer failure report", `time: ${new Date().toISOString()}`, `build: ${BUILD}`, `where: ${where}`, `stage: ${e && e.stage ? e.stage : "(unknown)"}`,
+  const lines = ["MDSE importer failure report", `time: ${new Date().toISOString()}`, `build: ${BUILD}`, `importer: ${IMPORTER_VERSION}`, `base vault release: ${RELEASE}`, `where: ${where}`, `stage: ${e && e.stage ? e.stage : "(unknown)"}`,
     `source: ${source ? source.file.name + " (" + source.file.size + " bytes)" : "(none)"}`, `bom: ${bom ? bom.file.name + " (" + bom.file.size + " bytes)" : "(none)"}`, `vault folder: ${vaultHandle ? vaultHandle.name : "(none)"}${vaultHandle ? (vaultExists ? " existing vault" : " no vault yet") : ""}`,
     `message: ${e && e.message ? e.message : String(e)}`, `detail: ${e && e.detail ? JSON.stringify(e.detail) : ""}`, `browser: ${navigator.userAgent}`, "", "stack:", (e && e.stack) || "(none)", "", "run log:", $("log").textContent];
   return lines.join("\n");
@@ -584,8 +584,8 @@ bindOperation("genCheck","click", async () => {
         `<tr><td>Excluded by policy</td><td class=n>${pf.fate.excludedByPolicy}</td><td>Not imported by rule.</td></tr></table>` +
         `<p class="mut">Never read, in every run: EA diagrams and the tables t_xref, t_attribute and t_operation. Data only in those tables is not carried over.</p>` +
       (pf.layout.notes ? `<h3>Folder depth of the model notes</h3><p>${pf.layout.notes} notes. Longest path ${pf.layout.longest.length} characters (without the vault's own location)${pf.layout.over260 ? `, <span class=warn>${pf.layout.over260} over 260</span>` : ""}${pf.layout.over400 ? `, <span class=bad>${pf.layout.over400} over 400</span>` : ""}. A depth cap (MOD-174) moves deeper notes up to their ancestor folder; the package path stays in the note.</p><table><tr><th>Depth</th><th class=n>Notes</th><th></th><th>Cap</th><th class=n>Notes moved</th><th class=n>Folders left</th></tr>` + Array.from({ length: Math.max(pf.layout.byDepth.length, pf.layout.caps.length) }, (_, k) => { const d = pf.layout.byDepth[k], c = pf.layout.caps[k]; return `<tr><td>${d ? d.depth : ""}</td><td class=n>${d ? d.notes : ""}</td><td></td><td>${c ? c.cap : ""}</td><td class=n>${c ? c.moved : ""}</td><td class=n>${c ? c.folders : ""}</td></tr>`; }).join("") + "</table>" : "") +
-      (pf.groups.length ? "<table><tr><th>Flag</th><th>Kind</th><th class=n>Count</th><th>Example</th></tr>" + pf.groups.slice(0, 30).map((g) => `<tr><td>${esc(g.title)}</td><td>${esc(g.type)}</td><td class=n>${g.count}</td><td><code>${esc(g.example)}</code></td></tr>`).join("") + "</table>" + (pf.groups.length > 30 ? `<p class=mut>${pf.groups.length - 30} more kinds in the CSV</p>` : "") : "") +
-      (pf.deferred.length ? "<h3>Deferred for review</h3><table><tr><th>Reason</th><th>EA type</th><th class=n>Count</th></tr>" + pf.deferred.slice(0, 20).map((d) => `<tr><td><code>${esc(d.code)}</code></td><td>${esc(d.kind)}</td><td class=n>${d.count}</td></tr>`).join("") + "</table>" : "") + r.summaryHtml;
+      (pf.groups.length ? "<table><tr><th>Flag</th><th>Kind</th><th class=n>Count</th><th>Example</th></tr>" + pf.groups.map((g) => `<tr><td>${esc(g.title)}</td><td>${esc(g.type)}</td><td class=n>${g.count}</td><td><code>${esc(g.example)}</code></td></tr>`).join("") + "</table>" : "") +
+      (pf.deferred.length ? "<h3>Deferred for review</h3><table><tr><th>Reason</th><th>EA type</th><th class=n>Count</th></tr>" + pf.deferred.map((d) => `<tr><td><code>${esc(d.code)}</code></td><td>${esc(d.kind)}</td><td class=n>${d.count}</td></tr>`).join("") + "</table>" : "") + r.summaryHtml;
     progDone("Check finished; nothing was written"); $("genStatus").innerHTML = `<span class="${cls}">${head}.</span> Nothing was written.`;
     log(`preflight ${pf.verdict}: ${pf.flagTotal} flags, ${pf.groups.length} kinds`);
   } catch (e) { reportFailure(e, "check for flags"); }
@@ -646,7 +646,9 @@ async function pathNameConflicts(root, paths) {
         errors.push(`${path}: existing path segment “${actual.name}” differs from requested “${segment}”`);
         break;
       }
-      if (actual.h.kind !== "directory") break;
+      const last = prefix ? prefix.slice(1) + "/" + segment === path : segment === path;
+      if (actual.h.kind !== (last ? "file" : "directory")) { errors.push(path + ": file/directory collision at " + segment); break; }
+      if (last) break;
       dir = actual.h; prefix += "/" + segment;
     }
   }
@@ -675,7 +677,8 @@ async function writeFile(root, path, text, retry = true) {   // text is a string
   for (let attempt = 0; ; attempt++) {
     try {
       const dir = await dirFor(root, parts.slice(0, -1));
-      const w = await (await dir.getFileHandle(parts.at(-1), { create: true })).createWritable(); await w.write(text); await w.close();
+      const w = await (await dir.getFileHandle(parts.at(-1), { create: true })).createWritable();
+      try { await w.write(text); await w.close(); } catch (e) { try { await w.abort(); } catch (_) {} throw e; }   // release the file so a retry or Windows can open it
       return;
     } catch (e) {
       // "state had changed since it was read from disk" (InvalidStateError) is what a virus scanner, OneDrive or the search indexer causes by touching a new file mid-write: try again
@@ -1260,7 +1263,7 @@ async function scanBom() {
         (list.length > CAP ? '<button type="button" class="alt bomMore" data-cat="' + cat + '" data-offset="' + CAP + '">Show next ' + Math.min(CAP,list.length-CAP) + ' (' + (list.length-CAP) + ' remaining)</button>' : '') + '</details>';
     }
     const byHold = new Map(); for (const h of sc.holds) (byHold.get(h.code) ?? byHold.set(h.code, []).get(h.code)).push(h);
-    for (const [code, list] of byHold) html += `<details><summary><b>${esc(HOLD_TEXT[code])}</b> · ${list.length}</summary><ul>${list.slice(0, 40).map((h) => `<li>${esc(h.message)}</li>`).join("")}</ul>${list.length > 40 ? `<p class=mut>${list.length - 40} more not shown.</p>` : ""}</details>`;
+    for (const [code, list] of byHold) html += `<details><summary><b>${esc(HOLD_TEXT[code])}</b> · ${list.length}</summary><ul>${list.map((h) => `<li>${esc(h.message)}</li>`).join("")}</ul></details>`;   // GOV-034: every held note is listed
     $("bomUpdOut").innerHTML = html; $("bomUpdStatus").innerHTML = "Additions are applied by default (D-0199). Changes and removals are never applied at import: they are flagged on the note and recorded for review in the Workbench, unless denied as a wrong source. Nothing has been written."; bomSyncButtons();
     log(`bom update scan ${bom.file.name}: ${sc.items.length} changes, ${sc.holds.length} held, ${sc.unchanged} unchanged`);
   } catch (e) { reportFailure(e, "scan BOM changes"); }

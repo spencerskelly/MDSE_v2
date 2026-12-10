@@ -6,7 +6,7 @@ const R = (category: string, words: string, also?: string[]): CategoryRule => ({
 /* D-0144: the categories are the owner's own (the Field Station BOM, 2026-11-07). The word nearest the start of the description decides, since a description starts with what the part is (SCREW MACH ... CONE WASHER is a screw); the table's order breaks a tie between two categories that share a word. */
 export const DEFAULT_CATEGORY_RULES: CategoryRule[] = [
   R("Terminal Block", "BLOCK"),
-  R("Cable Mgmt", "CLAMP TIE"),
+  R("Cable Mgmt", "CLAMP TIE", ["Cable Tie Tie Mount"]),
   R("Schematic", "SCHEMATIC SCH"),
   R("Gerber", "GERBER"),
   R("EE BOM", "BOM"),
@@ -14,21 +14,21 @@ export const DEFAULT_CATEGORY_RULES: CategoryRule[] = [
   R("Firmware", "FIRMWARE SOFTWARE"),
   R("Requirements", "REQUIREMENTS"),
   R("Label", "LABEL LBL DECAL NAMEPLATE"),
-  R("Cable ASM", "CBL CORDSET"),
-  R("Tubing", "TUBING SHRINK SLEEVE"),
-  R("Adhesive", "ADH ADHESIVE TAPE FOAM COMPOUND SEAL COATING"),
+  R("Cable ASM", "CBL CORDSET", ["Cable Assembly"]),
+  R("Tubing", "TUBING SHRINK SLEEVE", ["Heat-Shrink Tubing Sleeving"]),
+  R("Adhesive", "ADH ADHESIVE TAPE FOAM COMPOUND SEAL COATING", ["Adhesive Sealant Potting"]),
   R("Packaging", "SHIPPING BUBBLE WRAP BAG STRAP STRAPS STRAPPING"),
   R("Nut", "NUT"),
   R("Washer", "WASHER SPLOCK SPLIT"),
   R("Bolt", "BOLT"),
   R("Stud", "STUD"),
-  R("Spacer", "SPACER STANDOFF SPCR"),
+  R("Spacer", "SPACER STANDOFF SPCR", ["Standoff Spacer"]),
   R("Rivet", "RIVET"),
   R("Screw", "SCREW SCR MACH PHP PPH"),
   R("Lug", "LUG"),
   R("Crimp", "CRIMP"),
   R("Connector", "CONNECTOR CONN SHROUD HSG HSNG HOUSING PIN"),
-  R("Bracket", "BRKT BRACKET SHELF"),
+  R("Bracket", "BRKT BRACKET SHELF", ["Bracket Mount"]),
   R("Gasket", "GASKET GSKT"),
   R("Bus Bar", "BAR BUSBAR"),
   R("Switch", "SWITCH"),
@@ -37,18 +37,18 @@ export const DEFAULT_CATEGORY_RULES: CategoryRule[] = [
   R("Fuse", "FUSE"),
   R("Heatsink", "HEATSINK"),
   R("Transformer", "XFMR TRANSFORMER"),
-  R("Inductor", "INDUCTOR CHOKE"),
+  R("Inductor", "INDUCTOR CHOKE", ["Inductor Ferrite Choke"]),
   R("Capacitor", "CAPACITOR CAP"),
   R("Sensor", "SENSOR TRANSDUCER THERMISTOR"),
   R("Fitting", "FITTING"),
   R("ME Part", "PANEL LID DOOR BAFFLE ENCL ENCLOSURE DUCTING", ["Panel", "Lid", "Door"]),
   R("PCBA", "PCBA"),
-  R("PCB", "PCB"),
+  R("PCB", "PCB", ["Bare PCB"]),
   R("Wire", "WIRE PVC IRRADPVC CORD"),
   R("Contactor", "CONTACTOR"),
   R("IGBT", "IGBT"),
   R("Display", "DSPL DISPLAY"),
-  R("Power Supply", "PWRSPLY CONVERTER"),
+  R("Power Supply", "PWRSPLY CONVERTER", ["Power Supply Converter"]),
   R("Bushing", "BUSHING"),
   R("Isolator", "ISOLATOR INSOLATION"),
 ];
@@ -74,9 +74,13 @@ export function bomNamedCategory(named: string, rules: CategoryRule[], seen?: Ma
   const t = named.trim().replace(/\s+/g, " "); if (!t) return null;
   const k = t.toLowerCase();
   if (k === NO_CATEGORY.toLowerCase()) return NO_CATEGORY;
-  const inTable = rules.find((r) => r.category.toLowerCase() === k || r.also?.some((a) => a.toLowerCase() === k))?.category;
+  // a folder name: no reserved characters, and (Windows) no trailing dot or space, also after the 60-character cut
+  const safe = t.replace(/[\\/:*?"<>|#^[\]]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60).replace(/[. ]+$/, "");
+  // the table's spelling wins; a name matches as written or in its folder form ("Bracket / Mount" is "Bracket Mount", D-0204)
+  const ks = safe.toLowerCase(), hit = (n: string): boolean => { const x = n.toLowerCase(); return x === k || x === ks; };
+  const inTable = rules.find((r) => hit(r.category) || r.also?.some(hit))?.category;
   if (inTable) return inTable;
-  const safe = t.replace(/[\\/:*?"<>|#^[\]]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60); if (!safe) return null;
+  if (!safe) return null;
   if (!seen) return safe;
   if (!seen.has(k)) seen.set(k, safe);
   return seen.get(k)!;

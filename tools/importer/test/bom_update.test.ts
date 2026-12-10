@@ -192,8 +192,8 @@ test("a note written before bomCategory gets it and bomRole as an addition; a ch
   assert.match(out, /^bomCategory: .+\nbomRole: part$/m); assert.equal(bomOwnedHash(out), bomOwnedHash(note));
   const again = new Map(old); again.set(path, out); assert.deepEqual(scan(again, V1).items, []);
   assert.deepEqual(scan(new Map(v).set(path, note.replace(/^bomRole: .*$/m, "bomRole: unused")), V1).items, [], "a single file never changes a role");
-  const ch = new Map(v); ch.set(path, note.replace(/^bomCategory: .*$/m, "bomCategory: Fasteners")); const s2 = scan(ch, V1); assert.deepEqual(cats(s2), ["CATEGORY"]); assert.equal(s2.items[0]!.kind, "change");
-  const o2 = applyBomUpdate(s2, { approved: new Set([s2.items[0]!.id]), sourceName: "bom2.tsv", runDate: "2026-11-01T09:00:00" }).writes.find((w) => w.path === path)!.content; assert.match(o2, /^bomCategory: Uncategorized\nbomRole: part$/m);
+  // D-0204: the file has no category for B-200, so its description-word guess never contests the category the note has
+  const ch = new Map(v); ch.set(path, note.replace(/^bomCategory: .*$/m, "bomCategory: Fasteners")); assert.deepEqual(scan(ch, V1).items, []);
 });
 
 test("a redline sheet has no dates or part names for some lines: it never clears the dates a line has, and a part it gives no name for keeps its category (D-0074)", () => {
@@ -255,4 +255,30 @@ test("record-only description export preserves denied and pending proposals with
  assert.deepEqual([...vault],before);
  const other=bomDescriptionReviewExport(sc,grid,{...context,sourceSha256:"c".repeat(64)},new Set(),new Set());
  assert.notEqual(other.observations.find(o=>o.proposalId===item.id)!.observationId,a.observationId);
+});
+test("a category the file gives (a Subtype column) is still offered against a different one in the note (D-0204)", () => {
+  const v = vaultFrom(bom(V1)), path = [...v.keys()].find((k) => k.endsWith("/B-200.md"))!, note = v.get(path)!;
+  const ch = new Map(v); ch.set(path, note.replace(/^bomCategory: .*$/m, "bomCategory: Fasteners"));
+  const text = bom(V1).split("\n").map((l, i) => l + "\t" + (i === 0 ? "Subtype" : l.includes("\tB-200\t") ? "Resistor" : "")).join("\n");
+  const s = scanBomUpdate(parseDelimited(text), opts(ch, { sourceName: "bom2.tsv", runDate: "2026-11-01T09:00:00" }));
+  const it = s.items.find((i) => i.category === "CATEGORY" && i.path === path)!;
+  assert.ok(it, "the file's own category is offered"); assert.equal(it.kind, "change"); assert.match(it.after, /Resistor/);
+});
+
+test("D-0205: in revision notes a redline keeps the line dates; a line that differs is offered with a new CL2 value", () => {
+  const rev = { revisionNotes: true };
+  const v = new Map(buildBom(parseDelimited(bom(V1)), { ...opts(null), dates: true, ...rev }).files.filter((f) => f.path.startsWith("BOM/")).map((f) => [f.path, f.content!] as [string, string]));
+  const rn = [...v.entries()].find(([, t]) => /^- BOM revision of: A-100$/m.test(t))!;
+  assert.match(rn[1], /effectiveFrom = "2019-01-02"/, "the fixture's revision note has dates");
+  const RL = ["0", "1", "2", "Structure", "Number", "Name", "CL1", "CL2", "New Rev", "Manufacturer", "Manufacturer Part Number", "Drawing Location", "Line Number", "Quantity", "Unit"];
+  const g = (cl2: string, q: string) => [RL,
+    ["0", null, null, "0", "A-100", "ASSY A-100", "-A", cl2, null, null, null, null, null, null, null],
+    [null, "1", null, "1", "B-200", "PART B-200", "-A", "99", null, null, null, null, "1", q, "ea"],
+    [null, "1", null, "1", "C-300", "PART C-300", "-A", "99", null, null, null, null, "2", "1", "ea"],
+    [null, "1", null, "1", "D-400", "PART D-400", "-A", "99", null, null, null, null, "3", "5", "m"]].map((r) => r.map((c) => (c === null ? null : { v: c })));
+  const same = scanBomUpdate(g("99", "2") as never, opts(v, { sourceName: "rl.xlsx", runDate: "2026-11-01T09:00:00", ...rev }));
+  assert.ok(!same.items.some((i) => i.category === "LINE_CHANGED" && /effective/.test(i.before) && !/effective/.test(i.after)), "no item clears an effectivity date: " + JSON.stringify(same.items.map((i) => i.summary)));
+  const cl2 = scanBomUpdate(g("98", "7") as never, opts(v, { sourceName: "rl.xlsx", runDate: "2026-11-01T09:00:00", ...rev }));
+  assert.ok(cl2.items.some((i) => i.category === "NEW_CL2"), JSON.stringify(cl2.items.map((i) => i.category)));
+  assert.ok(cl2.items.some((i) => i.category === "LINE_CHANGED" && i.kind === "change"), "the quantity change is offered with the new CL2 value");
 });

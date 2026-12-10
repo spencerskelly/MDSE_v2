@@ -52,7 +52,7 @@ export interface Src { mfr: string; mpn: string; /** D-0172 (BOM-070): the BOM s
 /** An alternate that has its own part number (no longer produced; line 1xx is an ordinary line, D-0138). */
 export interface AltPart { pn: string; rev: string; name: string; line: string; amount: string; unit: string; mfr: string; mpn: string; row: number }
 export interface Usage {
-  parent: string; parentRev: string; line: string; child: string; childRev: string; childName: string; childSource: string; childCategory: string; childState: string;
+  parent: string; parentRev: string; line: string; child: string; childRev: string; childName: string; childSource: string; childCategory: string; childType?: string; childState: string;
   amount: string; unit: string; refDes: string; from: string; to: string; ssc: string; notes: string; row: number; alternates: Src[]; /** D-0064: rows numbered 100 above this line that carry a part number of their own: alternates, not usages */ altParts: AltPart[]; ownSrc: Src | null; drawingLocation: string; prevChild: string;
   /** The CL1 and CL2 columns of the parent and the child as exported (BOM-047). `parentRev` and `childRev` are the two joined. */
   parentCl1?: string | undefined; parentCl2?: string | undefined; childCl1?: string | undefined; childCl2?: string | undefined;
@@ -127,7 +127,7 @@ export function parseBom(grid: Grid): Parsed {
         findings.push({ level: "warn", code: mpn ? "ALT_NO_PRIMARY" : "ROW_NO_CHILD", message: `Row ${r + 1}: no child part number${mpn ? " and no unambiguous primary line above; review only" : ""}.` }); skip(r, mpn ? "ALT_NO_PRIMARY" : "ROW_NO_CHILD"); continue;
       }
       const u = blank({ parent, parentRev: bomGet(row, m, "parentcl1") + bomGet(row, m, "parentcl2"), parentCl1: bomGet(row, m, "parentcl1"), parentCl2: bomGet(row, m, "parentcl2"), childCl1: bomGet(row, m, "childcl1"), childCl2: bomGet(row, m, "childcl2"), line: stdNum(bomGet(row, m, "linenumber")), child, childRev: bomGet(row, m, "childcl1") + bomGet(row, m, "childcl2"), childName: nm(bomGet(row, m, "childname")),
-        childSource: bomGet(row, m, "childsource"), childCategory: bomGet(row, m, "childcategory", "category"), childState: bomGet(row, m, "childstate"), amount: stdNum(bomGet(row, m, "amount", "quantity")), unit: bomGet(row, m, "unit"), refDes: bomGet(row, m, "referencedesignator"), from: bomGet(row, m, "from"), to: bomGet(row, m, "to"),
+        childSource: bomGet(row, m, "childsource"), childCategory: bomGet(row, m, "childcategory", "category", "childsubtype", "subtype"), childType: bomGet(row, m, "childtype", "type"), childState: bomGet(row, m, "childstate"), amount: stdNum(bomGet(row, m, "amount", "quantity")), unit: bomGet(row, m, "unit"), refDes: bomGet(row, m, "referencedesignator"), from: bomGet(row, m, "from"), to: bomGet(row, m, "to"),
         ssc: bomGet(row, m, "ssc"), notes: bomGet(row, m, "cildnotes", "childnotes"), row: r + 1, ownSrc: mpn || mfr ? { mfr, mpn } : null });
       { const e = bomRowEcos(row); if (e.length) u.eco = e; }
       if (!parent) { findings.push({ level: "warn", code: "ROW_NO_PARENT", message: `Row ${r + 1}: no parent part number; skipped.` }); skip(r, "ROW_NO_PARENT"); continue; }
@@ -161,7 +161,7 @@ export function parseBom(grid: Grid): Parsed {
     // D-0172: a Drawing Location that holds an ECO number is the ECO reference (BOM-072), not a location; the revision mark columns mark the line for review (BOM-071)
     const dlRaw = cur(row, "drawinglocation"), eco = bomRowEcos(row), dlIsEco = bomEcoNumbers(dlRaw).length > 0, dl = dlIsEco ? "" : dlRaw, mark = cur(row, "newrev", "updatedrawing");
     const extra = { ...(mark ? { mark } : {}), ...(eco.length ? { eco } : {}), ...(dlIsEco ? { dlText: dlRaw } : {}) };
-    const category = cur(row, "category");
+    const category = cur(row, "category", "subtype");   // D-0204: a Subtype column is the category column
     if (level === 0) { audit(r,"root","Redline root observation",{parent:num.cur,parentRevision:rev}); parents.push({ pn: num.cur, rev, cl1, cl2, name, source: "", category, state: "", drawingLocation: dl, row: r + 1, ...extra }); last = null; continue; }
     const p = stack[level - 1];
     if (!p) { findings.push({ level: "warn", code: "ROW_NO_PARENT", message: `Row ${r + 1}: level ${level} with no row above at level ${level - 1}; skipped.` }); skip(r, "ROW_NO_PARENT"); continue; }
@@ -301,6 +301,8 @@ export interface BomOptions {
 export interface BomResult {
   status: "WRITE_READY" | "FAILED"; files: OutFile[]; findings: Finding[]; problems: string[];
   rowAudit?: BomRowAudit[];
+  /** Part numbers whose category came from the description words, not from the file or the sales family (D-0204). */
+  categoryFromWords?: Set<string>;
   summary: { layout: string; rows: number; parts: number; usages: number; drawings: number; alternates: number; skippedParts: number; existing: number; conflicts: number; eaMatched: number; bomOnly: number };
 }
 
@@ -401,7 +403,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
   if (blocking || !parsed.usages.length) { if (!blocking) findings.push({ level: "error", code: "BOM_EMPTY", message: "The sheet has a header but no usable lines." }); for(const a of rowAudit) if(a.disposition==="review"||a.disposition==="alternate"||a.disposition==="root"){a.disposition="held";a.reason="Import blocked: "+a.reason;} evidence(); return { rowAudit, status: "FAILED", files: [], findings, problems: findings.filter((f) => f.level === "error").map((f) => f.message), summary: empty }; }
 
   // observations per part number
-  type Obs = { rev: string; name: string; source: string; category: string; state: string; drawingLocation: string };
+  type Obs = { rev: string; name: string; source: string; category: string; type?: string; state: string; drawingLocation: string };
   const asParent = new Map<string, Map<string, Obs>>(), asChild = new Map<string, Map<string, Obs>>();
   // BOM-037: one part number at one revision that is named two ways on the same side (as a child, or as a parent) keeps the first name and says so.
   // A difference of case or spacing only is not a conflict. The key is side, part number and revision.
@@ -414,7 +416,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
     for (const k of Object.keys(ob) as Array<keyof Obs>) if (!cur[k] && ob[k]) cur[k] = ob[k];
   };
   for (const p of parsed.parents) put(asParent, p.pn, p.rev, { rev: p.rev, name: p.name, source: p.source, category: p.category, state: p.state, drawingLocation: p.drawingLocation }, "parent", null);
-  for (const u of parsed.usages) put(asChild, u.child, u.childRev, { rev: u.childRev, name: u.childName, source: u.childSource, category: u.childCategory, state: u.childState, drawingLocation: u.drawingLocation }, "child", u.row);
+  for (const u of parsed.usages) put(asChild, u.child, u.childRev, { rev: u.childRev, name: u.childName, source: u.childSource, category: u.childCategory, type: u.childType ?? "", state: u.childState, drawingLocation: u.drawingLocation }, "child", u.row);
   const nameConflicts = [...nameSeen.values()].filter((x) => x.others.size).sort((a, b) => (a.pn < b.pn ? -1 : a.pn > b.pn ? 1 : a.rev < b.rev ? -1 : a.rev > b.rev ? 1 : a.side < b.side ? -1 : 1));
   const allPns = new Set([...asParent.keys(), ...asChild.keys()]);
 
@@ -432,7 +434,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
     if (uniqueDesignated.length > 1) findings.push({ level: "warn", code: "REV_CURRENT_CONFLICT", message: `${pn}: multiple revisions explicitly designated CURRENT; no revision-pin conflicts suppressed.` });
     else if (!uniqueDesignated.length && observed.size > 1) findings.push({ level: "warn", code: "REV_CURRENT_UNKNOWN", message: `${pn}: multiple revisions without an explicit CURRENT designation; ordering is provisional and pinned-revision differences require review.` });
     const base = (pr ?? cr)!.get(top)!, name = base.name || cr?.get(top)?.name || pr?.get(top)?.name || "";
-    latest.set(pn, { ...base, name, source: base.source || cr?.get(top)?.source || "", category: base.category || cr?.get(top)?.category || "", state: "" });
+    latest.set(pn, { ...base, name, source: base.source || cr?.get(top)?.source || "", category: base.category || cr?.get(top)?.category || "", type: base.type || cr?.get(top)?.type || "", state: "" });
     const all = [...new Set([...(pr?.keys() ?? []), ...(cr?.keys() ?? [])])].sort(bomRevCompare);
     if (all.length > 1) revsSeen.set(pn, all);
     { const bad = bomRevSchemeProblems(all.filter((x) => !/^-0(?:\d\d)?$/.test(x) && !x.startsWith(BOM_PROTO_CL1))); if (bad.length) findings.push({ level: "warn", code: "REV_SCHEME", message: `${pn}: revisions ${all.map((x) => JSON.stringify(x)).join(", ")} do not follow the revision scheme (BOM-018): ${bad.join("; ")}.` }); }
@@ -537,10 +539,10 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
   if (salesNew.length) findings.push({ level: "info", code: "SALES_NO_BOM", message: `${salesNew.length} sold part number(s) are in no BOM read and not in the vault; each got a spare note flagged for review: ${salesNew.slice(0, 20).join(", ")}${salesNew.length > 20 ? ", ..." : ""}.` });
   if (inVaultAlready.length) findings.push({ level: "info", code: "SALES_IN_VAULT", message: `${inVaultAlready.length} sold item name(s) are in no BOM read but already have a note in the vault, which was left as it is (run the BOM update scan to refresh its sales values).` });
   // D-0137: revision notes the vault already has (found by the part number and CL1 they name) keep their id, path and uid; a CL1 the vault lacks gets a new note
-  const existingRev = new Map<string, { id: string; base: string; path: string; uid: string }>();
+  const existingRev = new Map<string, { id: string; base: string; path: string; uid: string }>(), existingRevText = new Map<string, string>();
   if (revMode) for (const [p, t] of [...(o.existing?.files ?? []), ...o.pending]) {
     const pn = /^- BOM revision of: (.+)$/m.exec(t)?.[1]?.trim(), cl1 = /^- CL1: (.*)$/m.exec(t)?.[1]?.trim(), id = /^id: (\S+)$/m.exec(t)?.[1];
-    if (pn && cl1 !== undefined && id) existingRev.set(pn + "\0" + cl1, { id, base: p.split("/").pop()!.replace(/\.md$/i, ""), path: p, uid: /^uid: (\S+)$/m.exec(t)?.[1] ?? "" });
+    if (pn && cl1 !== undefined && id) { existingRev.set(pn + "\0" + cl1, { id, base: p.split("/").pop()!.replace(/\.md$/i, ""), path: p, uid: /^uid: (\S+)$/m.exec(t)?.[1] ?? "" }); existingRevText.set(pn + "\0" + cl1, t); }
   }
   // D-0181: an explicit specification master does not acquire new revision notes.
   // Retain historical identities, and never use a later revision as a substitute.
@@ -568,7 +570,8 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
   const uncertainRoots=partPns.filter(pn=>physicalChildren.has(pn)&&!physicalParents.has(pn)&&!productEvidence(pn,latest.get(pn)!));
   if(uncertainRoots.length)findings.push({level:"warn",code:"CLASSIFICATION_REVIEW",message:`${uncertainRoots.length} top-level physical BOM parent(s) lack qualifying product sales evidence. New notes are placed as Assembly; confirm commercial classification from an authoritative source. Existing notes are preserved.`});
   // NS-01 (draft): the product family of a sold top-level part comes first, even over a category the BOM file names (the owner's own BOM calls the shipped product "Product Shipped"); then BOM-062, then the words of the description (BOM-041)
-  const catForPn = (pn: string, l: { name: string; category?: string }): string => (o.sales ? salesCategoryOf(salesIn(pn, l), terms) : null) ?? bomNamedCategory(l.category ?? "", catRules, seenCat) ?? catOf(l.name);
+  const categoryFromWords = new Set<string>();
+  const catForPn = (pn: string, l: { name: string; category?: string }): string => (o.sales ? salesCategoryOf(salesIn(pn, l), terms) : null) ?? bomNamedCategory(l.category ?? "", catRules, seenCat) ?? (categoryFromWords.add(pn), catOf(l.name));
   const info = new Map<string, { id: string; base: string; path: string; fresh: boolean }>();
   for (const pn of [...partPns, ...newDrawings.filter((x) => !partPns.includes(x))]) {
     const ex = existingBy.get(pn);
@@ -586,8 +589,8 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
     const key = "r:" + pn + "\0" + r.cl1, pnPath = info.get(pn)!.path, path = names.claim(pnPath.slice(0, pnPath.lastIndexOf("/")), safeName(bomRevNoteName(pn, r.cl1), bomRevNoteName(pn, r.cl1)), ".md");
     revInfo.set(pn + "\0" + r.cl1, { id: ids.get(key)!, base: path.split("/").pop()!.replace(/\.md$/i, ""), path, uid: uids.get(key)!.uid });
   }
-  const keptDates = (parent: string, line: string): { from: string; to: string } => {
-    const t = existingBy.get(parent)?.text ?? ""; if (!line || !t) return { from: "", to: "" };
+  const keptDates = (parent: string, line: string, text?: string): { from: string; to: string } => {
+    const t = text ?? existingBy.get(parent)?.text ?? ""; if (!line || !t) return { from: "", to: "" };
     for (const m of t.matchAll(/^ {8}part \w+ : [^\n]*\{\n([\s\S]*?)\n {8}\}/gm)) {
       const b = m[1]!, ln = /attribute line = "?([^";\n]*)"?;/.exec(b)?.[1];
       if (ln === line) return { from: /attribute effectiveFrom = "([^"]*)";/.exec(b)?.[1] ?? "", to: /attribute effectiveTo = "([^"]*)";/.exec(b)?.[1] ?? "" };
@@ -653,7 +656,11 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
     }
     if (!discrete && u.amount) { props.push(bomAttr("quantity", u.amount)); if (u.unit) props.push(bomAttr("unit", u.unit)); else if (!/^\d+$/.test(u.amount)) findings.push({ level: "warn", code: "QTY_NO_UNIT", message: `Row ${u.row}: quantity ${u.amount} for ${u.child} has no unit; none was assumed.` }); }
     if (!discrete && u.amount === "0") findings.push({ level: "warn", code: "QTY_ZERO", message: `Row ${u.row}: ${u.child} under ${u.parent} has quantity 0 and is not a document line.` });
-    if (u.refDes) props.push(bomAttr("refDes", u.refDes)); if (withDates && u.from) props.push(bomAttr("effectiveFrom", u.from)); if (withDates && u.to) props.push(bomAttr("effectiveTo", u.to));
+    // D-0074 in revision notes too (D-0205): a redline has no effectivity columns, so the dates the vault's note holds for this line stay
+    const rcl1 = cl1Of(u.parentCl1, u.parentRev), rtext = rcl1 && rcl1 !== BOM_DASH0_CL1 ? existingRevText.get(u.parent + "\0" + rcl1) ?? "" : undefined;
+    const rkept = o.update && !withDates ? keptDates(u.parent, u.line, rtext) : parsed.layout === "redline" && o.update && !u.from && !u.to ? keptDates(u.parent, u.line, rtext) : { from: "", to: "" };
+    const rFrom = withDates ? u.from || rkept.from : rkept.from, rTo = withDates ? u.to || rkept.to : rkept.to;
+    if (u.refDes) props.push(bomAttr("refDes", u.refDes)); if (rFrom) props.push(bomAttr("effectiveFrom", rFrom)); if (rTo) props.push(bomAttr("effectiveTo", rTo));
     if (u.ssc) props.push(bomAttr("ssc", u.ssc)); if (u.notes) props.push(bomAttr("notes", u.notes));
     decl.push(`        part ${name} : ${pinnedSym(u)}${discrete && u.amount !== "1" ? ` [${u.amount}]` : ""} {`, ...props.map((x) => `            ${x}`), "        }");
     if (u.alternates.length || u.altParts.length) src.push(`- Alternates for line ${u.line || "?"} (${u.child}): ${[...u.alternates.map((a) => [a.mfr, a.mpn].filter(Boolean).join(" ")), ...u.altParts.map((a) => `part ${a.pn}${a.rev ? " revision " + JSON.stringify(a.rev) : ""}${a.name ? " (" + a.name + ")" : ""}`)].join("; ")}`);
@@ -721,7 +728,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
     const rs = revsSeen.get(pn); if (rs) head.push(`- Revisions in the BOM: ${rs.map((x) => JSON.stringify(x)).join(", ")}; the latest is ${JSON.stringify(l.rev)}`);
     if (l.drawingLocation) head.push(`- Drawing location: ${l.drawingLocation}`);
     const role = bomRoleOf((childrenOf.get(pn) ?? 0) > 0, parentOf.has(pn));
-    const extra: Array<[string, string]> = isDoc ? [["docType", docTypeOf.get(pn) ?? "DOC"]] : [["bomCategory", catForPn(pn, l)], ["bomRole", role], ["level", levelForPn(pn,l)], ...(bomMakeBuyOf(l.source ?? "") ? [["makeBuy", bomMakeBuyOf(l.source ?? "")!] as [string, string]] : [])];   // D-0072, BOM-061 (D-0172: none when the file gives no value)
+    const extra: Array<[string, string]> = isDoc ? [["docType", docTypeOf.get(pn) ?? "DOC"]] : [["bomCategory", catForPn(pn, l)], ["bomRole", role], ["level", levelForPn(pn,l)], ...(l.type ? [["bomType", l.type] as [string, string]] : []), ...(bomMakeBuyOf(l.source ?? "") ? [["makeBuy", bomMakeBuyOf(l.source ?? "")!] as [string, string]] : [])];   // D-0072, BOM-061 (D-0172: none when the file gives no value)
     if (revMode && !isDoc) {
       extra.push(...bomMasterClassification(levelForPn(pn,l), catForPn(pn, l)));
       if (specification(pn)) {
@@ -877,7 +884,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
   if (!o.update && o.existing?.hasVault && !termsOf.fromVault) { files.push({ path: COMPANY_TERMS_PATH, content: DEFAULT_COMPANY_TERMS_TEXT }); findings.push({ level: "info", code: "COMPANY_TERMS_WRITTEN", message: `${COMPANY_TERMS_PATH} was missing, so a note with made-up company terms is written there. Replace them with the company's product family words and EA profile names before the next import (D-0174).` }); }
   files.push({ path: `99_System/11_Import/BOM Findings ${label}.md`, content: `# BOM Findings ${label}\n\nSource \`${o.sourceName}\` (${parsed.layout} layout), SHA-256 \`${o.fingerprint}\`.\n\n| Level | Code | Finding |\n|---|---|---|\n${grouped.map((f) => `| ${f.level} | ${f.code} | ${f.message.replace(/\|/g, "\\|")} |`).join("\n") || "| | | none |"}\n${skippedSection(parsed.skipped)}${bomRowAuditSection(rowAudit)}` });
   const freshParts = newParts.length;
-  return { rowAudit, status: "WRITE_READY", files, findings: sorted, problems,
+  return { rowAudit, categoryFromWords, status: "WRITE_READY", files, findings: sorted, problems,
     summary: { layout: parsed.layout, rows: parsed.usages.length, parts: freshParts, usages: usageCount, drawings: drawingCount, alternates, skippedParts: undetermined.size, existing: existingN, conflicts, eaMatched, bomOnly: eaMatched ? partPns.length - eaMatched : 0 } };
 }
 

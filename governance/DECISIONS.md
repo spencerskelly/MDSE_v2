@@ -2329,3 +2329,30 @@ Rules: ~IMP-140 ~IMP-141.
 6. **Port note.** The pilot's separate "Enable SharePoint profile" step is not kept: the vault already records `collaboration: sharepoint` when it is created or from the Import runs box (D-0196). Its Users panel is kept for registration only.
 
 Rules: +GOV-038. Related: REG-263 (author registration in Bootstrap) stays open for Git vaults.
+
+## D-0204 — A BOM file's Subtype column is its category column; Type is kept as `bomType`
+
+2026-12-10 · Spencer · Accepted (owner, MDSE project chat 2026-12-10: "make sure the keywords identified when building the All_BOMs_IPC_import file is used for categorization"; chose "Subtype is the category")
+
+1. **Problem.** The all-BOMs import file classifies every child part in two columns, `Type` (for example Electronic Component) and `Subtype` (for example Resistor), built from description keywords. The importer read only a column named `Category` or `Child Category` (BOM-062), so it ignored them and fell back to the word table: in a private real-data run 47% of part notes were `Uncategorized`, and description words misplaced parts (a housing filed under Connector).
+2. **Decision.** A `Subtype` (or `Child Subtype`) column is read as the BOM-062 category column, in a flat BOM and a redline. A `Category` column still wins where both exist. The folder is `BOM/Parts/<Level>/<Subtype>/`; a subtype the category table knows keeps the table's spelling; any other is used as written, made safe for a folder name (`Enclosure / Housing` becomes `Enclosure Housing`).
+3. **Type.** A `Type` (or `Child Type`) column is not a folder. Its value is written to new part notes as `bomType`, a query property. The same subtype under two types (Connector under Electrical and Electronic Component) is one folder.
+4. **Unchanged.** Parts without a subtype (for example top assemblies the file lists only as parents) use the word table as before. Existing notes never move (BOM-041): a vault imported before this change keeps its folders; a fresh import is needed to see the new placement.
+5. **Windows.** A category folder name never ends with a dot or space, also after the 60-character cut.
+6. **One folder per kind.** Where the file's subtype is the same kind as a category of the table, the table's folder is used (BOM-062 "spelled as the table spells it"), through `also` names that match a subtype in its folder form: Cable ASM also Cable Assembly; Bracket also Bracket Mount; Spacer also Standoff Spacer; Inductor also Inductor Ferrite Choke; PCB also Bare PCB; Adhesive also Adhesive Sealant Potting; Tubing also Heat-Shrink Tubing Sleeving; Power Supply also Power Supply Converter; Cable Mgmt also Cable Tie Tie Mount. Without this, a cable assembly with a subtype went to `Cable Assembly` and one without to `Cable ASM`. A vault's own `BOM Categories.md` decides as before.
+7. **Update scan.** A category guessed from the description words (the file gives none for the part) is never offered against a category the note already has; a category the file gives still is (amends D-0072's "bomCategory follows the description"). This stops a product BOM without a subtype column from proposing hundreds of category changes against a vault built from the all-BOMs file.
+
+Rules: ~BOM-062 ~BOM-063. Schema: +bomType.
+
+## D-0205 — Import check: source rows kept as history in a note are accounted for; the check lists every record
+
+2026-12-10 · Spencer (requested) · Accepted for review (found in the owner's 2026-12-10 toolset review, "make sure ... data is stable"; the owner may reverse it)
+
+1. **Problem.** A private real-data run of the all-BOMs file into an empty vault wrote 19,877 files without error, but its import check said "Not complete" with 29,802 rows "Left alone". Those rows are earlier revisions, alternate pins and historical structure that the import deliberately keeps in the parent note's body (for example "- BOM effectivity: assembly revision ..."). Counted as problems, they made every import of that file incomplete, so D-0202 kept the crash-recovery copies in the work folder for good.
+2. **Decision.** A source row whose disposition is revision history, historical structure, a manufacturer alternate or a redline root is accounted for when its note exists: the check lists it under "Not imported by a rule", grouped by reason. If the note is missing, the row is "Not in the vault". Real holds (a specification-controlled assembly, an existing note to review, an unrecognised row) still make the check incomplete.
+3. **No cap (GOV-034).** The check note listed at most 500 records per result and then "… N more". It now lists every record.
+
+4. **Redline dates in revision notes.** D-0074 (a redline has no effectivity columns, so the dates a line has stay) was applied to part number notes only. In the revision-note shape the importer uses, a redline update proposed clearing every line's dates; in a private real-data run 26 of 43 late line changes were only that. Revision note lines now keep the vault's dates the same way.
+5. **Conflict named (GOV-033): D-0142 items 4 and 5.** With a new CL2 value the scan offered only missing lines and reported other differences as `CL2_STRUCTURE_DIFF`; after the CL2 value was applied, the same file then offered those differences, against D-0142 item 5 ("the same file offers nothing more"), and the import check reported them as different. Since D-0199 a differing line is only ever a review item, so it is now offered (flagged on the note) in the first scan, with or without a new CL2 value. `CL2_STRUCTURE_DIFF` is no longer reported.
+
+Rules: ~IMP-140 (applies GOV-034). Amends D-0142 items 4–5.

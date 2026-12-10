@@ -1643,6 +1643,7 @@ async function gitScopeFingerprint(value        )                {
                                                                                                                    
                                                                                                                                            
 const rowByRule=new Set(["blank","header","preamble","marker","duplicate","removed"]);
+const rowRetained=new Set(["revision-history","historical-structure","alternate","root"]);
 const rowDispositions=new Set([...rowByRule,"alternate","root","rejected","revision-history","historical-structure","held","existing-review","generated-part","generated-document","review"]);
 const importMemberBody=(lines         )=>lines.map((l,i)=>i===0?l.replace(/^( {8}(?:part|ref item) )\w+/,"$1_"):l).join("\n");
 function evidencePath(p        )            {return typeof p==="string"&&p.length>0&&!p.startsWith("/")&&!p.includes("\\")&&!/[\x00-\x1f\x7f<>:"|?*]/.test(p)&&p.split("/").every(x=>!!x&&!x.startsWith(".")&&!x.endsWith(" ")&&!x.endsWith("."));}
@@ -1667,6 +1668,9 @@ function reconcileImportEvidence(e                  ,files                      
   const relatedDecisions=r.proposals.map(p=>decisions.get(p) ),changedTargets=r.required.map(n=>n.path).filter(p=>written.has(p));
   const row=(status                ,reason       )                =>({row:r.row,status,reason,target:r.target,relatedDecisions,changedTargets});
   if(rowByRule.has(r.disposition))return row("by-rule",r.reason);
+  // D-0205: rows the import keeps on purpose as source history in the note (earlier revisions, alternate pins,
+  // manufacturer alternates, a redline root) are accounted for; a missing target note still counts as missing
+  if(rowRetained.has(r.disposition))return r.target&&!files.has(r.target)?row("missing","Missing note holding the retained source row: "+r.target):row("by-rule",r.reason);
   if(!["generated-part","generated-document"].includes(r.disposition))return row("held",r.reason);
   if(!r.member||!r.required.length)return row("held","Missing generated identity or relationship witness");
   const absent=r.required.filter(n=>!files.has(n.path));if(absent.length)return row("missing","Missing required note(s): "+absent.map(n=>n.path).join("; "));

@@ -105,7 +105,6 @@ export function checkBomImport(source: string, scan: UpdateScan, skipped: Skippe
 
 /* ---- report ---- */
 const chkEsc = (s: string): string => s.replace(/\|/g, "\\|").replace(/\n/g, " ");
-const CHK_PER_STATUS = 500;
 export function renderImportCheck(checks: ImportCheck[], o: { label: string; runDate: string; afterWrite: boolean }): string {
   const ok = checks.every((c) => c.complete);
   const out = [`# Import Check ${o.label}`, "", `${o.runDate.slice(0, 16).replace("T", " ")} · ${o.afterWrite ? "after the import wrote the vault" : "the vault as it is, nothing written"} (D-0175).`, "",
@@ -121,8 +120,8 @@ export function renderImportCheck(checks: ImportCheck[], o: { label: string; run
         out.push("| Reason | Count | Examples |", "| --- | ---: | --- |", ...[...by].sort((a, b) => b[1].length - a[1].length).map(([k, v]) => `| ${chkEsc(k)} | ${v.length} | ${chkEsc(v.slice(0, 5).map((l) => l.record).join("; "))} |`), "");
         continue;
       }
-      out.push("| Record | Note | Why |", "| --- | --- | --- |", ...ls.slice(0, CHK_PER_STATUS).map((l) => `| ${chkEsc(l.record)} | ${l.target ? `[[${l.target.replace(/\.md$/, "")}]]` : ""} | ${chkEsc(l.why)} |`));
-      if (ls.length > CHK_PER_STATUS) out.push(`| … ${ls.length - CHK_PER_STATUS} more | | |`);
+      // GOV-034: no cap; every record is listed
+      out.push("| Record | Note | Why |", "| --- | --- | --- |", ...ls.map((l) => `| ${chkEsc(l.record)} | ${l.target ? `[[${l.target.replace(/\.md$/, "")}]]` : ""} | ${chkEsc(l.why)} |`));
       out.push("");
     }
   }
