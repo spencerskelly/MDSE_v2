@@ -2293,3 +2293,16 @@ Rules: ~IMP-081 ~IMP-083 ~IMP-084 ~IMP-086 ~IMP-141 ~BOM-032 ~BOM-033 ~BOM-079 ~
 Not verified: that online-only OneDrive files cannot be opened while sync is paused.
 
 Rules: +IMP-142. Open: −OD-51.
+
+## D-0201 — In synced vaults, crash-recovery logs stay on each PC; finished logs and receipts never block an import
+
+2026-12-09 · Spencer · Accepted (owner, MDSE project chat 2026-12-09, answering OD-54: "standardize on D when a synced folder is used")
+
+1. **Synced folder (SharePoint vault).** Workbench and Testbench crash-recovery logs (D-0186 transaction evidence) are written to each PC's local app data, not the vault. They never sync, so another PC's log can never block an import, and the vault carries no log bloat. Recovery happens only on the PC that wrote the log, the only PC that can recover it. Finished logs there may be deleted after a retention period (proposed 30 days).
+2. **Git vault.** Unchanged: `_ops/Transactions/` stays ignored and never committed.
+3. **Import guard, all vaults.** The importer uses the shared Core check of finished and unfinished operations, which the desktop Workbench already uses. Import receipts (D-0198) and finished logs never block. This is required regardless of mode: otherwise the importer would block on its own receipts after the first import.
+4. **Logs already in pilot vaults.** An unfinished log in the vault holds only the notes it names and their parents; the rest imports and the held notes are listed for Resume.
+5. **Accepted limitation.** No PC sees another PC's unfinished edit; synced logs never showed this reliably (late, out of order). Notes are protected by the fingerprint check before each write and the re-plan of changed notes (D-0200). Obsidian on the importing PC is closed during the write (D-0200).
+6. **Options considered:** browser uses the shared check only (A, kept as item 3); note-level holds as the general mechanism (B, kept for old logs only); deleting finished logs in the vault (C, unnecessary); logs local in synced vaults (D, chosen).
+
+Rules: ~GOV-035 +IMP-143. Open: −OD-54.
