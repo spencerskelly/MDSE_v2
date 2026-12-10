@@ -1,6 +1,12 @@
 {
-  "version": "0.20.89",
+  "version": "0.20.90",
   "history": [
+    {
+      "version": "0.20.90",
+      "date": "2026-12-10",
+      "status": "candidate",
+      "summary": "Importer guarded retries on the D-0200 pipeline: a transient sync/antivirus error is retried only after a fresh read shows the target unchanged; existing targets never recreated; new files created once and only their own empty placeholder retried; reads retried; planned file/folder name collisions and ambiguous folders held; BOM Apply rechecks source fingerprints"
+    },
     {
       "version": "0.20.89",
       "date": "2026-12-10",

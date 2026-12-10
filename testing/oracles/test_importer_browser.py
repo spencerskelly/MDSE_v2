@@ -341,10 +341,11 @@ class InterruptedExistingImportBrowser(unittest.TestCase):
             pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom.tsv')")
             pg.uncheck("#toolUpd")
             pg.evaluate("""() => {
-              const original = writeFile; let n = 0; window.__originalWriteFile = original;
-              writeFile = async (root, path, data) => {
+              // pipeline writes go through the guarded write (compare, write, retry only if unchanged)
+              const original = guardedWrite; let n = 0; window.__originalGuardedWrite = original;
+              guardedWrite = async (path, data, expected) => {
                 if (path.startsWith('BOM/Parts/') && ++n === 2) throw Error('Injected BOM import interruption');
-                return original(root, path, data);
+                return original(path, data, expected);
               };
             }""")
             pg.click("#genAdd")
@@ -355,7 +356,7 @@ class InterruptedExistingImportBrowser(unittest.TestCase):
             self.assertIn("Unfinished IMP-", pg.inner_text("#workOut"))
             self.assertFalse(pg.evaluate("(async () => { try { const r = await navigator.storage.getDirectory(); await (await r.getDirectoryHandle('_ops')).getDirectoryHandle('ImportReceipts'); return true; } catch (e) { return false; } })()"),
                              "no import record until the run is finished")
-            pg.evaluate("() => { writeFile = window.__originalWriteFile; }")
+            pg.evaluate("() => { guardedWrite = window.__originalGuardedWrite; }")
             pg.click("#workOut >> text=Resume")
             pg.wait_for_function("document.getElementById('workMsg').textContent.includes('wrote')")
             self.assertIsNotNone(pg.evaluate("window.__readPart('81076-002')"), "the paused part is written by Resume")
@@ -484,17 +485,17 @@ class BomUpdateBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, sync_playwright() as pw:
             b, pg = self._scanned_update(pw, d, errors)
             pg.evaluate("""() => {
-              window.__originalWriteFile = writeFile; let n = 0;
-              writeFile = async (root, p, data) => {
+              window.__originalGuardedWrite = guardedWrite; let n = 0;
+              guardedWrite = async (p, data, expected) => {
                 if (p.startsWith('BOM/') && ++n === 1) throw Error('Injected BOM update interruption');
-                return window.__originalWriteFile(root, p, data);
+                return window.__originalGuardedWrite(p, data, expected);
               };
             }""")
             pg.click("#bomApply")
             pg.wait_for_function("document.getElementById('bomUpdOut').textContent.includes('could not be written')")
             self.assertIn("Injected BOM update interruption", pg.inner_text("#bomUpdOut"))
             self.assertIn("Unfinished IMP-", pg.inner_text("#workOut"))
-            pg.evaluate("() => { writeFile = window.__originalWriteFile; }")
+            pg.evaluate("() => { guardedWrite = window.__originalGuardedWrite; }")
             pg.click("#workOut >> text=Resume")
             pg.wait_for_function("document.getElementById('workMsg').textContent.includes('wrote')")
             self.assertIn("Import record:", pg.inner_text("#workMsg"))

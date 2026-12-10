@@ -90,3 +90,82 @@ export function browserJournalStore(root:BrowserGuardDirectory):BrowserJournalSt
 export async function browserImportHolds(root:BrowserGuardDirectory):Promise<NoteHold[]>{
  return browserNoteHolds(browserJournalStore(root));
 }
+
+/** D-0200: transient sync/antivirus locks are retried for about 30 s in all (60 ms doubling, 9 retries). */
+export const BROWSER_IO_RETRIES=9;
+export const browserIoBackoff=(attempt:number):number=>60*2**attempt;
+
+/** A filesystem-state error is not permission to overwrite a different file.
+ * Retry only after fresh readback; never retry an unexpected content state.
+ * Browser read/write is not atomic compare-and-swap. */
+export function browserTransientIo(e:unknown):boolean {
+ const name=(e as {name?:string}|null)?.name;
+ return name==="InvalidStateError"||name==="NoModificationAllowedError"||name==="NotReadableError";
+}
+export async function browserReadWithRetry<T>(read:()=>Promise<T>,pause:(ms:number)=>Promise<void>,refresh:()=>void,maxRetries=BROWSER_IO_RETRIES,backoff=browserIoBackoff):Promise<T>{
+ for(let i=0;;i++){
+  try{return await read();}
+  catch(e){if(!browserTransientIo(e)||i>=maxRetries)throw e;refresh();await pause(backoff(i));}
+ }
+}
+export async function browserGuardedCompareWrite<T>(o:{
+ path:string;expected:T|null;next:T|null;read:()=>Promise<T|null>;equal:(a:T,b:T)=>boolean;
+ mutate:()=>Promise<void>;pause:(ms:number)=>Promise<void>;refresh:()=>void;onRetry?:(attempt:number)=>void;
+ maxRetries?:number;backoff?:(attempt:number)=>number;
+}):Promise<void>{
+ const same=(a:T|null,b:T|null)=>a===null||b===null?a===b:o.equal(a,b);
+ const limit=o.maxRetries??BROWSER_IO_RETRIES,backoff=o.backoff??browserIoBackoff;
+ for(let i=0;;i++){
+  const current=await o.read();
+  if(!same(current,o.expected))throw Error("Target changed before write; preserved: "+o.path);
+  try{await o.mutate();return;}
+  catch(e){
+   if(!browserTransientIo(e))throw e;
+   // Failed close may have committed; re-open after invalidating cached handles.
+   o.refresh();await o.pause(backoff(i));
+   const observed=await o.read();
+   if(same(observed,o.next))return; // transaction still performs independent readback
+   if(!same(observed,o.expected))throw Error("Unexpected content after transient write failure; preserved: "+o.path+" ("+String((e as Error).message||e)+")");
+   if(i>=limit)throw Error("Transient write failure after "+(i+1)+" attempt(s); original content still matches: "+o.path+" ("+String((e as Error).message||e)+")");
+   o.onRetry?.(i+1);
+   // Loop performs another fresh comparison immediately before the next mutation.
+  }
+ }
+}
+
+/** New-file creation has a distinct intermediate state: create:true may
+ * leave an empty file before createWritable/close succeeds. Retry only a
+ * placeholder whose handle this invocation acquired from an absent path,
+ * whose identity still matches, and whose content is still zero bytes.
+ * The browser cannot prove exclusive creation; use only in an isolated
+ * single-writer folder. No automatic deletion of an ambiguous placeholder. */
+export async function browserCreateWithRetry<H,T>(o:{
+ path:string;next:T;lookup:()=>Promise<H|null>;create:()=>Promise<H>;
+ sameEntry:(a:H,b:H)=>Promise<boolean>;read:(h:H)=>Promise<T>;empty:(v:T)=>boolean;
+ equal:(a:T,b:T)=>boolean;write:(h:H)=>Promise<void>;pause:(ms:number)=>Promise<void>;
+ refresh:()=>void;onRetry?:(attempt:number)=>void;maxRetries?:number;backoff?:(attempt:number)=>number;
+}):Promise<void>{
+ let owned:H|null=null;
+ const limit=o.maxRetries??BROWSER_IO_RETRIES,backoff=o.backoff??browserIoBackoff;
+ for(let i=0;;i++){
+  try{
+   const found=await o.lookup();
+   if(owned===null){
+    if(found!==null)throw Error("New target appeared; preserved: "+o.path);
+    owned=await o.create();
+   }else if(found===null||!await o.sameEntry(owned,found))throw Error("New target identity changed; preserved: "+o.path);
+   const fresh=await o.lookup();
+   if(fresh===null||!await o.sameEntry(owned,fresh))throw Error("New target identity changed; preserved: "+o.path);
+   const current=await o.read(fresh);
+   if(o.equal(current,o.next))return;
+   if(!o.empty(current))throw Error("New target is no longer empty; preserved: "+o.path);
+   await o.write(fresh);
+   return;
+  }catch(e){
+   if(!browserTransientIo(e)||i>=limit)throw e;
+   o.refresh();await o.pause(backoff(i));o.onRetry?.(i+1);
+   // No handle returned means creation could have failed after creating a
+   // file. A later lookup finding one must hold, not adopt it.
+  }
+ }
+}

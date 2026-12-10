@@ -47,3 +47,11 @@ test("dependency indexing is linear: 20,000 notes in well under a few seconds", 
   const many = Array.from({ length: 20000 }, (_, i) => ({ path: `BOM/P/N${i}.md`, before: null, after: e(`---\nid: OBJ_${i}\n---\npart x : OBJ_${(i + 1) % 20000}::P;\n`) }));
   const t = Date.now(); orderChildrenFirst(many); assert.ok(Date.now() - t < 5000, "took " + (Date.now() - t) + " ms");
 });
+test("each write is told what the target must still hold, so a guarded retry never overwrites a different file", async () => {
+  const v = vault({ "BOM/P/11110000.md": "parent v1", "BOM/P/33330000.md": "other v1" }), seen = new Map<string, string | null | undefined>();
+  const env = { read: v.env.read, write: async (p: string, b: Uint8Array, expected?: Uint8Array | null) => { seen.set(p, expected === undefined ? undefined : d(expected)); v.files.set(p, b); } };
+  await runPipeline(env, { id: "R1", ops, createdAt: "2026-12-10T00:00:00", staged: false });
+  assert.equal(seen.get("BOM/P/11110000.md"), "parent v1");
+  assert.equal(seen.get("BOM/P/22220000.md"), null, "a new file is expected to be absent");
+  assert.equal(seen.get("BOM/P/33330000.md"), "other v1");
+});

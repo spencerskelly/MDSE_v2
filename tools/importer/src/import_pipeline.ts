@@ -8,8 +8,10 @@ export interface PipelineOp { path: string; before: Uint8Array | null; after: Ui
 export interface PipelineRun { id: string; ops: PipelineOp[]; createdAt: string; staged: boolean }
 export interface PipelineEnv {
   read(path: string): Promise<Uint8Array | null>;
-  /** Writes one file with retries and returns only after the bytes read back equal. */
-  write(path: string, bytes: Uint8Array): Promise<void>;
+  /** Writes one file with retries and returns only after the bytes read back equal. `expected` is what the
+   * target must still hold (null: absent); a retry after a transient error re-checks it and never overwrites
+   * a different file. Omitted: no expectation is given (the caller has already compared). */
+  write(path: string, bytes: Uint8Array, expected?: Uint8Array | null): Promise<void>;
   progress?(done: number, total: number): void | Promise<void>;
 }
 export interface PipelineResult { done: string[]; written: string[]; pending: string[]; changed: string[]; failed: Array<{ path: string; error: string }>; held: string[] }
@@ -55,7 +57,7 @@ export async function runPipeline(env: PipelineEnv, run: PipelineRun, holds: Rea
     try {
       const cur = await env.read(o.path);   // compare immediately before the write
       if (!ipSame(cur, o.before)) { res.changed.push(o.path); blocked.add(o.path); continue; }
-      await env.write(o.path, o.after);
+      await env.write(o.path, o.after, o.before);
       res.done.push(o.path); res.written.push(o.path);
     } catch (e) { res.failed.push({ path: o.path, error: e instanceof Error ? e.message : String(e) }); blocked.add(o.path); }
     await env.progress?.(++n, ordered.length);

@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.91 — Importer guarded retries on the D-0200 pipeline (2026-12-10)
+
+- **Importer and toolset 0.20.91:** Importer guarded retries on the D-0200 pipeline: a transient sync/antivirus error is retried only after a fresh read shows the target unchanged; existing targets never recreated; new files created once and only their own empty placeholder retried; reads retried; planned file/folder name collisions and ambiguous folders held; BOM Apply rechecks source fingerprints
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.90 — Importer output integrity (2026-12-10)
 
 - **Importer and toolset 0.20.90:** Importer output integrity: ZIP32 path/collision hardening and explicit directories; every ZIP verified entry by entry before download; failed EA/BOM generation writes nothing; recovery ZIP if a new-vault write fails; write-phase progress

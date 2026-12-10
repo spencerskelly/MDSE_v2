@@ -528,12 +528,20 @@ function fsBadName(c) {
 }
 const portablePathKey = (p) => p.normalize("NFC").toLowerCase();
 function badPaths(files) {
-  const out = [], seen = new Map();
+  const out = [], seen = new Map(), directories = new Map();
   for (const f of files) {
     const key = portablePathKey(f.path), old = seen.get(key);
     if (old) { out.push(`${f.path} conflicts with ${old} on a case-insensitive/Unicode-normalizing volume`); continue; }
     seen.set(key, f.path);
-    for (const c of f.path.split("/")) {
+    // a planned file may not share a name with a planned folder, and one folder may not be spelled two ways
+    if (directories.has(key)) out.push(f.path + ": conflicts with a planned directory");
+    const segments = f.path.split("/");
+    for (let i = 1; i < segments.length; i++) {
+      const dir = segments.slice(0, i).join("/"), k = portablePathKey(dir), prior = directories.get(k);
+      if (seen.has(k) || (prior !== undefined && prior !== dir)) out.push(f.path + ": conflicting planned directory " + dir);
+      directories.set(k, dir);
+    }
+    for (const c of segments) {
       const why = fsBadName(c); if (why) { out.push(`${f.path} (“${c}” ${why})`); break; }
     }
     // The browser hides the chosen vault root's full OS path. Keep relative paths conservative.
@@ -555,11 +563,12 @@ async function pathNameConflicts(root, paths) {
         entry.names = new Map();
         for await (const [name, h] of dir.entries()) {
           const key = portablePathKey(name);
-          if (!entry.names.has(key)) entry.names.set(key, { name, h });
+          if (!entry.names.has(key)) entry.names.set(key, { name, h }); else entry.names.get(key).ambiguous = true;
         }
       }
       const actual = entry.names.get(portablePathKey(segment));
       if (!actual) break; // Remaining segments will be newly created.
+      if (actual.ambiguous) { errors.push(path + ": ambiguous existing directory entry " + segment); break; }
       if (actual.name !== segment) {
         errors.push(`${path}: existing path segment “${actual.name}” differs from requested “${segment}”`);
         break;
@@ -612,7 +621,9 @@ async function existingVaultFile(path) {
     return await (await dir.getFileHandle(parts.at(-1))).getFile();
   } catch (e) {
     if (e && e.name === "NotFoundError") return null;
-    throw new Error(`Cannot inspect existing target ${path}: ${e && e.message || e}`);
+    const err = new Error(`Cannot inspect existing target ${path}: ${e && e.message || e}`);
+    if (e && e.name) err.name = e.name;   // keeps transient sync errors recognisable for a guarded retry
+    throw err;
   }
 }
 const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
@@ -695,9 +706,40 @@ async function requireWorkFolder() {
   if (vaultModeOf(await readVaultFile(".vault.yaml")) === "sharepoint") throw new Error("Choose a local work folder outside OneDrive first (D-0200): an import into a SharePoint vault keeps its run there so it can resume.");
   log("no local work folder: this run is kept in memory only and cannot resume after the page closes");
 }
+/* Guarded vault I/O (pilot 0.20.73/0.20.74, on the D-0200 pipeline): a transient sync/antivirus error is retried only after
+ * a fresh read shows the target still holds what the plan expected; an existing target is never recreated if it vanished;
+ * a new file is created once, and only its own empty placeholder is retried. Browser I/O has no atomic compare-and-swap. */
+const refreshVaultHandles = () => dirCache.delete(vaultHandle);
+const guardedRead = (p) => browserReadWithRetry(async () => { const f = await existingVaultFile(p); return f ? new Uint8Array(await f.arrayBuffer()) : null; }, sleep, refreshVaultHandles);
+async function guardedCreate(path, next) {
+  const root = vaultHandle, parts = path.split("/"), name = parts.pop();
+  const lookup = async () => { try { let dir = root; for (const part of parts) dir = await dir.getDirectoryHandle(part); return await dir.getFileHandle(name); } catch (e) { if (e?.name === "NotFoundError") return null; throw e; } };
+  return browserCreateWithRetry({ path, next, lookup,
+    create: async () => { await browserWorkspaceWritable(root); const dir = await dirFor(root, parts); return dir.getFileHandle(name, { create: true }); },
+    sameEntry: (a, b) => a.isSameEntry(b), read: async (h) => new Uint8Array(await (await h.getFile()).arrayBuffer()),
+    empty: (b) => b.length === 0, equal: sameBytes,
+    write: async (h) => { await browserWorkspaceWritable(root); const w = await h.createWritable(); try { await w.write(next); await w.close(); } catch (e) { try { await w.abort(); } catch (_) {} throw e; } },
+    pause: sleep, refresh: refreshVaultHandles, onRetry: (n) => log("new-file guarded retry " + n + ": " + path) });
+}
+async function guardedWrite(path, next, expected) {
+  if (expected === null) return guardedCreate(path, next);
+  return browserGuardedCompareWrite({ path, expected, next, read: () => guardedRead(path), equal: sameBytes,
+    mutate: async () => {
+      const parts = path.split("/"), name = parts.pop(); let dir = vaultHandle;
+      await browserWorkspaceWritable(vaultHandle);
+      for (const part of parts) dir = await dir.getDirectoryHandle(part);
+      const h = await dir.getFileHandle(name);   // an existing target is never recreated if it was removed meanwhile
+      if (!sameBytes(new Uint8Array(await (await h.getFile()).arrayBuffer()), expected)) throw new Error("Existing target changed; preserved: " + path);
+      const w = await h.createWritable(); try { await w.write(next); await w.close(); } catch (e) { try { await w.abort(); } catch (_) {} throw e; }
+    },
+    pause: sleep, refresh: refreshVaultHandles, onRetry: (n) => log("guarded retry " + n + " after a fresh comparison: " + path) });
+}
 const vaultEnv = (onProgress) => ({
-  read: async (p) => { const f = await existingVaultFile(p); return f ? new Uint8Array(await f.arrayBuffer()) : null; },
-  write: async (p, b) => { await writeFile(vaultHandle, p, b); const f = await existingVaultFile(p); if (!f || !sameBytes(new Uint8Array(await f.arrayBuffer()), b)) throw new Error("Readback failed: " + p); },
+  read: guardedRead,
+  write: async (p, b, expected) => {
+    if (expected === undefined) await writeFile(vaultHandle, p, b); else await guardedWrite(p, b, expected);
+    const cur = await guardedRead(p); if (cur === null || !sameBytes(cur, b)) throw new Error("Readback failed: " + p);
+  },
   progress: async (n, total) => { if (onProgress && (n % 20 === 0 || n === total)) { onProgress(n, total); await sleep(0); } }
 });
 async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) {
@@ -751,7 +793,7 @@ async function continueRun(run, meta, onProgress) {
   const notesToWrite = [];
   for (const n of meta.runNotes) {
     const cur = await env.read(n.path);
-    if (n.before === null ? cur === null : cur !== null && new TextDecoder().decode(cur) === n.before) notesToWrite.push(n);
+    if (n.before === null ? cur === null : cur !== null && new TextDecoder().decode(cur) === n.before) notesToWrite.push(Object.assign(n, { cur }));
     else { heldAll.push(n.path); log("run note changed since the scan, not overwritten: " + n.path); }
   }
   let receipt = null;
@@ -768,9 +810,9 @@ async function continueRun(run, meta, onProgress) {
   } else for (const n of notesToWrite) n.final = n.content;
   for (const n of notesToWrite) {
     const want = encode.encode(n.final);
-    await env.write(n.path, want); noteWritten({ path: n.path, content: n.final }); lastWrittenPaths.push(n.path);
+    await env.write(n.path, want, n.cur);   // the exact bytes just compared noteWritten({ path: n.path, content: n.final }); lastWrittenPaths.push(n.path);
   }
-  if (receipt) { await env.write(receipt.path, encode.encode(receipt.text)); lastReceipt = receipt; log("import record " + receipt.importId + " sha256 " + receipt.sha); }
+  if (receipt) { await env.write(receipt.path, encode.encode(receipt.text), null); lastReceipt = receipt; log("import record " + receipt.importId + " sha256 " + receipt.sha); }
   lastHeldPaths = heldAll;
   if (res.changed.length) log(`import ${run.id}: ${res.changed.length} note(s) changed since the scan were not overwritten; scan again to re-plan them`);
   // D-0198, D-0202: the saved copies are kept until the import check after the write is complete (settleRun)
@@ -843,7 +885,7 @@ async function renderWork() {
         const b = document.createElement("button"); b.className = "alt"; b.textContent = label;
         b.onclick = async () => { try {
           const cur = await readVaultFile(".vault.yaml"); if (cur !== marker) throw new Error(".vault.yaml changed; choose the vault again.");
-          const next = withCollaboration(cur, mode); await vaultEnv(null).write(".vault.yaml", new TextEncoder().encode(next));
+          const next = withCollaboration(cur, mode); await vaultEnv(null).write(".vault.yaml", new TextEncoder().encode(next), new TextEncoder().encode(cur));
           log("collaboration mode recorded: " + mode); await rescanVault(); await renderWork();
         } catch (e) { $("workMsg").innerHTML = `<span class=bad>${esc(e.message || String(e))}</span>`; } };
         p.append(" ", b);
@@ -1206,6 +1248,8 @@ bindOperation("bomApply","click", async () => {
   await ensureWorkAccess();
   try {
     if(await readVaultFile(".vault.yaml")!==bomScanned.packageVaultMarker)throw Error("Vault marker changed since scan. Scan again.");
+    // the source files must still be the ones scanned (a re-saved or replaced BOM or sales file is scanned again)
+    if(await fileSha256(bom.file)!==bomScanned.packageSources[0].sha256||(sales&&await fileSha256(sales.file)!==bomScanned.packageSources[1]?.sha256))throw Error("Source file changed since scan. Reselect and scan again.");
     invalidateMaintenance();
     const approved = bomApprovedIds(), denied = bomDeniedIds();
     let r; try { r = applyBomUpdate(bomScanned, { approved, denied, sourceName: bom.file.name, runDate: bomScanned.runDate }); } catch (e) { $("bomUpdStatus").textContent = e.message || String(e); return; }
