@@ -1,6 +1,12 @@
 {
-  "version": "0.20.69",
+  "version": "0.20.72",
   "history": [
+    {
+      "version": "0.20.72",
+      "date": "2026-12-09",
+      "status": "candidate",
+      "summary": "IMP-143 import write guard: finished logs and receipts never block; unfinished operations hold only their notes (D-0201)"
+    },
     {
       "version": "0.20.69",
       "date": "2026-12-09",

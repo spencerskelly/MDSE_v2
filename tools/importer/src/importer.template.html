@@ -598,9 +598,23 @@ const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i
  * A missed permission/race/conflict aborts instead of silently overwriting an edited note.
  * Recovery archives are intentionally left in place even after successful Apply. */
 let lastWrittenPaths = [];
+let lastHeldPaths = [], lastHolds = [];
+/** IMP-143: unfinished operations hold only the notes they name and the notes that refer to them; the rest is written. */
+async function splitImportHolds(files) {
+  const holds = await browserImportHolds(vaultHandle), split = splitHeldWrites(files, holds);
+  if (split.blocked.length) throw new Error("Unfinished operation with unreadable targets; nothing written: " + split.blocked.slice(0, 3).map((h) => `${h.kind} ${h.id} (${h.detail})`).join("; "));
+  lastHolds = holds; lastHeldPaths = split.held.map((f) => f.path);
+  if (lastHeldPaths.length) log(`held ${lastHeldPaths.length} file(s) named by unfinished operations: ` + holds.map((h) => `${h.kind} ${h.id}: ${h.detail}`).slice(0, 5).join("; "));
+  return split.write;
+}
+function heldHtml() {
+  if (!lastHeldPaths.length) return "";
+  return `<p class=warn>${lastHeldPaths.length} file(s) held because an unfinished operation names them or they refer to one; they were not written. Resolve the operation, then import again.</p><pre>${esc(lastHeldPaths.slice(0, 25).join("\n"))}${lastHeldPaths.length > 25 ? "\n… and " + (lastHeldPaths.length - 25) + " more" : ""}</pre>`;
+}
 async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) {
   await browserAllJournalsReady(vaultHandle);
-  lastWrittenPaths = [];
+  lastWrittenPaths = []; lastHeldPaths = []; lastHolds = [];
+  files = await splitImportHolds(files);
   const paths = badPaths(files);
   if (paths.length) throw new Error("Unsafe Windows/macOS output: " + paths.slice(0, 3).join("; "));
   const caseConflicts = await pathNameConflicts(vaultHandle, files.map((f) => f.path));
@@ -772,7 +786,7 @@ bindOperation("genAdd","click", async () => {
     if (clash.length) { progFail(); $("genStatus").innerHTML = `<span class=bad>${clash.length} note(s) would replace or duplicate a different note in this folder; nothing was written.</span><pre>${esc(clash.slice(0, 25).join("\n"))}${clash.length > 25 ? "\n… and " + (clash.length - 25) + " more" : ""}</pre>`; return; }
     if (!confirm(`Write up to ${r.files.length} file(s) into "${vaultHandle.name}"? Existing files will be archived before changes; nothing will be deleted unless recovering a failed write.`)) { progFail(); $("genStatus").textContent = "Cancelled."; return; }
     const n = await safeImportWrite(r.files, new Map(vaultFiles || []), (done, total) => stageAt(4, done / total, `Writing/verifying files (${done} of ${total})`));
-    progDone(`Wrote ${n} files`); $("genStatus").innerHTML = `<span class=ok>Wrote and verified ${n} changed file(s) into ${esc(vaultHandle.name)}. Recovery copies retained for existing files.</span>`; showTrust(`in the folder “${esc(vaultHandle.name)}”`);
+    progDone(`Wrote ${n} files`); $("genStatus").innerHTML = `<span class=ok>Wrote and verified ${n} changed file(s) into ${esc(vaultHandle.name)}. Recovery copies retained for existing files.</span>` + heldHtml(); showTrust(`in the folder “${esc(vaultHandle.name)}”`);
     await runImportCheck({ eaRun: r.res, withBom: !!r.bomRes, written: lastWrittenPaths, afterWrite: true });   // D-0175
     await showToolset();
   } catch (e) { reportFailure(e, "write to folder"); }
@@ -843,6 +857,8 @@ bindOperation("updApply","click", async () => {
       $("updStatus").textContent="Cancelled.";return;
     }
     await browserAllJournalsReady(root);await assertFreshUpdate(pending);
+    { const split=splitHeldWrites(res.files,await browserImportHolds(root));
+      if(split.blocked.length||split.held.length)throw Error("An unfinished operation names "+(split.blocked.length?"unreadable targets":split.held.length+" file(s) of this update")+"; resolve it before updating the toolset"); }
     id="TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join("");
     const read=path=>readVaultFile(path,root);
     const checkRoot=()=>{if(vaultHandle!==root)throw Error("Selected vault changed; preserve deployment evidence");};
@@ -975,7 +991,7 @@ bindOperation("bomApply","click", async () => {
     // check before each write, read-back after it, and rollback if anything fails
     const scanned = bomScanned; bomScanned = null;
     const n = await safeImportWrite(r.writes, scanned.scanFiles, (done, total) => { $("bomUpdStatus").textContent = `Writing and checking ${done} of ${total}…`; }, { strictNew: true });
-    $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").innerHTML = `<span class=ok>Applied ${r.applied.length} change(s); wrote and verified ${n} file(s), including the report in 99_System/11_Import. Recovery copies of replaced notes are in 99_System/11_Import. Scan again to see what is left.</span>`; log(`bom update applied: ${r.applied.length} changes, ${n} files`); await runImportCheck({ eaRun: null, withBom: true, written: lastWrittenPaths, afterWrite: true });   // D-0175
+    $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").innerHTML = `<span class=ok>Applied ${r.applied.length} change(s); wrote and verified ${n} file(s), including the report in 99_System/11_Import. Recovery copies of replaced notes are in 99_System/11_Import. Scan again to see what is left.</span>`; $("bomUpdOut").innerHTML = heldHtml(); log(`bom update applied: ${r.applied.length} changes, ${n} files`); await runImportCheck({ eaRun: null, withBom: true, written: lastWrittenPaths, afterWrite: true });   // D-0175
   } catch (e) { bomScanned=null; $("bomApply").disabled = true; reportFailure(e, "apply BOM changes"); $("bomUpdStatus").innerHTML = `<span class=bad>${esc(e.message || String(e))} Scan again before applying.</span>`; }
 });
 /* Every button press is acknowledged: the button dips for a moment and a small note names what was pressed (D-0093). */

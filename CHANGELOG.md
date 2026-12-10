@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.72 — IMP-143 import write guard (2026-12-09)
+
+- **Importer and toolset 0.20.72:** IMP-143 import write guard: finished logs and receipts never block; unfinished operations hold only their notes (D-0201)
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate 0.20.69 — Revision-bound redline working copy
 
 - Create a revision-bound vault redline working copy from a fingerprinted linked drawing; embed on the revision note and open for editing in the existing desktop editor. Standalone pilot only. Retain original source hash and initial binary transaction, never overwrite the source or an existing redline. Existing managed write gates unchanged; actual page markup editor, stamping and managed operation recovery pending.
