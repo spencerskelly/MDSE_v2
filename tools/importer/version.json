@@ -1,6 +1,12 @@
 {
-  "version": "0.20.87",
+  "version": "0.20.88",
   "history": [
+    {
+      "version": "0.20.88",
+      "date": "2026-12-10",
+      "status": "candidate",
+      "summary": "Base vault: SysML v2 relationship reference notes in 99_System/04_Language/Relationships (generated, not model authority); review-only endpoint matrix and EA crosswalk in governance/language"
+    },
     {
       "version": "0.20.87",
       "date": "2026-12-10",
