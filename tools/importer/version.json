@@ -1,6 +1,12 @@
 {
-  "version": "0.20.83",
+  "version": "0.20.84",
   "history": [
+    {
+      "version": "0.20.84",
+      "date": "2026-12-10",
+      "status": "candidate",
+      "summary": "Automatic BOM rescan after changed notes (D-0200)"
+    },
     {
       "version": "0.20.83",
       "date": "2026-12-10",

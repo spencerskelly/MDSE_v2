@@ -468,9 +468,11 @@ class BomUpdateBrowser(unittest.TestCase):
             edited = pg.evaluate("window.__read(%r)" % path) + "\nEdited by hand after the scan.\n"
             pg.evaluate("([p, t]) => window.__write(p, t)", [path, edited])
             pg.click("#bomApply")
-            pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('Applied')")
+            pg.wait_for_selector("#bomRescanned")   # review item 11: scanned again automatically
             self.assertEqual(pg.evaluate("window.__read(%r)" % path), edited, "the edit made after the scan is kept")
             self.assertIn("changed since the scan were not overwritten", pg.inner_text("#bomUpdOut"))
+            self.assertIn("change(s) proposed", pg.inner_text("#bomUpdOut"), "the new scan's proposals are shown")
+            self.assertFalse(pg.is_disabled("#bomApply") and pg.evaluate("bomScanned === null"), "the new scan can be applied")
             b.close()
         self.assertEqual(errors, [])
 

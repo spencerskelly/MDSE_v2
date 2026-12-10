@@ -1049,7 +1049,9 @@ function bomDecisionRows(list) {
 function bomBulkButtons(attr, key) {
   return ["approve","deny","pending"].map(d => '<button type="button" class="alt bomBulk" data-' + attr + '="' + key + '" data-decision="' + d + '">' + (d === "approve" ? "Approve all" : d === "deny" ? "Deny all" : "Reset to pending") + '</button>').join(" ");
 }
-bindOperation("bomScan","click", async () => {
+bindOperation("bomScan","click", () => scanBom());
+/** Scans the chosen BOM against the vault and lists the proposals (also run after an apply that met notes changed since its scan). */
+async function scanBom() {
   try {
     $("bomApply").disabled = true; $("bomPackage").disabled = true; $("bomObservations").disabled = true; bomScanned = null; $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").textContent = "Scanning the BOM against the vault. A large file takes a minute or two…"; await tick(); await rescanVault();
     const fp = await fileSha256(bom.file), runDate = localIso();
@@ -1076,7 +1078,7 @@ bindOperation("bomScan","click", async () => {
     $("bomUpdOut").innerHTML = html; $("bomUpdStatus").innerHTML = "Additions are applied by default (D-0199). Changes and removals are never applied at import: they are flagged on the note and recorded for review in the Workbench, unless denied as a wrong source. Nothing has been written."; bomSyncButtons();
     log(`bom update scan ${bom.file.name}: ${sc.items.length} changes, ${sc.holds.length} held, ${sc.unchanged} unchanged`);
   } catch (e) { reportFailure(e, "scan BOM changes"); }
-});
+}
 $("bomUpdOut").addEventListener("change", (ev) => {
   if (!bomScanned || !ev.target.classList.contains("decision")) return;
   bomScanned.decisions.set(ev.target.dataset.id, bomDecisionFor(bomItem(ev.target.dataset.id) || { kind: "add" }, ev.target.value));
@@ -1148,6 +1150,13 @@ bindOperation("bomApply","click", async () => {
     const sources = await receiptSources([["bom", bom.file]]);
     const n = await safeImportWrite(r.writes, scanned.scanFiles, (done, total) => { $("bomUpdStatus").textContent = `Writing and checking ${done} of ${total}…`; }, { strictNew: true, importId, stage: $("stageOnly").checked, receipt: { sources, entries: bomReceiptEntries(scanned, r.applied, flagged.added, denied) } });
     $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").innerHTML = `<span class=ok>Applied ${r.applied.length} addition(s) and flagged ${flagged.added.length} value(s) for review; wrote and verified ${n} file(s), including the report in 99_System/11_Import. Scan again to see what is left.</span>`; $("bomUpdOut").innerHTML = receiptHtml() + heldHtml() + pipelineHtml(); log(`bom update applied: ${r.applied.length} changes, ${n} files`); await runImportCheck({ eaRun: null, withBom: true, written: lastWrittenPaths, afterWrite: true });   // D-0175
+    // Review 2026-12-10 item 11 (D-0200): notes changed since the scan were not overwritten; scan again so their re-planned proposals are shown
+    if (!$("stageOnly").checked && lastPipeline && lastPipeline.changed.length) {
+      const done = $("bomUpdStatus").innerHTML, summary = $("bomUpdOut").innerHTML, changed = lastPipeline.changed.length;
+      await scanBom();
+      $("bomUpdOut").insertAdjacentHTML("afterbegin", `<div class="lastApply">${summary}</div>`);
+      $("bomUpdStatus").innerHTML = done + ` <span class=warn id="bomRescanned">${changed} note(s) changed since the scan were not overwritten; the BOM was scanned again and the proposals below include them.</span>`;
+    }
   } catch (e) { bomScanned=null; $("bomApply").disabled = true; reportFailure(e, "apply BOM changes"); $("bomUpdStatus").innerHTML = `<span class=bad>${esc(e.message || String(e))} Scan again before applying.</span>`; }
 });
 /* Every button press is acknowledged: the button dips for a moment and a small note names what was pressed (D-0093). */

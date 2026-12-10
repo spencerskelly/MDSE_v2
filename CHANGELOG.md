@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.85 — Automatic BOM rescan after changed notes (D-0200) (2026-12-10)
+
+- **Importer and toolset 0.20.85:** Automatic BOM rescan after changed notes (D-0200)
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.84 — Previous-value source from import records (D-0199) (2026-12-10)
 
 - **Importer and toolset 0.20.84:** Previous-value source from import records (D-0199)
