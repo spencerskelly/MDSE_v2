@@ -922,7 +922,8 @@ let bomScanned = null;
 const CAP = 200;
 /** D-0199: only additions are applied at import; a change or removal is a review item ("review") or denied for a wrong source. */
 function bomDecisionFor(it, d) { return it.kind === "add" ? (d === "review" ? "approve" : d) : (d === "deny" ? "deny" : "review"); }
-function bomApprovedIds() { return new Set(bomScanned ? [...bomScanned.decisions].filter(([id, d]) => d === "approve" && bomScanned.itemById.get(id)?.kind === "add").map(([id]) => id) : []); }
+function bomItem(id) { return bomScanned ? (bomScanned.itemById ? bomScanned.itemById.get(id) : (bomScanned.items || []).find((i) => i.id === id)) : undefined; }
+function bomApprovedIds() { return new Set(bomScanned ? [...bomScanned.decisions].filter(([id, d]) => d === "approve" && (bomItem(id)?.kind ?? "add") === "add").map(([id]) => id) : []); }
 function bomReviewCount() { return bomScanned ? [...bomScanned.decisions.values()].filter((d) => d === "review").length : 0; }
 function bomDeniedIds() { return new Set(bomScanned ? [...bomScanned.decisions].filter(([, d]) => d === "deny").map(([id]) => id) : []); }
 function bomSyncButtons() {
@@ -973,7 +974,7 @@ bindOperation("bomScan","click", async () => {
 });
 $("bomUpdOut").addEventListener("change", (ev) => {
   if (!bomScanned || !ev.target.classList.contains("decision")) return;
-  bomScanned.decisions.set(ev.target.dataset.id, bomDecisionFor(bomScanned.itemById.get(ev.target.dataset.id), ev.target.value));
+  bomScanned.decisions.set(ev.target.dataset.id, bomDecisionFor(bomItem(ev.target.dataset.id) || { kind: "add" }, ev.target.value));
   bomSyncButtons();
 });
 $("bomUpdOut").addEventListener("click", (ev) => {

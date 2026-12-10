@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.75 — Fix (2026-12-09)
+
+- **Importer and toolset 0.20.75:** Fix: BOM decision lookups tolerate a scan without the item index (smoke test regression in 0.20.74)
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.74 — D-0199 BOM updates (2026-12-09)
 
 - **Importer and toolset 0.20.74:** D-0199 BOM updates: additions applied; changes and removals flagged on the note and recorded as review items, never applied; unstamped notes compared, not skipped; EA receipt entries carry values

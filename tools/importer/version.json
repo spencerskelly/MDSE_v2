@@ -1,6 +1,12 @@
 {
-  "version": "0.20.74",
+  "version": "0.20.75",
   "history": [
+    {
+      "version": "0.20.75",
+      "date": "2026-12-09",
+      "status": "candidate",
+      "summary": "Fix: BOM decision lookups tolerate a scan without the item index (smoke test regression in 0.20.74)"
+    },
     {
       "version": "0.20.74",
       "date": "2026-12-09",
