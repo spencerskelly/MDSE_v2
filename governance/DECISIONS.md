@@ -2216,3 +2216,39 @@ Rules: ~IMP-081 ~IMP-083 ~IMP-084 ~IMP-086 ~BOM-032 ~BOM-033 ~BOM-079 −IMP-082
 4. **Change type** is proposed as the kind of change together with the field (for example value replaced, conflict, structure line added or changed, SysML block replaced, not written and recorded).
 
 Rules: ~WKB-084. Open: +OD-50 (bulk resolution within a change-type group).
+
+## D-0195 — Bulk resolution only for values that replaced an earlier import's value
+
+2026-12-09 · Spencer · Accepted (owner, MDSE project chat 2026-12-09, approving the OD-50 proposal)
+
+In the change-type view a group may be resolved in bulk with Keep imported only when every item in it replaced an earlier import's value. A conflict (a value edited in the vault, or of unknown source, IMP-083) is always resolved item by item, so a large BOM refresh cannot pass review without its conflicts being looked at.
+
+Rules: ~WKB-084. Open: −OD-50.
+
+## D-0196 — Each vault runs on SharePoint or Git; SharePoint is the opening option
+
+2026-12-09 · Spencer · Accepted (owner, MDSE project chat 2026-12-09)
+
+1. **Two modes.** A vault runs either in Git or in a synchronized SharePoint library, chosen when it is created and stated in `.vault.yaml`. Teams may decide differently.
+2. **SharePoint** is the opening option, for teams that do not need strict change control. Change control there rests on ECO notes, Jira approval, import records (IMP-141) and SharePoint version history. A second, secure reference for SharePoint vaults may come later (OD-53).
+3. **Git** keeps the controlled-store rules (GOV-025 to GOV-031), which now apply to Git vaults only.
+4. **Imports must work in both modes** without skipping updates (D-0193). The owner accepts slower imports where that protects integrity, and a further database where it helps integrity and recovery (import records, IMP-141, OD-48).
+5. **Conflicts (GOV-033).** Changes GOV-032 (Git the only controlled store; SharePoint distribution only, D-0111) and scopes GOV-025 / D-0176 item 3 (one shared branch) to Git vaults. `docs/CROSS_PLATFORM_IMPORT_ACCEPTANCE.md` and the importer's Windows note, which say not to write to a OneDrive-synced folder, conflict until staged import is decided and built (OD-51). The SharePoint personal-identity candidate (0.20.70–0.20.71, branch `implementation/sharepoint-personal-identity`) is not merged and is not accepted by this decision.
+
+Proposals logged, not decided: staged import (OD-51), import into a Git vault (OD-52), path-length budget per PC (C-12), importer blocked by Workbench edit logs in a vault without Git (OD-54, defect).
+
+Rules: ~GOV-032 ~GOV-025. Open: +OD-51 +OD-52 +OD-53 +OD-54, C-12 updated.
+
+## D-0197 — Change history: one copy of each kind of change information
+
+2026-12-08 · Spencer · Accepted (owner, MDSE project chat 2026-12-08, "I agree"; `latestEco` kept; recorded 2026-12-09)
+
+1. **One copy, one place.** Part master note: `## Change history`, one line per released CL1 or CL2 change (revision, date, ECO link, one-line reason), written by the tool at merge or release. CL1 revision note: its own CL2 lines (BOM-049, unchanged). ECO note: the full change package (field-level changes per part, reason, impact, approvals), frozen at approval. Flow records: work in progress. Git (Git vault): exact changes. Local database: derived indexes and unsaved drafts only, with the D-0193 exception that import records (IMP-141) are records.
+2. **Released changes only** in the note history; it is a view, not the evidence. Evidence is Git (Git vault) or import records and SharePoint version history (SharePoint vault, D-0196), plus the approved ECO note.
+3. **`latestEco` is kept** (D-0161, BOM-068), written in the same write as the history line, and must equal the ECO on the newest line; a mismatch is a Review finding.
+4. **Importer** seeds the history from the revisions and dates a BOM supplies, with the BOM's ECO where it gives one; no invented dates.
+5. **Conflicts.** Rewords D-0176 item 7 ("detailed change tracking may live in the local database") to the local database holding only derived indexes and unsaved drafts, except import records.
+
+Not verified: that Rovo reads only current file contents and not Git history.
+
+Rules: +MOD-192 ~TST-010.
