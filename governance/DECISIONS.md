@@ -2205,3 +2205,14 @@ Product is a sold system or kit; Assembly is a subsystem, module or assembly wit
 Context: the vault may be kept in a synced SharePoint folder (candidate 0.20.70–0.20.71) as well as in Git; the storage mode per vault, staged imports and the path-length budget are proposals not decided here.
 
 Rules: ~IMP-081 ~IMP-083 ~IMP-084 ~IMP-086 ~BOM-032 ~BOM-033 ~BOM-079 −IMP-082 +IMP-141 +WKB-084. Open: +OD-48 +OD-49.
+
+## D-0194 — Change resolution offers a note-by-note view and a change-type view, each filtered by import
+
+2026-12-09 · Spencer · Accepted (owner, MDSE project chat 2026-12-09)
+
+1. **Two views.** Change resolution (the import review of D-0193 item 5) offers a note-by-note view, to move from note to note and review in depth, and a change-type view, to move from one kind of change to the next and review a group of changes together.
+2. **Filter by import.** Each view can be filtered to one import, to see how one dataset comes in.
+3. **Same items, same resolution.** Both views show the same items with previous and imported values, their sources and the resolution selector (D-0193 item 5); a resolution made in one view shows in the other.
+4. **Change type** is proposed as the kind of change together with the field (for example value replaced, conflict, structure line added or changed, SysML block replaced, not written and recorded).
+
+Rules: ~WKB-084. Open: +OD-50 (bulk resolution within a change-type group).
