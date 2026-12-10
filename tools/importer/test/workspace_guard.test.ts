@@ -67,3 +67,10 @@ test("held notes, and notes that refer to them, are not written; the rest is",()
  const all=splitHeldWrites(writes,[{kind:"transaction",id:"inventory",detail:"x",paths:null}]);
  assert.equal(all.write.length,0);assert.equal(all.blocked.length,1);
 });
+test("a Workbench import whose log is on another PC is finished when its decision and reconciliation records exist (D-0201)",async()=>{
+ const key="c".repeat(64),intent=JSON.stringify({schema:2,txId,targets:[{path:rel}]});
+ const tree=guardTree({_ops:{ImportReceipts:{[key+".intent.json"]:intent,[key+".json"]:"{}",[key+".reconciliation.json"]:"{}"}}});
+ assert.deepEqual(await browserImportHolds(tree),[]);
+ const unfinished=guardTree({_ops:{ImportReceipts:{[key+".intent.json"]:intent}}});
+ assert.deepEqual((await browserImportHolds(unfinished)).map(h=>h.paths),[[rel]]);
+});

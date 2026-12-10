@@ -1,6 +1,12 @@
 {
-  "version": "0.20.76",
+  "version": "0.20.77",
   "history": [
+    {
+      "version": "0.20.77",
+      "date": "2026-12-09",
+      "status": "candidate",
+      "summary": "GOV-035/D-0201: in a SharePoint vault, Workbench and Testbench crash-recovery logs are written on this PC (local app data), checked there, and read there for import history; a Workbench import with decision and reconciliation records is finished for the import guard"
+    },
     {
       "version": "0.20.76",
       "date": "2026-12-09",

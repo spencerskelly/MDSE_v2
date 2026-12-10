@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.77 — GOV-035/D-0201 (2026-12-09)
+
+- **Workbench 0.17.56 / Testbench 0.2.28 / Importer and toolset 0.20.77:** GOV-035/D-0201: in a SharePoint vault, Workbench and Testbench crash-recovery logs are written on this PC (local app data), checked there, and read there for import history; a Workbench import with decision and reconciliation records is finished for the import guard
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.76 — Fix (2026-12-09)
 
 - **Workbench 0.17.55 / Testbench 0.2.27 / Importer and toolset 0.20.76:** Fix: Workbench and Testbench bundles include import_receipt, so schema-3 import records read as finished (0.20.73-0.20.75 read them as unfinished); bundle name check added

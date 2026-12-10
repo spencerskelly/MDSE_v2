@@ -108,3 +108,13 @@ test("partial legacy archive creation remains held; unrelated import check repor
  f.put("99_System/11_Import/Import 2026 TX-123-1111111111111111/Replaced/Parts/A.md",{});
  assert.equal((await f.inspect()).holds[0].kind,"browser-import");
 });
+test("a SharePoint vault's checks include this PC's logs and read import logs from there (D-0201)",async()=>{
+ const vault=fs.mkdtempSync(path.join(tmpdir(),"mdse-sp-vault-")),local=fs.mkdtempSync(path.join(tmpdir(),"mdse-sp-logs-"));
+ const id="TX-1-2222222222222222";
+ fs.mkdirSync(path.join(local,"_ops","Transactions",id),{recursive:true});
+ fs.writeFileSync(path.join(local,"_ops","Transactions",id,"prepared.json"),JSON.stringify({meta:{id},operations:[{path:"Parts/A.md",before:null,after:"x"}]}));
+ const held=await inspectWorkspaceJournalHolds(fs,path,vault,undefined,local);
+ assert.ok(held.holds.some(h=>h.kind==="transaction"&&h.id===id&&/On this PC/.test(h.detail)));
+ assert.equal((await inspectWorkspaceJournalHolds(fs,path,vault)).holds.length,0,"without the local folder the vault alone is clear");
+ await assert.rejects(assertWorkspaceJournalReady(fs,path,vault,undefined,local),/On this PC/);
+});

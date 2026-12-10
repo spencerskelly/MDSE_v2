@@ -421,7 +421,9 @@ class BomUpdateBrowser(unittest.TestCase):
             pg.click("#bomScan"); pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('Nothing has been written')")
             out = pg.inner_text("#bomUpdOut"); self.assertIn("Assembly line changed", out); self.assertIn("Part description changed", out)
             before_flag = pg.evaluate("window.__readPart('81076-002 -N')")
-            pg.click("#bomApply"); pg.wait_for_function("document.getElementById('bomUpdStatus').textContent.includes('Applied')")
+            pg.wait_for_timeout(1100)  # import ids are per second
+            pg.click("#bomApply"); pg.wait_for_function("/Applied|Scan again/.test(document.getElementById('bomUpdStatus').textContent)")
+            self.assertIn("Applied", pg.inner_text("#bomUpdStatus"))
             self.assertEqual(pg.evaluate("window.__readPart('81076-002 -N')").count("[!flagConflict] Import"), before_flag.count("[!flagConflict] Import"))
             b.close()
 

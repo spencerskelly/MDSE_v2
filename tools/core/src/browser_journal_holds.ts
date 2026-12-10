@@ -61,6 +61,9 @@ export async function browserNoteHolds(store:BrowserJournalStore):Promise<NoteHo
  }
  for(const [key,parts] of keys){
   if(parts.has("resolution")||!parts.has("intent"))continue;   // reviewed, or a decision-only legacy record
+  // The decision record is written inside the import transaction and the reconciliation after it completes,
+  // so together they show a finished import even when its log is on another PC (SharePoint vault, D-0201).
+  if(parts.has("decision")&&parts.has("reconciliation"))continue;
   const i=bjhParse(await store.read(BROWSER_RECEIPT_ROOT+"/"+key+".intent.json"));
   const paths=Array.isArray(i?.targets)&&i.targets.every((t:any)=>typeof t?.path==="string"&&t.path)?i.targets.map((t:any)=>t.path as string):null;
   if(!i||!bjhTxId.test(i.txId??"")){holds.push({kind:"import",id:key,detail:"Import intent unreadable",paths});continue;}

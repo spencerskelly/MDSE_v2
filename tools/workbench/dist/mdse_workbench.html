@@ -833,6 +833,53 @@ function assertApplicationWriteReady(fs           ,path             ,root       
  return store;
 }
 
+/* ../../core/src/local_logs.ts */
+/* GOV-035, D-0201: in a vault kept in a synchronized folder (SharePoint vault, GOV-032), crash-recovery
+ * logs are kept on each PC, never in the vault. The folder returned stands in for the vault root of the
+ * shared evidence store: it holds `_ops/Transactions/<id>/...`, so the store and its checks are unchanged.
+ * Windows: %LOCALAPPDATA%/MDSE/<vault uid>/logs; macOS: ~/Library/Application Support/MDSE/<vault uid>/logs;
+ * elsewhere: $XDG_DATA_HOME (or ~/.local/share)/MDSE/<vault uid>/logs. Git and unspecified vaults: null. */
+const LOCAL_LOG_TX = "_ops/Transactions";
+                                                                                                                                                                                              
+                                               
+function localLogsMode(marker               )                         {
+  return /^collaboration:\s*["']?sharepoint["']?\s*$/m.test(marker ?? "") ? "sharepoint" : "vault";
+}
+function localLogBase(path        , home        , env                                    , platform        )         {
+  if (platform === "win32") return env.LOCALAPPDATA || path.join(home, "AppData", "Local");
+  if (platform === "darwin") return path.join(home, "Library", "Application Support");
+  return env.XDG_DATA_HOME || path.join(home, ".local", "share");
+}
+/** The local pseudo-root for this vault's logs, created if missing; null when the vault keeps logs itself. */
+function localTransactionRoot(fs      , path        , home        , env                                    , platform        , marker               )                {
+  if (localLogsMode(marker) !== "sharepoint") return null;
+  const uid = /^vault_uid:\s*["']?([A-Za-z0-9_-]{6,80})["']?\s*$/m.exec(marker ?? "")?.[1];
+  if (!uid || uid === "UNINITIALIZED") throw Error("This SharePoint vault has no vault_uid in .vault.yaml, so its local logs cannot be placed; nothing was written");
+  const dir = path.join(localLogBase(path, home, env, platform), "MDSE", uid, "logs");
+  fs.mkdirSync(path.join(dir, "_ops", "Transactions"), { recursive: true, mode: 0o700 });
+  return fs.realpathSync(dir);
+}
+/** Reads a log file from the local pseudo-root for log paths, otherwise from the vault reader. */
+function readWithLocalLogs   (fs      , path        , local               , rel        , vaultRead                             , fromBytes                      )                                 {
+  if (!local || !(rel === LOCAL_LOG_TX || rel.startsWith(LOCAL_LOG_TX + "/"))) return vaultRead(rel);
+  if (rel.split("/").some((p) => !p || p === "." || p === "..")) throw Error("Unsafe log path");
+  const p = path.join(local, ...rel.split("/"));
+  return Promise.resolve(fs.existsSync(p) ? fromBytes(new Uint8Array(fs.readFileSync(p))) : null);
+}
+                                                                                                                                                          
+const LL_FILE = /^_ops\/Transactions\/TX-\d+-[a-f0-9]{16}(?:[a-f0-9]{16})?\/(prepared\.json|receipt\.json|review\.json|resolution\.json|before\.db|after\.bin)$/;
+/** Creates one log file under the local pseudo-root: exclusive create, then read back. Same protection as
+ * logs written into a vault without Git today (readback, no directory sync, which Windows does not offer to Node). */
+function localLogCreate(fs           , path                                         , local        , rel        , bytes            )       {
+  if (!LL_FILE.test(rel) || bytes.length > 64 * 1024 * 1024) throw Error("Invalid local log destination or size: " + rel);
+  const p = path.join(local, ...rel.split("/"));
+  fs.mkdirSync(path.dirname(p), { recursive: true, mode: 0o700 });
+  const fd = fs.openSync(p, "wx", 0o600);
+  try { let off = 0; while (off < bytes.length) off += fs.writeSync(fd, bytes.subarray(off)); } finally { fs.closeSync(fd); }
+  const back = new Uint8Array(fs.readFileSync(p));
+  if (back.length !== bytes.length || !back.every((v, i) => v === bytes[i])) throw Error("Local log readback failed: " + rel);
+}
+
 /* ../../core/src/workspace_lease.ts */
 /* Cooperative workspace exclusion. This is not an OS lock on external writers.
  * No timeout stealing, no automatic stale-lock removal. */
@@ -2842,7 +2889,8 @@ async function inspectLegacyBrowserImports(store                         ){
                                          
                                                                                                                                                                 
 const documentJournalRoot=".mdse/document-operations";
-async function inspectWorkspaceJournalHolds(fs       ,path         ,vaultRoot       ,native                    ){
+/** localLogs: this PC's log folder for a SharePoint vault (GOV-035, D-0201), or null. */
+async function inspectWorkspaceJournalHolds(fs       ,path         ,vaultRoot       ,native                    ,localLogs             ){
  const root=fs.realpathSync(vaultRoot),holds                       =[],legacyImports         =[];
  const stat=(p       )=>{try{return fs.lstatSync(p);}catch(e){if((e                         ).code==="ENOENT")return null;throw e;}};
  function locate(rel       ,folder        ){
@@ -2856,10 +2904,17 @@ async function inspectWorkspaceJournalHolds(fs       ,path         ,vaultRoot   
   return at;
  }
  const list=async(rel       )=>{const p=locate(rel,true);if(p===null)return [];const names=fs.readdirSync(p);if(names.length>2000)throw Error("Specialized journal listing limit exceeded");return names;};
- const read=async(rel       )=>{const p=locate(rel,false);if(p===null)return null;const s=stat(p);if(!s||s.size>(rel.startsWith(GIT_JOURNAL_ROOT+"/")?2:64)*1024*1024)throw Error("Journal record oversized");return new TextDecoder("utf-8",{fatal:true}).decode(fs.readFileSync(p));};
+ const readVault=async(rel       )=>{const p=locate(rel,false);if(p===null)return null;const s=stat(p);if(!s||s.size>(rel.startsWith(GIT_JOURNAL_ROOT+"/")?2:64)*1024*1024)throw Error("Journal record oversized");return new TextDecoder("utf-8",{fatal:true}).decode(fs.readFileSync(p));};
+ const read=async(rel       )=>{
+  const v=await readVault(rel);
+  if(v!==null||!localLogs||!rel.startsWith("_ops/Transactions/")||rel.split("/").some(x=>!x||x==="."||x===".."))return v;
+  const p=path.join(localLogs,...rel.split("/"));
+  try{return new TextDecoder("utf-8",{fatal:true}).decode(fs.readFileSync(p));}catch(e){if((e                         ).code==="ENOENT")return null;throw e;}
+ };
  const error=(kind                             ,e        )=>holds.push({kind,id:"inventory",detail:e instanceof Error?e.message:String(e)});
  try{
   for(const row of transactionEvidenceStore(fs,path,root).inspect())if(row.state==="review")holds.push({kind:"transaction",id:row.id,detail:row.detail});
+  if(localLogs)for(const row of transactionEvidenceStore(fs,path,localLogs).inspect())if(row.state==="review")holds.push({kind:"transaction",id:row.id,detail:"On this PC: "+row.detail});
  }catch(e){error("transaction",e);}
  try{
   for(const row of await inspectImportHistory({list:()=>list(IMPORT_HISTORY_ROOT),read,inspectHistoricalChild:async(id)=>transactionEvidenceStore(fs,path,root).inspectHistoricalCompletedChild(id)})){
@@ -2933,8 +2988,8 @@ async function inspectWorkspaceJournalHolds(fs       ,path         ,vaultRoot   
  if(enrollment.state==="held")holds.push({kind:"enrollment",id:"local",detail:enrollment.detail});
  return {state:holds.length?"held"         :"clear"         ,holds,legacyImports,authorizesWrite:false         };
 }
-async function assertWorkspaceJournalReady(fs       ,path         ,root       ,native                    ){
- const report=await inspectWorkspaceJournalHolds(fs,path,root,native);
+async function assertWorkspaceJournalReady(fs       ,path         ,root       ,native                    ,localLogs             ){
+ const report=await inspectWorkspaceJournalHolds(fs,path,root,native,localLogs);
  if(report.holds.length)throw Error("Workspace integrity held: "+report.holds.slice(0,5).map(h=>h.kind+" "+h.id+" — "+h.detail).join("; "));
  return report;
 }
@@ -18431,7 +18486,7 @@ function mountPanel(root             , host           , opt                     
   };
 }
 
-return { mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, createIndexRebuilder, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, allFlowDrafts, inspectFlowDraft, restoreFlowDraft, currentFlow, listLocalDbCheckpoints, inspectLocalDbCheckpoint, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, localDbRecoveryRoot, localDbSnapshots, renderLocalDbRecovery, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, planRedlineCopy, applyRedlineCopy, redlineOpenPath, REDLINE_COPY_LIMIT, prepareManagedDocument, applyManagedDocument, inspectDocumentOperations, fingerprintDocumentInventory, documentDuplicateGroups, documentSafeRelative, inspectAttachmentPayloads, createAttachmentPayloads, verifyDocumentBytes, MANAGED_DOCUMENT_ROOT, MANAGED_DOCUMENT_LIMIT, transactionEvidenceStore, assertApplicationWriteReady, inspectWorkspaceJournalHolds, assertWorkspaceJournalReady, retainedBinaryCreate, txExecute, SyncGate, SyncController, workspaceCoordination, assertDirectoryDurability, sameGitDirectory, gitReadAdapter, collaborationReview, parseCollaborationPolicy, publicationPathAllowed, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, reviewImportParentRecovery, importSnapshotPath, validateImportReview, projectImportCoverage, mountImportReview, mountCollaborationPanel, mountWorkspacePanel, mountEngineeringWorkQueue, engineeringWorkQueue, mountEngineeringHandoff, buildEngineeringHandoff, publicationReader, Sha256, workspaceVaultUid, inspectWorkspaceEnrollmentJournal, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbAppendTransaction, userDbQuery, extCheck, skippedName };
+return { localLogsMode, localTransactionRoot, localLogCreate, readWithLocalLogs, mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, createIndexRebuilder, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, allFlowDrafts, inspectFlowDraft, restoreFlowDraft, currentFlow, listLocalDbCheckpoints, inspectLocalDbCheckpoint, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, localDbRecoveryRoot, localDbSnapshots, renderLocalDbRecovery, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, planRedlineCopy, applyRedlineCopy, redlineOpenPath, REDLINE_COPY_LIMIT, prepareManagedDocument, applyManagedDocument, inspectDocumentOperations, fingerprintDocumentInventory, documentDuplicateGroups, documentSafeRelative, inspectAttachmentPayloads, createAttachmentPayloads, verifyDocumentBytes, MANAGED_DOCUMENT_ROOT, MANAGED_DOCUMENT_LIMIT, transactionEvidenceStore, assertApplicationWriteReady, inspectWorkspaceJournalHolds, assertWorkspaceJournalReady, retainedBinaryCreate, txExecute, SyncGate, SyncController, workspaceCoordination, assertDirectoryDurability, sameGitDirectory, gitReadAdapter, collaborationReview, parseCollaborationPolicy, publicationPathAllowed, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, reviewImportParentRecovery, importSnapshotPath, validateImportReview, projectImportCoverage, mountImportReview, mountCollaborationPanel, mountWorkspacePanel, mountEngineeringWorkQueue, engineeringWorkQueue, mountEngineeringHandoff, buildEngineeringHandoff, publicationReader, Sha256, workspaceVaultUid, inspectWorkspaceEnrollmentJournal, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbAppendTransaction, userDbQuery, extCheck, skippedName };
 })();
 </script>
 <script>

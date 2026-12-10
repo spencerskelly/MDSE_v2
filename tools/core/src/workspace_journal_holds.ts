@@ -16,7 +16,8 @@ type HoldFs=typeof import("node:fs");
 type HoldPath=typeof import("node:path");
 export interface WorkspaceJournalHold {kind:"transaction"|"import"|"document"|"git"|"deployment"|"private-stage"|"browser-import"|"enrollment";id:string;detail:string}
 const documentJournalRoot=".mdse/document-operations";
-export async function inspectWorkspaceJournalHolds(fs:HoldFs,path:HoldPath,vaultRoot:string,native?:PrivateStageNative){
+/** localLogs: this PC's log folder for a SharePoint vault (GOV-035, D-0201), or null. */
+export async function inspectWorkspaceJournalHolds(fs:HoldFs,path:HoldPath,vaultRoot:string,native?:PrivateStageNative,localLogs?:string|null){
  const root=fs.realpathSync(vaultRoot),holds:WorkspaceJournalHold[]=[],legacyImports:string[]=[];
  const stat=(p:string)=>{try{return fs.lstatSync(p);}catch(e){if((e as NodeJS.ErrnoException).code==="ENOENT")return null;throw e;}};
  function locate(rel:string,folder:boolean){
@@ -30,10 +31,17 @@ export async function inspectWorkspaceJournalHolds(fs:HoldFs,path:HoldPath,vault
   return at;
  }
  const list=async(rel:string)=>{const p=locate(rel,true);if(p===null)return [];const names=fs.readdirSync(p);if(names.length>2000)throw Error("Specialized journal listing limit exceeded");return names;};
- const read=async(rel:string)=>{const p=locate(rel,false);if(p===null)return null;const s=stat(p);if(!s||s.size>(rel.startsWith(GIT_JOURNAL_ROOT+"/")?2:64)*1024*1024)throw Error("Journal record oversized");return new TextDecoder("utf-8",{fatal:true}).decode(fs.readFileSync(p));};
+ const readVault=async(rel:string)=>{const p=locate(rel,false);if(p===null)return null;const s=stat(p);if(!s||s.size>(rel.startsWith(GIT_JOURNAL_ROOT+"/")?2:64)*1024*1024)throw Error("Journal record oversized");return new TextDecoder("utf-8",{fatal:true}).decode(fs.readFileSync(p));};
+ const read=async(rel:string)=>{
+  const v=await readVault(rel);
+  if(v!==null||!localLogs||!rel.startsWith("_ops/Transactions/")||rel.split("/").some(x=>!x||x==="."||x===".."))return v;
+  const p=path.join(localLogs,...rel.split("/"));
+  try{return new TextDecoder("utf-8",{fatal:true}).decode(fs.readFileSync(p));}catch(e){if((e as NodeJS.ErrnoException).code==="ENOENT")return null;throw e;}
+ };
  const error=(kind:WorkspaceJournalHold["kind"],e:unknown)=>holds.push({kind,id:"inventory",detail:e instanceof Error?e.message:String(e)});
  try{
   for(const row of transactionEvidenceStore(fs,path,root).inspect())if(row.state==="review")holds.push({kind:"transaction",id:row.id,detail:row.detail});
+  if(localLogs)for(const row of transactionEvidenceStore(fs,path,localLogs).inspect())if(row.state==="review")holds.push({kind:"transaction",id:row.id,detail:"On this PC: "+row.detail});
  }catch(e){error("transaction",e);}
  try{
   for(const row of await inspectImportHistory({list:()=>list(IMPORT_HISTORY_ROOT),read,inspectHistoricalChild:async(id)=>transactionEvidenceStore(fs,path,root).inspectHistoricalCompletedChild(id)})){
@@ -107,8 +115,8 @@ export async function inspectWorkspaceJournalHolds(fs:HoldFs,path:HoldPath,vault
  if(enrollment.state==="held")holds.push({kind:"enrollment",id:"local",detail:enrollment.detail});
  return {state:holds.length?"held" as const:"clear" as const,holds,legacyImports,authorizesWrite:false as const};
 }
-export async function assertWorkspaceJournalReady(fs:HoldFs,path:HoldPath,root:string,native?:PrivateStageNative){
- const report=await inspectWorkspaceJournalHolds(fs,path,root,native);
+export async function assertWorkspaceJournalReady(fs:HoldFs,path:HoldPath,root:string,native?:PrivateStageNative,localLogs?:string|null){
+ const report=await inspectWorkspaceJournalHolds(fs,path,root,native,localLogs);
  if(report.holds.length)throw Error("Workspace integrity held: "+report.holds.slice(0,5).map(h=>h.kind+" "+h.id+" — "+h.detail).join("; "));
  return report;
 }

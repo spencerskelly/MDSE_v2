@@ -599,6 +599,11 @@ const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i
  * Recovery archives are intentionally left in place even after successful Apply. */
 let lastWrittenPaths = [];
 let lastHeldPaths = [], lastHolds = [], lastReceipt = null;
+/** A fresh import id: ids are per second, so wait for the next second if this one already has a record. */
+async function freshImportId() {
+  for (let i = 0; i < 5; i++) { const id = makeImportId(new Date(), person.code); if (!(await existingVaultFile(importReceiptPath(id)))) return id; await sleep(1000); }
+  throw new Error("Could not find a free import id; try again");
+}
 /** The run's changelog-type note, which carries the import record line (IMP-075). */
 const RUN_NOTE = /^99_System\/11_Import\/(?:Changelog |Import Run |BOM Update )[^/]*\.md$/;
 const RECEIPT_ACTION = { created: "created", filled: "filled", changed: "replaced", appended: "added", conflict: "review", flagged: "added" };
@@ -663,7 +668,7 @@ async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) 
   // IMP-141, D-0198: the run's import record. Built from the actual writes; its hash goes into the changelog; it is written last.
   let receipt = null;
   if (opts.receipt) {
-    const importId = opts.importId || makeImportId(new Date(), person.code), path = importReceiptPath(importId);
+    const importId = opts.importId || await freshImportId(), path = importReceiptPath(importId);
     if (await existingVaultFile(path)) throw new Error("Import record already exists: " + path + ". Wait a second and retry.");
     const uidOf = (f) => f.bytes ? null : (/^uid:\s*(\S+)\s*$/m.exec(f.content)?.[1] ?? null), held = new Set(lastHeldPaths);
     const created = writes.filter((f) => originals.get(f.path) === null).map((f) => ({ path: f.path, uid: uidOf(f), field: "note", action: "created", previous: null, imported: null, previousSource: null, at: null, detail: "New file" }));
@@ -1031,7 +1036,7 @@ bindOperation("bomApply","click", async () => {
     const approved = bomApprovedIds(), denied = bomDeniedIds();
     let r; try { r = applyBomUpdate(bomScanned, { approved, denied, sourceName: bom.file.name, runDate: bomScanned.runDate }); } catch (e) { $("bomUpdStatus").textContent = e.message || String(e); return; }
     // D-0199: differences are flagged on the note and recorded, never applied; an item already open on the note is not repeated
-    const importId = makeImportId(new Date(), person.code), review = bomReviewItems(bomScanned, denied);
+    const importId = await freshImportId(), review = bomReviewItems(bomScanned, denied);
     const flagged = addImportReviewFlags(r.writes, bomScanned.scanFiles, review, importId, bom.file.name); r.writes = flagged.writes;
     const bad = badPaths(r.writes); if (bad.length) { $("bomUpdStatus").innerHTML = `<span class=bad>${bad.length} file name(s) cannot be written; nothing was written.</span>`; return; }
     if (!confirm(`Flag ${flagged.added.length} new review item(s) and apply ${r.applied.length} addition(s)${r.alsoAdded.length ? ` (including ${r.alsoAdded.length} new part note(s) that an approved change refers to)` : ""}? ${denied.size} denied proposal(s) will be recorded. ${r.writes.length} file(s) will be written into "${vaultHandle.name}" (${r.writes.length - 1} notes and a report). No note files are deleted.`)) { $("bomUpdStatus").textContent = "Cancelled."; return; }

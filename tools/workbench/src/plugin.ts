@@ -1274,7 +1274,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       archive:async(id:string,plan:any)=>{assertEpoch();await store.create(archivePath(id),JSON.stringify(plan,null,2)+"\n");},
       readArchive:async(id:string)=>{const s=await store.read(archivePath(id));return s===null?null:JSON.parse(s);},
       operationId:()=>crypto.randomUUID(),canStage:()=>false,
-      assertWorkspaceReady:async()=>{await WB.assertWorkspaceJournalReady(fs,require("path"),root,()=>require("child_process"));},
+      assertWorkspaceReady:async()=>{await WB.assertWorkspaceJournalReady(fs,require("path"),root,()=>require("child_process"),this.localLogRoot());},
       compareAndStage:async()=>{throw Error("Desktop staging unavailable");}
     },this.syncGate,policy);
   }
@@ -1324,8 +1324,10 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   importHistoryStore(){
     const a=this.app.vault.adapter,root="_ops/ImportReceipts";
     return {list:async()=>{if(!await a.exists(root))return [];const v=await a.list(root);if(v.folders.length)throw Error("Unexpected import history folders");return v.files.map((p:string)=>p.slice(root.length+1));},
-      read:async(p:string)=>{if(!/^(?:_ops\/ImportReceipts\/[a-f0-9]{64}(?:\.(?:intent|reconciliation|resolution))?\.json|_ops\/Transactions\/TX-\d+-[a-f0-9]{16}\/receipt\.json)$/.test(p))throw Error("Invalid import history path");if(!await a.exists(p))return null;const st=await a.stat(p);if(!st||st.type!=="file"||st.size>64*1024*1024)throw Error("Unsafe or oversized import history record");return a.read(p);},
-      inspectHistoricalChild:async(id:string)=>{if(typeof a.getBasePath!=="function")throw Error("Desktop historical child reader required");return WB.transactionEvidenceStore(require("fs"),require("path"),a.getBasePath()).inspectHistoricalCompletedChild(id);}};
+      read:async(p:string)=>{if(!/^(?:_ops\/ImportReceipts\/(?:[a-f0-9]{64}(?:\.(?:intent|reconciliation|resolution))?|IMP-[0-9]{6}-[0-9]{6}-[a-z][a-z-]{2,39})\.json|_ops\/Transactions\/TX-\d+-[a-f0-9]{16}\/receipt\.json)$/.test(p))throw Error("Invalid import history path");
+        if(p.startsWith("_ops/Transactions/")&&!await a.exists(p)){const local=this.localLogRoot();if(local)return WB.readWithLocalLogs(require("fs"),require("path"),local,p,async()=>null,(b:Uint8Array)=>new TextDecoder("utf-8",{fatal:true}).decode(b));}
+        if(!await a.exists(p))return null;const st=await a.stat(p);if(!st||st.type!=="file"||st.size>64*1024*1024)throw Error("Unsafe or oversized import history record");return a.read(p);},
+      inspectHistoricalChild:async(id:string)=>{if(typeof a.getBasePath!=="function")throw Error("Desktop historical child reader required");return WB.transactionEvidenceStore(require("fs"),require("path"),this.localLogRoot()??a.getBasePath()).inspectHistoricalCompletedChild(id);}};
   }
   async readImportNoteSnapshot(){
     const files=new Map<string,string>(),list=this.app.vault.getMarkdownFiles().filter((f:any)=>WB.importSnapshotPath(f.path));
@@ -1422,8 +1424,9 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     if(operation==="flow-db-save")return coord.runLocalDraft("workbench-local",operation,fn);
     return coord.run("workbench-local",operation,async()=>{
       if(["save-canvas","canvas-edit","guide-write"].includes(operation)){
-        await WB.assertWorkspaceJournalReady(fs,path,root,()=>require("child_process"));
-        WB.assertApplicationWriteReady(fs,path,root,coord.managed());
+        const local=this.localLogRoot();
+        await WB.assertWorkspaceJournalReady(fs,path,root,()=>require("child_process"),local);
+        WB.assertApplicationWriteReady(fs,path,root,coord.managed());if(local)WB.assertApplicationWriteReady(fs,path,local,false);
       }
       return fn();
     });
@@ -1441,7 +1444,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   async withEngineeringMutation<T>(fn:()=>Promise<T>):Promise<T>{
     return this.withSyncTransaction(async()=>{
       const a=this.app.vault.adapter;
-      if(typeof a.getBasePath==="function")await WB.assertWorkspaceJournalReady(require("fs"),require("path"),a.getBasePath(),()=>require("child_process"));
+      if(typeof a.getBasePath==="function")await WB.assertWorkspaceJournalReady(require("fs"),require("path"),a.getBasePath(),()=>require("child_process"),this.localLogRoot());
       return fn();
     });
   }
@@ -1467,7 +1470,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   async reviewWorkspaceHolds(){
     const a=this.app.vault.adapter;
     if(typeof a.getBasePath!=="function")throw Error("Desktop workspace required for journal review");
-    return WB.inspectWorkspaceJournalHolds(require("fs"),require("path"),a.getBasePath(),()=>require("child_process"));
+    return WB.inspectWorkspaceJournalHolds(require("fs"),require("path"),a.getBasePath(),()=>require("child_process"),this.localLogRoot());
   }
 
   /* ---- draw a line, get a relationship (D-0043) ---- */
@@ -1572,7 +1575,8 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const owner=WB.userDbOwner(this.settings.dbOwner), SQL=await this.sharedDbEngine(), a=this.app.vault.adapter;
     const execute=async()=>{
       const id="TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");
-      const read=async(p:string):Promise<Uint8Array|null>=>(await a.exists(p))?new Uint8Array(await a.readBinary(p)):null;
+      const local=this.localLogRoot();
+      const read=async(p:string):Promise<Uint8Array|null>=>WB.readWithLocalLogs(require("fs"),require("path"),local,p,async(rel:string)=>(await a.exists(rel))?new Uint8Array(await a.readBinary(rel)):null,(b:Uint8Array)=>b);
       const equal=(x:Uint8Array,y:Uint8Array)=>x.length===y.length&&x.every((v,i)=>v===y[i]);
       const evidence=await this.managedTransactionEvidence();
       const retain=async(p:string,b:Uint8Array)=>{
@@ -1815,7 +1819,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
         // context; this transaction protects publication of the actual bytes.
         if(!WB.publicationPathAllowed(rel,policy))throw Error("Binary destination outside configured scope");
         const evidence=await this.managedTransactionEvidence();
-        if(!evidence)throw Error("Managed desktop evidence required");
+        if(!evidence||(evidence as any).localOnly)throw Error("Managed desktop evidence required");
         const actor=this.settings.dbOwner;
         if(!/^[A-Za-z0-9_-]{3,80}$/.test(actor))throw Error("Explicit document actor required");
         const id=txId??("TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join(""));
@@ -1828,7 +1832,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       intent:async(id:string,plan:any)=>{
         // Same historical parent validation as the outer operation gate.
         // No parent intent has been created yet.
-        await WB.assertWorkspaceJournalReady(fs,p,root,()=>require("child_process"));
+        await WB.assertWorkspaceJournalReady(fs,p,root,()=>require("child_process"),this.localLogRoot());
         await writeJournal(id,"intent",plan);
       },
       outcome:(id:string,value:any)=>writeJournal(id,"outcome",value),
@@ -2546,10 +2550,28 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const adapter=this.app.vault.adapter;if(typeof adapter.getBasePath!=="function")return null;
     const fs=require("fs"),path=require("path"),root=adapter.getBasePath();
     const managed=WB.workspaceCoordination(fs,path,root).managed();
-    if(!managed){if(requireClear)WB.assertApplicationWriteReady(fs,path,root,false);return null;}
+    if(!managed){
+      // GOV-035, D-0201: a SharePoint vault keeps its logs on this PC. Writes use exclusive create and readback
+      // (the protection vault logs have without Git); the shared store reads and checks them.
+      const local=this.localLogRoot();
+      if(local){
+        if(requireClear){WB.assertApplicationWriteReady(fs,path,root,false);WB.assertApplicationWriteReady(fs,path,local,false);}
+        const store=WB.transactionEvidenceStore(fs,path,local);
+        return {...store,localOnly:true,create:(rel:string,bytes:Uint8Array)=>WB.localLogCreate(fs,path,local,rel,bytes)};
+      }
+      if(requireClear)WB.assertApplicationWriteReady(fs,path,root,false);return null;
+    }
     const {runner}=this.makeGitRunner(),ignored=await runner.run(["--no-optional-locks","check-ignore","--no-index","--","_ops/Transactions/probe/prepared.json"]),tracked=await runner.run(["--no-optional-locks","ls-files","--","_ops/Transactions"]);
     if(ignored.code!==0||tracked.code!==0||tracked.stdout.length)throw Error("Transaction evidence must be ignored and untracked");
     return requireClear?WB.assertApplicationWriteReady(fs,path,root,true):WB.transactionEvidenceStore(fs,path,root);
+  }
+  /** GOV-035, D-0201: this PC's log folder for a SharePoint vault; null for a Git or unspecified vault. */
+  localLogRoot():string|null{
+    const a=this.app.vault.adapter;if(typeof a.getBasePath!=="function")return null;
+    const fs=require("fs"),path=require("path"),root=a.getBasePath();
+    let marker:string|null=null;try{marker=fs.readFileSync(path.join(root,".vault.yaml"),"utf8");}catch{marker=null;}
+    if(WB.localLogsMode(marker)!=="sharepoint")return null;
+    return WB.localTransactionRoot(fs,path,require("os").homedir(),(globalThis as any).process.env,(globalThis as any).process.platform,marker);
   }
   async inspectWorkspaceLease(){
     const a=this.app.vault.adapter;
@@ -2561,7 +2583,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const guarded=()=>this.withSyncTransaction(async()=>{
       if(actor!==this.settings.dbOwner)throw Error("Selected user changed; inspect again");
       const store=await this.managedTransactionEvidence(false);
-      if(!store)throw Error("Managed desktop workspace required");
+      if(!store||(store as any).localOnly)throw Error("Managed desktop workspace required");
       return store.recordReview(id,expected,actor,reason);
     });
     const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});return run;
@@ -2573,8 +2595,10 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     if(typeof a.getBasePath!=="function")throw Error("Desktop filesystem workspace required for transaction inspection");
     const release=this.syncGate.tryAcquire("transaction");if(!release)throw Error("Another operation is active; retry inspection");
     try{
-      const store=WB.transactionEvidenceStore(require("fs"),require("path"),a.getBasePath());
-      return id?await store.reviewWithEligibility(id):store.inspect();
+      const local=this.localLogRoot(),store=WB.transactionEvidenceStore(require("fs"),require("path"),local??a.getBasePath());
+      if(id)return await store.reviewWithEligibility(id);
+      // a SharePoint vault: this PC's logs, then any older logs still in the vault
+      return local?[...store.inspect(),...WB.transactionEvidenceStore(require("fs"),require("path"),a.getBasePath()).inspect()]:store.inspect();
     }finally{release();}
   }
   async runNoteTransaction(summary:string, writes:Array<{path:string;before:string|null;after:string|null}>,identity?:{id:string;actor:string}):Promise<void>{

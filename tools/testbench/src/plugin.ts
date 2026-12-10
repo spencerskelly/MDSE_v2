@@ -196,8 +196,9 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
     if(coord.managed())TB.assertDirectoryDurability(fs,root);
     return coord.run("testbench-local",operation,async()=>{
       if(["test-report-transaction","test-report-undo","test-evidence-write","test-guide-write"].includes(operation)){
-        await TB.assertWorkspaceJournalReady(fs,require("path"),root,()=>require("child_process"));
-        TB.assertApplicationWriteReady(fs,require("path"),root,coord.managed());
+        const local=coord.managed()?null:this.localLogRoot();
+        await TB.assertWorkspaceJournalReady(fs,require("path"),root,()=>require("child_process"),local);
+        TB.assertApplicationWriteReady(fs,require("path"),root,coord.managed());if(local)TB.assertApplicationWriteReady(fs,require("path"),local,false);
       }
       return fn();
     });
@@ -205,7 +206,7 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
   async reviewWorkspaceHolds(){
     const a=this.app.vault.adapter;
     if(typeof a.getBasePath!=="function")throw Error("Desktop workspace required for journal review");
-    return TB.inspectWorkspaceJournalHolds(require("fs"),require("path"),a.getBasePath(),()=>require("child_process"));
+    return TB.inspectWorkspaceJournalHolds(require("fs"),require("path"),a.getBasePath(),()=>require("child_process"),this.localLogRoot());
   }
   async saveDb() {
     const db = this.db; if (!db || !db.dirty) return;
@@ -240,11 +241,21 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
   /** Shared text transaction, with hold-on-failure rather than ad hoc rollback.
    * Existing managed evidence restrictions remain; legacy desktop workspaces
    * retain explicitly weaker readback-only evidence and no durability claim. */
+  /** GOV-035, D-0201: this PC's log folder for a SharePoint vault; null for a Git or unspecified vault. */
+  localLogRoot():string|null{
+    const a=this.app.vault.adapter;if(typeof a.getBasePath!=="function")return null;
+    const fs=require("fs"),path=require("path"),root=a.getBasePath();
+    let marker:string|null=null;try{marker=fs.readFileSync(path.join(root,".vault.yaml"),"utf8");}catch{marker=null;}
+    if(TB.localLogsMode(marker)!=="sharepoint")return null;
+    return TB.localTransactionRoot(fs,path,require("os").homedir(),(globalThis as any).process.env,(globalThis as any).process.platform,marker);
+  }
   async reportEvidenceContext(){
     const a=this.app.vault.adapter;
     if(typeof a.getBasePath!=="function")throw Error("Desktop filesystem workspace required for report transactions");
     const fs=require("fs"),path=require("path"),root=fs.realpathSync(a.getBasePath()),coord=TB.workspaceCoordination(fs,path,root),managed=coord.managed();
-    const evidence=TB.assertApplicationWriteReady(fs,path,root,managed);
+    let evidence=TB.assertApplicationWriteReady(fs,path,root,managed);
+    const local=managed?null:this.localLogRoot();
+    if(local){TB.assertApplicationWriteReady(fs,path,local,false);evidence={...TB.transactionEvidenceStore(fs,path,local),create:(rel:string,bytes:Uint8Array)=>TB.localLogCreate(fs,path,local,rel,bytes)};}
     if(managed){
       // Private evidence must not enter shared history, matching Workbench.
       const cp=require("child_process"),env={...(globalThis as any).process.env,GIT_TERMINAL_PROMPT:"0",GCM_INTERACTIVE:"Never"};
@@ -257,14 +268,14 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
     const actor=this.author;
     if(!actor)throw Error("Register an author code before writing reports");
     const id="TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join(""),journal="_ops/Transactions/"+id;
-    return {managed,evidence,actor,id,journal};
+    return {managed,local,evidence,actor,id,journal};
   }
   async runReportTransaction(summary:string,writes:Array<{path:string;before:string|null;after:string|null}>){
-    const {managed,evidence,actor,id,journal}=await this.reportEvidenceContext(),vault=this.app.vault;
+    const {managed,local,evidence,actor,id,journal}=await this.reportEvidenceContext(),vault=this.app.vault;
     const read=async(p:string):Promise<string|null>=>{const f=vault.getAbstractFileByPath(p);return f?await vault.read(f):null;};
     const create=async(p:string,value:unknown)=>{
       const text=JSON.stringify(value,null,2);
-      if(managed){evidence.create(p,new TextEncoder().encode(text));return;}
+      if(managed||local){evidence.create(p,new TextEncoder().encode(text));return;}
       if(await read(p)!==null)throw Error("Transaction evidence exists: "+p);
       await ensureFolder(this.app,p.slice(0,p.lastIndexOf("/")));
       await vault.create(p,text);
@@ -292,19 +303,19 @@ module.exports = class MdseTestbench extends obsidian.Plugin {
   }
   async writeEvidenceUnlocked(path: string, bytes: Uint8Array): Promise<string> {
     if(!TB.documentSafeRelative(path)||!bytes.length)throw Error("Unsafe or empty evidence file");
-    const {managed,evidence,actor,id}=await this.reportEvidenceContext(),a=this.app.vault.adapter,vault=this.app.vault;
+    const {managed,local,evidence,actor,id}=await this.reportEvidenceContext(),a=this.app.vault.adapter,vault=this.app.vault;
     const dot=path.lastIndexOf("."),stem=dot>path.lastIndexOf("/")?path.slice(0,dot):path,ext=dot>path.lastIndexOf("/")?path.slice(dot):"";
     let p=path,i=2;while(await a.exists(p)){if(i>10000)throw Error("Evidence name limit exceeded");p=stem+"-"+(i++)+ext;}
-    const read=async(rel:string):Promise<Uint8Array|null>=>(await a.exists(rel))?new Uint8Array(await a.readBinary(rel)):null;
+    const read=async(rel:string):Promise<Uint8Array|null>=>TB.readWithLocalLogs(require("fs"),require("path"),local,rel,async(r:string)=>(await a.exists(r))?new Uint8Array(await a.readBinary(r)):null,(b:Uint8Array)=>b);
     const create=async(rel:string,b:Uint8Array)=>{
       await ensureFolder(this.app,rel.slice(0,rel.lastIndexOf("/")));
       if(await a.exists(rel))throw Error("Evidence destination appeared; preserve existing file");
       await vault.createBinary(rel,new Uint8Array(b).buffer);
     };
-    const retain=async(rel:string,b:Uint8Array)=>{if(managed)evidence.create(rel,b);else await create(rel,b);};
+    const retain=async(rel:string,b:Uint8Array)=>{if(managed||local)evidence.create(rel,b);else await create(rel,b);};
     const record=async(rel:string,value:unknown)=>{
       const text=JSON.stringify(value,null,2);
-      if(managed){evidence.create(rel,new TextEncoder().encode(text));return;}
+      if(managed||local){evidence.create(rel,new TextEncoder().encode(text));return;}
       await ensureFolder(this.app,rel.slice(0,rel.lastIndexOf("/")));if(await a.exists(rel))throw Error("Evidence record exists");
       const file=await vault.create(rel,text);if(await vault.read(file)!==text)throw Error("Evidence record readback failed");
     };
