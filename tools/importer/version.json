@@ -1,6 +1,12 @@
 {
-  "version": "0.20.75",
+  "version": "0.20.76",
   "history": [
+    {
+      "version": "0.20.76",
+      "date": "2026-12-09",
+      "status": "candidate",
+      "summary": "Fix: Workbench and Testbench bundles include import_receipt, so schema-3 import records read as finished (0.20.73-0.20.75 read them as unfinished); bundle name check added"
+    },
     {
       "version": "0.20.75",
       "date": "2026-12-09",

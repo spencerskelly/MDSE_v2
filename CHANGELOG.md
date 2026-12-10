@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.76 — Fix (2026-12-09)
+
+- **Workbench 0.17.55 / Testbench 0.2.27 / Importer and toolset 0.20.76:** Fix: Workbench and Testbench bundles include import_receipt, so schema-3 import records read as finished (0.20.73-0.20.75 read them as unfinished); bundle name check added
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.75 — Fix (2026-12-09)
 
 - **Importer and toolset 0.20.75:** Fix: BOM decision lookups tolerate a scan without the item index (smoke test regression in 0.20.74)
