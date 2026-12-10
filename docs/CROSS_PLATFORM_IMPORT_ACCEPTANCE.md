@@ -9,7 +9,7 @@
 - Paired importer/Workbench build [Actions 44982882156](https://github.com/spencerskelly/MDSE_v2/actions/runs/44982882156) passed after generated-artifact synchronization. An independent parser and real-vault failure-injection evidence are still required for a released toolset.
 - Physical Windows NTFS / macOS APFS folder update and Obsidian runtime: **not yet performed**.
 
-> **2026-12-09:** a vault may now run in a synchronized SharePoint folder (D-0196). The "do not run from OneDrive" step below stays until staged import is decided and built (OD-51); until then pause OneDrive sync during an import, keep the vault folder "Always keep on this device", and have every other user close Obsidian. Imports now update edited notes and record what they replace (D-0193).
+> **2026-12-09:** a vault may now run in a synchronized SharePoint folder (D-0196). The "do not run from OneDrive" step below stays until the import pipeline of D-0200 (IMP-142) is built; until then pause OneDrive sync during an import, keep the vault folder "Always keep on this device", and have every other user close Obsidian. Imports now update edited notes and record what they replace (D-0193).
 
 ## Supported browser / folder workflow
 

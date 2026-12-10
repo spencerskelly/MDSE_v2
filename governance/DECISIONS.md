@@ -2279,3 +2279,17 @@ Rules: ~IMP-141 ~IMP-075 ~TST-010 ~BOM-079 ~WKB-084. Open: −OD-48. Not built: 
 5. **Conflicts (GOV-033).** Supersedes D-0193 items 1, 4 and 5's resolution list (imports wrote the new value; Keep imported / Restore previous) and D-0195's bulk criterion. Changes IMP-081, IMP-083, IMP-084, IMP-086, IMP-141, BOM-032, BOM-033, BOM-079, WKB-084 and MDSE_DEFINITION items 7, 8, 9, 13 again. Unchanged: the import record (D-0198), the two review views (D-0194), the holds for older BOM revisions and `bomOwns: []`.
 
 Rules: ~IMP-081 ~IMP-083 ~IMP-084 ~IMP-086 ~IMP-141 ~BOM-032 ~BOM-033 ~BOM-079 ~WKB-084. Open: −OD-49.
+
+## D-0200 — One import pipeline with Direct and Staged modes; slower imports accepted for integrity
+
+2026-12-09 · Spencer · Accepted (owner, MDSE project chat 2026-12-09, answering OD-51; "I'll accept slower over potential data loss or import failure")
+
+1. **Direct mode (default, single import).** Build and check the whole import in memory before writing; write children before parents; re-plan any note changed since the scan instead of holding it; read back each file and keep its state in a local progress file for Resume; crash-recovery copies outside the vault; import check again after the write; receipt and changelog last.
+2. **Staged mode.** Same steps with the build on disk in a short local staging folder, for a batch of several imports (checked together, promoted once, each with its own receipt; same-day promote to limit re-planning) and for building a new vault locally and moving it into SharePoint once.
+3. **SharePoint vaults.** Sync paused on the importing PC for the write, files kept on the device, other users close Obsidian; shown by the importer as checklist steps. Pausing alone was considered and rejected as sufficient: it does not cover a crash mid-write, other users' edits (OneDrive conflict copies), the automatic resume after 2, 8 or 24 hours, or checking before the write.
+4. **Git vaults.** Either mode may be used; neither is required.
+5. **Interim.** Until this is built, `docs/CROSS_PLATFORM_IMPORT_ACCEPTANCE.md` keeps its interim procedure. OD-54 (importer blocked by Workbench edit logs) and C-12 (path budget) remain open and affect the write step.
+
+Not verified: that online-only OneDrive files cannot be opened while sync is paused.
+
+Rules: +IMP-142. Open: −OD-51.
