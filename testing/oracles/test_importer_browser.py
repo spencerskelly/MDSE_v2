@@ -513,9 +513,11 @@ class BomUpdateBrowser(unittest.TestCase):
             pg.evaluate(SEED.replace("await put('.vault.yaml'", "if (false) await put('.vault.yaml'").replace("await put('.obsidian/app.json'", "if (false) await put('.obsidian/app.json'").replace("await put('.obsidian/community-plugins.json'", "if (false) await put('.obsidian/community-plugins.json'").replace("await put('99_System/05_Templates", "if (false) await put('99_System/05_Templates").replace("await put('README.md'", "if (false) await put('README.md'").replace("await put('10_Model/Charger.md'", "if (false) await put('10_Model/Charger.md'"))
             pg.click("#pick"); pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('empty / uninitialized folder')")
             pg.wait_for_function("!document.querySelector('main').inert")
+            pg.select_option("#collab", "git")   # D-0196: this test is about BOMs, not the SharePoint work folder
             pg.set_input_files("#bomFile", str(v1)); pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom1.tsv')")
             pg.click("#genAdd"); pg.wait_for_function("document.getElementById('genStatus').textContent.includes('Wrote')")
             first = pg.evaluate("window.__readPart('81076-002')"); vy = pg.evaluate("window.__read('.vault.yaml')")
+            self.assertRegex(vy, r"(?m)^collaboration: git$", "a new vault records its collaboration mode")
             pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")   # the page reads the folder again after writing
             selected_uid = pg.evaluate("selectedVaultUid")
             self.assertTrue(selected_uid, "initialized vault has a stable UID")
@@ -727,5 +729,33 @@ class WorkFolderPerVaultBrowser(unittest.TestCase):
                 pg.wait_for_function("document.getElementById('workMsg').textContent.includes('wrote')")
             self.assertEqual(pg.inner_text("#workOut").strip(), "")
             self.assertIsNotNone(pg.evaluate("(async () => { const t = await navigator.storage.getDirectory(); window.__vault = await t.getDirectoryHandle('vaultA'); return true; })()"))
+            b.close()
+        self.assertEqual(errors, [])
+
+
+@unittest.skipIf(sync_playwright is None or not HTML.exists(), "playwright or built importer unavailable")
+class CollaborationModeBrowser(unittest.TestCase):
+    def test_existing_vault_without_a_mode_can_record_it_and_sharepoint_then_requires_a_work_folder(self):
+        """Review 2026-12-10 item 6 (D-0196, GOV-032): the mode is recorded in .vault.yaml and switches the SharePoint protections on."""
+        errors = []
+        with tempfile.TemporaryDirectory() as d, sync_playwright() as pw:
+            src = pathlib.Path(d) / "bom.tsv"; src.write_text(BOM_TSV)
+            b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium" if pathlib.Path("/opt/pw-browsers/chromium").is_file() else None)
+            pg = b.new_page()
+            pg.on("pageerror", lambda e: errors.append(str(e)))
+            pg.route("https://mdse.test/importer.html", lambda r: r.fulfill(status=200, content_type="text/html", body=HTML.read_text()))
+            pg.goto("https://mdse.test/importer.html")
+            pg.fill("#whoName", "Pat Example"); pg.click("#whoSave")
+            pg.evaluate(SEED)
+            pg.click("#pick"); pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")
+            pg.wait_for_function("!document.querySelector('main').inert")
+            pg.wait_for_function("document.getElementById('collabNote').textContent.includes('does not record how it is shared')")
+            pg.click("#collabNote >> text=SharePoint (synced folder)")
+            pg.wait_for_function("document.getElementById('collabNote').textContent === ''")
+            self.assertRegex(pg.evaluate("window.__read('.vault.yaml')"), r"(?m)^collaboration: sharepoint$")
+            pg.set_input_files("#bomFile", str(src)); pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom.tsv')")
+            pg.uncheck("#toolUpd")
+            pg.click("#genAdd"); pg.wait_for_function("document.getElementById('genStatus').textContent.includes('work folder')")
+            self.assertIsNone(pg.evaluate("window.__readPart('81076-002')"), "a SharePoint vault is not written without a local work folder")
             b.close()
         self.assertEqual(errors, [])

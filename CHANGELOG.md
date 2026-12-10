@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.82 — Vault records its collaboration mode (D-0196) (2026-12-10)
+
+- **Importer and toolset 0.20.82:** Vault records its collaboration mode (D-0196)
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.81 — Work folder runs belong to their vault (2026-12-10)
 
 - **Importer and toolset 0.20.81:** Work folder runs belong to their vault; staged runs promote oldest first; work-folder access asked at click; run ids avoid work-folder runs; a changed run note is held

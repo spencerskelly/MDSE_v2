@@ -62,7 +62,7 @@ ol.how{padding-left:20px;margin:8px 0}ol.how li{margin:6px 0}
 <div id="workBox" class="sub" style="margin-top:12px"><b>Local work folder</b> <span id="workStatus" class="mut"></span> <button id="workPick" class="alt" type="button">Choose local work folder…</button>
  <p class="mut" style="margin:6px 0 0">A folder on this PC outside OneDrive, for example <code>C:\MDSE_Work</code>. Each import is kept there until it is finished, so a stopped import can resume (D-0200). For a SharePoint vault: pause OneDrive sync, keep the vault's files on this device, and ask everyone else to close Obsidian before writing.</p>
  <label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px"><input type="checkbox" id="stageOnly" style="margin-top:4px"><span>Stage only: keep the import in the work folder and promote it later. Later imports are planned on top of staged ones, so several imports can be promoted together.</span></label>
- <div id="workOut"></div><div id="workMsg"></div></div>
+ <div id="collabNote"></div><div id="workOut"></div><div id="workMsg"></div></div>
 <div id="toolBox" hidden style="margin-top:12px"><h3 style="margin-top:0">Toolset in this vault</h3><div id="toolOut"></div>
  <label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="toolUpd" style="margin-top:4px"><span>Optionally include toolset update in this import (off by default for existing vaults). Or choose Maintain toolset separately.</span></label>
  <p class="mut" id="toolHint" style="margin:6px 0 0"></p></div></section>
@@ -81,7 +81,7 @@ ol.how{padding-left:20px;margin:8px 0}ol.how li{margin:6px 0}
 </div><div class="row" style="margin-top:10px"><button id="clearSources" class="alt">Clear sources (keep vault)</button></div></section>
 
 <section class="card" id="cGen" aria-labelledby="h-gen"><h2 id="h-gen"><span class="badge">4</span>Review / build</h2>
-<div class="row"><label>Vault name <input type="text" id="vname" value="MDSE Vault"></label><label>Source lineage <input type="text" id="lineage" value="EA8647" size="10"></label></div>
+<div class="row"><label>Vault name <input type="text" id="vname" value="MDSE Vault"></label><label>Collaboration <select id="collab" title="How the team shares this vault (D-0196). Recorded in .vault.yaml when a vault is created."><option value="sharepoint">SharePoint (synced folder)</option><option value="git">Git</option></select></label><label>Source lineage <input type="text" id="lineage" value="EA8647" size="10"></label></div>
 <div class="row" style="margin-top:10px"><button id="genCheck" class="alt" disabled title="Runs the whole translation in memory and lists every flag it would write. Nothing is written.">Check for flags first</button><button id="genNew" disabled>Build new vault (ZIP)</button><button id="genAdd" disabled>Write new notes / merge to selected vault</button><button id="eaPackage" class="alt" disabled>Export EA change package</button><button id="checkNow" class="alt" disabled title="Compares every record of the chosen QEAX and BOM with the chosen vault and lists what is not in it. Nothing is written.">Check import</button><span id="genHint" class="mut"></span></div>
 <div id="prog" hidden style="margin-top:14px" role="status" aria-live="polite">
  <div class="row" style="justify-content:space-between"><b id="plabel">Working…</b><span id="ppct" class="mut"></span></div>
@@ -403,7 +403,7 @@ async function assemble(existing, writeStage) {
   if (source) {
     stageAt(0, 0, "Fingerprinting the QEAX…", true); await tick(); const fingerprint = await fileSha256(source.file);
     stageAt(1, 0, "Translating the EA model (this is the long step)…", true); await tick();
-    const opts = { sourceName: source.file.name, fingerprint, runDate, lineage: $("lineage").value.trim() || "EA", vaultName,
+    const opts = { sourceName: source.file.name, fingerprint, runDate, lineage: $("lineage").value.trim() || "EA", vaultName, collaboration: $("collab").value,
       authors: { authorMap: {}, fallbackCode: code, unmappedNames: ["", "7.1.0-2"] }, omitRootPackages: ["Model", "IPC !"], person: { name: person.name, timezone: tz() },
       releaseVersion: RELEASE, classes: CLASSES, mapping: MAPPING, tags: TAGS, baseFiles: BASEVAULT, existing, preApproved: [], emitNative: true };
     res = await runImport(source.reader, opts);
@@ -437,7 +437,7 @@ async function assemble(existing, writeStage) {
     log(`BOM ${bomRes.status}: ${JSON.stringify(bomRes.summary)}`);
   } else { stageAt(2, 1, "No BOM chosen; skipped"); if (sales) summaryHtml += `<p class="warn">The sales ledger was not used: it is read together with a BOM.</p>`; }
   stageAt(3, 0, "Assembling the vault…", true); await tick();
-  if (!source && !existing) files.push(...initVaultFiles(BASEVAULT, { runDate, vaultName, code, release: RELEASE, person: { name: person.name, timezone: tz() } }));
+  if (!source && !existing) files.push(...initVaultFiles(BASEVAULT, { runDate, vaultName, code, release: RELEASE, person: { name: person.name, timezone: tz() }, collaboration: $("collab").value }));
   files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   const seen = new Set(); for (const f of files) { const k = f.path.toLowerCase(); if (seen.has(k)) throw Object.assign(new Error("Two output files would have the same path: " + f.path), { stage: "assemble" }); seen.add(k); }
   return { res, files, summaryHtml, bomRes };
@@ -781,7 +781,25 @@ async function stagedRuns() {
 async function renderWork() {
   const box = $("workOut"); if (!box) return;
   $("workStatus").textContent = workHandle ? "Local work folder: " + workHandle.name : "No local work folder chosen (runs are kept in memory only).";
-  box.replaceChildren();
+  box.replaceChildren(); $("collabNote").replaceChildren();
+  // GOV-032, D-0196: a vault records how it is shared; without it the SharePoint protections stay off
+  if (vaultHandle && vaultExists && vaultMode === "write") {
+    const marker = await readVaultFile(".vault.yaml");
+    if (marker !== null && !/^collaboration:\s*(git|sharepoint)\s*$/m.test(marker)) {
+      const p = document.createElement("p"); p.className = "warn";
+      p.textContent = "This vault does not record how it is shared (D-0196). Record it: ";
+      for (const [mode, label] of [["sharepoint", "SharePoint (synced folder)"], ["git", "Git"]]) {
+        const b = document.createElement("button"); b.className = "alt"; b.textContent = label;
+        b.onclick = async () => { try {
+          const cur = await readVaultFile(".vault.yaml"); if (cur !== marker) throw new Error(".vault.yaml changed; choose the vault again.");
+          const next = withCollaboration(cur, mode); await vaultEnv(null).write(".vault.yaml", new TextEncoder().encode(next));
+          log("collaboration mode recorded: " + mode); await rescanVault(); await renderWork();
+        } catch (e) { $("workMsg").innerHTML = `<span class=bad>${esc(e.message || String(e))}</span>`; } };
+        p.append(" ", b);
+      }
+      $("collabNote").appendChild(p);
+    }
+  }
   let runs = []; try { runs = await stagedRuns(); } catch (e) { box.textContent = "Work folder unreadable: " + (e.message || e); return; }
   const firstStaged = runs.find((r) => r.staged);
   for (const r of runs) {
@@ -831,7 +849,7 @@ bindOperation("checkNow","click", async () => {
     let eaRun = null;
     if (source) {
       const fingerprint = await fileSha256(source.file), existing = { hasVault: true, files: new Map(vaultFiles), allPaths: new Set(allPaths) };
-      const opts = { sourceName: source.file.name, fingerprint, runDate: localIso(), lineage: $("lineage").value.trim() || "EA", vaultName: $("vname").value.trim() || "MDSE Vault",
+      const opts = { sourceName: source.file.name, fingerprint, runDate: localIso(), lineage: $("lineage").value.trim() || "EA", vaultName: $("vname").value.trim() || "MDSE Vault", collaboration: $("collab").value,
         authors: { authorMap: {}, fallbackCode: person.code, unmappedNames: ["", "7.1.0-2"] }, omitRootPackages: ["Model", "IPC !"], person: { name: person.name, timezone: tz() },
         releaseVersion: RELEASE, classes: CLASSES, mapping: MAPPING, tags: TAGS, baseFiles: BASEVAULT, existing, preApproved: [], emitNative: true };
       eaRun = await runImport(source.reader, opts);

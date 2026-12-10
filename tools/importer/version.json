@@ -1,6 +1,12 @@
 {
-  "version": "0.20.81",
+  "version": "0.20.82",
   "history": [
+    {
+      "version": "0.20.82",
+      "date": "2026-12-10",
+      "status": "candidate",
+      "summary": "Vault records its collaboration mode (D-0196)"
+    },
     {
       "version": "0.20.81",
       "date": "2026-12-10",

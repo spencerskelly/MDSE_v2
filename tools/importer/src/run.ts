@@ -46,6 +46,8 @@ export interface ImportOptions {
   person?: { name: string; timezone: string };
   vaultName: string;
   releaseVersion: string;
+  /** GOV-032, D-0196: the collaboration mode recorded in a new vault's .vault.yaml */
+  collaboration?: "git" | "sharepoint";
   classes: ClassTable;
   mapping: FamilyMapping;
   tags: TagTable;                                  // EA tag dispositions, ea-tag-dispositions.json (IMP-003, IMP-005)
@@ -109,10 +111,17 @@ const extOf = (name: string, bytes: Uint8Array): string => /\.[A-Za-z0-9]{1,5}$/
 const stampOf = (iso: string): string => iso.replace(/[-:T]/g, "").slice(0, 14) + "000";
 /** The base vault with this vault's identity filled in: vault_uid, vault_name and author in .vault.yaml, and the person note for the
  * author (MOD-010, BOO-003) when `person` is given. */
-export function initVaultFiles(base: Record<string, string>, o: { runDate: string; vaultName: string; code: string; release: string; person?: { name: string; timezone: string } }): OutFile[] {
+/** .vault.yaml with its collaboration mode set (GOV-032, D-0196): replaces an existing line, otherwise adds one after vault_name. */
+export function withCollaboration(marker: string, mode: "git" | "sharepoint"): string {
+  if (/^collaboration:.*$/m.test(marker)) return marker.replace(/^collaboration:.*$/m, `collaboration: ${mode}`);
+  return /^vault_name:.*$/m.test(marker) ? marker.replace(/^(vault_name:.*)$/m, `$1\ncollaboration: ${mode}`) : marker.replace(/\n*$/, `\ncollaboration: ${mode}\n`);
+}
+/** collaboration: the vault's mode (GOV-032, D-0196); written into .vault.yaml when given. */
+export function initVaultFiles(base: Record<string, string>, o: { runDate: string; vaultName: string; code: string; release: string; person?: { name: string; timezone: string }; collaboration?: "git" | "sharepoint" }): OutFile[] {
   const vaultUid = `${stampOf(o.runDate)}${o.code}`;
   const out: OutFile[] = Object.entries(base).map(([path, text]) => ({ path, content: path === ".vault.yaml"
     ? text.replace(/^vault_uid:.*$/m, `vault_uid: ${vaultUid}`).replace(/^vault_name:.*$/m, `vault_name: ${o.vaultName}`).replace(/^author:.*$/m, `author: ${o.code}`).replace(/^mdse_release:.*$/m, `mdse_release: ${o.release}`) : text }));
+  if (o.collaboration) for (const f of out) if (f.path === ".vault.yaml") f.content = withCollaboration(f.content, o.collaboration);
   if (o.person) {
     const n = o.person.name.trim();
     out.push({ path: `99_System/04_People/${n.replace(/[\\/:*?"<>|]/g, "-")}.md`, content: `---\nname: ${JSON.stringify(n)}\nauthorCode: ${o.code}\ntimezone: ${o.person.timezone}\npreviousCodes: []\neaNames: []\ntags: [person]\n---\n# ${n}\n` });
@@ -844,7 +853,7 @@ async function runImportInner(reader: ReaderLike, o: ImportOptions, track: { sta
   let baseIncluded = false;
   if (!existing && o.baseFiles) {
     baseIncluded = true;
-    outFiles.push(...initVaultFiles(o.baseFiles, { runDate: o.runDate, vaultName: o.vaultName, code: o.authors.fallbackCode, release: o.releaseVersion, ...(o.person ? { person: o.person } : {}) }));
+    outFiles.push(...initVaultFiles(o.baseFiles, { runDate: o.runDate, vaultName: o.vaultName, code: o.authors.fallbackCode, release: o.releaseVersion, ...(o.person ? { person: o.person } : {}), ...(o.collaboration ? { collaboration: o.collaboration } : {}) }));
   }
   outFiles.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   const dup = outFiles.map((f) => f.path.toLowerCase()).filter((p, i, a) => a.indexOf(p) !== i);
