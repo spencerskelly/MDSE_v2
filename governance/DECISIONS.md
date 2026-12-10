@@ -2188,3 +2188,20 @@ Rules: +BOM-079.
 2026-12-08 · Owner direction (classification discussion and approved stabilization increment) · Accepted direction; candidate implementation pending qualification.
 
 Product is a sold system or kit; Assembly is a subsystem, module or assembly with a physical BOM; Part is an individual component. Preserve `bomRole` as source position, not authoritative type. Initial conservative inference uses existing positive sales plus top-level family evidence and physical BOM rows (or an explicit KIT-leading description); a top-level BOM alone becomes Assembly. Document references do not establish physical structure. No BOM/sales evidence does not prove a leaf or disprove a product; flag uncertain roots for review. Existing master/revision identities, values and paths are preserved; conflicting missing classification is held for explicit review. This does not implement an authoritative explicit object-type source column, packaging hierarchy resolution, or bulk migration. Rules MOD-178, BOM-041/042/063/074.
+
+## D-0193 — Imports update edited notes; conflicts are recorded and reviewed in the Workbench
+
+2026-12-09 · Spencer · Accepted (owner, MDSE project chat 2026-12-09)
+
+1. **Imports update.** An import updates every importer-owned value (EA-owned keys and sections, BOM-owned areas, the importer's own SysML declarations) whether or not the note was edited. An update is never skipped because a file was edited. The original intent of the approval rules was only that a user entry is not overwritten without notice; that intent is now met by recording and review, not by holding the note.
+2. **Never changed by an import** (unchanged): `id`, `uid`, `status`, `tags`, engineer body text outside the importer's sections, attachments.
+3. **Record.** Every replaced value is recorded with the previous value and its source and the new value and its source, under one import id per run. The records across imports are each field's value history. Form and location: OD-48.
+4. **Conflict.** A replaced value whose previous value was edited in the vault since the import that last wrote it, or whose source is unknown, is a conflict: applied, recorded, and flagged on the note with one `flagConflict` naming the import. A value that only replaces an earlier import's value is recorded, not flagged.
+5. **Review in the vault.** Conflicts are reviewed in the Workbench after the import, with the note in view, not during the import. The engineer filters to a change set (for example one BOM import), goes down the list, and each selected item opens its note and states the issue in the panel with a resolution selector: Keep imported, Restore previous, Enter value. Reviews are a regular task, so the interface is to be improved for that use.
+6. **Kept as holds (not user edits):** a BOM older than the vault's latest revision of a part is not written (no roll-back); a note handed to the model with `bomOwns: []` is not written. Both are recorded as observations.
+7. **Import-time decisions.** Every proposal defaults to apply; Deny stays available for a wrong source file. Field pre-approval in the Start step is removed.
+8. **Conflicts (GOV-033).** Replaces IMP-081, IMP-083, IMP-084, IMP-086, BOM-032, BOM-033 and BOM-079 as written; retires IMP-082; supersedes D-0179 (replacement needs Approve or Deny) and D-0191 ("authoritative value unchanged until an approved engineering change") for imports; rewrites MDSE_DEFINITION items 7, 8, 9 and 13. Not reconciled yet: D-0176 item 4 and the 2026-11-05 "no change without an ECO" (OD-49). The 2026-12-08 change-history decision (local databases hold indexes and drafts only; not yet recorded here) needs an exception for import records.
+
+Context: the vault may be kept in a synced SharePoint folder (candidate 0.20.70–0.20.71) as well as in Git; the storage mode per vault, staged imports and the path-length budget are proposals not decided here.
+
+Rules: ~IMP-081 ~IMP-083 ~IMP-084 ~IMP-086 ~BOM-032 ~BOM-033 ~BOM-079 −IMP-082 +IMP-141 +WKB-084. Open: +OD-48 +OD-49.

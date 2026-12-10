@@ -97,13 +97,13 @@ Apply to every import into an existing vault (EA re-import and BOM import). Rule
 4. **Matching content:** no change.
 5. **Empty fields:** template fields are always present; a non-template field with no source data is not written.
 6. **Addition (automatic):** an empty YAML property may be filled; non-matching content is added to the body.
-7. **Change (approval only):** changing any existing value needs pre-approval (Start step, whole run) or review approval. Both are recorded in the changelog with old and new values.
-8. **SysML v2:** existing `## SysML v2` content changes only by an approved change.
-9. **Conflict:** unapproved contradicting content is not applied; it is listed in the body with `flagConflict`.
+7. **Change:** an import updates every importer-owned value, edited or not; each replaced value is recorded with its previous and new value and their sources (IMP-081, IMP-141).
+8. **SysML v2:** the importer's own SysML declarations are refreshed by an import; a replaced block that was edited in the vault is a conflict (BOM-033).
+9. **Conflict:** a replaced value that was edited in the vault, or whose source is unknown, is applied, recorded and flagged with `flagConflict`; an engineer resolves it in the Workbench import review (IMP-083, WKB-084).
 10. **Older child revision:** no flag. The parent's body lists each part it calls at an older revision than the latest (BOM-012, BOM-046).
 11. **Missing source record:** reported with `flagImport`; never deleted.
 12. **Changelog:** exactly one dated changelog per run, linking each changed file.
-13. **Engineer edits:** not changed unless approved.
+13. **Engineer edits:** importer-owned values may be replaced and stay available to restore; engineer content that is not importer-owned is never changed (IMP-086).
 14. **Repeat import:** the same input again produces no changes and no changelog.
 
 ## AI processes
