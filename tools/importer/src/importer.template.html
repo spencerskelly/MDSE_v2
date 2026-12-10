@@ -663,7 +663,7 @@ function workStore() {
   };
 }
 /** Test and administration hook: use this directory handle as the local work folder. */
-async function setWorkFolder(handle, remember = true) { workHandle = handle; if (remember) { try { await idbSet("work", handle); } catch (_) { /* remembering is a convenience */ } } renderWork(); }
+async function setWorkFolder(handle, remember = true) { workHandle = handle; runCache.clear(); if (remember) { try { await idbSet("work", handle); } catch (_) { /* remembering is a convenience */ } } renderWork(); }
 /** The vault a run belongs to: its vault_uid, or the folder name before the vault is initialized. */
 async function currentVaultKey() { return vaultUidOf(await readVaultFile(".vault.yaml")) ?? "folder:" + (vaultHandle ? vaultHandle.name : ""); }
 /** Ask for work-folder access while the click is still fresh: Chrome grants it only right after a user action. */
@@ -710,13 +710,14 @@ async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) 
   const meta = { importId, vault: await currentVaultKey(), sources: opts.receipt ? opts.receipt.sources : [], entries: opts.receipt ? opts.receipt.entries : [], record: !!opts.receipt, held143: [...lastHeldPaths], runNotes,
     created: created.filter((f) => !RUN_NOTE.test(f.path)).map((f) => ({ path: f.path, uid: uidOf(f) })) };
   const run = { id: importId, ops, createdAt: localIso(), staged: !!opts.stage }, store = workStore();
-  await saveRun(store, run); await store.put("runs/" + importId + "/meta.json", encode.encode(JSON.stringify(meta)));
+  runCache.delete(importId); await saveRun(store, run); await store.put("runs/" + importId + "/meta.json", encode.encode(JSON.stringify(meta)));
   lastRun = run;
   if (opts.stage) { log(`staged ${importId}: ${ops.length} file(s); promote to write them`); await renderWork(); return 0; }
   return await continueRun(run, meta, onProgress);
 }
 /** Writes what is pending; finishes the run (run notes, then the import record) when nothing is left except re-plans. */
 async function continueRun(run, meta, onProgress) {
+  runCache.delete(run.id);
   const res = await runPipeline(vaultEnv(onProgress), run, new Set());
   lastPipeline = res; lastRun = run;
   for (const op of run.ops) if (res.written.includes(op.path)) noteWritten(/\.md$/i.test(op.path) ? { path: op.path, content: new TextDecoder().decode(op.after) } : { path: op.path, bytes: op.after });
@@ -767,13 +768,24 @@ async function resumeRun(id) {
   await rescanVault(); return n;
 }
 /** This vault's runs in the work folder, oldest first (runs of other vaults are never listed, resumed or overlaid). */
+/* Review 2026-12-10 item 12: runs read from the work folder are kept in memory, so a rescan reads only runs it has not seen;
+ * another vault's run is never loaded (its meta.json is read once). An entry is dropped whenever its run is saved, resumed or removed. */
+const runCache = new Map();
 async function stagedRuns() {
-  const store = workStore(), out = [], here = vaultHandle ? await currentVaultKey() : null;
-  for (const id of await listRuns(store)) {
+  const store = workStore(), out = [], here = vaultHandle ? await currentVaultKey() : null, ids = await listRuns(store);
+  for (const id of [...runCache.keys()]) if (!ids.includes(id)) runCache.delete(id);
+  for (const id of ids) {
     try {
-      const m = await store.get("runs/" + id + "/meta.json"); if (!m) continue;
-      const meta = JSON.parse(new TextDecoder().decode(m)); if (meta.vault !== here) continue;
-      const r = await loadRun(store, id); if (r) out.push(r);
+      let c = runCache.get(id);
+      if (!c) {
+        const m = await store.get("runs/" + id + "/meta.json"); if (!m) continue;   // plan not complete yet: read again next time
+        const meta = JSON.parse(new TextDecoder().decode(m));
+        c = { vault: meta.vault, run: null }; if (meta.vault === here) { c.run = await loadRun(store, id); if (!c.run) continue; }
+        runCache.set(id, c);
+      }
+      if (c.vault !== here) continue;
+      if (!c.run) { runCache.delete(id); continue; }   // seen under another vault before; read it again next time
+      out.push(c.run);
     } catch (e) { log("work folder: " + (e.message || e)); }
   }
   return out.sort((a, b) => a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : 1);
@@ -808,7 +820,7 @@ async function renderWork() {
     b.className = "alt"; b.textContent = r.staged ? "Promote" : "Resume"; x.className = "alt"; x.textContent = "Discard";
     if (r.staged && r !== firstStaged) { b.disabled = true; b.title = "Promote the earlier staged imports first: this one was planned on top of them."; }
     b.onclick = async () => { await ensureWorkAccess(); try { const n = await resumeRun(r.id); $("workMsg").innerHTML = `<span class=ok>${esc(r.id)}: wrote ${n} file(s).</span>` + receiptHtml() + heldHtml() + pipelineHtml(); } catch (e) { $("workMsg").innerHTML = `<span class=bad>${esc(e.message || String(e))}</span>`; } };
-    x.onclick = async () => { if (!confirm("Discard " + r.id + "? Files already written stay in the vault; nothing is rolled back.")) return; await removeRun(workStore(), r.id); await renderWork(); };
+    x.onclick = async () => { if (!confirm("Discard " + r.id + "? Files already written stay in the vault; nothing is rolled back.")) return; runCache.delete(r.id); await removeRun(workStore(), r.id); await renderWork(); };
     row.append(b, " ", x); box.appendChild(row);
   }
 }

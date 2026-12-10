@@ -1,6 +1,12 @@
 {
-  "version": "0.20.84",
+  "version": "0.20.85",
   "history": [
+    {
+      "version": "0.20.85",
+      "date": "2026-12-10",
+      "status": "candidate",
+      "summary": "Cache work-folder runs (D-0200)"
+    },
     {
       "version": "0.20.84",
       "date": "2026-12-10",

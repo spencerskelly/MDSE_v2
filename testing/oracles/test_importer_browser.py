@@ -668,6 +668,8 @@ class StagedImportBrowser(unittest.TestCase):
             pg.click("#genAdd"); pg.wait_for_function("document.getElementById('genStatus').textContent.includes('Staged')")
             self.assertIsNone(pg.evaluate("window.__readPart('81076-002')"), "staging writes nothing into the vault")
             self.assertIn("Staged IMP-", pg.inner_text("#workOut"))
+            # review item 12: a rescan reuses runs already read from the work folder
+            self.assertTrue(pg.evaluate("(async () => { const a = (await stagedRuns())[0]; await rescanVault(); const b = (await stagedRuns())[0]; return !!a && a === b; })()"))
             pg.click("#workOut >> text=Promote")
             pg.wait_for_function("document.getElementById('workMsg').textContent.includes('wrote')")
             self.assertIsNotNone(pg.evaluate("window.__readPart('81076-002')"))
