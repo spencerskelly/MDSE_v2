@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.83 — Testbench bundles compare and redlines (2026-12-10)
+
+- **Testbench 0.2.29 / Importer and toolset 0.20.83:** Testbench bundles compare and redlines
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.82 — Vault records its collaboration mode (D-0196) (2026-12-10)
 
 - **Importer and toolset 0.20.82:** Vault records its collaboration mode (D-0196)

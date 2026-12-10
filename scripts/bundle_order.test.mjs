@@ -11,7 +11,7 @@ const bundles = [
   // Known before 2026-12-09: declared in a multi-name `const` (RETIRED_COLOR, MISSING_COLOR) or supplied by the build (GUIDE).
   { build: "tools/workbench/build.mjs", list: "ORDER", base: "tools/workbench/src", known: ["RETIRED_COLOR", "MISSING_COLOR", "GUIDE"] },
   // Known before 2026-12-09, not yet investigated: Testbench bundles views.ts and flows_ui.ts without compare.ts and redlines.ts.
-  { build: "tools/testbench/build.mjs", list: "ORDER", base: "tools/testbench", known: ["compareNotes", "uniqueParts", "redlineSourceChoices", "redlineOpenPath"] },
+  { build: "tools/testbench/build.mjs", list: "ORDER", base: "tools/testbench", known: [] },
   { build: "tools/importer/build.mjs", list: "TS_ORDER", base: "tools/importer/src" },
 ];
 for (const b of bundles) test(`${b.build}: every imported module is bundled earlier`, () => {
