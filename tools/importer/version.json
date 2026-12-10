@@ -1,6 +1,12 @@
 {
-  "version": "0.20.77",
+  "version": "0.20.78",
   "history": [
+    {
+      "version": "0.20.78",
+      "date": "2026-12-10",
+      "status": "candidate",
+      "summary": "WKB-084 change resolution: note-by-note and change-type views over import records, filters by import and status, Keep existing / Accept imported / Enter value with comment, bulk Accept for earlier-import values, resolver recorded"
+    },
     {
       "version": "0.20.77",
       "date": "2026-12-09",

@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.78 — WKB-084 change resolution (2026-12-10)
+
+- **Workbench 0.17.57 / Importer and toolset 0.20.78:** WKB-084 change resolution: note-by-note and change-type views over import records, filters by import and status, Keep existing / Accept imported / Enter value with comment, bulk Accept for earlier-import values, resolver recorded
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.77 — GOV-035/D-0201 (2026-12-09)
 
 - **Workbench 0.17.56 / Testbench 0.2.28 / Importer and toolset 0.20.77:** GOV-035/D-0201: in a SharePoint vault, Workbench and Testbench crash-recovery logs are written on this PC (local app data), checked there, and read there for import history; a Workbench import with decision and reconciliation records is finished for the import guard

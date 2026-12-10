@@ -1016,7 +1016,8 @@ class PanelView extends obsidian.ItemView {
     const label:HTMLElement=bar.createEl("span");this.syncLabel=label;label.style.flex="1";label.style.fontSize="var(--font-ui-smaller)";
     const update=()=>{const status=this.plugin.syncStatus;if(this.syncLabel){this.syncLabel.textContent="Git: "+status.phase;this.syncLabel.title=status.detail+(status.checkedAt?" · "+status.checkedAt:"");}};
     this.syncListener=update;this.plugin.syncListeners.add(update);update();
-    const workspace=bar.createEl("button",{text:"Workspace"}),work=bar.createEl("button",{text:"My work"}),back=bar.createEl("button",{text:"Engineering"});back.hidden=true;
+    const workspace=bar.createEl("button",{text:"Workspace"}),work=bar.createEl("button",{text:"My work"}),changes=bar.createEl("button",{text:"Changes"}),back=bar.createEl("button",{text:"Engineering"});back.hidden=true;
+    changes.title="Change resolution: review values the imports did not change (WKB-084)";
     workspace.setAttribute("aria-expanded","false");
     const body=this.contentEl.createDiv();body.style.flex="1";body.style.minHeight="0";body.style.overflow="hidden";
     const context=await this.plugin.loadPanelContext();
@@ -1038,6 +1039,16 @@ class PanelView extends obsidian.ItemView {
       else if(section==="work")this.workspaceMounted=WB.mountEngineeringWorkQueue(area,{inspect:async()=>{await this.plugin.ensureIndex();return WB.engineeringWorkQueue(this.plugin.files,this.plugin.ix,this.plugin.author,this.app_.selected()||this.plugin.selected||"");},openFlow:(path:string)=>{const error=this.app_.openSavedFlow(path);if(error){new obsidian.Notice(error,8000);return;}this.showWorkspace("engineering");},openNote:(path:string)=>{const file=this.plugin.app.vault.getAbstractFileByPath(path);if(file?.extension==="md")void openArtifact(this.plugin.app,file);else new obsidian.Notice("Record unavailable; refresh work queue");},openCollaboration:()=>this.showWorkspace("collaboration"),openDrafts:()=>this.showWorkspace("drafts"),openHandoff:(path:string)=>this.showWorkspace("handoff",path)},id==="related"?"related":"mine");
       else if(section==="handoff")this.workspaceMounted=WB.mountEngineeringHandoff(area,{preview:(request:any,observe:boolean)=>this.plugin.previewEngineeringHandoff(request,observe),openGit:()=>this.showWorkspace("collaboration"),openWork:()=>this.showWorkspace("work")},id);
       else if(section==="transactions")this.workspaceMounted=mountTransactionEvidence(area,this.plugin,id);
+      else if(section==="changes"){
+        const key="mdse.changeResolution."+this.plugin.app.vault.getName();
+        this.workspaceMounted=WB.mountChangeResolution(area,{
+          load:()=>this.plugin.loadChangeItems(),
+          openNote:(path:string)=>{const file=this.plugin.app.vault.getAbstractFileByPath(path);if(file?.extension==="md")void openArtifact(this.plugin.app,file);},
+          resolve:(item:any,choice:string,value:string|null,comment:string)=>this.plugin.resolveChangeItem(item,choice,value,comment),
+          loadState:()=>{try{return JSON.parse(globalThis.localStorage?.getItem(key)??"{}");}catch{return {};}},
+          saveState:(v:any)=>{try{globalThis.localStorage?.setItem(key,JSON.stringify(v));}catch{/* state is a convenience */}}
+        });
+      }
       else if(section==="document-scan-vault"||section==="document-scan-part"||section==="document-scan-eco")this.workspaceMounted=mountDocumentLinkScan(area,this.plugin,section.slice("document-scan-".length) as "vault"|"part"|"eco",id??"");
       else if(section==="documents")this.workspaceMounted=mountWorkspaceDocuments(area,this.plugin,id);
       else if(section==="drafts")this.workspaceMounted=mountWorkspaceDrafts(area,this.plugin,(guid:string)=>{const error=this.app_.resumeDraft(guid);if(error)throw Error(error);this.showWorkspace("engineering");});
@@ -1059,7 +1070,7 @@ class PanelView extends obsidian.ItemView {
       }},id);
       }else area.createEl("p",{text:"Unknown workspace section"});
     };
-    workspace.onclick=()=>this.showWorkspace();work.onclick=()=>this.showWorkspace("work");back.onclick=()=>this.showWorkspace("engineering");
+    workspace.onclick=()=>this.showWorkspace();work.onclick=()=>this.showWorkspace("work");changes.onclick=()=>this.showWorkspace("changes");back.onclick=()=>this.showWorkspace("engineering");
     this.plugin.apps.add(this.app_);await this.plugin.attachIndex(this.app_);
   }
   async onClose(){this.workspaceMounted?.destroy();this.workspaceMounted=null;this.switchWorkspace=null;if(this.syncListener)this.plugin.syncListeners.delete(this.syncListener);this.syncLabel=null;this.syncListener=null;this.plugin.apps.delete(this.app_);this.app_?.destroy();}
@@ -1570,6 +1581,24 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       for(const path of listing.files.filter((p:string)=>p.endsWith(".db"))){try{sources.push({path,bytes:new Uint8Array(await a.readBinary(path))});}catch(e:any){issues.push(path+": "+String(e?.message??e));}}
     }
     const q=WB.userDbQuery(SQL,"review-observation",sources);q.issues.push(...issues);return q;
+  }
+  /* WKB-084: change resolution over import records (D-0193, D-0194, D-0195, D-0198, D-0199). */
+  async loadChangeItems(){
+    const a=this.app.vault.adapter,root="_ops/ImportReceipts",receipts:Array<{path:string;text:string}>=[];
+    if(await a.exists(root)){const v=await a.list(root);for(const p of v.files)if(/\/IMP-[0-9]{6}-[0-9]{6}-[a-z][a-z-]{2,39}\.json$/.test(p))receipts.push({path:p,text:await a.read(p)});}
+    const paths=new Set<string>();for(const r of receipts){try{for(const e of JSON.parse(r.text).entries??[])if(e?.action==="review"&&typeof e.path==="string")paths.add(e.path);}catch{/* reported by loadChangeItems */}}
+    const notes=new Map<string,string>();for(const p of paths){const f=this.app.vault.getAbstractFileByPath(p);if(f)notes.set(p,await this.app.vault.read(f));}
+    let resolutions:any[]=[];try{resolutions=(await this.sharedDbQuery()).rows;}catch{resolutions=[];}
+    return WB.loadChangeItems(receipts,notes,resolutions);
+  }
+  async resolveChangeItem(item:any,choice:string,value:string|null,comment:string){
+    WB.userDbOwner(this.settings.dbOwner);   // the resolver is identified before anything is written
+    const f=this.app.vault.getAbstractFileByPath(item.path);if(!f)throw Error("Note not found: "+item.path);
+    const before=await this.app.vault.read(f),after=WB.planResolution(before,item,choice,value??undefined);
+    await this.applyPlan({summary:"Change resolution: "+item.field+" ("+choice+") from "+item.importId,writes:[{path:item.path,before,after}],problems:[]});
+    const uid=/^uid:\s*(\S+)/m.exec(after)?.[1]??item.uid??item.path;
+    await this.publishReviewObservation(item.path,uid,JSON.stringify(WB.resolutionRecord(item,choice,value,comment)));
+    return "Resolved "+item.field+" on "+item.path.split("/").pop()+" ("+choice+").";
   }
   async publishReviewObservation(path:string,uid:string,text:string){
     const owner=WB.userDbOwner(this.settings.dbOwner), SQL=await this.sharedDbEngine(), a=this.app.vault.adapter;
@@ -2683,6 +2712,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     this.addCommand({id:"document-inventory-review",name:"Review document fingerprints and duplicates",callback:()=>new DocumentInventoryReviewModal(this.app,this).open()});
     this.addCommand({id:"review-transaction-evidence",name:"Review interrupted engineering transactions",callback:()=>void this.openWorkspaceManagement("transactions").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
     this.addCommand({id:"local-db-recovery",name:"Inspect local database recovery checkpoints",callback:()=>void this.openWorkspaceManagement("drafts").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
+    this.addCommand({id:"change-resolution",name:"Resolve import changes (change resolution)",callback:()=>void this.openWorkspaceManagement("changes").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
     this.addCommand({id:"engineering-imports",name:"Engineering imports and reconciliation",callback:()=>void this.openWorkspaceManagement("imports").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
     this.addCommand({id:"engineering-handoff",name:"Prepare engineering handoff manifest",callback:()=>void this.openWorkspaceManagement("handoff").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
     this.addCommand({id:"engineering-work-queue",name:"My engineering work and approval assignments",callback:()=>void this.openWorkspaceManagement("work").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
