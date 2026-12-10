@@ -1,6 +1,12 @@
 {
-  "version": "0.20.90",
+  "version": "0.20.91",
   "history": [
+    {
+      "version": "0.20.91",
+      "date": "2026-12-10",
+      "status": "candidate",
+      "summary": "SharePoint vaults (D-0203, GOV-038): only registered people import or edit; each PC keeps the person's identity, Workbench/Testbench drafts, settings and databases outside the synced folder; Users panel in the Importer and Manage SharePoint users in Bootstrap register people; no separate profile activation"
+    },
     {
       "version": "0.20.90",
       "date": "2026-12-10",

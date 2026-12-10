@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.92 — SharePoint vaults (D-0203, GOV-038) (2026-12-10)
+
+- **Workbench 0.17.59 / Bootstrap 0.1.8 / Testbench 0.2.30 / Importer and toolset 0.20.92:** SharePoint vaults (D-0203, GOV-038): only registered people import or edit; each PC keeps the person's identity, Workbench/Testbench drafts, settings and databases outside the synced folder; Users panel in the Importer and Manage SharePoint users in Bootstrap register people; no separate profile activation
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.91 — Importer guarded retries on the D-0200 pipeline (2026-12-10)
 
 - **Importer and toolset 0.20.91:** Importer guarded retries on the D-0200 pipeline: a transient sync/antivirus error is retried only after a fresh read shows the target unchanged; existing targets never recreated; new files created once and only their own empty placeholder retried; reads retried; planned file/folder name collisions and ambiguous folders held; BOM Apply rechecks source fingerprints

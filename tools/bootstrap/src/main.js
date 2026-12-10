@@ -161,6 +161,53 @@ if (obsidian) {
     onClose() { this.contentEl.empty(); }
   }
 
+  class PersonalUsersModal extends Modal {
+    constructor(app,plugin){super(app);this.plugin=plugin;this.closed=false;this.busy=false;}
+    onClose(){this.closed=true;this.contentEl.empty();}
+    async onOpen(){
+      const el=this.contentEl,a=this.app.vault.adapter,api=bootstrapDeploymentReader;
+      this.closed=false;el.empty();el.createEl("h2",{text:"MDSE — Users"});
+      const msg=el.createEl("p",{text:"Reading the registered users…"});
+      try{
+        if(!api||!api.personalProfileUid(await a.read(".vault.yaml")))throw Error("This vault is not recorded as a SharePoint vault (collaboration: sharepoint in .vault.yaml); registered users apply to SharePoint vaults only (D-0203).");
+        const path=require("path"),os=require("os"),base=process.env.LOCALAPPDATA||path.join(os.homedir(),".local","share"),fs=require("fs");
+        const host=this.plugin.registrationHost();if(this.closed)return;
+        msg.setText("Select your own registered name, or register one person at a time. This is author attribution, not authentication. Wait for SharePoint synchronization before the next registration.");
+        const list=el.createDiv(),status=el.createEl("p"),name=el.createEl("input",{type:"text",placeholder:"First Last"}),preview=el.createEl("p");
+        const fill=async()=>{
+          const rows=await api.readPersonalRegistry(a);if(this.closed)return;list.empty();
+          for(const p of rows){const b=list.createEl("button",{text:p.name+" · "+p.code});b.onclick=()=>{if(this.busy)return;name.value=p.name;name.dispatchEvent(new Event("input"));};}
+          if(!rows.length)list.createEl("p",{text:"No registered users yet."});
+        };
+        const check=el.createEl("label"),confirmed=check.createEl("input",{type:"checkbox"});check.appendText(" I have coordinated registration with the administrator; no other user is registering and synchronization is current.");
+        const registerOnlyLabel=el.createEl("label"),registerOnly=registerOnlyLabel.createEl("input",{type:"checkbox"});registerOnlyLabel.appendText(" Register only (do not change my personal identity)");
+        const btn=el.createEl("button",{text:"Review registration or select user"});let pending=null;
+        name.oninput=()=>{pending=null;btn.setText("Review registration or select user");preview.setText("Proposed new code: "+(name.value.trim()?deriveAuthorCode(name.value):"—"));};
+        btn.onclick=async()=>{
+          if(this.busy||this.closed)return;this.busy=true;btn.disabled=true;name.disabled=true;
+          try{
+            if(!pending){
+              pending=api.planPersonalRegistration(await host.readMarker(),await host.entries(),{name:name.value,code:deriveAuthorCode(name.value),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"});
+              preview.setText((pending.kind==="existing"?"Existing registered user: ":"New person note: ")+pending.person.name+" · "+pending.person.code);
+              btn.setText(pending.kind==="existing"?"Confirm my identity":"Register and select my identity");return;
+            }
+            const plan=pending;pending=null;
+            const local=await api.readPersonalDesktop(a,fs,path,base);
+            if(!registerOnly.checked&&local.author&&local.author!==plan.person.code)throw Error("Different identity already selected on this PC; choose Register only to add another person");
+            if(plan.kind==="create"&&!confirmed.checked)throw Error("Confirm coordinated registration first");
+            if(plan.kind==="create")await api.applyPersonalRegistration(host,plan);
+            else {const fresh=api.planPersonalRegistration(await host.readMarker(),await host.entries(),plan.input);if(JSON.stringify(fresh)!==JSON.stringify(plan))throw Error("Registry changed; review again");}
+            if(registerOnly.checked){status.setText("Registered "+plan.person.name+" · "+plan.person.code+". Personal identity unchanged. Wait for synchronization.");await fill();return;}
+            const identity=await api.selectPersonalDesktop(a,fs,path,base,plan.person.name);
+            status.setText("Selected "+identity.name+" · "+identity.code+". Restart Obsidian before editing.");
+            await fill();new Notice("MDSE author selected. Restart Obsidian before editing.",10000);
+          }catch(e){pending=null;status.setText("Held: "+(e.message||e));}
+          finally{if(!pending)btn.setText("Review registration or select user");this.busy=false;btn.disabled=false;name.disabled=false;}
+        };
+        await fill();
+      }catch(e){if(!this.closed)msg.setText("Held: "+(e.message||e));}
+    }
+  }
   class ToolsetStatusModal extends Modal {
     constructor(app,plugin){super(app);this.plugin=plugin;this.closed=false;}
     async onOpen(){
@@ -185,12 +232,48 @@ if (obsidian) {
   module.exports = class MdseBootstrap extends Plugin {
     async onload() {
       this.unloaded = false; this.running = false;
+      this.addCommand({id:"personal-author",name:"Select my registered SharePoint author",callback:async()=>{try{
+        if(!bootstrapDeploymentReader)throw Error("Use the bundled Bootstrap from the approved build");
+        const a=this.app.vault.adapter,uid=bootstrapDeploymentReader.personalProfileUid(await a.read(".vault.yaml"));if(!uid)throw Error("This vault is not recorded as a SharePoint vault; registered authors apply to SharePoint vaults only (D-0203)");
+        const name=await new Promise(res=>{const mo=new NameModal(this.app,res);mo.onClose=()=>{mo.contentEl.empty();res(null);};mo.open();});
+        if(!name)return;
+        const path=require("path"),os=require("os"),base=process.env.LOCALAPPDATA||path.join(os.homedir(),".local","share");
+        const identity=await bootstrapDeploymentReader.selectPersonalDesktop(a,require("fs"),path,base,name);
+        new Notice("MDSE personal author: "+identity.name+" · "+identity.code+". Restart Obsidian before editing.",15000);
+      }catch(e){new Notice("Personal identity held: "+(e.message||e),15000);}}});
+      this.addCommand({id:"users",name:"Manage SharePoint users",callback:()=>this.openPersonalUsers()});
       this.addCommand({id:"toolset-status",name:"Toolset versions and activation status",callback:()=>new ToolsetStatusModal(this.app,this).open()});
       this.addCommand({ id: "check-vault", name: "Check and repair this vault", callback: () => this.run(true) });
       this.addCommand({ id: "inspect-release", name: "Inspect locked release (read-only)", callback: () => this.run(true,true) });
       this.app.workspace.onLayoutReady(() => { setTimeout(() => { if (!this.unloaded) this.run(false,true); }, 1500); });
     }
     onunload() { this.unloaded = true; }
+    openPersonalUsers(){new PersonalUsersModal(this.app,this).open();}
+    registrationHost(){
+      const a=this.app.vault.adapter,app=this.app,read=async p=>(await a.exists(p))?a.read(p):null;
+      return {
+        readMarker:()=>read(".vault.yaml"),read,
+        entries:async()=>{
+          const dir="99_System/04_People";if(!await a.exists(dir))return [];
+          const listing=await a.list(dir),out=[];
+          for(const p of listing.files)out.push([p,p.endsWith(".md")?await a.read(p):null]);
+          for(const p of listing.folders)out.push([p,null]);return out;
+        },
+        guard:async()=>{
+          if(typeof a.getBasePath!=="function")throw Error("Desktop Obsidian required");
+          for(const p of [".git",".mdse-workspace.json",".mdse/workspace-coordination.json",".mdse/workspace-lease.json",".mdse/enrollment-journal"])if(await a.exists(p))throw Error("Managed or occupied workspace: registration held");
+          const marker=await read(".vault.yaml");if(!bootstrapDeploymentReader.personalProfileUid(marker))throw Error("Registration applies to SharePoint vaults only (D-0203)");
+          const wb=app.plugins?.plugins?.["mdse-workbench"];if(typeof wb?.reviewWorkspaceHolds!=="function")throw Error("Enable matching Workbench to inspect journal holds");
+          const report=await wb.reviewWorkspaceHolds();if(report.holds.length)throw Error("Resolve workspace journal holds before registration");
+        },
+        create:async(p,text)=>{
+          const dir="99_System/04_People";
+          if(!await a.exists(dir)){if(!await a.exists("99_System"))throw Error("Vault system folder missing");await app.vault.createFolder(dir);}
+          if(await a.exists(p))throw Error("Person note appeared; preserve it");
+          await app.vault.create(p,text);
+        }
+      };
+    }
     async readText(p) { const a = this.app.vault.adapter; return (await a.exists(p)) ? a.read(p) : null; }
     async inspectToolset(){
       const a=this.app.vault.adapter,raw=await this.readText(".obsidian/plugin-lock.yaml");if(raw===null)throw Error("Plugin lock missing");
@@ -279,6 +362,7 @@ if (obsidian) {
     }
     async ensureAuthor(guard=()=>assertBootstrapWritable(this.app.vault.adapter)) {
       const y = await this.readText(".vault.yaml"); if (y === null) return;
+      if(bootstrapDeploymentReader&&bootstrapDeploymentReader.personalProfileUid(y)){new Notice("SharePoint vault: choose your registered author with Manage SharePoint users; the shared author line is not changed.");return;}
       const m = /^author:\s*(\S*)\s*$/m.exec(y);
       if (m && m[1] && m[1] !== "UNINITIALIZED") return;
       const name = await new Promise((res) => { const mo = new NameModal(this.app, res); mo.onClose = () => { mo.contentEl.empty(); res(null); }; mo.open(); });

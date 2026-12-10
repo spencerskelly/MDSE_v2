@@ -521,7 +521,7 @@ class MdseSettingTab extends obsidian.PluginSettingTab {
       .setDesc("Use a separate Obsidian window for the Workbench. The regular command follows this preference; the explicit pop-out command always requests a window.")
       .addToggle((t: any) => t.setValue(this.plugin.settings.popout).onChange(async (v: boolean) => { this.plugin.settings.popout = v; await this.plugin.saveSettings(); }));
     new obsidian.Setting(this.containerEl).setName("Personal database owner code").setDesc("Use a unique personal lowercase code. Stored in local plugin settings; not authenticated. Never share a code with another engineer.")
-      .addText((t:any)=>t.setPlaceholder("engineer-code").setValue(this.plugin.settings.dbOwner).onChange(async(v:string)=>{this.plugin.settings.dbOwner=v.trim();await this.plugin.saveSettings();}));
+      .addText((t:any)=>t.setPlaceholder("engineer-code").setValue(this.plugin.settings.dbOwner).setDisabled(!!this.plugin.personal?.uid).onChange(async(v:string)=>{this.plugin.settings.dbOwner=v.trim();await this.plugin.saveSettings();}));
     new obsidian.Setting(this.containerEl).setName("Git collaboration monitor").setHeading();
     let remote=this.plugin.settings.syncRemote, branch=this.plugin.settings.syncBranch, seconds=String(this.plugin.settings.syncSeconds), enabled=this.plugin.settings.syncEnabled, publicationRoots=this.plugin.settings.syncRoots, extensions=this.plugin.settings.syncExtensions;
     new obsidian.Setting(this.containerEl).setName("Git remote name").setDesc("Use a trusted configured remote, not a URL.").addText((t:any)=>t.setValue(remote).onChange((v:string)=>{remote=v.trim();}));
@@ -960,7 +960,7 @@ function mountWorkspaceDrafts(el:any,plugin:any,resume:(guid:string)=>void){
   refresh.onclick=load;filter.oninput=()=>{limit=50;draw();};save.onclick=async()=>{if(busy||closed)return;busy=true;save.disabled=true;try{if(!plugin.flowDb)throw Error("Local database unavailable");await plugin.saveFlowDb();}catch(e){if(!closed)status.textContent=e instanceof Error?e.message:String(e);}finally{busy=false;if(!closed){save.disabled=false;load();}}};
   const recovery=el.createEl("details");recovery.createEl("summary",{text:"Recover a draft from a retained checkpoint"});const area=recovery.createDiv();
   void(async()=>{try{
-    const a=plugin.app.vault.adapter,SQL=await initSqlJs({wasmBinary:WB.base64Bytes(SQLJS_WASM_B64)});if(closed)return;
+    const a=plugin.personalAdapter(),SQL=await initSqlJs({wasmBinary:WB.base64Bytes(SQLJS_WASM_B64)});if(closed)return;
     const host={list:async(root:string)=>(await a.exists(root))?a.list(root):{files:[],folders:[]},read:async(path:string)=>(await a.exists(path))?new Uint8Array(await a.readBinary(path)):null};
     const inventory=await WB.listLocalDbCheckpoints(host,WB.WB_DB_PATH);if(closed)return;
     area.createEl("p",{text:inventory.candidates.length+" checkpoints · "+inventory.held.length+" unexpected entries held. Checkpoint names identify content, not time."});
@@ -1036,6 +1036,12 @@ class PanelView extends obsidian.ItemView {
       }
       const area=review.createDiv();
       if(section==="overview")this.workspaceMounted=WB.mountWorkspacePanel(area,{inspect:()=>this.plugin.workspaceOverview(),open:(next:string,target?:string)=>this.showWorkspace(next,target)});
+      else if(section==="users"){
+        area.createEl("h3",{text:"MDSE users"});
+        area.createEl("p",{text:"Current author: "+(this.plugin.author||"not selected")+". Registration and personal selection use Bootstrap. Restart Obsidian after selection."});
+        const button=area.createEl("button",{text:"Manage SharePoint users"});
+        button.onclick=()=>{const bootstrap=this.plugin.app.plugins?.plugins?.["mdse-bootstrap"];if(typeof bootstrap?.openPersonalUsers!=="function"){new obsidian.Notice("Enable matching MDSE Bootstrap first.");return;}bootstrap.openPersonalUsers();};
+      }
       else if(section==="work")this.workspaceMounted=WB.mountEngineeringWorkQueue(area,{inspect:async()=>{await this.plugin.ensureIndex();return WB.engineeringWorkQueue(this.plugin.files,this.plugin.ix,this.plugin.author,this.app_.selected()||this.plugin.selected||"");},openFlow:(path:string)=>{const error=this.app_.openSavedFlow(path);if(error){new obsidian.Notice(error,8000);return;}this.showWorkspace("engineering");},openNote:(path:string)=>{const file=this.plugin.app.vault.getAbstractFileByPath(path);if(file?.extension==="md")void openArtifact(this.plugin.app,file);else new obsidian.Notice("Record unavailable; refresh work queue");},openCollaboration:()=>this.showWorkspace("collaboration"),openDrafts:()=>this.showWorkspace("drafts"),openHandoff:(path:string)=>this.showWorkspace("handoff",path)},id==="related"?"related":"mine");
       else if(section==="handoff")this.workspaceMounted=WB.mountEngineeringHandoff(area,{preview:(request:any,observe:boolean)=>this.plugin.previewEngineeringHandoff(request,observe),openGit:()=>this.showWorkspace("collaboration"),openWork:()=>this.showWorkspace("work")},id);
       else if(section==="transactions")this.workspaceMounted=mountTransactionEvidence(area,this.plugin,id);
@@ -1429,6 +1435,8 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   }
   async checkSync(){if(!this.syncController){new obsidian.Notice("MDSE: "+this.syncStatus.detail,8000);return;}const s=await this.syncController.checkNow();new obsidian.Notice("MDSE Git: "+s.detail,8000);}
   async coordinateWorkspace<T>(operation:string,fn:()=>Promise<T>):Promise<T>{
+    await this.verifyPersonalContext();
+    if(this.personal?.uid&&operation==="flow-db-save")return fn();
     const a=this.app.vault.adapter;
     if(typeof a.getBasePath!=="function"){if(await a.exists(".mdse-workspace.json")||await a.exists(".git")||await a.exists(".mdse/workspace-coordination.json")||await a.exists(".mdse/workspace-lease.json"))throw Error("Managed workspace requires desktop coordination");return fn();}
     const fs=require("fs"),path=require("path"),root=a.getBasePath(),coord=WB.workspaceCoordination(fs,path,root);
@@ -1539,7 +1547,41 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     if (sel) for (const it of sel) { const r = it?.id ? WB.edgeRefOfId(String(it.id)) : null; if (r) out.push(r); }
     return out;
   }
-  async saveSettings() { await this.saveData(this.settings); }
+  personal:any=null;
+  async loadPersonalContext(){
+    const a=this.app.vault.adapter;
+    const marker=await a.exists(".vault.yaml")?await a.read(".vault.yaml"):null;
+    const uid=WB.personalProfileUid(marker);
+    if(!uid)return {uid:null,author:WB.edAuthor(marker??""),state:null};
+    if(typeof a.getBasePath!=="function")throw Error("SharePoint identity requires desktop Obsidian");
+    const path=require("path"),os=require("os"),base=(globalThis as any).process.env.LOCALAPPDATA||path.join(os.homedir(),".local","share");
+    return WB.readPersonalDesktop(a,require("fs"),path,base);
+  }
+  async initPersonalContext(){
+    try{this.personal=await this.loadPersonalContext();this.author=this.personal.author;
+      if(this.personal.uid&&!this.author)new obsidian.Notice("MDSE: select your registered SharePoint author using Bootstrap, then restart Obsidian.",15000);
+    }catch(e){this.personal={uid:"held",author:"",state:null};this.author="";new obsidian.Notice("MDSE personal identity held: "+(e instanceof Error?e.message:String(e)),15000);}
+  }
+  personalAdapter(){
+    if(!this.personal)throw Error("Personal context not initialized");
+    if(this.personal.uid){if(!this.personal.state)throw Error("Register personal author and restart Obsidian; no shared database fallback");return this.personal.state;}
+    return this.app.vault.adapter;
+  }
+  async verifyPersonalContext(){
+    const live=await this.loadPersonalContext();
+    if(!this.personal||live.uid!==this.personal.uid||live.uid&&(!live.author||live.author!==this.author))throw Error("SharePoint identity missing or changed; restart Obsidian after review");
+  }
+  async readPersonalSettings(file:string){
+    if(!this.personal?.uid)return (await this.loadData())??{};
+    if(!this.personal.state)return {};
+    const a=this.personalAdapter();return await a.exists(file)?JSON.parse(await a.read(file)):{};
+  }
+  async writePersonalSettings(file:string,value:any){
+    await this.verifyPersonalContext();
+    if(!this.personal?.uid){await this.saveData(value);return;}
+    await this.personalAdapter().write(file,JSON.stringify(value,null,2)+"\n");
+  }
+  async saveSettings() { if(this.personal?.uid)this.settings.dbOwner=this.author;await this.writePersonalSettings("workbench-settings.json",this.settings); }
 
   /* ---- the one shared index ---- */
   /** A view that opens after the index exists is handed it at once (it used to wait for the next rebuild and sat on "Reading notes…"); a failed read shows the reason instead of waiting for ever. */
@@ -1555,7 +1597,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       this.building = (async () => {
         const say = (m: string) => this.apps.forEach((a: any) => a.setIndex(null, m));
         this.files = await readVault(this.app, (d, t) => say(`Reading notes… ${d}/${t}`));
-        try { this.author = WB.edAuthor(await this.app.vault.adapter.read(".vault.yaml")); } catch { this.author = ""; }
+        if(!this.personal?.uid){try { this.author = WB.edAuthor(await this.app.vault.adapter.read(".vault.yaml")); } catch { this.author = ""; }}
         await this.rebuild();
       })().finally(() => { this.building = null; });
     }
@@ -1631,7 +1673,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   localDbSaveError="";
   async loadFlowDb() {
     try {
-      const SQL=await initSqlJs({wasmBinary:WB.base64Bytes(SQLJS_WASM_B64)}),a=this.app.vault.adapter,p=WB.WB_DB_PATH,recovery=WB.localDbRecoveryRoot(p);
+      const SQL=await initSqlJs({wasmBinary:WB.base64Bytes(SQLJS_WASM_B64)}),a=this.personalAdapter(),p=WB.WB_DB_PATH,recovery=WB.localDbRecoveryRoot(p);
       const read=async(rel:string):Promise<Uint8Array|null>=>(await a.exists(rel))?new Uint8Array(await a.readBinary(rel)):null;
       const bytes=await read(p);
       if(bytes===null&&await a.exists(recovery))throw Error("Primary database missing with retained checkpoints; explicit recovery required");
@@ -2688,10 +2730,12 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
 
   /* ---- lifecycle ---- */
   async onload() {
-    const saved = (await this.loadData()) ?? {};
-    this.loadFlowDb();
+    await this.initPersonalContext();
+    const saved = await this.readPersonalSettings("workbench-settings.json");
     this.settings = { defaultFolder: String(saved.defaultFolder || WB.SAVED_DIR), lastFolder: String(saved.lastFolder || ""), popout: !!saved.popout,
       extRoots: extRootsFrom(saved.extRoots), dbOwner: String(saved.dbOwner??""),syncRemote:String(saved.syncRemote??"origin"),syncBranch:String(saved.syncBranch??""),syncSeconds:Number(saved.syncSeconds??60),syncEnabled:saved.syncEnabled===true,syncRoots:String(saved.syncRoots??""),syncExtensions:String(saved.syncExtensions??"") };
+    if(this.personal?.uid){this.settings.dbOwner=this.author;this.settings.syncEnabled=false;}
+    this.loadFlowDb();
     this.resetSync();
     this.addCommand({id:"git-collaboration-check",name:"Check Git collaboration status (read-only)",callback:()=>void this.checkSync()});
     this.addSettingTab(new MdseSettingTab(this.app, this));

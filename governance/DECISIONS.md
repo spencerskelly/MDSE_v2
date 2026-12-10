@@ -2317,3 +2317,15 @@ Rules: ~GOV-035 +IMP-143. Open: −OD-54.
 
 Rules: ~IMP-140 ~IMP-141.
 
+## D-0203 — SharePoint vaults: registered people, and each person's identity, drafts and settings kept on their own PC
+
+2026-12-10 · Spencer · Accepted (owner, MDSE project chat 2026-12-10, approving the draft when bringing the Dec 9 SharePoint pilot branch into main)
+
+1. **Registered people.** In a vault with `collaboration: sharepoint` (GOV-032), every engineer is registered once as a person note in `99_System/04_People` with an author code. The Importer, Workbench and Testbench accept only a registered person; an unknown name or a code that collides is refused and sent to the vault administrator.
+2. **Local identity and personal state.** Each PC keeps the chosen identity, and that person's Workbench and Testbench drafts, settings and databases, outside the synced folder, under the PC's local app data per vault uid and author (on Windows `%LOCALAPPDATA%/MDSE/<vault uid>/`). Users never share or overwrite each other's drafts through sync. Existing shared `.mdse` databases and settings are left untouched and are not migrated automatically.
+3. **Attribution only.** The author code is attribution, not authentication, a lock or an approval (approval stays in Jira, GOV-027).
+4. **Accepted limitation.** Drafts live on one PC: SharePoint does not back them up and another machine cannot pick them up. One active editing PC per author.
+5. **Git vaults.** Unchanged.
+6. **Port note.** The pilot's separate "Enable SharePoint profile" step is not kept: the vault already records `collaboration: sharepoint` when it is created or from the Import runs box (D-0196). Its Users panel is kept for registration only.
+
+Rules: +GOV-038. Related: REG-263 (author registration in Bootstrap) stays open for Git vaults.

@@ -761,6 +761,11 @@ class CollaborationModeBrowser(unittest.TestCase):
             pg.goto("https://mdse.test/importer.html")
             pg.fill("#whoName", "Pat Example"); pg.click("#whoSave")
             pg.evaluate(SEED)
+            # D-0203: in a SharePoint vault only a registered person imports, so this vault has a canonical uid and Pat's person note
+            pg.evaluate("""async () => {
+              await window.__write('.vault.yaml', 'vault_uid: 20250101000000000examplepat---\\nvault_name: Acme\\nauthor: pat\\nmdse_release: 0.0.0-old\\nschema: mdse-vault/0.1\\n');
+              await window.__write('99_System/04_People/Pat Example.md', '---\\nname: "Pat Example"\\nauthorCode: examplepat---\\ntimezone: UTC\\npreviousCodes: []\\neaNames: []\\ntags: [person]\\n---\\n# Pat Example\\n');
+            }""")
             pg.click("#pick"); pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")
             pg.wait_for_function("!document.querySelector('main').inert")
             pg.wait_for_function("document.getElementById('collabNote').textContent.includes('does not record how it is shared')")

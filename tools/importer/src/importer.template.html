@@ -63,6 +63,7 @@ ol.how{padding-left:20px;margin:8px 0}ol.how li{margin:6px 0}
  <p class="mut" style="margin:6px 0 0">A folder on this PC outside OneDrive, for example <code>C:\MDSE_Work</code>. Each import is kept there until it is finished, so a stopped import can resume (D-0200). For a SharePoint vault: pause OneDrive sync, keep the vault's files on this device, and ask everyone else to close Obsidian before writing.</p>
  <label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px"><input type="checkbox" id="stageOnly" style="margin-top:4px"><span>Stage only: keep the import in the work folder and promote it later. Later imports are planned on top of staged ones, so several imports can be promoted together.</span></label>
  <div id="collabNote"></div><div id="workOut"></div><div id="workMsg"></div></div>
+<details id="usersPanel" hidden class="sub" style="margin-top:12px"><summary>Users (SharePoint vaults)</summary><p class="mut">Register one user at a time. Select your own registered author for this browser. In a SharePoint vault only registered people can import (D-0203).</p><div class="row"><button id="usersRefresh" class="alt">Refresh users</button></div><p id="usersStatus" role="status"></p><div id="usersList"></div><div class="row"><label>Full name <input type="text" id="usersName" placeholder="First Last"></label><button id="usersReview" class="alt">Review registration / selection</button></div><p id="usersPreview"></p><label><input type="checkbox" id="usersConfirm"> I have a current backup, coordinated this operation, no other registration/import is running and synchronization is current.</label><div class="row"><label><input type="checkbox" id="usersRegisterOnly"> Register only (keep my current author)</label><button id="usersApply" disabled>Confirm reviewed operation</button></div></details>
 <div id="toolBox" hidden style="margin-top:12px"><h3 style="margin-top:0">Toolset in this vault</h3><div id="toolOut"></div>
  <label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="toolUpd" style="margin-top:4px"><span>Optionally include toolset update in this import (off by default for existing vaults). Or choose Maintain toolset separately.</span></label>
  <p class="mut" id="toolHint" style="margin:6px 0 0"></p></div></section>
@@ -160,7 +161,7 @@ $("whoForm").addEventListener("submit", (e) => {
   const n = $("whoName").value.trim().replace(/\s+/g, " ");
   if (!validName(n)) { e.preventDefault(); $("whoErr").textContent = "Enter a first and a last name."; return; }
   if(person&&person.name!==n)invalidateResults();
-  person = { name: n, code: deriveAuthorCode(n) }; store.set("mdse.importer.name", n); log(`author ${person.code}`); renderWho();
+  person = { name: n, code: person?.name===n?person.code:deriveAuthorCode(n) }; store.set("mdse.importer.name", n);store.set("mdse.importer.code",person.code); log(`author ${person.code}`); renderWho();
 });
 
 
@@ -271,12 +272,81 @@ async function walkDir(dir, prefix, out) {
   }
 }
 const has = async (dir,name,kind)=>{try{await (kind==="dir"?dir.getDirectoryHandle(name):dir.getFileHandle(name));return true;}catch(e){if(e.name==="NotFoundError")return false;throw e;}};
-let vaultFiles=null,vaultExists=false;
+let vaultFiles=null,vaultExists=false,userPlan=null,userPlanRoot=null;
+function clearUserPlan(){userPlan=null;userPlanRoot=null;$("usersApply").disabled=true;$("usersPreview").textContent="";}
+function setBrowserPerson(p){invalidateResults();person={name:p.name,code:p.code};store.set("mdse.importer.name",p.name);store.set("mdse.importer.code",p.code);renderWho();}
+function registrationBrowserHost(root){
+ return {
+  readMarker:()=>readVaultFile(".vault.yaml",root),
+  entries:async()=>{
+   const out=[];let dir=root;
+   try{for(const part of PERSONAL_PEOPLE.split("/"))dir=await dir.getDirectoryHandle(part);}
+   catch(e){if(e.name==="NotFoundError")return [];throw e;}
+   for await(const [name,entry] of dir.entries())out.push([PERSONAL_PEOPLE+"/"+name,entry.kind==="file"&&name.endsWith(".md")?await (await entry.getFile()).text():null]);
+   return out;
+  },
+  guard:async()=>{
+   if(root!==vaultHandle||vaultMode!=="write")throw Error("Choose the same vault with read/write permission");
+   await browserAllJournalsReady(root);
+   const marker=await readVaultFile(".vault.yaml",root);
+   if(!personalProfileUid(marker))throw Error("People are registered here only in a SharePoint vault (D-0203); record the vault as SharePoint first");
+  },
+  read:p=>readVaultFile(p,root),
+  create:async(p,text)=>{
+   const aliases=await pathNameConflicts(root,[p]);if(aliases.length)throw Error(aliases.join("; "));
+   if(await readVaultFile(p,root)!==null)throw Error("Destination appeared; preserve it");
+   await writeFile(root,p,text,false);
+  }
+ };
+}
+async function refreshUsers(){
+ if(!vaultHandle)return;
+ const host=registrationBrowserHost(vaultHandle),marker=await host.readMarker(),uid=personalProfileUid(marker),rows=personalRegistry((await host.entries()).filter(e=>e[1]!==null));
+ $("usersPanel").hidden=false;$("usersStatus").textContent=(uid?"SharePoint vault · "+uid:"Not a SharePoint vault: registration is not used (D-0203)")+" · "+rows.length+" registered people";
+ $("usersReview").disabled=!uid;
+ $("usersList").replaceChildren();
+ for(const p of rows){
+  const b=document.createElement("button");b.type="button";b.className="alt";b.textContent=p.name+" · "+p.code;
+  b.onclick=()=>{if(operationBusy)return;$("usersName").value=p.name;clearUserPlan();};$("usersList").appendChild(b);
+ }
+}
+$("usersName").oninput=clearUserPlan;
+bindOperation("usersRefresh","click",async()=>{clearUserPlan();await refreshUsers();});
+bindOperation("usersReview","click",async()=>{
+ clearUserPlan();const root=vaultHandle,host=registrationBrowserHost(root),name=$("usersName").value;
+ const plan=planPersonalRegistration(await host.readMarker(),await host.entries(),{name,code:deriveAuthorCode(name),timezone:tz()});
+ if(plan.kind==="create")await host.guard();
+ userPlan={kind:"user",plan};userPlanRoot=root;$("usersPreview").textContent=(plan.kind==="existing"?"Select existing: ":"Create new person note: ")+plan.person.name+" · "+plan.person.code;
+ $("usersApply").disabled=false;
+});
+bindOperation("usersApply","click",async()=>{
+ const pending=userPlan,root=userPlanRoot;if(!pending||root!==vaultHandle)throw Error("Review the same vault first");
+ const host=registrationBrowserHost(root);
+ if(pending.plan.kind==="create"&&!$("usersConfirm").checked)throw Error("Confirm the coordinated setup prerequisites first");
+ clearUserPlan();invalidateResults();vaultReady=false;
+ {
+  let p;
+  if(pending.plan.kind==="existing"){
+   const fresh=planPersonalRegistration(await host.readMarker(),await host.entries(),pending.plan.input);
+   if(JSON.stringify(fresh)!==JSON.stringify(pending.plan))throw Error("Registry changed; review again");p=fresh.person;
+  }else p=await applyPersonalRegistration(host,pending.plan);
+  if(!$("usersRegisterOnly").checked)setBrowserPerson(p);
+ }
+ $("usersConfirm").checked=false;await refreshUsers();
+ try{await rescanVault();if(vaultExists)reportVault(vaultFiles);await showToolset();}catch(e){log("Vault held: "+(e.message||e));}
+});
 function clearVaultContext(mode){
- invalidateResults();vaultHandle=null;vaultMode=mode;vaultReady=false;selectedVaultUid=null;vaultExists=false;vaultFiles=null;vaultIndex=null;allPaths.clear();toolStatus=null;$("toolBox").hidden=true;$("toolUpd").checked=false;$("vaultOut").replaceChildren();
+ clearUserPlan();$("usersPanel").hidden=true;$("usersConfirm").checked=false;$("usersRegisterOnly").checked=false;invalidateResults();vaultHandle=null;vaultMode=mode;vaultReady=false;selectedVaultUid=null;vaultExists=false;vaultFiles=null;vaultIndex=null;allPaths.clear();toolStatus=null;$("toolBox").hidden=true;$("toolUpd").checked=false;$("vaultOut").replaceChildren();
 }
 function vaultUidOf(marker){const uid=/^vault_uid:\s*["']?([^\s"']+)/m.exec(marker??"")?.[1];return uid&&uid!=="UNINITIALIZED"?uid:null;}
 function renderVaultStatus(){$("vaultStatus").textContent=vaultHandle.name+" · "+(vaultExists?"existing vault":"empty / uninitialized folder")+" · "+(vaultMode==="write"?"read & write":"read-only")+(selectedVaultUid?" · UID "+selectedVaultUid:"");}
+async function readPersonalRegistryBrowser(root){
+ const files=[];
+ try{let dir=root;for(const part of PERSONAL_PEOPLE.split("/"))dir=await dir.getDirectoryHandle(part);
+  for await(const [name,entry] of dir.entries())if(entry.kind==="file"&&name.endsWith(".md"))files.push([PERSONAL_PEOPLE+"/"+name,await (await entry.getFile()).text()]);
+ }catch(e){if(e?.name!=="NotFoundError")throw e;}
+ return personalRegistry(files);
+}
 async function rescanVault(){
  if(!vaultHandle)return;
  vaultReady=false;
@@ -287,6 +357,7 @@ async function rescanVault(){
   const exists=marker!==null||await has(vaultHandle,".obsidian","dir");
   allPaths.clear();const files=[];await walkDir(vaultHandle,"",files);
   if(await readVaultFile(".vault.yaml")!==marker)throw Error("Vault marker changed during scan; rescan.");
+  if(personalProfileUid(marker))requirePersonalPerson(personalRegistry(files),person?.name??"",person?.code??"");
   vaultFiles=files;try{const st=(await stagedRuns()).filter(r=>r.staged&&!r.finished);if(st.length){vaultFiles=overlayStaged(files,st);log("planning on top of "+st.length+" staged import(s)");}}catch(e){log("staged imports unreadable: "+(e.message||e));}vaultIndex=null;vaultExists=exists;selectedVaultUid=uid;vaultReady=true;renderVaultStatus();refreshButtons();
  }catch(e){vaultReady=false;invalidateBom();invalidateMaintenance();$("vaultStatus").textContent="Vault access held: "+(e.message||e);refreshButtons();throw e;}
 }
@@ -323,7 +394,9 @@ function refreshButtons(){
 async function chooseVault(mode){
  if(!window.showDirectoryPicker){log("Live folder access requires Chrome or Edge. Inspect files or use ZIP mode.");return;}
  let selected;try{selected=await window.showDirectoryPicker({mode:mode==="write"?"readwrite":"read"});}catch(e){if(e.name!=="AbortError")log("Folder selection failed: "+e.message);return;}
- clearVaultContext(mode);vaultHandle=selected;selectTask("import");await rescanVault();
+ clearVaultContext(mode);vaultHandle=selected;selectTask("import");$("usersPanel").hidden=false;
+ try{await refreshUsers();}catch(e){$("usersStatus").textContent="Registry held: "+(e.message||e);}
+ try{await rescanVault();}catch(e){$("usersPanel").open=true;log("Select or register an author in Users: "+(e.message||e));return;}
  if(vaultExists)reportVault(vaultFiles);else $("vaultOut").textContent="No vault in this folder. An empty writable folder can be initialized.";
  await showToolset();await renderWork();
 }
@@ -1232,6 +1305,7 @@ bindOperation("bomPackage","click", async () => {
   $("bomPackage").disabled=true;
   try{
     if(!scanMatches(sc)||!sc.packageVaultMarker)throw Error("Rescan the same BOM and target vault with a .vault.yaml marker");
+    if(personalProfileUid(sc.packageVaultMarker))requirePersonalPerson(await readPersonalRegistryBrowser(vaultHandle),person.name,person.code);
     const approved=bomApprovedIds(),denied=bomDeniedIds();
     const r=applyBomUpdate(sc,{approved,denied,sourceName:bom.file.name,runDate:sc.runDate});
     const writes=r.writes.filter(f=>importSnapshotPath(f.path)).map(f=>{if(f.bytes)throw Error("Binary import handoff unavailable");return {path:f.path,before:sc.scanFiles.get(f.path)??null,after:f.content};}).filter(w=>w.before!==w.after);
@@ -1250,6 +1324,7 @@ bindOperation("bomApply","click", async () => {
     if(await readVaultFile(".vault.yaml")!==bomScanned.packageVaultMarker)throw Error("Vault marker changed since scan. Scan again.");
     // the source files must still be the ones scanned (a re-saved or replaced BOM or sales file is scanned again)
     if(await fileSha256(bom.file)!==bomScanned.packageSources[0].sha256||(sales&&await fileSha256(sales.file)!==bomScanned.packageSources[1]?.sha256))throw Error("Source file changed since scan. Reselect and scan again.");
+    if(personalProfileUid(bomScanned.packageVaultMarker))requirePersonalPerson(await readPersonalRegistryBrowser(vaultHandle),person.name,person.code);
     invalidateMaintenance();
     const approved = bomApprovedIds(), denied = bomDeniedIds();
     let r; try { r = applyBomUpdate(bomScanned, { approved, denied, sourceName: bom.file.name, runDate: bomScanned.runDate }); } catch (e) { $("bomUpdStatus").textContent = e.message || String(e); return; }
@@ -1286,7 +1361,7 @@ bindOperation("bomApply","click", async () => {
     toast.textContent = "\u25B6 " + name; toast.classList.add("on"); clearTimeout(t2); t2 = setTimeout(() => toast.classList.remove("on"), 1600);
   }, true);
 })();
-{ const saved = store.get("mdse.importer.name"); if (saved && validName(saved)) { person = { name: saved, code: deriveAuthorCode(saved) }; renderWho(); } else { renderWho(); askName(); } }
+{ const saved = store.get("mdse.importer.name"); if (saved && validName(saved)) { person = { name: saved, code: /^[a-z][a-z-]{12}$/.test(store.get("mdse.importer.code")??"")?store.get("mdse.importer.code"):deriveAuthorCode(saved) }; renderWho(); } else { renderWho(); askName(); } }
 bindOperation("workPick","click",async()=>{
   if(!window.showDirectoryPicker){log("Choosing a work folder requires Chrome or Edge.");return;}
   let h;try{h=await window.showDirectoryPicker({mode:"readwrite",id:"mdse-work"});}catch(e){if(e.name!=="AbortError")log("Work folder selection failed: "+e.message);return;}
