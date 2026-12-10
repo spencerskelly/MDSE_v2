@@ -605,7 +605,7 @@ let lastWrittenPaths = [];
 let lastHeldPaths = [], lastHolds = [], lastReceipt = null;
 /** A fresh import id: ids are per second, so wait for the next second if this one already has a record. */
 async function freshImportId() {
-  for (let i = 0; i < 5; i++) { const id = makeImportId(new Date(), person.code); if (!(await existingVaultFile(importReceiptPath(id)))) return id; await sleep(1000); }
+  for (let i = 0; i < 5; i++) { const id = makeImportId(new Date(), person.code); if (!(await existingVaultFile(importReceiptPath(id))) && (await workStore().get("runs/" + id + "/plan.json")) === null) return id; await sleep(1000); }
   throw new Error("Could not find a free import id; try again");
 }
 /** The run's changelog-type note, which carries the import record line (IMP-075). */
@@ -664,8 +664,16 @@ function workStore() {
 }
 /** Test and administration hook: use this directory handle as the local work folder. */
 async function setWorkFolder(handle, remember = true) { workHandle = handle; if (remember) { try { await idbSet("work", handle); } catch (_) { /* remembering is a convenience */ } } renderWork(); }
+/** The vault a run belongs to: its vault_uid, or the folder name before the vault is initialized. */
+async function currentVaultKey() { return vaultUidOf(await readVaultFile(".vault.yaml")) ?? "folder:" + (vaultHandle ? vaultHandle.name : ""); }
+/** Ask for work-folder access while the click is still fresh: Chrome grants it only right after a user action. */
+async function ensureWorkAccess() {
+  if (!workHandle || typeof workHandle.queryPermission !== "function") return;
+  if (await workHandle.queryPermission({ mode: "readwrite" }) === "granted") return;
+  try { await workHandle.requestPermission({ mode: "readwrite" }); } catch (_) { /* reported by requireWorkFolder */ }
+}
 async function requireWorkFolder() {
-  if (workHandle) { if (typeof workHandle.queryPermission === "function" && await workHandle.queryPermission({ mode: "readwrite" }) !== "granted" && await workHandle.requestPermission({ mode: "readwrite" }) !== "granted") throw new Error("Allow access to the local work folder, or choose it again."); return; }
+  if (workHandle) { if (typeof workHandle.queryPermission === "function" && await workHandle.queryPermission({ mode: "readwrite" }) !== "granted") throw new Error("Allow access to the local work folder: click Choose local work folder… and pick it again."); return; }
   if (vaultModeOf(await readVaultFile(".vault.yaml")) === "sharepoint") throw new Error("Choose a local work folder outside OneDrive first (D-0200): an import into a SharePoint vault keeps its run there so it can resume.");
   log("no local work folder: this run is kept in memory only and cannot resume after the page closes");
 }
@@ -699,7 +707,7 @@ async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) 
   if (!ops.length && !runNotes.length) return 0;
   const importId = opts.importId || await freshImportId();
   const uidOf = (f) => f.bytes ? null : (/^uid:\s*(\S+)\s*$/m.exec(f.content)?.[1] ?? null);
-  const meta = { importId, sources: opts.receipt ? opts.receipt.sources : [], entries: opts.receipt ? opts.receipt.entries : [], record: !!opts.receipt, held143: [...lastHeldPaths], runNotes,
+  const meta = { importId, vault: await currentVaultKey(), sources: opts.receipt ? opts.receipt.sources : [], entries: opts.receipt ? opts.receipt.entries : [], record: !!opts.receipt, held143: [...lastHeldPaths], runNotes,
     created: created.filter((f) => !RUN_NOTE.test(f.path)).map((f) => ({ path: f.path, uid: uidOf(f) })) };
   const run = { id: importId, ops, createdAt: localIso(), staged: !!opts.stage }, store = workStore();
   await saveRun(store, run); await store.put("runs/" + importId + "/meta.json", encode.encode(JSON.stringify(meta)));
@@ -716,7 +724,14 @@ async function continueRun(run, meta, onProgress) {
   if (res.failed.length) { await renderWork(); log(`import ${run.id} paused: ${res.failed.length} file(s) failed, ${res.held.length} held; Resume continues`); return res.written.length; }
   // Finished, apart from notes changed since the scan: those (and the notes that refer to them) are re-planned by a new scan.
   const handedOn = new Set([...res.changed, ...res.held]), heldAll = [...new Set([...meta.held143, ...handedOn])];
-  const encode = new TextEncoder(), written = run.ops.filter((o) => !handedOn.has(o.path)).map((o) => o.path);
+  const encode = new TextEncoder(), written = run.ops.filter((o) => !handedOn.has(o.path)).map((o) => o.path), env = vaultEnv(null);
+  // a run note changed since the scan is not overwritten; it is held, so the record lists it as held, not written
+  const notesToWrite = [];
+  for (const n of meta.runNotes) {
+    const cur = await env.read(n.path);
+    if (n.before === null ? cur === null : cur !== null && new TextDecoder().decode(cur) === n.before) notesToWrite.push(n);
+    else { heldAll.push(n.path); log("run note changed since the scan, not overwritten: " + n.path); }
+  }
   let receipt = null;
   if (meta.record) {
     const held = new Set(heldAll), createdSet = new Set(meta.created.map((c) => c.path));
@@ -724,16 +739,13 @@ async function continueRun(run, meta, onProgress) {
       ...meta.created.filter((c) => !held.has(c.path)).map((c) => ({ path: c.path, uid: c.uid, field: "note", action: "created", previous: null, imported: null, previousSource: null, at: null, detail: "New file" })),
       ...meta.entries.filter((e) => !createdSet.has(e.path) || e.action !== "added").map((e) => held.has(e.path) ? { ...e, action: "held" } : e)];
     const text = renderImportReceipt({ schema: 3, importId: run.id, actor: person.code, at: localIso(), tool: IMPORTER_VERSION, vaultMode: vaultModeOf(await readVaultFile(".vault.yaml")),
-      sources: meta.sources, written: [...written, ...meta.runNotes.map((n) => n.path)], held: heldAll, entries });
+      sources: meta.sources, written: [...written, ...notesToWrite.map((n) => n.path)], held: heldAll, entries });
     const sha = importReceiptSha256(text); receipt = { path: importReceiptPath(run.id), text, sha, importId: run.id };
     if (await existingVaultFile(receipt.path)) throw new Error("Import record already exists: " + receipt.path);
-    for (const n of meta.runNotes) n.final = n.content.replace(/\n*$/, "\n\n" + importReceiptLine(run.id, sha) + "\n");
-  } else for (const n of meta.runNotes) n.final = n.content;
-  const env = vaultEnv(null);
-  for (const n of meta.runNotes) {
-    const cur = await env.read(n.path), want = encode.encode(n.final);
-    if (cur !== null && sameBytes(cur, want)) continue;
-    if (!(n.before === null ? cur === null : cur !== null && new TextDecoder().decode(cur) === n.before)) throw new Error("The run note changed since the scan: " + n.path + ". Scan again.");
+    for (const n of notesToWrite) n.final = n.content.replace(/\n*$/, "\n\n" + importReceiptLine(run.id, sha) + "\n");
+  } else for (const n of notesToWrite) n.final = n.content;
+  for (const n of notesToWrite) {
+    const want = encode.encode(n.final);
     await env.write(n.path, want); noteWritten({ path: n.path, content: n.final }); lastWrittenPaths.push(n.path);
   }
   if (receipt) { await env.write(receipt.path, encode.encode(receipt.text)); lastReceipt = receipt; log("import record " + receipt.importId + " sha256 " + receipt.sha); }
@@ -746,26 +758,38 @@ async function continueRun(run, meta, onProgress) {
 async function resumeRun(id) {
   const store = workStore(), run = await loadRun(store, id), metaBytes = await store.get("runs/" + id + "/meta.json");
   if (!run || !metaBytes) throw new Error("Import run " + id + " is not in the work folder");
+  const meta0 = JSON.parse(new TextDecoder().decode(metaBytes));
+  if (meta0.vault !== await currentVaultKey()) throw new Error("Import run " + id + " belongs to another vault; open that vault to resume it.");
+  if (run.staged) { const first = (await stagedRuns()).find((r) => r.staged); if (first && first.id !== id) throw new Error("Promote " + first.id + " first: " + id + " was planned on top of it."); }
   await browserAllJournalsReady(vaultHandle);
   run.staged = false;
-  const n = await continueRun(run, JSON.parse(new TextDecoder().decode(metaBytes)), null);
+  const n = await continueRun(run, meta0, null);
   await rescanVault(); return n;
 }
+/** This vault's runs in the work folder, oldest first (runs of other vaults are never listed, resumed or overlaid). */
 async function stagedRuns() {
-  const store = workStore(), out = [];
-  for (const id of await listRuns(store)) { try { const r = await loadRun(store, id); if (r) out.push(r); } catch (e) { log("work folder: " + (e.message || e)); } }
-  return out;
+  const store = workStore(), out = [], here = vaultHandle ? await currentVaultKey() : null;
+  for (const id of await listRuns(store)) {
+    try {
+      const m = await store.get("runs/" + id + "/meta.json"); if (!m) continue;
+      const meta = JSON.parse(new TextDecoder().decode(m)); if (meta.vault !== here) continue;
+      const r = await loadRun(store, id); if (r) out.push(r);
+    } catch (e) { log("work folder: " + (e.message || e)); }
+  }
+  return out.sort((a, b) => a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : 1);
 }
 async function renderWork() {
   const box = $("workOut"); if (!box) return;
   $("workStatus").textContent = workHandle ? "Local work folder: " + workHandle.name : "No local work folder chosen (runs are kept in memory only).";
   box.replaceChildren();
   let runs = []; try { runs = await stagedRuns(); } catch (e) { box.textContent = "Work folder unreadable: " + (e.message || e); return; }
+  const firstStaged = runs.find((r) => r.staged);
   for (const r of runs) {
     const row = document.createElement("p"), b = document.createElement("button"), x = document.createElement("button");
     row.textContent = (r.staged ? "Staged " : "Unfinished ") + r.id + " · " + r.ops.length + " file(s) ";
     b.className = "alt"; b.textContent = r.staged ? "Promote" : "Resume"; x.className = "alt"; x.textContent = "Discard";
-    b.onclick = async () => { try { const n = await resumeRun(r.id); $("workMsg").innerHTML = `<span class=ok>${esc(r.id)}: wrote ${n} file(s).</span>` + receiptHtml() + heldHtml() + pipelineHtml(); } catch (e) { $("workMsg").innerHTML = `<span class=bad>${esc(e.message || String(e))}</span>`; } };
+    if (r.staged && r !== firstStaged) { b.disabled = true; b.title = "Promote the earlier staged imports first: this one was planned on top of them."; }
+    b.onclick = async () => { await ensureWorkAccess(); try { const n = await resumeRun(r.id); $("workMsg").innerHTML = `<span class=ok>${esc(r.id)}: wrote ${n} file(s).</span>` + receiptHtml() + heldHtml() + pipelineHtml(); } catch (e) { $("workMsg").innerHTML = `<span class=bad>${esc(e.message || String(e))}</span>`; } };
     x.onclick = async () => { if (!confirm("Discard " + r.id + "? Files already written stay in the vault; nothing is rolled back.")) return; await removeRun(workStore(), r.id); await renderWork(); };
     row.append(b, " ", x); box.appendChild(row);
   }
@@ -857,6 +881,7 @@ bindOperation("eaPackage","click", async () => {
   finally{refreshButtons();}
 });
 bindOperation("genAdd","click", async () => {
+  await ensureWorkAccess();
   try {
     invalidateBom();invalidateMaintenance();
     progStart(STAGES); await rescanVault();
@@ -1079,6 +1104,7 @@ bindOperation("bomPackage","click", async () => {
 });
 bindOperation("bomApply","click", async () => {
   if (!scanMatches(bomScanned)||vaultMode!=="write") return;
+  await ensureWorkAccess();
   try {
     if(await readVaultFile(".vault.yaml")!==bomScanned.packageVaultMarker)throw Error("Vault marker changed since scan. Scan again.");
     invalidateMaintenance();

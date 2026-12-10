@@ -671,3 +671,61 @@ class StagedImportBrowser(unittest.TestCase):
             self.assertNotIn("Staged", pg.inner_text("#workOut"))
             b.close()
         self.assertEqual(errors, [])
+
+
+def seed_in(name, uid):
+    """SEED, but the vault is the browser-storage folder `name` (beside the work folder) with its own vault_uid."""
+    s = SEED.replace("""  const root = await navigator.storage.getDirectory();
+  for await (const [n] of root.entries()) await root.removeEntry(n, { recursive: true });""",
+                     """  const top = await navigator.storage.getDirectory();
+  try { await top.removeEntry(%r, { recursive: true }); } catch (e) {}
+  const root = await top.getDirectoryHandle(%r, { create: true });""" % (name, name))
+    assert s != SEED
+    return s.replace("vault_uid: 20250101000000000", "vault_uid: " + uid)
+
+
+@unittest.skipIf(sync_playwright is None or not HTML.exists(), "playwright or built importer unavailable")
+class WorkFolderPerVaultBrowser(unittest.TestCase):
+    def test_runs_belong_to_their_vault_and_staged_runs_promote_in_order(self):
+        """Review 2026-12-10 items 3-4: one work folder serves several vaults; staged runs are promoted oldest first."""
+        errors = []
+        with tempfile.TemporaryDirectory() as d, sync_playwright() as pw:
+            one = pathlib.Path(d) / "bom.tsv"; one.write_text(BOM_TSV)
+            two = pathlib.Path(d) / "bom-other.tsv"; two.write_text(BOM_TSV.replace("81076-002", "81099-009"))
+            b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium" if pathlib.Path("/opt/pw-browsers/chromium").is_file() else None)
+            pg = b.new_page()
+            pg.on("pageerror", lambda e: errors.append(str(e)))
+            pg.route("https://mdse.test/importer.html", lambda r: r.fulfill(status=200, content_type="text/html", body=HTML.read_text()))
+            pg.goto("https://mdse.test/importer.html")
+            pg.fill("#whoName", "Pat Example"); pg.click("#whoSave")
+            pg.evaluate("(async () => { const t = await navigator.storage.getDirectory(); for await (const [n] of t.entries()) await t.removeEntry(n, {recursive: true}); })()")
+            pg.evaluate(seed_in("vaultA", "20250101000000AAA"))
+            pg.click("#pick"); pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")
+            pg.wait_for_function("!document.querySelector('main').inert")
+            pg.evaluate("(async () => { const t = await navigator.storage.getDirectory(); await setWorkFolder(await t.getDirectoryHandle('work', {create: true}), false); })()")
+            pg.uncheck("#toolUpd"); pg.check("#stageOnly")
+            for f in (one, two):
+                pg.set_input_files("#bomFile", str(f)); pg.wait_for_function("(n) => document.getElementById('bomStatus').textContent.includes(n)", arg=f.name)
+                pg.click("#genAdd"); pg.wait_for_function("document.getElementById('genStatus').textContent.includes('Staged')")
+                pg.evaluate("document.getElementById('genStatus').textContent = ''")
+                pg.wait_for_timeout(1100)
+            pg.wait_for_function("document.querySelectorAll('#workOut p').length === 2")
+            buttons = pg.query_selector_all("#workOut button:text('Promote')")
+            self.assertEqual([x.is_disabled() for x in buttons], [False, True], "only the oldest staged run can be promoted")
+            # another vault with the same work folder sees none of these runs
+            pg.evaluate(seed_in("vaultB", "20250101000000BBB"))
+            pg.click("#pick"); pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")
+            pg.wait_for_function("document.getElementById('workStatus').textContent.includes('work')")
+            pg.wait_for_timeout(300)
+            self.assertEqual(pg.inner_text("#workOut").strip(), "")
+            # back to the first vault: promote in order
+            pg.evaluate("(async () => { const t = await navigator.storage.getDirectory(); const a = await t.getDirectoryHandle('vaultA'); window.showDirectoryPicker = async () => a; })()")
+            pg.click("#pick"); pg.wait_for_function("document.querySelectorAll('#workOut p').length === 2")
+            for _ in range(2):
+                pg.evaluate("document.getElementById('workMsg').textContent = ''")
+                pg.click("#workOut button:text('Promote') >> nth=0")
+                pg.wait_for_function("document.getElementById('workMsg').textContent.includes('wrote')")
+            self.assertEqual(pg.inner_text("#workOut").strip(), "")
+            self.assertIsNotNone(pg.evaluate("(async () => { const t = await navigator.storage.getDirectory(); window.__vault = await t.getDirectoryHandle('vaultA'); return true; })()"))
+            b.close()
+        self.assertEqual(errors, [])

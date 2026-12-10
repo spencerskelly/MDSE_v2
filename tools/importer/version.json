@@ -1,6 +1,12 @@
 {
-  "version": "0.20.80",
+  "version": "0.20.81",
   "history": [
+    {
+      "version": "0.20.81",
+      "date": "2026-12-10",
+      "status": "candidate",
+      "summary": "Work folder runs belong to their vault; staged runs promote oldest first; work-folder access asked at click; run ids avoid work-folder runs; a changed run note is held"
+    },
     {
       "version": "0.20.80",
       "date": "2026-12-10",

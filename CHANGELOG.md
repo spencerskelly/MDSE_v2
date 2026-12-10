@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.81 — Work folder runs belong to their vault (2026-12-10)
+
+- **Importer and toolset 0.20.81:** Work folder runs belong to their vault; staged runs promote oldest first; work-folder access asked at click; run ids avoid work-folder runs; a changed run note is held
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.80 — Import pipeline and guard find BOM parents by note id (linear index) (2026-12-10)
 
 - **Importer and toolset 0.20.80:** Import pipeline and guard find BOM parents by note id (linear index); iterative children-first order
