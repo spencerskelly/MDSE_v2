@@ -415,13 +415,15 @@ class BomUpdateBrowser(unittest.TestCase):
             self.assertTrue(any(any(e["action"] == "review" and e["imported"] and "CABLE ASSEMBLY" in e["imported"] for e in r["entries"]) for r in rec), rec)
             names = pg.evaluate("(async () => { const r = await navigator.storage.getDirectory(); const d = await (await r.getDirectoryHandle('99_System')).getDirectoryHandle('11_Import'); const o = []; for await (const [n] of d.entries()) o.push(n); return o; })()")
             self.assertTrue(any(n.startswith("BOM Update ") for n in names), names)
-            # the quantity change was not ticked, so the check after Apply says the vault does not hold the file's quantity
-            pg.wait_for_selector("#checkOut >> text=Not complete")
-            self.assertIn("Different in the vault", pg.inner_text("#checkOut"))
+            # D-0199/D-0202: the differences are listed on the notes for review, so the check after Apply is complete
+            pg.wait_for_selector("#checkOut >> text=Complete")
+            self.assertIn("Flagged on the note for review", pg.inner_text("#checkOut"))
+            self.assertEqual(pg.inner_text("#workOut").strip(), "", "a complete check removes the run's work-folder copies")
             # the standalone check writes nothing and gives the same answer
             before = len(pg.evaluate("(async () => { const r = await navigator.storage.getDirectory(); const d = await (await r.getDirectoryHandle('99_System')).getDirectoryHandle('11_Import'); const o = []; for await (const [n] of d.entries()) o.push(n); return o; })()"))
+            pg.evaluate("document.getElementById('checkOut').innerHTML = ''")
             pg.click("#checkNow"); pg.wait_for_selector("#checkOut >> text=Download the report")
-            self.assertIn("Not complete", pg.inner_text("#checkOut"))
+            self.assertIn("Complete", pg.inner_text("#checkOut")); self.assertNotIn("Not complete", pg.inner_text("#checkOut"))
             after = pg.evaluate("(async () => { const r = await navigator.storage.getDirectory(); const d = await (await r.getDirectoryHandle('99_System')).getDirectoryHandle('11_Import'); const o = []; for await (const [n] of d.entries()) o.push(n); return o; })()")
             self.assertEqual(len(after), before, "Check import writes nothing")
             # differences stay offered for review; applying again adds no second flag for the same item (IMP-076)
@@ -731,6 +733,13 @@ class WorkFolderPerVaultBrowser(unittest.TestCase):
                 pg.evaluate("document.getElementById('workMsg').textContent = ''")
                 pg.click("#workOut button:text('Promote') >> nth=0")
                 pg.wait_for_function("document.getElementById('workMsg').textContent.includes('wrote')")
+            # D-0202: no import check ran after Promote, so each run's copies are kept, listed as finished, until discarded
+            self.assertNotIn("Promote", pg.inner_text("#workOut"))
+            self.assertEqual(pg.inner_text("#workOut").count("Finished IMP-"), 2)
+            pg.on("dialog", lambda d: d.accept())
+            for _ in range(2):
+                n = pg.evaluate("document.querySelectorAll('#workOut p').length")
+                pg.click("#workOut button:text('Discard copies') >> nth=0"); pg.wait_for_function("(n) => document.querySelectorAll('#workOut p').length === n - 1", arg=n)
             self.assertEqual(pg.inner_text("#workOut").strip(), "")
             self.assertIsNotNone(pg.evaluate("(async () => { const t = await navigator.storage.getDirectory(); window.__vault = await t.getDirectoryHandle('vaultA'); return true; })()"))
             b.close()

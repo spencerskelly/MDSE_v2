@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.87 — Import check counts review items (2026-12-10)
+
+- **Importer and toolset 0.20.87:** Import check counts review items; copies kept until complete (D-0202)
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.86 — Cache work-folder runs (D-0200) (2026-12-10)
 
 - **Importer and toolset 0.20.86:** Cache work-folder runs (D-0200)

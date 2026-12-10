@@ -287,7 +287,7 @@ async function rescanVault(){
   const exists=marker!==null||await has(vaultHandle,".obsidian","dir");
   allPaths.clear();const files=[];await walkDir(vaultHandle,"",files);
   if(await readVaultFile(".vault.yaml")!==marker)throw Error("Vault marker changed during scan; rescan.");
-  vaultFiles=files;try{const st=(await stagedRuns()).filter(r=>r.staged);if(st.length){vaultFiles=overlayStaged(files,st);log("planning on top of "+st.length+" staged import(s)");}}catch(e){log("staged imports unreadable: "+(e.message||e));}vaultIndex=null;vaultExists=exists;selectedVaultUid=uid;vaultReady=true;renderVaultStatus();refreshButtons();
+  vaultFiles=files;try{const st=(await stagedRuns()).filter(r=>r.staged&&!r.finished);if(st.length){vaultFiles=overlayStaged(files,st);log("planning on top of "+st.length+" staged import(s)");}}catch(e){log("staged imports unreadable: "+(e.message||e));}vaultIndex=null;vaultExists=exists;selectedVaultUid=uid;vaultReady=true;renderVaultStatus();refreshButtons();
  }catch(e){vaultReady=false;invalidateBom();invalidateMaintenance();$("vaultStatus").textContent="Vault access held: "+(e.message||e);refreshButtons();throw e;}
 }
 /* Refuses a write that would replace a note with a different one (another uid) or reuse an id that another note holds. */
@@ -752,20 +752,38 @@ async function continueRun(run, meta, onProgress) {
   if (receipt) { await env.write(receipt.path, encode.encode(receipt.text)); lastReceipt = receipt; log("import record " + receipt.importId + " sha256 " + receipt.sha); }
   lastHeldPaths = heldAll;
   if (res.changed.length) log(`import ${run.id}: ${res.changed.length} note(s) changed since the scan were not overwritten; scan again to re-plan them`);
-  await removeRun(workStore(), run.id);   // the vault and the record now hold everything; the saved copies are no longer needed
+  // D-0198, D-0202: the saved copies are kept until the import check after the write is complete (settleRun)
+  await workStore().put("runs/" + run.id + "/finished.json", encode.encode(JSON.stringify({ at: localIso(), check: "pending" })));
+  runCache.delete(run.id);
   await renderWork();
   return written.length;
+}
+/** D-0198, D-0202: after the import check, a finished run's crash-recovery copies are removed only when the check is complete;
+ * otherwise they stay in the work folder, listed with the reason, until the engineer discards them. */
+async function settleRun(run, check) {
+  if (!run) return;
+  const store = workStore(), f = await store.get("runs/" + run.id + "/finished.json"); if (!f) return;   // not finished (paused or staged)
+  if (JSON.parse(new TextDecoder().decode(f)).check !== "pending") return;   // settled before
+  runCache.delete(run.id);
+  if (check && check.ok) { await removeRun(store, run.id); log("import " + run.id + ": import check complete; work-folder copies removed"); }
+  else {
+    const reason = check ? "the import check is not complete" + (check.saved ? " (" + check.saved + ")" : "") : "no import check ran after this write (choose the source and use Check import)";
+    await store.put("runs/" + run.id + "/finished.json", new TextEncoder().encode(JSON.stringify({ at: localIso(), check: check ? "incomplete" : "not-run", reason })));
+    log("import " + run.id + ": work-folder copies kept: " + reason);
+  }
+  await renderWork();
 }
 async function resumeRun(id) {
   const store = workStore(), run = await loadRun(store, id), metaBytes = await store.get("runs/" + id + "/meta.json");
   if (!run || !metaBytes) throw new Error("Import run " + id + " is not in the work folder");
   const meta0 = JSON.parse(new TextDecoder().decode(metaBytes));
   if (meta0.vault !== await currentVaultKey()) throw new Error("Import run " + id + " belongs to another vault; open that vault to resume it.");
-  if (run.staged) { const first = (await stagedRuns()).find((r) => r.staged); if (first && first.id !== id) throw new Error("Promote " + first.id + " first: " + id + " was planned on top of it."); }
+  if (await store.get("runs/" + id + "/finished.json")) throw new Error("Import run " + id + " is finished; its copies are kept only for checking. Discard them when done.");
+  if (run.staged) { const first = (await stagedRuns()).find((r) => r.staged && !r.finished); if (first && first.id !== id) throw new Error("Promote " + first.id + " first: " + id + " was planned on top of it."); }
   await browserAllJournalsReady(vaultHandle);
   run.staged = false;
   const n = await continueRun(run, meta0, null);
-  await rescanVault(); return n;
+  await rescanVault(); await settleRun(run, null); return n;
 }
 /** This vault's runs in the work folder, oldest first (runs of other vaults are never listed, resumed or overlaid). */
 /* Review 2026-12-10 item 12: runs read from the work folder are kept in memory, so a rescan reads only runs it has not seen;
@@ -780,7 +798,7 @@ async function stagedRuns() {
       if (!c) {
         const m = await store.get("runs/" + id + "/meta.json"); if (!m) continue;   // plan not complete yet: read again next time
         const meta = JSON.parse(new TextDecoder().decode(m));
-        c = { vault: meta.vault, run: null }; if (meta.vault === here) { c.run = await loadRun(store, id); if (!c.run) continue; }
+        c = { vault: meta.vault, run: null }; if (meta.vault === here) { c.run = await loadRun(store, id); if (!c.run) continue; const fin = await store.get("runs/" + id + "/finished.json"); c.run.finished = fin ? JSON.parse(new TextDecoder().decode(fin)) : null; }
         runCache.set(id, c);
       }
       if (c.vault !== here) continue;
@@ -813,8 +831,15 @@ async function renderWork() {
     }
   }
   let runs = []; try { runs = await stagedRuns(); } catch (e) { box.textContent = "Work folder unreadable: " + (e.message || e); return; }
-  const firstStaged = runs.find((r) => r.staged);
+  const firstStaged = runs.find((r) => r.staged && !r.finished);
   for (const r of runs) {
+    if (r.finished) {
+      const row = document.createElement("p"), x = document.createElement("button");
+      row.textContent = "Finished " + r.id + " · copies of " + r.ops.length + " file(s) kept: " + (r.finished.reason || "import check pending") + " ";
+      x.className = "alt"; x.textContent = "Discard copies";
+      x.onclick = async () => { if (!confirm("Discard the saved copies of " + r.id + "? The vault and its import record are not changed.")) return; runCache.delete(r.id); await removeRun(workStore(), r.id); await renderWork(); };
+      row.append(x); box.appendChild(row); continue;
+    }
     const row = document.createElement("p"), b = document.createElement("button"), x = document.createElement("button");
     row.textContent = (r.staged ? "Staged " : "Unfinished ") + r.id + " · " + r.ops.length + " file(s) ";
     b.className = "alt"; b.textContent = r.staged ? "Promote" : "Resume"; x.className = "alt"; x.textContent = "Discard";
@@ -937,7 +962,8 @@ bindOperation("genAdd","click", async () => {
     const sources = await receiptSources([["qeax", source && source.file], ["bom", bom && bom.file], ["sales", sales && sales.file]]);
     const n = await safeImportWrite(r.files, new Map(vaultFiles || []), (done, total) => stageAt(4, done / total, `Writing/verifying files (${done} of ${total})`), { stage: $("stageOnly").checked, receipt: { sources, entries: eaReceiptEntries(r.res) } });
     progDone($("stageOnly").checked ? "Staged" : `Wrote ${n} files`); $("genStatus").innerHTML = ($("stageOnly").checked ? `<span class=ok>Staged ${esc(lastRun ? lastRun.id : "")} in the work folder; promote it from the work folder list.</span>` : `<span class=ok>Wrote and verified ${n} changed file(s) into ${esc(vaultHandle.name)}.</span>`) + receiptHtml() + heldHtml() + pipelineHtml(); showTrust(`in the folder “${esc(vaultHandle.name)}”`);
-    await runImportCheck({ eaRun: r.res, withBom: !!r.bomRes, written: lastWrittenPaths, afterWrite: true });   // D-0175
+    const check = await runImportCheck({ eaRun: r.res, withBom: !!r.bomRes, written: lastWrittenPaths, afterWrite: true });   // D-0175
+    await settleRun(lastRun, check);   // D-0202
     await showToolset();
   } catch (e) { reportFailure(e, "write to folder"); }
 });
@@ -1161,7 +1187,8 @@ bindOperation("bomApply","click", async () => {
     const scanned = bomScanned; bomScanned = null;
     const sources = await receiptSources([["bom", bom.file]]);
     const n = await safeImportWrite(r.writes, scanned.scanFiles, (done, total) => { $("bomUpdStatus").textContent = `Writing and checking ${done} of ${total}…`; }, { strictNew: true, importId, stage: $("stageOnly").checked, receipt: { sources, entries: bomReceiptEntries(scanned, r.applied, flagged.added, denied) } });
-    $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").innerHTML = `<span class=ok>Applied ${r.applied.length} addition(s) and flagged ${flagged.added.length} value(s) for review; wrote and verified ${n} file(s), including the report in 99_System/11_Import. Scan again to see what is left.</span>`; $("bomUpdOut").innerHTML = receiptHtml() + heldHtml() + pipelineHtml(); log(`bom update applied: ${r.applied.length} changes, ${n} files`); await runImportCheck({ eaRun: null, withBom: true, written: lastWrittenPaths, afterWrite: true });   // D-0175
+    $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").innerHTML = `<span class=ok>Applied ${r.applied.length} addition(s) and flagged ${flagged.added.length} value(s) for review; wrote and verified ${n} file(s), including the report in 99_System/11_Import. Scan again to see what is left.</span>`; $("bomUpdOut").innerHTML = receiptHtml() + heldHtml() + pipelineHtml(); log(`bom update applied: ${r.applied.length} changes, ${n} files`); const check = await runImportCheck({ eaRun: null, withBom: true, written: lastWrittenPaths, afterWrite: true });   // D-0175
+    await settleRun(lastRun, check);   // D-0202
     // Review 2026-12-10 item 11 (D-0200): notes changed since the scan were not overwritten; scan again so their re-planned proposals are shown
     if (!$("stageOnly").checked && lastPipeline && lastPipeline.changed.length) {
       const done = $("bomUpdStatus").innerHTML, summary = $("bomUpdOut").innerHTML, changed = lastPipeline.changed.length;

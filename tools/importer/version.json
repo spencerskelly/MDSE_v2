@@ -1,6 +1,12 @@
 {
-  "version": "0.20.85",
+  "version": "0.20.86",
   "history": [
+    {
+      "version": "0.20.86",
+      "date": "2026-12-10",
+      "status": "candidate",
+      "summary": "Import check counts review items; copies kept until complete (D-0202)"
+    },
     {
       "version": "0.20.85",
       "date": "2026-12-10",

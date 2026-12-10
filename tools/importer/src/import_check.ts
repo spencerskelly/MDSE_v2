@@ -6,17 +6,19 @@ import type { LedgerRow } from "./run.ts";
 import type { UpdateScan } from "./bom_update.ts";
 import { UPDATE_CATEGORY_TEXT, HOLD_TEXT } from "./bom_update.ts";
 import type { SkippedRow } from "./bom.ts";
+import { reviewBullet, isReviewKind, REVIEW_HOLDS } from "./bom_review.ts";
 
 export type CheckStatus =
   | "written"     // in the vault, written by this run
   | "present"     // in the vault already, the same value: counts as imported
   | "missing"     // in the source, not in the vault
   | "differs"     // in the vault with a different value
+  | "review"      // D-0199: a different value listed on the note for an engineer to resolve (the import never overwrites)
   | "held"        // left alone on purpose (the vault's note is not in a form the importer may change)
   | "by-rule"     // not imported by a rule (skipped row, deferred family, empty row …)
   | "extra";      // in the vault, not in this source (information only)
 export const CHECK_TEXT: Record<CheckStatus, string> = {
-  written: "Written by this run", present: "Already in the vault, the same", missing: "Not in the vault", differs: "Different in the vault",
+  written: "Written by this run", present: "Already in the vault, the same", missing: "Not in the vault", differs: "Different in the vault", review: "Flagged on the note for review",
   held: "Left alone", "by-rule": "Not imported by a rule", extra: "In the vault, not in this source",
 };
 /** Statuses that mean the source and the vault disagree in a way someone should look at. */
@@ -27,7 +29,7 @@ export interface ImportCheck {
   /** no record is missing, different or left alone */
   complete: boolean; note?: string;
 }
-const chkZero = (): Record<CheckStatus, number> => ({ written: 0, present: 0, missing: 0, differs: 0, held: 0, "by-rule": 0, extra: 0 });
+const chkZero = (): Record<CheckStatus, number> => ({ written: 0, present: 0, missing: 0, differs: 0, review: 0, held: 0, "by-rule": 0, extra: 0 });
 function chkFinish(source: string, kind: ImportCheck["kind"], lines: CheckLine[], extraCounts: Partial<Record<CheckStatus, number>> = {}, note?: string): ImportCheck {
   const counts = chkZero();
   for (const l of lines) counts[l.status]++;
@@ -84,12 +86,16 @@ export function checkBomImport(source: string, scan: UpdateScan, skipped: Skippe
   if (scan.result.status !== "WRITE_READY") return chkFinish(source, "BOM", [{ status: "missing", record: source, target: "", why: "the file could not be read again: " + (scan.result.problems.join(" ") || "unknown") }]);
   const lines: CheckLine[] = [];
   for (const it of scan.items) {
-    const status: CheckStatus = it.kind === "add" ? "missing" : it.kind === "change" ? "differs" : "extra";
+    // D-0199: a change or removal is never applied at import; once it is listed on the note it is accounted for (review 2026-12-10)
+    const flagged = isReviewKind(it) && (scan.current.get(it.path) ?? "").includes(reviewBullet({ path: it.path, field: it.category + (it.key ? " " + it.key : ""), previous: it.before || null, imported: it.after || null, previousSource: null, detail: "" }));
+    const status: CheckStatus = flagged ? "review" : it.kind === "add" ? "missing" : it.kind === "change" ? "differs" : "extra";
     lines.push({ status, record: it.pn || it.path, target: it.path, why: `${UPDATE_CATEGORY_TEXT[it.category] ?? it.category}: ${it.summary.replace((it.pn || "") + ": ", "")}` });
   }
-  for (const hd of scan.holds) lines.push({ status: "held", record: hd.pn || hd.path, target: hd.path, why: `${HOLD_TEXT[hd.code] ?? hd.code}. ${hd.message}` });
+  for (const hd of scan.holds) lines.push({ status: REVIEW_HOLDS.has(hd.code) && (scan.current.get(hd.path) ?? "").includes(`\n> - ${hd.code}: `) ? "review" : "held", record: hd.pn || hd.path, target: hd.path, why: `${HOLD_TEXT[hd.code] ?? hd.code}. ${hd.message}` });
   if (scan.rowChecks) {
-    for (const r of scan.rowChecks) if (r.status!=="present" && r.status!=="by-rule") lines.push({status:r.status,record:`row ${r.row}`,target:r.target,why:r.reason});
+    // a differing source row on a note whose differences are all listed on it for review is accounted for too
+    const open = new Set(lines.filter((l) => l.status === "differs" || l.status === "extra").map((l) => l.target)), flaggedOn = new Set(lines.filter((l) => l.status === "review").map((l) => l.target));
+    for (const r of scan.rowChecks) if (r.status!=="present" && r.status!=="by-rule") lines.push({status:r.status==="differs"&&flaggedOn.has(r.target)&&!open.has(r.target)?"review":r.status,record:`row ${r.row}`,target:r.target,why:r.reason});
   }
   for (const s of skipped) if (!CHK_EMPTY_ROWS.has(s.code)) lines.push({ status: "by-rule", record: `row ${s.row}`, target: "", why: `${s.code}: ${s.cells}` });
   const touched = new Set(scan.items.map((i) => i.path)), wrote = [...written].filter((p) => p.startsWith("BOM/") && !touched.has(p)).length;
@@ -107,7 +113,7 @@ export function renderImportCheck(checks: ImportCheck[], o: { label: string; run
   for (const c of checks) {
     out.push(`## ${c.kind}: \`${c.source}\``, "", "| Result | Count |", "| --- | ---: |", ...(Object.keys(CHECK_TEXT) as CheckStatus[]).filter((s) => c.counts[s]).map((s) => `| ${CHECK_TEXT[s]} | ${c.counts[s]} |`), "");
     if (c.note) out.push(c.note, "");
-    for (const s of ["missing", "differs", "held", "by-rule", "extra"] as CheckStatus[]) {
+    for (const s of ["missing", "differs", "review", "held", "by-rule", "extra"] as CheckStatus[]) {
       const ls = c.lines.filter((l) => l.status === s); if (!ls.length) continue;
       out.push(`### ${CHECK_TEXT[s]} (${ls.length})`, "");
       if (s === "by-rule") {                                              // grouped by reason: usually many of a few kinds

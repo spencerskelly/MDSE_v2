@@ -2306,3 +2306,14 @@ Rules: +IMP-142. Open: −OD-51.
 6. **Options considered:** browser uses the shared check only (A, kept as item 3); note-level holds as the general mechanism (B, kept for old logs only); deleting finished logs in the vault (C, unnecessary); logs local in synced vaults (D, chosen).
 
 Rules: ~GOV-035 +IMP-143. Open: −OD-54.
+
+## D-0202 — Import check counts review items as accounted for; crash-recovery copies kept until the check is complete
+
+2026-12-10 · Spencer · Accepted (owner, MDSE project chat 2026-12-10: "take steps to improve further before my next test", importer review item 13; derived from D-0198 and D-0199)
+
+1. **Conflict named (GOV-033).** IMP-140 (D-0175) lists every value that differs in the vault as making the import check "not complete". D-0199 never writes a differing value at import; it lists it on the note as a review item. Together, every BOM refresh with a difference would report "not complete" for good, and D-0198's rule "copies deleted after the import check passes" would never delete them.
+2. **Resolution.** A difference listed on the note as a review item (its bullet in a `flagConflict` callout, or a review hold code) is accounted for: the check reports it as "Flagged on the note for review" and it does not make the check incomplete. A difference not listed on the note still does. A source row that differs on a note whose differences are all listed counts the same way.
+3. **Crash-recovery copies.** A finished run's copies in the local work folder are removed only when the import check after its write is complete. Otherwise (check not complete, or no check ran, as after Resume or Promote without the source loaded) they stay, listed as finished with the reason, until the engineer discards them. A finished run is never resumed, promoted or used for planning.
+
+Rules: ~IMP-140 ~IMP-141.
+

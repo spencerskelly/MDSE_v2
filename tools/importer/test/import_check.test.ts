@@ -100,3 +100,18 @@ test("D-0185: reconciliation verifies generated rows against actual relationship
  const bad=grid([...ROWS,"\t\t\t\t\t\t30\t\t\t\tNO NUMBER\t\t\t\t\t\t\t\t1\tea\t"]);
  assert.equal(C.checkBomImport("bom.tsv",scanBomUpdate(bad,opts(vault)),parseBom(bad).skipped,new Set()).complete,false);
 });
+
+test("BOM: a difference flagged on the note for review is accounted for, so the check is complete (D-0199)", async () => {
+  const { bomReviewItems, addImportReviewFlags } = await import("../src/bom_review.ts");
+  const g = grid(ROWS), base = new Map([[".vault.yaml", "x"]]);
+  const built = buildBom(g, opts(base));
+  const vault = new Map([...base, ...vaultOf(built.files)]);
+  const g2 = grid([ROWS[0]!, ROWS[1]!.replace("\t4\tea\t", "\t6\tea\t")]);
+  const sc = scanBomUpdate(g2, opts(vault));
+  const flagged = addImportReviewFlags([], sc.current, bomReviewItems(sc, new Set()), "IMP-261210-100000-skellyspencer", "bom2.tsv");
+  assert.ok(flagged.added.length > 0);
+  for (const w of flagged.writes) vault.set(w.path, w.content);
+  const c = C.checkBomImport("bom2.tsv", scanBomUpdate(g2, opts(vault)), parseBom(g2).skipped, new Set(flagged.writes.map((w) => w.path)));
+  assert.ok(c.complete, JSON.stringify(c.lines));
+  assert.ok(c.counts.review > 0 && !c.lines.some((l) => l.status === "differs"));
+});
