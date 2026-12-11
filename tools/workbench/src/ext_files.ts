@@ -86,19 +86,62 @@ export const skippedName = (name: string): boolean => name.startsWith(".") || na
 export interface ExtHit extends ExtEntry { rev: string; pnMatch: boolean; revMatch: boolean }
 /** Files under the roots for a kind: by part number when one is given, and by every word of the search text (in the
  * path, case ignored). Part-number matches first, the wanted revision first among them, then by path. */
-export function findExtFiles(entries: ExtEntry[], o: { kind: ExtKind; pn?: string; rev?: string; text?: string; limit?: number }): { hits: ExtHit[]; total: number } {
-  const words = (o.text ?? "").toLowerCase().split(/\s+/).filter(Boolean), pn = (o.pn ?? "").trim(), want = (o.rev ?? "").toUpperCase();
-  const hits: ExtHit[] = [];
+/** WKB-085: a name or word compared without letter case or the separators `-`, `_`, `.` and spaces. */
+export const extNorm = (s: string): string => s.normalize("NFKC").toLowerCase().replace(/[-_.\s]+/g, "");
+/** The part number inside a normalized name, not run together with other digits. */
+const extHasPn = (name: string, npn: string): boolean => { for (let i = name.indexOf(npn); i >= 0; i = name.indexOf(npn, i + 1)) if (!/\d/.test(name[i - 1] ?? "") && !/\d/.test(name[i + npn.length] ?? "")) return true; return false; };
+export interface ExtSearch { kind: ExtKind; pn?: string; rev?: string; text?: string; limit?: number; offset?: number }
+export interface ExtRankedHit extends ExtHit { words: "all" | "close" | "none"; pnLoose: boolean }
+/** WKB-085: part-number match, wanted revision, all words, all but one word, part number anywhere in the name, then path. */
+export function findExtFiles(entries: ExtEntry[], o: ExtSearch): { hits: ExtRankedHit[]; total: number } {
+  const words = (o.text ?? "").split(/\s+/).map(extNorm).filter(Boolean), pn = (o.pn ?? "").trim(), npn = extNorm(pn), want = (o.rev ?? "").toUpperCase();
+  const hits: ExtRankedHit[] = [];
   for (const e of entries) {
     if (!EXT_FILE_TYPES[o.kind].test(e.file)) continue;
-    const match = pn ? matchDocumentToPart(e.file,{pn,rev:"",manufacturerPn:[]}) : null;
-    const pnMatch = !!match?.matched, low = e.file.toLowerCase();
-    if (words.length ? !words.every((w) => low.includes(w)) : !pnMatch) continue;
+    const name = e.file.slice(e.file.lastIndexOf("/") + 1), low = extNorm(e.file);
+    const match = pn ? matchDocumentToPart(e.file, { pn, rev: "", manufacturerPn: [] }) : null;
+    const pnMatch = !!match?.matched, pnLoose = !pnMatch && !!npn && extHasPn(extNorm(name), npn);
+    const found = words.filter((w) => low.includes(w)).length;
+    const wordsHit: ExtRankedHit["words"] = !words.length ? "none" : found === words.length ? "all" : words.length >= 2 && found === words.length - 1 ? "close" : "none";
+    if (words.length ? wordsHit === "none" : !(pnMatch || pnLoose)) continue;
     const rev = pnMatch ? match!.revision : revFromName(e.file, "");
-    hits.push({ ...e, rev, pnMatch, revMatch: drawingRevisionMatches(want,rev) });
+    hits.push({ ...e, rev, pnMatch, revMatch: !!want && drawingRevisionMatches(want, rev), words: wordsHit, pnLoose });
   }
-  hits.sort((a, b) => Number(b.pnMatch) - Number(a.pnMatch) || Number(b.revMatch) - Number(a.revMatch) || a.file.localeCompare(b.file));
-  return { hits: hits.slice(0, o.limit ?? 200), total: hits.length };
+  const wr = (h: ExtRankedHit) => (h.words === "all" ? 2 : h.words === "close" ? 1 : 0);
+  hits.sort((a, b) => wr(b) - wr(a) || Number(b.pnMatch) - Number(a.pnMatch) || Number(b.revMatch) - Number(a.revMatch) || Number(b.pnLoose) - Number(a.pnLoose) || a.file.localeCompare(b.file));
+  const from = Math.max(0, o.offset ?? 0);
+  return { hits: hits.slice(from, from + (o.limit ?? 100)), total: hits.length };
+}
+
+/* ---- WKB-085: the folder listing each computer keeps ---- */
+/** One folder as last read: its modified time, its files and its sub-folders. */
+export interface ExtTreeDir { mtime: number; files: string[]; dirs: string[] }
+export interface ExtTree { version: 1; root: string; dirs: Record<string, ExtTreeDir> }
+export interface ExtTreeHost { stat(rel: string): Promise<{ mtime: number } | null>; list(rel: string): Promise<Array<{ name: string; dir: boolean }>> }
+/** Reads a folder tree, reusing every folder whose modified time is unchanged since `prev` (a folder's time changes when
+ * a file or folder directly in it is added, removed or renamed). `full` reads every folder again. */
+export async function scanExtTree(host: ExtTreeHost, rootName: string, prev: ExtTree | null, o: { full?: boolean; limit?: number; onProgress?: (files: number) => void | Promise<void> } = {}): Promise<{ tree: ExtTree; entries: ExtEntry[]; capped: boolean; read: number; reused: number }> {
+  const limit = o.limit ?? 200_000, dirs: Record<string, ExtTreeDir> = {}, entries: ExtEntry[] = [], stack = [""];
+  let read = 0, reused = 0, capped = false;
+  while (stack.length && !capped) {
+    const rel = stack.pop()!, st = await host.stat(rel);
+    if (!st) continue;
+    const old = !o.full ? prev?.dirs[rel] : undefined;
+    let d: ExtTreeDir;
+    if (old && old.mtime === st.mtime) { d = old; reused++; }
+    else {
+      let items: Array<{ name: string; dir: boolean }>;
+      try { items = await host.list(rel); } catch { continue; }
+      d = { mtime: st.mtime, files: [], dirs: [] }; read++;
+      for (const it of items) { if (skippedName(it.name)) continue; (it.dir ? d.dirs : d.files).push(it.name); }
+      d.files.sort(); d.dirs.sort();
+    }
+    dirs[rel] = d;
+    for (const f of d.files) { entries.push({ root: rootName, file: rel ? rel + "/" + f : f, size: 0, mtime: 0 }); if (entries.length >= limit) { capped = true; break; } }
+    for (const sub of [...d.dirs].reverse()) stack.push(rel ? rel + "/" + sub : sub);
+    if ((read + reused) % 200 === 0) await o.onProgress?.(entries.length);
+  }
+  return { tree: { version: 1, root: rootName, dirs }, entries, capped, read, reused };
 }
 
 /* ---- writing the reference into a note ---- */
@@ -185,6 +228,28 @@ export function extCheck(ref: ExtRef, stat: { size: number; mtime: number } | nu
   if (!stat) return "missing";
   if (hash !== undefined) return hash.toLowerCase() === ref.sha256 ? "ok" : "changed";
   return stat.size === ref.size && Math.abs(stat.mtime - ref.mtime) < 2000 ? "ok" : "unchecked";
+}
+
+/* ---- WKB-086: the file cache each computer keeps ---- */
+export interface ExtCacheItem { bytes: number; lastUsed: string; checkedAt: string }
+export type ExtCacheIndex = Record<string, ExtCacheItem>;
+/** Where a block's file comes from: the cache when the file in its folder is unchanged (or the folder cannot be reached),
+ * else the folder, read and hashed again. */
+export function extViewPlan(ref: ExtRef, stat: { size: number; mtime: number } | null, cached: ExtCacheItem | null): { from: "cache" | "folder" | "none"; state: "ok" | "check" | "offline" | "missing" } {
+  if (!stat) return cached ? { from: "cache", state: "offline" } : { from: "none", state: "missing" };
+  if (extCheck(ref, stat) === "ok") return cached ? { from: "cache", state: "ok" } : { from: "folder", state: "check" };
+  return { from: "folder", state: "check" };
+}
+/** Hashes to remove so the cache fits `limitBytes`: least recently viewed first; `keep` is never removed. */
+export function extCacheEvict(index: ExtCacheIndex, limitBytes: number, keep: string[] = []): string[] {
+  let total = Object.values(index).reduce((n, i) => n + i.bytes, 0);
+  const out: string[] = [];
+  for (const [sha, item] of Object.entries(index).sort((a, b) => (a[1].lastUsed < b[1].lastUsed ? -1 : a[1].lastUsed > b[1].lastUsed ? 1 : 0))) {
+    if (total <= limitBytes) break;
+    if (keep.includes(sha)) continue;
+    out.push(sha); total -= item.bytes;
+  }
+  return out;
 }
 
 /** A conservative, filename-only association. A revision note never inherits an unrevisioned drawing.

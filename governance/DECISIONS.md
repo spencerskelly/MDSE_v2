@@ -2409,3 +2409,20 @@ Rules: ~BOM-041 ~BOM-062 ~BOM-063. Supersedes D-0204 item 6.
 7. **Not verified.** Behaviour on a Windows PC; export size limits of a browser with a vault holding thousands of PDFs.
 
 Rules: +MOD-193 +MOD-194 +MOD-195 +MOD-196 +MOD-197 +MOD-198 +MOD-199.
+
+## D-0210 — External files: one link form, cache, full view, search, standalone redlines
+
+2026-12-11 · Spencer · Accepted (owner, MDSE project chat 2026-12-10/11: "My goal is to keep as many non .md files outside of the vault as possible"; "we should select the best method of linking to and embedding files"; "Many redlines go around the ECO process"; "if the drives are not synced all the time, does the drawing have to be pulled each time? I'm also thinking we may need to improve the search"; on the proposed design and build order: "agreed")
+
+1. **One link form.** The `mdse-file` block (folder name, path below it, revision, SHA-256) is the only way a note links and shows a file outside the vault. Absolute `file:///` links break between computers; copies go against keeping files out of the vault.
+2. **Files stay out.** Managed copies of externally owned documents (`Documents/Managed/`) are retired; the document intake tool (PLM-002) writes a note that refers to the PDF where it is kept, reversing the PLM-05 answer that put the PDF in the vault. Redlines are in the vault only as working copies (WKB-087).
+3. **Cache (WKB-086).** Each computer caches external files outside the vault by SHA-256, so a file is pulled once, checked by size and date after that, and shown as an offline copy when its folder cannot be reached.
+4. **Search (WKB-085).** Separator- and case-insensitive matching, close matches, paging with totals, all folders, and a folder listing kept per computer and refreshed by changed folders only.
+5. **Full view and links (WKB-088).** A full-view tab for PDFs; links to comments and sections are links to Markdown lines and headings in the note, which carry their page.
+6. **Redlines (WKB-087).** Standalone flow, ECO optional; any linked PDF; Export moves the marked-up PDF to the named redline folder with a hash check and writes the comments into the note.
+7. **Reading taken.** "Displayed in the original revision" is read as: the new drawing is the current drawing on the new revision note, and the previous revision note points to it.
+8. **Not verified.** Whether reading a file's size and date downloads an online-only OneDrive file; whether Inkling's annotations carry appearance streams that pdf.js draws; behaviour of a SolidWorks PDM local view for files not in its cache.
+9. **Build order.** (1) search and cache, (2) full view and links, (3) redline flow.
+
+Rules: ~MOD-181 ~PLM-002 ~WKB-080 +WKB-085 +WKB-086 +WKB-088 +WKB-087.
+

@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.97 — External file search, kept folder listing and file cache (D-0210 stage 1) (2026-12-11)
+
+- **Workbench 0.17.61 / Importer and toolset 0.20.97:** External file search, kept folder listing and file cache (D-0210 stage 1)
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.96 — Vault data contract, exchange package export and bring-in (D-0209) (2026-12-10)
 
 - **Importer and toolset 0.20.96:** Vault data contract, exchange package export and bring-in (D-0209)

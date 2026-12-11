@@ -32,7 +32,7 @@ test("search puts part-number matches and the wanted revision first, and text na
   const e = (file: string): X.ExtEntry => ({ root: "drawings", file, size: 1, mtime: 1 });
   const all = [e("A/1000001 A01.pdf"), e("A/1000001 B02.pdf"), e("B/10000010 B02.pdf"), e("C/notes 1000001.pdf"), e("A/1000001 B02.dwg")];
   const r = X.findExtFiles(all, { kind: "drawing", pn: "1000001", rev: "B02" });
-  assert.deepEqual(r.hits.map((h) => h.file), ["A/1000001 B02.pdf", "A/1000001 A01.pdf"]);
+  assert.deepEqual(r.hits.map((h) => h.file), ["A/1000001 B02.pdf", "A/1000001 A01.pdf", "C/notes 1000001.pdf"], "the part number elsewhere in a name comes after; 10000010 is another number");
   assert.equal(r.hits[0]!.revMatch, true);
   const t = X.findExtFiles(all, { kind: "drawing", pn: "1000001", text: "notes" });
   assert.deepEqual(t.hits.map((h) => h.file), ["C/notes 1000001.pdf"], "the search text finds names that do not start with the part number");
@@ -132,4 +132,60 @@ test("D-0183: explicit current and redline baseline preserve history and reject 
  const accepted=X.planAddExtRef(f,path,red); assert.deepEqual(accepted.problems,[]); f.set(path,accepted.writes[0]!.after);
  assert.ok(X.planCurrentDrawing(f,path,red).problems.length);
  assert.ok(X.isRedlineName(red.file));
+});
+
+test("D-0210 search: separators and case do not matter, close matches count, results page", () => {
+  const e = (file: string): X.ExtEntry => ({ root: "drawings", file, size: 1, mtime: 1 });
+  const all = [e("GSE/81076_002 B.pdf"), e("GSE/81076002 C.pdf"), e("Other/DWG-81076-002-rev-A.pdf"), e("Other/charger housing 81076-002.pdf"), e("Other/charger lid.pdf"), ...Array.from({ length: 150 }, (_, i) => e(`Bulk/81076-002 sheet ${i}.pdf`))];
+  const typed = X.findExtFiles(all, { kind: "drawing", text: "81076-002" });
+  assert.equal(typed.total, 154, "every spelling of the number is found");
+  assert.equal(typed.hits.length, 100, "first page of 100");
+  assert.equal(X.findExtFiles(all, { kind: "drawing", text: "81076-002", offset: 100 }).hits.length, 54);
+  const close = X.findExtFiles(all, { kind: "drawing", text: "charger housing lid" });
+  assert.deepEqual(close.hits.map((h) => [h.file, h.words]), [["Other/charger housing 81076-002.pdf", "close"], ["Other/charger lid.pdf", "close"]]);
+  const byPn = X.findExtFiles(all, { kind: "drawing", pn: "81076-002", limit: 500 });
+  assert.ok(byPn.hits.some((h) => h.file === "Other/DWG-81076-002-rev-A.pdf" && h.pnLoose), "a number later in the name is offered");
+  assert.equal(X.extNorm("81076_002 B.PDF"), "81076002bpdf");
+});
+
+test("D-0210 folder listing: unchanged folders are reused, changed ones read again, Rescan reads all", async () => {
+  const fsTree: Record<string, { mtime: number; items: Array<{ name: string; dir: boolean }> }> = {
+    "": { mtime: 1, items: [{ name: "A", dir: true }, { name: "B", dir: true }, { name: ".hidden", dir: false }] },
+    "A": { mtime: 1, items: [{ name: "1.pdf", dir: false }, { name: "~$lock.docx", dir: false }] },
+    "B": { mtime: 1, items: [{ name: "2.pdf", dir: false }, { name: "C", dir: true }] },
+    "B/C": { mtime: 1, items: [{ name: "3.pdf", dir: false }] },
+  };
+  let lists = 0;
+  const host: X.ExtTreeHost = { stat: async (r) => (fsTree[r] ? { mtime: fsTree[r]!.mtime } : null), list: async (r) => { lists++; return fsTree[r]!.items; } };
+  const first = await X.scanExtTree(host, "drawings", null);
+  assert.deepEqual(first.entries.map((x) => x.file).sort(), ["A/1.pdf", "B/2.pdf", "B/C/3.pdf"]);
+  assert.equal(lists, 4);
+  fsTree["B/C"] = { mtime: 2, items: [{ name: "3.pdf", dir: false }, { name: "4.pdf", dir: false }] };
+  lists = 0;
+  const second = await X.scanExtTree(host, "drawings", JSON.parse(JSON.stringify(first.tree)));
+  assert.equal(lists, 1, "only the changed folder is listed again");
+  assert.deepEqual([second.read, second.reused], [1, 3]);
+  assert.ok(second.entries.some((x) => x.file === "B/C/4.pdf"));
+  delete fsTree["A"]; fsTree[""] = { mtime: 3, items: [{ name: "B", dir: true }] };
+  const third = await X.scanExtTree(host, "drawings", second.tree);
+  assert.ok(!third.entries.some((x) => x.file.startsWith("A/")), "a removed folder drops out");
+  lists = 0; await X.scanExtTree(host, "drawings", third.tree, { full: true });
+  assert.equal(lists, 3, "Rescan lists every folder");
+});
+
+test("D-0210 cache: unchanged files come from the cache, changed ones are read again, unreachable ones are shown offline", () => {
+  const r = ref(), item = { bytes: 10, lastUsed: "2026-12-01T00:00:00", checkedAt: "2026-12-01T00:00:00" };
+  const same = { size: r.size, mtime: r.mtime };
+  assert.deepEqual(X.extViewPlan(r, same, item), { from: "cache", state: "ok" });
+  assert.deepEqual(X.extViewPlan(r, same, null), { from: "folder", state: "check" }, "first view pulls once and checks the hash");
+  assert.deepEqual(X.extViewPlan(r, { size: r.size + 1, mtime: r.mtime }, item), { from: "folder", state: "check" }, "a changed file is read again, not taken from the cache");
+  assert.deepEqual(X.extViewPlan(r, null, item), { from: "cache", state: "offline" });
+  assert.deepEqual(X.extViewPlan(r, null, null), { from: "none", state: "missing" });
+});
+
+test("D-0210 cache: the least recently viewed files go first, and the file being shown stays", () => {
+  const idx: X.ExtCacheIndex = { a: { bytes: 40, lastUsed: "2026-12-01", checkedAt: "" }, b: { bytes: 40, lastUsed: "2026-12-03", checkedAt: "" }, c: { bytes: 40, lastUsed: "2026-12-02", checkedAt: "" } };
+  assert.deepEqual(X.extCacheEvict(idx, 100), ["a"]);
+  assert.deepEqual(X.extCacheEvict(idx, 40, ["a"]), ["c", "b"]);
+  assert.deepEqual(X.extCacheEvict(idx, 1000), []);
 });

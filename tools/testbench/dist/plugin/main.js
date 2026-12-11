@@ -4434,19 +4434,62 @@ const skippedName = (name        )          => name.startsWith(".") || name.star
                                                                                       
 /** Files under the roots for a kind: by part number when one is given, and by every word of the search text (in the
  * path, case ignored). Part-number matches first, the wanted revision first among them, then by path. */
-function findExtFiles(entries            , o                                                                             )                                    {
-  const words = (o.text ?? "").toLowerCase().split(/\s+/).filter(Boolean), pn = (o.pn ?? "").trim(), want = (o.rev ?? "").toUpperCase();
-  const hits           = [];
+/** WKB-085: a name or word compared without letter case or the separators `-`, `_`, `.` and spaces. */
+const extNorm = (s        )         => s.normalize("NFKC").toLowerCase().replace(/[-_.\s]+/g, "");
+/** The part number inside a normalized name, not run together with other digits. */
+const extHasPn = (name        , npn        )          => { for (let i = name.indexOf(npn); i >= 0; i = name.indexOf(npn, i + 1)) if (!/\d/.test(name[i - 1] ?? "") && !/\d/.test(name[i + npn.length] ?? "")) return true; return false; };
+                                                                                                                
+                                                                                           
+/** WKB-085: part-number match, wanted revision, all words, all but one word, part number anywhere in the name, then path. */
+function findExtFiles(entries            , o           )                                          {
+  const words = (o.text ?? "").split(/\s+/).map(extNorm).filter(Boolean), pn = (o.pn ?? "").trim(), npn = extNorm(pn), want = (o.rev ?? "").toUpperCase();
+  const hits                 = [];
   for (const e of entries) {
     if (!EXT_FILE_TYPES[o.kind].test(e.file)) continue;
-    const match = pn ? matchDocumentToPart(e.file,{pn,rev:"",manufacturerPn:[]}) : null;
-    const pnMatch = !!match?.matched, low = e.file.toLowerCase();
-    if (words.length ? !words.every((w) => low.includes(w)) : !pnMatch) continue;
+    const name = e.file.slice(e.file.lastIndexOf("/") + 1), low = extNorm(e.file);
+    const match = pn ? matchDocumentToPart(e.file, { pn, rev: "", manufacturerPn: [] }) : null;
+    const pnMatch = !!match?.matched, pnLoose = !pnMatch && !!npn && extHasPn(extNorm(name), npn);
+    const found = words.filter((w) => low.includes(w)).length;
+    const wordsHit                        = !words.length ? "none" : found === words.length ? "all" : words.length >= 2 && found === words.length - 1 ? "close" : "none";
+    if (words.length ? wordsHit === "none" : !(pnMatch || pnLoose)) continue;
     const rev = pnMatch ? match .revision : revFromName(e.file, "");
-    hits.push({ ...e, rev, pnMatch, revMatch: drawingRevisionMatches(want,rev) });
+    hits.push({ ...e, rev, pnMatch, revMatch: !!want && drawingRevisionMatches(want, rev), words: wordsHit, pnLoose });
   }
-  hits.sort((a, b) => Number(b.pnMatch) - Number(a.pnMatch) || Number(b.revMatch) - Number(a.revMatch) || a.file.localeCompare(b.file));
-  return { hits: hits.slice(0, o.limit ?? 200), total: hits.length };
+  const wr = (h              ) => (h.words === "all" ? 2 : h.words === "close" ? 1 : 0);
+  hits.sort((a, b) => wr(b) - wr(a) || Number(b.pnMatch) - Number(a.pnMatch) || Number(b.revMatch) - Number(a.revMatch) || Number(b.pnLoose) - Number(a.pnLoose) || a.file.localeCompare(b.file));
+  const from = Math.max(0, o.offset ?? 0);
+  return { hits: hits.slice(from, from + (o.limit ?? 100)), total: hits.length };
+}
+
+/* ---- WKB-085: the folder listing each computer keeps ---- */
+/** One folder as last read: its modified time, its files and its sub-folders. */
+                                                                       
+                                                                                
+                                                                                                                                                 
+/** Reads a folder tree, reusing every folder whose modified time is unchanged since `prev` (a folder's time changes when
+ * a file or folder directly in it is added, removed or renamed). `full` reads every folder again. */
+async function scanExtTree(host             , rootName        , prev                , o                                                                                           = {})                                                                                                 {
+  const limit = o.limit ?? 200_000, dirs                             = {}, entries             = [], stack = [""];
+  let read = 0, reused = 0, capped = false;
+  while (stack.length && !capped) {
+    const rel = stack.pop() , st = await host.stat(rel);
+    if (!st) continue;
+    const old = !o.full ? prev?.dirs[rel] : undefined;
+    let d            ;
+    if (old && old.mtime === st.mtime) { d = old; reused++; }
+    else {
+      let items                                       ;
+      try { items = await host.list(rel); } catch { continue; }
+      d = { mtime: st.mtime, files: [], dirs: [] }; read++;
+      for (const it of items) { if (skippedName(it.name)) continue; (it.dir ? d.dirs : d.files).push(it.name); }
+      d.files.sort(); d.dirs.sort();
+    }
+    dirs[rel] = d;
+    for (const f of d.files) { entries.push({ root: rootName, file: rel ? rel + "/" + f : f, size: 0, mtime: 0 }); if (entries.length >= limit) { capped = true; break; } }
+    for (const sub of [...d.dirs].reverse()) stack.push(rel ? rel + "/" + sub : sub);
+    if ((read + reused) % 200 === 0) await o.onProgress?.(entries.length);
+  }
+  return { tree: { version: 1, root: rootName, dirs }, entries, capped, read, reused };
 }
 
 /* ---- writing the reference into a note ---- */
@@ -4533,6 +4576,28 @@ function extCheck(ref        , stat                                        , has
   if (!stat) return "missing";
   if (hash !== undefined) return hash.toLowerCase() === ref.sha256 ? "ok" : "changed";
   return stat.size === ref.size && Math.abs(stat.mtime - ref.mtime) < 2000 ? "ok" : "unchecked";
+}
+
+/* ---- WKB-086: the file cache each computer keeps ---- */
+                                                                             
+                                                  
+/** Where a block's file comes from: the cache when the file in its folder is unchanged (or the folder cannot be reached),
+ * else the folder, read and hashed again. */
+function extViewPlan(ref        , stat                                        , cached                     )                                                                                       {
+  if (!stat) return cached ? { from: "cache", state: "offline" } : { from: "none", state: "missing" };
+  if (extCheck(ref, stat) === "ok") return cached ? { from: "cache", state: "ok" } : { from: "folder", state: "check" };
+  return { from: "folder", state: "check" };
+}
+/** Hashes to remove so the cache fits `limitBytes`: least recently viewed first; `keep` is never removed. */
+function extCacheEvict(index               , limitBytes        , keep           = [])           {
+  let total = Object.values(index).reduce((n, i) => n + i.bytes, 0);
+  const out           = [];
+  for (const [sha, item] of Object.entries(index).sort((a, b) => (a[1].lastUsed < b[1].lastUsed ? -1 : a[1].lastUsed > b[1].lastUsed ? 1 : 0))) {
+    if (total <= limitBytes) break;
+    if (keep.includes(sha)) continue;
+    out.push(sha); total -= item.bytes;
+  }
+  return out;
 }
 
 /** A conservative, filename-only association. A revision note never inherits an unrevisioned drawing.
@@ -10956,7 +11021,7 @@ function h(tag        , attrs                          = {}, ...kids         )  
 
 
 const F = { FLOWS_DIR, FLOW_GROUPS, flowDefs, flowDef, flowSections, allFields, noteValue, dynValue, linkedRequirements, verificationRequirements, verificationContext, verificationRows, flowTableRows, authorName, nextFlowId, flowPath, flowDraftBaseline, startFlow, flowShown, submittable, fieldOptions, sectionContent, flowHash, sectionState, flowNeedsReview, flowReviewFields, setFlowReview, missingRequired, submitSection, firmwareYaml, planGroups, renderFlowNote, parseFlowNote, flowListVersion, listFlows, planSaveFlow };
-const X = { EXT_BLOCK, EXT_KINDS, EXT_HEADING, DEFAULT_EXT_ROOTS, renderExtBlock, parseExtBlock, extRefsOf, nameMatchesPn, drawingRevisionMatches, isRedlineName, revFromName, EXT_FILE_TYPES, skippedName, findExtFiles, userZoneEnd, withExtRef, withoutExtRef, planAddExtRef, planRemoveExtRef, extTargetOf, extCheck, matchDocumentToPart, planAddExtRefs, planCurrentDrawing };
+const X = { EXT_BLOCK, EXT_KINDS, EXT_HEADING, DEFAULT_EXT_ROOTS, renderExtBlock, parseExtBlock, extRefsOf, nameMatchesPn, drawingRevisionMatches, isRedlineName, revFromName, EXT_FILE_TYPES, skippedName, extNorm, findExtFiles, scanExtTree, userZoneEnd, withExtRef, withoutExtRef, planAddExtRef, planRemoveExtRef, extTargetOf, extCheck, extViewPlan, extCacheEvict, matchDocumentToPart, planAddExtRefs, planCurrentDrawing };
 
 /** This computer's flow database (D-0170), when the host has one. Drafts are unsaved edits between submits. */
                      
