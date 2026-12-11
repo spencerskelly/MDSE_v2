@@ -3233,69 +3233,217 @@ async function assertWorkspaceJournalReady(fs       ,path         ,root       ,n
  return report;
 }
 
+/* ../../importer/src/bom_taxonomy.ts */
+/* GENERATED 2026-12-10 (D-0208) from the owner's all-BOMs classification (its Type and Subtype columns, built from description keywords).
+ * Only taxonomy names and part-type words: no part numbers, descriptions or customer names (DAT-002). Edit the vault's copy
+ * (99_System/06_Config/BOM Categories.md), not this file. A word with ^ counts only as the first word of a description. */
+
+const taxS = (category        , type        , words        , also           )               => ({ category, type, words: words ? words.split(" ") : [], ...(also ? { also } : {}) });
+const taxT = (type        , words        )               => ({ category: "", type, words: words.split(" ") });
+/** The part types: the folder under BOM/Parts/<Part|Assembly> (D-0208). */
+const BOM_TYPES           = ["Assembly", "Document", "Electrical Component", "Electronic Component", "Engineering Data", "Kit", "Label & Packaging", "Material Consumable", "Mechanical", "PCB (bare)", "PCBA", "Placeholder", "Process Service", "Software Firmware", "Standard Hardware", "Wire & Cable"];
+/** Subtype rules (the subtype is bomCategory), most common first, then type-only rules for a part no subtype word places. */
+const BOM_TAXONOMY_RULES                 = [
+  taxS("Drawing", "Engineering Data", ""),
+  taxS("Cable Assembly", "Wire & Cable", "^CBL ^ENDSLEV ^LENGTH CORDSET", ["Cable ASM"]),
+  taxS("Resistor", "Electronic Component", "^RES"),
+  taxS("Screw", "Standard Hardware", "^CHIPBOARD ^CYLINDER ^SCR ^SCREW ^SCREWED ^SCRW ^THREAD MACH PHP PPH"),
+  taxS("Capacitor", "Electronic Component", "^CAP CAPACITOR"),
+  taxS("Connector", "Electrical Component", "^ADAPTER ^PLUG ^SOCKET ^SQUARE"),
+  taxS("Termination", "Wire & Cable", "^LUG ^TERM CRIMP", ["Crimp", "Lug"]),
+  taxS("IC", "Electronic Component", "^CURRENT ^IC ^MCU ^MICRO"),
+  taxS("Wire", "Wire & Cable", "^WIRE IRRADPVC PVC"),
+  taxS("Label", "Label & Packaging", "DECAL LABEL LBL NAMEPLATE"),
+  taxS("Label Drawing", "Engineering Data", ""),
+  taxS("Gerber PCB Fab Data", "Engineering Data", "BOM GERBER", ["EE BOM", "Gerber"]),
+  taxS("Bracket Mount", "Mechanical", "^BRACKET ^BRKT ^MOUNT ^SUPPORT", ["Bracket"]),
+  taxS("Washer", "Standard Hardware", "^WASHER SPLOCK"),
+  taxS("Inductor Ferrite Choke", "Electronic Component", "^CHOKE ^FERRITE ^INDUCTOR ^INTERPHASE ^TOROID", ["Inductor"]),
+  taxS("Diode Rectifier", "Electronic Component", "^DIODE ^RECTIFIER"),
+  taxS("Nameplate Rating Label", "Label & Packaging", ""),
+  taxS("Nut", "Standard Hardware", "^LOCKNUT ^NUT"),
+  taxS("Installation Instructions", "Document", "^INST ^INSTALLATION MANUAL", ["Manual"]),
+  taxS("Mechanical Sub-Assembly", "Mechanical", "", ["Product ASM"]),
+  taxS("Schematic", "Engineering Data", "SCH SCHEMATIC"),
+  taxS("Standoff Spacer", "Standard Hardware", "^ISOLATOR ^SPACER ^STANDOFF SPCR", ["Spacer"]),
+  taxS("Connector Contact", "Electrical Component", "^CONTACT"),
+  taxS("Connector Housing", "Electrical Component", "CONN CONNECTOR HOUSING HSG HSNG PIN SHROUD", ["Connector"]),
+  taxS("Outside Process", "Process Service", "^OP ^OUTSIDE"),
+  taxS("Panel Plate", "Mechanical", "^PLATE ^PNL ^SHEET ^SHELF", ["ME ASM"]),
+  taxS("Transformer", "Electrical Component", "^THT ^XFMR TRANSFORMER"),
+  taxS("Heat-Shrink Tubing Sleeving", "Material Consumable", "^HEAT ^SHRINK ^SLEEVE ^SLEEVING ^SPLIT ^TUBING", ["Tubing"]),
+  taxS("Transistor Power Semiconductor", "Electronic Component", "^IGBT ^XSTR", ["IGBT"]),
+  taxS("Bare PCB", "PCB (bare)", "^AW ^PCB", ["PCB"]),
+  taxS("Adhesive Sealant Potting", "Material Consumable", "^ADH ^ADHESIVE ^POTTING ^PRIMER COATING COMPOUND SEAL", ["Adhesive"]),
+  taxS("Strain Relief Grommet Bushing", "Standard Hardware", "^BUSHING ^GROMMET ^STRAIN ^STRN", ["Bushing"]),
+  taxS("PCBA", "PCBA", "PCBA"),
+  taxS("Firmware Software", "Software Firmware", "^SOFTWARE FIRMWARE", ["Firmware"]),
+  taxS("Kit (other)", "Kit", ""),
+  taxS("Enclosure Housing", "Mechanical", "^BAFFLE ^CASE ^CHASSIS ^ENCL ^ENCLOSURE ^LID DOOR DUCTING PANEL", ["Door", "Lid", "ME Part", "Panel"]),
+  taxS("Terminal Block", "Electrical Component", "^CONDUCTOR ^FEED ^HIGH BLOCK"),
+  taxS("ECU Controller", "PCBA", "^PROD ^PROGRAMMED"),
+  taxS("User Operation Manual", "Document", ""),
+  taxS("Fuse", "Electrical Component", "^FUSE"),
+  taxS("Busbar", "Electrical Component", "^BUS ^BUSBAR BAR", ["Bus Bar"]),
+  taxS("Instructions", "Document", "^INSTR ^INSTRUCTIONS"),
+  taxS("Charger System", "Assembly", "^SYSTEM"),
+  taxS("Bolt", "Standard Hardware", "^BOLT"),
+  taxS("Cable Kit", "Kit", ""),
+  taxS("Warning Safety Label", "Label & Packaging", ""),
+  taxS("Tape", "Material Consumable", "^FOIL ^TAPE"),
+  taxS("Foam Padding", "Material Consumable", "^EPE ^FOAM"),
+  taxS("Sensor", "Electronic Component", "^TRANSDUCER"),
+  taxS("O-Ring Seal", "Standard Hardware", "^NACS ^RING"),
+  taxS("Cover Lid Door", "Mechanical", "^COVER"),
+  taxS("Power Supply Converter", "Electrical Component", "^BATT ^PM ^POWER CONVERTER PWRSPLY", ["Power Supply"]),
+  taxS("Test Procedure Spec", "Engineering Data", ""),
+  taxS("Conduit Wire Duct", "Material Consumable", "^BG ^CONDUIT ^WIRING"),
+  taxS("Cable Tie Tie Mount", "Standard Hardware", "^VELCRO TIE", ["Cable Mgmt"]),
+  taxS("BOM Wire List", "Engineering Data", ""),
+  taxS("Power PCBA", "PCBA", "^PWR"),
+  taxS("Clamp Clip", "Standard Hardware", "^CLAMP ^RETAINING"),
+  taxS("Box Carton", "Label & Packaging", "^BOX SHIPPING STRAP STRAPPING STRAPS WRAP", ["Packaging"]),
+  taxS("Communication Antenna", "Electrical Component", "^ANTENNA ^MODEM"),
+  taxS("Fan Blower", "Electrical Component", "^FAN", ["Fan"]),
+  taxS("Relay", "Electronic Component", "^RELAY"),
+  taxS("Spares Kit List", "Kit", "^SPARE ^SPARES"),
+  taxS("Procedure Work Instruction", "Engineering Data", ""),
+  taxS("EV Inlet Coupler Part", "Electrical Component", "^TERMINAL"),
+  taxS("Switch", "Electrical Component", "^PUSH ^SWITCH"),
+  taxS("Cable", "Wire & Cable", ""),
+  taxS("Surge Protection", "Electronic Component", "^SURGE ^VARISTOR"),
+  taxS("Fitting (conduit fluid)", "Standard Hardware", "^FITTING", ["Fitting"]),
+  taxS("Specification", "Engineering Data", "REQUIREMENTS", ["Requirements"]),
+  taxS("Contactor", "Electrical Component", "^CONTACTOR"),
+  taxS("Fuse Holder", "Electrical Component", "HOLDER"),
+  taxS("Shield Insulator Barrier", "Mechanical", "^SHIELD ^TUNNEL INSOLATION", ["Isolator"]),
+  taxS("Thermistor", "Electrical Component", "^THERMISTOR"),
+  taxS("Cable Gland Cord Grip", "Standard Hardware", "^CORD"),
+  taxS("Packaging Insert Tray", "Label & Packaging", "^TRAY"),
+  taxS("Placeholder", "Placeholder", ""),
+  taxS("Display HMI", "Electrical Component", "^DISPLAY DSPL", ["Display"]),
+  taxS("Fan Guard Grill", "Mechanical", ""),
+  taxS("Coating Charge", "Process Service", "^CHARGE"),
+  taxS("LED", "Electronic Component", ""),
+  taxS("Sub-Assembly", "Assembly", "", ["Product"]),
+  taxS("Controller I O Module", "Electrical Component", "^ET ^SIMATIC"),
+  taxS("Decal Overlay", "Label & Packaging", "^OVERLAY"),
+  taxS("Heatsink", "Mechanical", "^HEATSINK"),
+  taxS("Crystal Oscillator", "Electronic Component", "^CRYSTAL"),
+  taxS("Deployment Package", "Software Firmware", ""),
+  taxS("Indicator Lamp", "Electrical Component", "^LAMP"),
+  taxS("Bag Envelope Wrap", "Label & Packaging", "^BAG ^BUBBLE"),
+  taxS("Circuit Breaker RCD", "Electrical Component", "^CIRCUIT ^RCD"),
+  taxS("Rivet", "Standard Hardware", "^RIVET"),
+  taxS("Pin Key", "Standard Hardware", "^FIXING ^KEY"),
+  taxS("Charging Cable", "Wire & Cable", ""),
+  taxS("Interface Comms PCBA", "PCBA", ""),
+  taxS("Hinge Latch Lock", "Standard Hardware", ""),
+  taxS("Mechanical (other)", "Mechanical", "^GSKT"),
+  taxS("Installation Kit", "Kit", ""),
+  taxS("Manual Packaging Kit", "Kit", ""),
+  taxS("EMI Filter", "Electrical Component", "^FILTER"),
+  taxS("Gasket Seal", "Mechanical", "^GASKET", ["Gasket"]),
+  taxS("Stud Threaded Insert", "Standard Hardware", "^STUD", ["Stud"]),
+  taxS("Electrical Sub-Assembly", "Electrical Component", ""),
+  taxS("Optocoupler", "Electronic Component", ""),
+  taxS("Grounding", "Electrical Component", ""),
+  taxS("Thermal Management", "Electrical Component", "^PUMP ^THERMOSTAT"),
+  taxS("Rail DIN Rail", "Mechanical", "^STRUT"),
+  taxS("Bumper Foot", "Standard Hardware", "^BUMPER"),
+  taxS("Software Tool", "Software Firmware", "^TOOL"),
+  taxS("Meter", "Electrical Component", ""),
+  taxS("Battery Monitor (BMID)", "Electrical Component", "^BMID ^SENSOR"),
+  taxS("Lubricant Thermal Compound", "Material Consumable", ""),
+  taxS("Raw Stock", "Material Consumable", ""),
+  taxS("Handle Knob Lever", "Mechanical", "^HANDLE"),
+  taxS("Packing Instructions Slip", "Label & Packaging", "^PACKING"),
+  taxS("Hardware Kit", "Kit", ""),
+  taxS("Chemical Fluid", "Material Consumable", ""),
+  taxS("Harness", "Wire & Cable", ""),
+  taxS("Pallet Crate", "Label & Packaging", "^PALLET"),
+  taxS("Test Fixture Tooling", "Assembly", ""),
+  taxS("Material (other)", "Material Consumable", ""),
+  taxS("Coating Paint Marker", "Material Consumable", ""),
+  taxS("Fluid Pipe Fitting", "Mechanical", "^PIPE"),
+  taxS("Jumper Test Point", "Electronic Component", ""),
+  taxS("Solder Flux", "Material Consumable", "^SOLDER"),
+  taxS("Battery", "Electrical Component", ""),
+  taxS("Anchor Fastener (other)", "Standard Hardware", ""),
+  taxS("Wire List", "Document", "^DOC"),
+  taxS("Card Flyer Poster", "Document", ""),
+  taxS("Cordset", "Assembly", "^TC"),
+  taxS("Frame Base Pedestal", "Mechanical", ""),
+  taxS("Actuator Motor Lock", "Electrical Component", ""),
+  taxS("Light Pipe Lens Window", "Mechanical", ""),
+  taxS("Grid Cord", "Wire & Cable", ""),
+  taxS("Buzzer Audio", "Electronic Component", ""),
+  taxS("PCB Power Terminal", "Electrical Component", ""),
+  taxS("Relay Socket", "Electrical Component", ""),
+  taxS("Service Rework Kit", "Kit", ""),
+  taxS("RFID Payment", "Electrical Component", ""),
+  taxS("Barcode ID Label", "Label & Packaging", ""),
+  taxS("Parameter Configuration", "Software Firmware", ""),
+  taxS("Warranty Service Info", "Document", ""),
+  taxS("Tank Reservoir", "Mechanical", ""),
+  taxS("Source-Controlled Part", "Electrical Component", ""),
+  taxS("Other", "Electrical Component", ""),
+  taxS("Source Control Drawing", "Engineering Data", ""),
+  taxS("Terminal Accessory", "Mechanical", ""),
+  taxS("Shunt", "Electrical Component", ""),
+  taxS("Display", "Electronic Component", ""),
+  taxS("Bend Relief Cable Mgmt", "Mechanical", ""),
+  taxS("Coupler Connector Assembly", "Assembly", ""),
+  taxT("Assembly", "^CHAMP"),
+  taxT("Document", "^INSTRUCTION ^MANUAL"),
+  taxT("Electrical Component", "^AC ^CONN ^CONNECTOR ^DC"),
+  taxT("Electronic Component", "^SMD ^THD"),
+  taxT("Kit", "^KIT"),
+  taxT("Label & Packaging", "^LABEL ^LBL"),
+  taxT("Mechanical", "^BASE ^DOOR ^FRAME ^GUSSET ^LAGERBOCK ^PANEL ^RAIL"),
+  taxT("PCBA", "^PCBA"),
+  taxT("Process Service", "^CHG"),
+  taxT("Software Firmware", "^SW"),
+  taxT("Standard Hardware", "^CLIP ^HEX ^HEXAGON"),
+];
+
 /* ../../importer/src/bom_category.ts */
 /* BOM part classification (D-0192): a level from structural and commercial evidence and a category (the BOM file's `category` column, else the words of the description).
  * The two decide the folder `BOM/Parts/<Product|Assembly|Part>/<category>` (BOM-041); `bomCategory`, `bomRole`, `level` and `makeBuy` are the properties a person or a tool queries.
  * Rules are ordered and the first with a word in the description wins. Words are whole words of letters and digits, upper-cased. */
-                                                                                // also: other names for the same category (D-0144)
-const R = (category        , words        , also           )               => ({ category, words: words.split(" "), ...(also ? { also } : {}) });
-/* D-0144: the categories are the owner's own (the Field Station BOM, 2026-11-07). The word nearest the start of the description decides, since a description starts with what the part is (SCREW MACH ... CONE WASHER is a screw); the table's order breaks a tie between two categories that share a word. */
-const DEFAULT_CATEGORY_RULES                 = [
-  R("Terminal Block", "BLOCK"),
-  R("Cable Mgmt", "CLAMP TIE", ["Cable Tie Tie Mount"]),
-  R("Schematic", "SCHEMATIC SCH"),
-  R("Gerber", "GERBER"),
-  R("EE BOM", "BOM"),
-  R("Manual", "MANUAL INSTRUCTIONS"),
-  R("Firmware", "FIRMWARE SOFTWARE"),
-  R("Requirements", "REQUIREMENTS"),
-  R("Label", "LABEL LBL DECAL NAMEPLATE"),
-  R("Cable ASM", "CBL CORDSET", ["Cable Assembly"]),
-  R("Tubing", "TUBING SHRINK SLEEVE", ["Heat-Shrink Tubing Sleeving"]),
-  R("Adhesive", "ADH ADHESIVE TAPE FOAM COMPOUND SEAL COATING", ["Adhesive Sealant Potting"]),
-  R("Packaging", "SHIPPING BUBBLE WRAP BAG STRAP STRAPS STRAPPING"),
-  R("Nut", "NUT"),
-  R("Washer", "WASHER SPLOCK SPLIT"),
-  R("Bolt", "BOLT"),
-  R("Stud", "STUD"),
-  R("Spacer", "SPACER STANDOFF SPCR", ["Standoff Spacer"]),
-  R("Rivet", "RIVET"),
-  R("Screw", "SCREW SCR MACH PHP PPH"),
-  R("Lug", "LUG"),
-  R("Crimp", "CRIMP"),
-  R("Connector", "CONNECTOR CONN SHROUD HSG HSNG HOUSING PIN"),
-  R("Bracket", "BRKT BRACKET SHELF", ["Bracket Mount"]),
-  R("Gasket", "GASKET GSKT"),
-  R("Bus Bar", "BAR BUSBAR"),
-  R("Switch", "SWITCH"),
-  R("Fan", "FAN"),
-  R("Fuse Holder", "HOLDER"),
-  R("Fuse", "FUSE"),
-  R("Heatsink", "HEATSINK"),
-  R("Transformer", "XFMR TRANSFORMER"),
-  R("Inductor", "INDUCTOR CHOKE", ["Inductor Ferrite Choke"]),
-  R("Capacitor", "CAPACITOR CAP"),
-  R("Sensor", "SENSOR TRANSDUCER THERMISTOR"),
-  R("Fitting", "FITTING"),
-  R("ME Part", "PANEL LID DOOR BAFFLE ENCL ENCLOSURE DUCTING", ["Panel", "Lid", "Door"]),
-  R("PCBA", "PCBA"),
-  R("PCB", "PCB", ["Bare PCB"]),
-  R("Wire", "WIRE PVC IRRADPVC CORD"),
-  R("Contactor", "CONTACTOR"),
-  R("IGBT", "IGBT"),
-  R("Display", "DSPL DISPLAY"),
-  R("Power Supply", "PWRSPLY CONVERTER", ["Power Supply Converter"]),
-  R("Bushing", "BUSHING"),
-  R("Isolator", "ISOLATOR INSOLATION"),
-];
+                                                                                                                                                                                                          // also: other names for the same category (D-0144)
+/* D-0208: the table is the owner's all-BOMs classification: subtypes (bomCategory) with their type (the folder), generated into bom_taxonomy.ts.
+ * A word written ^WORD counts only as the first word of a description; the first word decides first, then the word nearest the start (BOM-063). */
+
+const DEFAULT_CATEGORY_RULES                 = BOM_TAXONOMY_RULES;
 const NO_CATEGORY = "Uncategorized";
                                                    
                                         
                                                 
 
+/** The rule a description matches: its first word against ^words, then the word nearest the start against plain words (D-0144, D-0208). */
+function bomMatch(description        , rules                )                      {
+  const t = description.toUpperCase().match(/[A-Z][A-Z0-9]+/g) ?? [];
+  if (t[0]) { const f = "^" + t[0]; for (const r of rules) if (r.words.includes(f)) return r; }
+  for (const x of t) for (const r of rules) if (r.words.includes(x)) return r;
+  for (const x of t.slice(1)) for (const r of rules) if (r.words.includes("^" + x)) return r;   // a first-word word later in the description, after every plain word
+  return null;
+}
 function bomCategoryOf(description        , rules                 = DEFAULT_CATEGORY_RULES)         {
-  for (const x of description.toUpperCase().match(/[A-Z][A-Z0-9]+/g) ?? []) for (const r of rules) if (r.words.includes(x)) return r.category;   // D-0144: earliest word wins
-  return NO_CATEGORY;
+  return bomMatch(description, rules.filter((r) => r.category))?.category ?? NO_CATEGORY;
+}
+/** D-0208: subtype and type from the description: a subtype rule gives both; else a type-only rule gives the type. */
+function bomClassify(description        , rules                 = DEFAULT_CATEGORY_RULES)                                     {
+  const s = bomMatch(description, rules.filter((r) => r.category));
+  if (s) return { category: s.category, type: s.type ?? "" };
+  return { category: NO_CATEGORY, type: bomMatch(description, rules.filter((r) => !r.category))?.type ?? "" };
+}
+/** A name made safe for a folder: no reserved characters, no trailing dot or space (D-0204). */
+const bomFolderName = (t        )         => t.replace(/[\\/:*?"<>|#^[\]]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60).replace(/[. ]+$/, "");
+/** D-0208: the type of a subtype the table knows (by name or an also name), or "". */
+function bomTypeOfCategory(category        , rules                 = DEFAULT_CATEGORY_RULES)         {
+  const k = category.trim().toLowerCase(); if (!k) return "";
+  return rules.find((r) => r.category && r.type && (r.category.toLowerCase() === k || !!r.also?.some((a) => a.toLowerCase() === k)))?.type ?? "";
 }
 /** final: has child lines and no parent in the BOMs read; sub: has both; part: no child lines, used somewhere; unused: neither. */
 const bomRoleOf = (hasChildren         , hasParent         )          => (hasChildren ? (hasParent ? "sub" : "final") : hasParent ? "part" : "unused");
@@ -3326,56 +3474,70 @@ const bomCategoryInTable = (named        , rules                )          => { 
 /** The folder of a part under `dir` (default BOM): level, then category (BOM-041). */
 const bomPartFolder = (dir        , level          , category        )         => `${dir}/Parts/${LEVEL_FOLDER[level]}${category ? "/" + category : ""}`;   // D-0206: a top assembly that is no product has no category folder
 
-/** D-0206: the product lines. Only an assembly whose description starts with one of them (after SYS/SYSTEM) is a Product; the line is its folder. */
-const DEFAULT_PRODUCT_LINES = ["ProCore", "DVS", "MVS", "BMID", "SVS", "PosiGuard", "ELT", "RVX", "PT3", "PT4"];
+/** D-0206: the product lines. Only an assembly whose description starts with one of them (after SYS/SYSTEM or ASSY/ASSEMBLY, D-0208) is a Product; the line is its folder.
+ * An entry may list other spellings in brackets: `Powerstation (PWR STN, POWER STATION)`. */
+const DEFAULT_PRODUCT_LINES = ["ProCore", "DVS", "MVS", "BMID", "SVS", "PosiGuard", "ELT", "RVX", "PT3", "PT4", "Powerstation (PWR STN, POWER STATION)"];
+const productEntry = (e        )                                          => {
+  const m = /^([^()]+?)\s*(?:\(([^()]*)\))?$/.exec(e.trim()); const name = (m?.[1] ?? e).trim();
+  return { name, spellings: [name, ...(m?.[2] ?? "").split(",")].map((x) => x.toUpperCase().match(/[A-Z0-9]+/g) ?? []).filter((x) => x.length) };
+};
 function bomProductLine(description        , lines           = DEFAULT_PRODUCT_LINES)                {
   const t = description.toUpperCase().match(/[A-Z0-9]+/g) ?? [];
-  while (t.length && /^SYS(TEM|T)?$/.test(t[0] )) t.shift();
-  const w = t[0]; if (!w) return null;
-  // the line's name, or the name followed by a model number (DVS150, SVS100N, MVS-800 reads as MVS)
-  return lines.find((l) => { const k = l.toUpperCase(); return w === k || (w.startsWith(k) && /^\d/.test(w.slice(k.length))); }) ?? null;
+  while (t.length && /^(SYS|SYST|SYSTEM|ASSY|ASSEMBLY)$/.test(t[0] )) t.shift();
+  if (!t[0]) return null;
+  for (const e of lines.map(productEntry)) for (const sp of e.spellings) {
+    if (sp.length > 1) { if (sp.every((w, i) => t[i] === w)) return e.name; continue; }
+    // one word: the name, or the name followed by a model number (DVS150, SVS100N; MVS-800 reads as MVS)
+    const k = sp[0] , w = t[0] ; if (w === k || (w.startsWith(k) && /^\d/.test(w.slice(k.length)))) return e.name;
+  }
+  return null;
 }
+/** Split a product-lines list at commas outside brackets. */
+const splitProductLines = (v        )           => (v.match(/[^,(]+(?:\([^)]*\))?/g) ?? []).map((x) => x.trim()).filter(Boolean);
 
 /** D-0076: the vault's own copy of the table. A person edits it in Obsidian; the importer reads it from the vault each run. */
 const CATEGORY_RULES_PATH = "99_System/06_Config/BOM Categories.md";
 function renderCategoryRules(rules                 = DEFAULT_CATEGORY_RULES, productLines           = DEFAULT_PRODUCT_LINES)         {
+  const head = (r              )         => `${r.category}${r.type ? (r.category ? " " : "") + "[" + r.type + "]" : ""}`;
   return [
     "# BOM categories", "",
-    "The importer sorts each BOM part into a folder by the words of its description (`BOM/Parts/<Product|Assembly|Part>/<category>`) and writes the category as `bomCategory`. A BOM file may carry a `category` column; a part with a value there uses it, if it is a category below.",
+    "The importer files each BOM part by its type and writes its subtype as `bomCategory` and its type as `bomType` (D-0208): `BOM/Parts/<Part|Assembly>/<type>`. A BOM file's `Type` and `Subtype` (or `category`) columns decide first; a subtype below gives its type. A part the file does not classify is placed by the words of its description.",
     "Edit this list to change how parts are sorted. A note already in the vault keeps its folder; the BOM update scan offers its new `bomCategory`.", "",
-    "One rule per line, written `- Category name: WORD WORD WORD`. The category name is also the folder name.",
-    "Rules are tried from the top. The first rule with one of its words in the description wins, so put the more specific rule higher.",
-    "Words are whole words of letters and digits, upper or lower case. A part no rule matches is `Uncategorized`.",
-    "The same category may appear on more than one line. Only lines that start with a dash and a space are rules.",
-    "The word nearest the start of the description decides (a description starts with what the part is); when two categories share a word, the one higher in the list wins.",
-    "A line `- Category also: Name, Name` makes those names the same category: a BOM file that names one of them is filed under Category.",
-    "The line `- Product lines: Name, Name` lists the product lines. Only an assembly whose description starts with one of them (after SYS or SYSTEM; a model number may follow, as in DVS150) is a Product, filed under `BOM/Parts/Product/<line>`. A top assembly that is no product goes in `BOM/Parts/Assembly` itself.", "",
+    "One subtype per line, written `- Subtype [Type]: WORD ^WORD`. The type is the folder name. A line `- [Type]: WORD` places only the type, for a part no subtype word places.",
+    "A word written `^WORD` counts only as the first word of the description; the first word decides first, then the word nearest the start (a description starts with what the part is). When two lines share a word, the higher one wins.",
+    "Words are whole words of letters and digits, upper or lower case. A part no line matches is `Uncategorized`.",
+    "A line `- Subtype also: Name, Name` makes those names the same subtype: a BOM file that names one of them is filed under it (older category names such as Cable ASM or Crimp are listed this way).",
+    "The line `- Product lines: Name, Name` lists the product lines; other spellings go in brackets, as in `Powerstation (PWR STN, POWER STATION)`. Only an assembly whose description starts with one of them (after SYS, SYSTEM, ASSY or ASSEMBLY; a model number may follow, as in DVS150) is a Product, filed under `BOM/Parts/Product/<line>`. A top assembly that is no product goes in `BOM/Parts/Assembly` itself.", "",
     `- Product lines: ${productLines.join(", ")}`, "",
-    ...rules.flatMap((r) => [`- ${r.category}: ${r.words.join(" ")}`, ...(r.also?.length ? [`- ${r.category} also: ${r.also.join(", ")}`] : [])]), "",
+    ...rules.flatMap((r) => [`- ${head(r)}: ${r.words.join(" ")}`.replace(/ $/, ""), ...(r.also?.length ? [`- ${r.category} also: ${r.also.join(", ")}`] : [])]), "",
   ].join("\n");
 }
 /** The rules in a vault's category file, or null with the reason when the file is not usable. Never partial: one bad line and the defaults are used, so a typo cannot silently move parts. */
 function parseCategoryRules(text        )                                                                                {
   const rules                 = [], problems           = []; let productLines                      ;
   text.replace(/\r\n/g, "\n").split("\n").forEach((line, i) => {
-    const m = /^- (.+?): (.*)$/.exec(line); if (!m) return;
-    if (/^product lines$/i.test(m[1] .trim())) {   // D-0206
-      const names = m[2] .split(",").map((x) => x.trim()).filter(Boolean);
-      if (!names.length || names.some((n) => !/^[A-Za-z][A-Za-z0-9]+$/.test(n))) problems.push(`line ${i + 1}: "${m[2]}" is not a list of product line names (letters and digits)`); else productLines = names;
+    const m = /^- (.+?):(?: (.*))?$/.exec(line.replace(/\s+$/, "")); if (!m) return;
+    const body = m[2] ?? "";
+    if (/^product lines$/i.test(m[1] .trim())) {   // D-0206, D-0208
+      const names = splitProductLines(body);
+      if (!names.length || names.some((n) => !/^[A-Za-z][A-Za-z0-9]+(?:\s*\([A-Za-z0-9 ,-]+\))?$/.test(n))) problems.push(`line ${i + 1}: "${body}" is not a list of product line names (letters and digits, other spellings in brackets)`); else productLines = names;
       return;
     }
     const also = /^(.+) also$/.exec(m[1] .trim());
     if (also) {   // D-0144: other names for a category
-      const target = rules.find((r) => r.category === also[1] .trim()), names = m[2] .split(",").map((x) => x.trim()).filter(Boolean);
-      if (!target) problems.push(`line ${i + 1}: "${also[1]}" is not a category above this line`); else if (!names.length || names.some((n) => /[\\/:*?"<>|]/.test(n))) problems.push(`line ${i + 1}: "${m[2]}" is not a list of names`); else target.also = [...(target.also ?? []), ...names];
+      const target = rules.find((r) => r.category === also[1] .trim()), names = body.split(",").map((x) => x.trim()).filter(Boolean);
+      if (!target) problems.push(`line ${i + 1}: "${also[1]}" is not a category above this line`); else if (!names.length || names.some((n) => /[\\/:*?"<>|]/.test(n))) problems.push(`line ${i + 1}: "${body}" is not a list of names`); else target.also = [...(target.also ?? []), ...names];
       return;
     }
-    const category = m[1] .trim(), words = (m[2] .toUpperCase().match(/[A-Z0-9]+/g) ?? []);
-    if (/[\\/:*?"<>|]/.test(category) || /^\.+$/.test(category)) problems.push(`line ${i + 1}: "${category}" cannot be a folder name`);
+    const tm = /^(.*?)\s*\[([^\]]+)\]$/.exec(m[1] .trim()), category = (tm ? tm[1]  : m[1] ).trim(), type = tm ? tm[2] .trim() : undefined;
+    const words = (body.toUpperCase().match(/\^?[A-Z0-9]+/g) ?? []), bad = words.filter((w) => !/^\^?[A-Z][A-Z0-9]+$/.test(w));
+    if (/[\\/:*?"<>|]/.test(category) || /^\.+$/.test(category) || (type !== undefined && (/[\\/:*?"<>|]/.test(type) || !type))) problems.push(`line ${i + 1}: "${m[1] .trim()}" cannot be a folder name`);
     else if (category === NO_CATEGORY) problems.push(`line ${i + 1}: "${NO_CATEGORY}" is what no match gets; it cannot have words`);
-    else if (!words.length) problems.push(`line ${i + 1}: "${category}" has no words`);
-    else if (words.some((w) => !/^[A-Z][A-Z0-9]+$/.test(w))) problems.push(`line ${i + 1}: a word must start with a letter and have two or more characters (${words.filter((w) => !/^[A-Z][A-Z0-9]+$/.test(w)).join(", ")})`);
-    else rules.push({ category, words });
+    else if (!category && !type) problems.push(`line ${i + 1}: no subtype or type`);
+    else if (!words.length && !type) problems.push(`line ${i + 1}: "${category}" has no words`);
+    else if (!words.length && !category) problems.push(`line ${i + 1}: "[${type}]" has no words`);
+    else if (bad.length) problems.push(`line ${i + 1}: a word must start with a letter and have two or more characters (${bad.join(", ")})`);
+    else rules.push({ category, words, ...(type ? { type } : {}) });
   });
   if (!rules.length && !problems.length) problems.push("no rule lines found");
   return { rules: problems.length ? null : rules, problems, ...(productLines && !problems.length ? { productLines } : {}) };
@@ -18520,7 +18682,7 @@ function mountPanel(root             , host           , opt                     
   let kwPick = new Map                (), kwOpen = "", kwFilter = "";
   function keywordsView()              {
     const box = h("div", {}), text = host.categoryRules?.() ?? null, parsed = text === null ? { rules: DEFAULT_CATEGORY_RULES, problems: []             } : parseCategoryRules(text);
-    const rules = parsed.rules ?? DEFAULT_CATEGORY_RULES, k = keywordGroups(ix ), cats = [...new Set([...rules.map((r) => r.category), ...k.byCategory.map((c) => c.category)])].filter((c) => c !== UNCATEGORIZED).sort();
+    const rules = parsed.rules ?? DEFAULT_CATEGORY_RULES, k = keywordGroups(ix ), cats = [...new Set([...rules.map((r) => r.category), ...k.byCategory.map((c) => c.category)])].filter((c) => !!c && c !== UNCATEGORIZED).sort();   // D-0208: type-only lines have no subtype
     box.append(h("div", { class: "callout" }, h("b", {}, `${k.uncategorized} of ${k.total} parts are Uncategorized`), " — grouped by the first word of the description. Pick a category for a word to see how many parts it would place and how many already-placed parts it would move; Apply adds the word to the category list and files the parts it places. Parts keep their folders; a re-import files new parts by the new list.", text === null && host.applyCategoryWord ? " The vault has no category list yet: Apply writes one." : ""));
     if (parsed.problems?.length) box.append(h("div", { class: "callout" }, h("b", {}, "The category list has problems: "), parsed.problems.join("; ")));
     const f = h("input", { type: "search", placeholder: "Filter words", value: kwFilter, "aria-label": "Filter words" })                    ;
@@ -19063,7 +19225,7 @@ function mountPanel(root             , host           , opt                     
   };
 }
 
-return { personalProfileUid, readPersonalDesktop, mountChangeResolution, loadChangeItems, planResolution, resolutionRecord, localLogsMode, localTransactionRoot, localLogCreate, readWithLocalLogs, mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, createIndexRebuilder, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, allFlowDrafts, inspectFlowDraft, restoreFlowDraft, currentFlow, listLocalDbCheckpoints, inspectLocalDbCheckpoint, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, localDbRecoveryRoot, localDbSnapshots, renderLocalDbRecovery, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, planRedlineCopy, applyRedlineCopy, redlineOpenPath, REDLINE_COPY_LIMIT, prepareManagedDocument, applyManagedDocument, inspectDocumentOperations, fingerprintDocumentInventory, documentDuplicateGroups, documentSafeRelative, inspectAttachmentPayloads, createAttachmentPayloads, verifyDocumentBytes, MANAGED_DOCUMENT_ROOT, MANAGED_DOCUMENT_LIMIT, transactionEvidenceStore, assertApplicationWriteReady, inspectWorkspaceJournalHolds, assertWorkspaceJournalReady, retainedBinaryCreate, txExecute, SyncGate, SyncController, workspaceCoordination, assertDirectoryDurability, sameGitDirectory, gitReadAdapter, collaborationReview, parseCollaborationPolicy, publicationPathAllowed, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, reviewImportParentRecovery, importSnapshotPath, validateImportReview, projectImportCoverage, mountImportReview, mountCollaborationPanel, mountWorkspacePanel, mountEngineeringWorkQueue, engineeringWorkQueue, mountEngineeringHandoff, buildEngineeringHandoff, publicationReader, Sha256, workspaceVaultUid, inspectWorkspaceEnrollmentJournal, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbAppendTransaction, userDbQuery, extCheck, skippedName };
+return { personalProfileUid, readPersonalDesktop, mountChangeResolution, loadChangeItems, planResolution, resolutionRecord, localLogsMode, localTransactionRoot, localLogCreate, readWithLocalLogs, mountWorkbench, mountPanel, WORKFLOW_ENTRY_LENS, QUICK_TEMPLATES, quickTemplatesFor, quickTemplate, planPlainNote, NUMBER_POLICY_PATH, NUMBER_REGISTER_PATH, DEFAULT_NUMBER_POLICY, parseNumberPolicy, renderNumberPolicy, parseNumberRegister, renderNumberRegister, nextPartNumberFromFiles, nextEcoNumberFromFiles, usedNumbers, newNumberIdentity, auditNumbers, withNumberRegister, voidNumbers, nextPartNumber, ecoDateNumber, nextEcoNumber, planCreateNumberedPart, planCreateUnnumberedPart, planCreateNumberedEco, planReplacePart, planPartLifecycle, contextLinkChoices, previewContextLinks, planAddElement, memberConnectionCanvas, LENSES, LENS_PROFILE, lensHasCanvas, lensHasTable, defaultSpec, STYLE, readZip, readFileList, readDirHandle, buildIndex, buildIndexAsync, createIndexRebuilder, toCanvas, pickCanvas, buildWithLimit, canvasLimitMessage, canvasLimitDefault, parseCanvasLimit, CANVAS_WARN_AT, CANVAS_LIMIT_MAX, addToCanvas, updateIncludedCanvas, cardNotePath, discoveryBoundary, discoveryOverlay, clearDiscovery, keepDiscoveryCandidates, dismissDiscoveryCandidates, isDiscoveryNode, structureCanvas, addChildren, autoLayout, refreshCanvas, toggleCard, cardAction, internalCanvas, uniqueCanvas, inheritedMembers, INHERIT_FROM, PREVIEW_DIR, PREVIEW_PATH, SAVED_DIR, PROFILES, edAuthor, edgeRefOfId, cdEdgeIds, cdDrawnLines, cdChoices, cdWhyNot, cdOtherWay, cdDropLine, cdLabelLine, planAddRelationship, edDiff, DEFAULT_CATEGORY_RULES, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, bomTypeOfCategory, openWorkbenchDb, rebuildFlowIndex, saveDraft, loadDraft, removeDraft, unsavedDrafts, allFlowDrafts, inspectFlowDraft, restoreFlowDraft, currentFlow, listLocalDbCheckpoints, inspectLocalDbCheckpoint, openFlowsOn, awaitingApproval, base64Bytes, saveDbFile, localDbRecoveryRoot, localDbSnapshots, renderLocalDbRecovery, WB_DB_PATH, renderGuide, guidePath, guideNeedsWrite, isIndexedPath, isGovernedText, EXT_BLOCK, EXT_KINDS, EXT_HEADING, EXT_FILE_TYPES, DEFAULT_EXT_ROOTS, parseExtBlock, extRefsOf, findExtFiles, planAddExtRef, planAddExtRefs, planRemoveExtRef, extTargetOf, matchDocumentToPart, drawingRevisionMatches, isRedlineName, planCurrentDrawing, planRedlineCopy, applyRedlineCopy, redlineOpenPath, REDLINE_COPY_LIMIT, prepareManagedDocument, applyManagedDocument, inspectDocumentOperations, fingerprintDocumentInventory, documentDuplicateGroups, documentSafeRelative, inspectAttachmentPayloads, createAttachmentPayloads, verifyDocumentBytes, MANAGED_DOCUMENT_ROOT, MANAGED_DOCUMENT_LIMIT, transactionEvidenceStore, assertApplicationWriteReady, inspectWorkspaceJournalHolds, assertWorkspaceJournalReady, retainedBinaryCreate, txExecute, SyncGate, SyncController, workspaceCoordination, assertDirectoryDurability, sameGitDirectory, gitReadAdapter, collaborationReview, parseCollaborationPolicy, publicationPathAllowed, compareConflict, operationRecovery, engineeringResolution, validateResolutionWorkspace, parseImportPackage, verifyImportTarget, importPackageHash, reconcileImportEvidence, importRowCounts, inspectImportHistory, reviewImportHistory, reconcileImportIntent, prepareImportRecovery, reviewImportParentRecovery, importSnapshotPath, validateImportReview, projectImportCoverage, mountImportReview, mountCollaborationPanel, mountWorkspacePanel, mountEngineeringWorkQueue, engineeringWorkQueue, mountEngineeringHandoff, buildEngineeringHandoff, publicationReader, Sha256, workspaceVaultUid, inspectWorkspaceEnrollmentJournal, USER_DB_ROOT, userDbOwner, userDbPath, userDbAppend, userDbAppendTransaction, userDbQuery, extCheck, skippedName };
 })();
 </script>
 <script>

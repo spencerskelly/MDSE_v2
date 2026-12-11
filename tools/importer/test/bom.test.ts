@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { deflateRawSync } from "node:zlib";
 import MDSE from "../../core/src/mdse_core.js";
-import { bomProductLine, DEFAULT_PRODUCT_LINES, CATEGORY_RULES_PATH, DEFAULT_CATEGORY_RULES, renderCategoryRules, parseCategoryRules, bomNamedCategory, bomCategoryOf } from "../src/bom_category.ts";
+import { bomProductLine, bomClassify, bomTypeOfCategory, DEFAULT_PRODUCT_LINES, CATEGORY_RULES_PATH, DEFAULT_CATEGORY_RULES, renderCategoryRules, parseCategoryRules, bomNamedCategory, bomCategoryOf } from "../src/bom_category.ts";
 import { buildBom, parseDelimited, detectLayout, parseBom, bomRevCompare, bomRevSchemeProblems, bomUnit, bomDate } from "../src/bom.ts";
 import { bomOwnedHash } from "../../core/src/bom_own.ts";
 import type { Grid } from "../src/bom.ts";
@@ -446,8 +446,9 @@ test("a part is sorted into a folder by level and category, and carries bomCateg
   const g = parseDelimited([H, row("TOP-1", "CHARGER ASSY", "1", "CAB-1", "CBL ASSY 3M", "make"), row("TOP-1", "CHARGER ASSY", "2", "SCR-1", "SCREW M4", "buy"), row("CAB-1", "CBL ASSY 3M", "1", "ODD-1", "THINGAMAJIG", "")].join("\n"));
   const r = buildBom(g, baseOpts), f = (pn: string) => r.files.find((x) => x.path.endsWith(`/${pn}.md`))!;
   assert.equal(f("TOP-1").path, "BOM/Parts/Assembly/TOP-1.md", "a top assembly that is no product line has no category folder (D-0206)");
-  assert.equal(f("CAB-1").path, "BOM/Parts/Assembly/Cable ASM/CAB-1.md");
-  assert.equal(f("SCR-1").path, "BOM/Parts/Part/Screw/SCR-1.md");
+  assert.equal(f("CAB-1").path, "BOM/Parts/Assembly/Wire & Cable/CAB-1.md", "D-0208: the folder is the type; parts and assemblies share the type folders");
+  assert.equal(f("SCR-1").path, "BOM/Parts/Part/Standard Hardware/SCR-1.md");
+  assert.match(f("CAB-1").content, /^bomCategory: Cable Assembly$/m); assert.match(f("CAB-1").content, /^bomType: Wire & Cable$/m);
   assert.equal(f("ODD-1").path, "BOM/Parts/Part/Uncategorized/ODD-1.md");
   const prop = (pn: string, k: string): string => new RegExp(`^${k}: (.*)$`, "m").exec(f(pn).content)?.[1] ?? "";
   assert.deepEqual([["TOP-1", "assembly", "make"], ["CAB-1", "assembly", "make"], ["SCR-1", "part", "buy"], ["ODD-1", "part", "other"]].map(([pn]) => [pn, prop(pn!, "level"), prop(pn!, "makeBuy")]), [["TOP-1", "assembly", "make"], ["CAB-1", "assembly", "make"], ["SCR-1", "part", "buy"], ["ODD-1", "part", ""]], "BOM-061 (D-0172: a blank source writes no makeBuy), BOM-042");
@@ -462,11 +463,11 @@ test("a category column, the BOM-063 keywords and the source column set the fold
   const g = parseDelimited([H, row("BRK-1", "BRKT 2MM", "Buy", ""), row("ENC-1", "ENCL TOP", "make", ""), row("SCH-1", "SCH MAIN", "buy", ""), row("FW-1", "FIRMWARE IMAGE", "buy", ""), row("CAT-1", "THINGAMAJIG", "buy", "screw"), row("CAT-2", "THINGAMAJIG", "Fab", "Nonsense")].join("\n"));
   const r = buildBom(g, baseOpts), f = (pn: string) => r.files.find((x) => x.path.endsWith(`/${pn}.md`))!;
   const prop = (pn: string, k: string): string => new RegExp(`^${k}: (.*)$`, "m").exec(f(pn).content)?.[1] ?? "";
-  assert.deepEqual(["BRK-1", "ENC-1", "FW-1", "CAT-1", "CAT-2"].map((pn) => prop(pn, "bomCategory")), ["Bracket", "ME Part", "Firmware", "Screw", "Nonsense"]);
+  assert.deepEqual(["BRK-1", "ENC-1", "FW-1", "CAT-1", "CAT-2"].map((pn) => prop(pn, "bomCategory")), ["Bracket Mount", "Enclosure Housing", "Firmware Software", "Screw", "Nonsense"]);
   assert.equal(f("SCH-1").path, "BOM/Documents/SCH/SCH-1.md", "D-0172 (BOM-069): a schematic line is a document, not a part"); assert.match(f("SCH-1").content, /^type: Document$/m); assert.match(f("SCH-1").content, /^docType: SCH$/m);
-  assert.equal(f("CAT-1").path, "BOM/Parts/Part/Screw/CAT-1.md", "a category column outranks the words and ignores case");
+  assert.equal(f("CAT-1").path, "BOM/Parts/Part/Standard Hardware/CAT-1.md", "a category column outranks the words and ignores case; its subtype gives the type folder (D-0208)");
   assert.deepEqual(["BRK-1", "ENC-1", "CAT-2"].map((pn) => prop(pn, "makeBuy")), ["buy", "make", "other"], "BOM-061: Buy is read as buy; an unknown source is other");
-  assert.equal(f("CAT-2").path, "BOM/Parts/Part/Nonsense/CAT-2.md", "D-0141: a category the BOM names is used as written");
+  assert.equal(f("CAT-2").path, "BOM/Parts/Part/Uncategorized/CAT-2.md", "D-0141/D-0208: a category the BOM names is kept as bomCategory as written; with no known type the folder is Uncategorized");
   assert.ok(r.findings.some((x) => x.code === "CATEGORY_NEW" && /Nonsense/.test(x.message)), "a category not in the list is reported");
   assert.ok(r.findings.some((x) => x.code === "MAKEBUY_OTHER" && /"Fab" 1/.test(x.message)), "the other source values are reported");
 });
@@ -477,17 +478,17 @@ test("a Subtype column is the category column and Type is kept as bomType (D-020
   const row = (type: string, sub: string, pn: string, cn: string): string => ["EVSE", type, sub, "TOP-1", "A", "01", "TOP ASSEMBLY", "make", "PRODUCTION", "1", pn, "A", "01", cn, "buy", "PRODUCTION", "", "", "", "", "", "1", "ea", "TOP-1A01"].join("\t");
   const g = parseDelimited([H, row("Mechanical", "Enclosure / Housing", "HSG-1", "11KW HOUSING CPL"), row("Electronic Component", "Resistor", "R-1", "RES 10K 0603"), row("Standard Hardware", "Screw", "S-1", "PLASTIC SCREW 3X10")].join("\n"));
   const r = buildBom(g, baseOpts), f = (pn: string) => r.files.find((x) => x.path.endsWith(`/${pn}.md`))!;
-  assert.equal(f("HSG-1").path, "BOM/Parts/Part/Enclosure Housing/HSG-1.md", "the file's Subtype decides, not the word HOUSING (Connector); a slash is not a folder");
-  assert.equal(f("R-1").path, "BOM/Parts/Part/Resistor/R-1.md", "a part the word table leaves Uncategorized is placed by its Subtype");
-  assert.equal(f("S-1").path, "BOM/Parts/Part/Screw/S-1.md", "a Subtype the table knows keeps the table's spelling");
+  assert.equal(f("HSG-1").path, "BOM/Parts/Part/Mechanical/HSG-1.md", "D-0208: the file's Type is the folder, not the word HOUSING (Connector)"); assert.match(f("HSG-1").content, /^bomCategory: Enclosure Housing$/m);
+  assert.equal(f("R-1").path, "BOM/Parts/Part/Electronic Component/R-1.md");
+  assert.equal(f("S-1").path, "BOM/Parts/Part/Standard Hardware/S-1.md"); assert.match(f("S-1").content, /^bomCategory: Screw$/m);
   assert.match(f("HSG-1").content, /^bomType: Mechanical$/m);
   assert.match(f("R-1").content, /^bomType: Electronic Component$/m);
   assert.doesNotMatch(f("TOP-1").content, /^bomType:/m, "a parent the file gives no Type for gets none");
-  // one folder per kind: the file's name for a table category files under the table's folder
-  assert.equal(bomNamedCategory("Cable Assembly", DEFAULT_CATEGORY_RULES), "Cable ASM");
-  assert.equal(bomNamedCategory("Bracket / Mount", DEFAULT_CATEGORY_RULES), "Bracket");
-  assert.equal(bomNamedCategory("Inductor / Ferrite / Choke", DEFAULT_CATEGORY_RULES), "Inductor");
-  assert.equal(bomNamedCategory("Strain Relief / Grommet / Bushing", DEFAULT_CATEGORY_RULES), "Strain Relief Grommet Bushing", "a broader subtype keeps its own name");
+  // D-0208: the all-BOMs subtypes are the table; the older category names (and a Power Station BOM's column) are also names
+  assert.equal(bomNamedCategory("Cable ASM", DEFAULT_CATEGORY_RULES), "Cable Assembly");
+  assert.equal(bomNamedCategory("Bracket / Mount", DEFAULT_CATEGORY_RULES), "Bracket Mount");
+  assert.equal(bomNamedCategory("Crimp", DEFAULT_CATEGORY_RULES), "Termination");
+  assert.equal(bomTypeOfCategory("Cable ASM", DEFAULT_CATEGORY_RULES), "Wire & Cable");
 });
 
 test("the vault's own category list sorts the parts; a bad list is ignored with a warning (D-0076)", () => {
@@ -499,10 +500,12 @@ test("the vault's own category list sorts the parts; a bad list is ignored with 
   assert.deepEqual(rt.rules, DEFAULT_CATEGORY_RULES, "the shipped file reads back to the built-in table");
   const vault = (text: string) => ({ ...baseOpts, existing: { hasVault: true, files: new Map([[CATEGORY_RULES_PATH, text]]) } });
   assert.equal(find(buildBom(g, baseOpts), "GRM-1"), "BOM/Parts/Part/Uncategorized/GRM-1.md");
-  assert.equal(bomNamedCategory("door", DEFAULT_CATEGORY_RULES), "ME Part", "D-0144: Panel, Lid and Door are ME Part");
+  assert.equal(bomNamedCategory("door", DEFAULT_CATEGORY_RULES), "Enclosure Housing", "D-0208: the older names Panel, Lid and Door are also names");
   assert.equal(bomCategoryOf("SCREW MACH 8-32 CONE WASHER"), "Screw", "D-0144: the earliest word decides"); assert.equal(bomCategoryOf("WASHER K-LOCK NUT"), "Washer");
   const own = buildBom(g, vault(renderCategoryRules([{ category: "Widgets", words: ["WIDGET"] }, ...DEFAULT_CATEGORY_RULES])));
-  assert.equal(find(own, "GRM-1"), "BOM/Parts/Part/Widgets/GRM-1.md");
+  assert.equal(find(own, "GRM-1"), "BOM/Parts/Part/Uncategorized/GRM-1.md", "D-0208: a subtype with no [Type] has no type folder");
+  const typed = buildBom(g, vault(renderCategoryRules([{ category: "Widgets", type: "Mechanical", words: ["^GIZMO"] }, ...DEFAULT_CATEGORY_RULES])));
+  assert.equal(find(typed, "GRM-1"), "BOM/Parts/Part/Mechanical/GRM-1.md", "a vault line `- Widgets [Mechanical]: ^GIZMO` places by the first word");
   assert.match(own.files.find((x) => x.path.endsWith("/GRM-1.md"))!.content, /^bomCategory: Widgets$/m);
   const bad = buildBom(g, vault("# x\n- Widgets: WIDGET\n- Bad/Name: FOO\n- Empty: \n"));
   assert.equal(find(bad, "GRM-1"), "BOM/Parts/Part/Uncategorized/GRM-1.md", "one bad line and none of the file is used");
@@ -635,4 +638,18 @@ test("D-0206: a line split over rows only by reference designator is one line; a
   assert.match(p, /attribute refDes = "C2, C3";/);
   assert.ok(r.findings.some((x) => x.code === "DUP_LINE_REFDES"));
   assert.equal(r.findings.filter((x) => x.code === "DUP_LINE").length, 1, "only the line with two different parts is a conflict");
+});
+
+test("D-0208: Powerstation is a product line under its spellings; ASSY before a line is skipped; a type-only line and ^first words", () => {
+  assert.equal(bomProductLine("ASSY PWR STN CEC NT CE"), "Powerstation");
+  assert.equal(bomProductLine("PWR STN ADK CEC CE"), "Powerstation");
+  assert.equal(bomProductLine("ASSY TOP PWR STN CEC CE"), null, "a sub-assembly named for the product is not the product");
+  assert.equal(bomProductLine("ASSY BMID 24V UL"), "BMID");
+  const lines = parseCategoryRules(renderCategoryRules().replace(/^- Product lines: .*$/m, "- Product lines: ProCore, Powerstation (PWR STN, POWER STATION), Lotus")).productLines!;
+  assert.deepEqual(lines, ["ProCore", "Powerstation (PWR STN, POWER STATION)", "Lotus"]);
+  assert.equal(bomProductLine("POWER STATION 480V", lines), "Powerstation");
+  const r = parseCategoryRules("- Resistor [Electronic Component]: ^RES\n- [Mechanical]: ^BRKT\n").rules!;
+  assert.deepEqual(bomClassify("RES 10K 0603", r), { category: "Resistor", type: "Electronic Component" });
+  assert.deepEqual(bomClassify("BRKT 2MM", r), { category: "Uncategorized", type: "Mechanical" }, "a type-only line gives the folder, not a subtype");
+  assert.deepEqual(bomClassify("CHIP RES 10K", r), { category: "Resistor", type: "Electronic Component" }, "a first-word word later in the text still counts, after the plain words");
 });

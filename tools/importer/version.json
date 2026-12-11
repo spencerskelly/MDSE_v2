@@ -1,6 +1,12 @@
 {
-  "version": "0.20.93",
+  "version": "0.20.94",
   "history": [
+    {
+      "version": "0.20.94",
+      "date": "2026-12-10",
+      "status": "candidate",
+      "summary": "Parts and assemblies filed by type (BOM/Parts/<Part|Assembly>/<Type>); keyword table is the all-BOMs taxonomy with first-word rules and the older names as also names; Powerstation product line; ASSY before a product line (D-0208)"
+    },
     {
       "version": "0.20.93",
       "date": "2026-12-10",

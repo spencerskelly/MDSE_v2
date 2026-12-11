@@ -498,7 +498,7 @@
       "name": "bomType",
       "owner": "bom",
       "appliesTo": "BOM part notes",
-      "meaning": "The part's type as the BOM file's `Type` (or `Child Type`) column gives it, for example Electronic Component; a query property, not a folder. Absent when the file has no type for the part (D-0204).",
+      "meaning": "The part's type, for example Electronic Component: the BOM file's `Type` (or `Child Type`) column, else the type of its subtype or of its description words; it is the part's folder under BOM/Parts/<Part|Assembly> (D-0204, D-0208). Absent for a Product and a top assembly, and when no type is known.",
       "source": "BOM Type column"
     },
     {

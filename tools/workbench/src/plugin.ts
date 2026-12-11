@@ -2581,7 +2581,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     let next: string;
     if (table === null) { const r = WB.DEFAULT_CATEGORY_RULES.map((x: { category: string; words: string[] }) => ({ ...x, words: [...x.words] })); const t = r.find((x: { category: string }) => x.category === cat); if (t) { if (!t.words.includes(w)) t.words.push(w); } else r.push({ category: cat, words: [w] }); next = WB.renderCategoryRules(r); }
     else {
-      const lines = table.split("\n"), at = lines.findIndex((l) => { const m = /^- (.+?): (.*)$/.exec(l); return !!m && m[1]!.trim() === cat; });
+      const lines = table.split("\n"), at = lines.findIndex((l) => { const m = /^- (.+?):(?: (.*))?$/.exec(l); return !!m && m[1]!.trim().replace(/\s*\[[^\]]+\]$/, "") === cat; });   // D-0208: "- Subtype [Type]: ..." lines
       if (at >= 0) { if (!lines[at]!.split(/\s+/).includes(w)) lines[at] = lines[at]!.replace(/\s*$/, "") + " " + w; }
       else { let last = -1; lines.forEach((l, i) => { if (/^- .+: /.test(l) && !/ also: /.test(l)) last = i; }); lines.splice(last + 1, 0, `- ${cat}: ${w}`); }
       next = lines.join("\n");
@@ -2592,12 +2592,13 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     if(actual!==table)throw Error("Category rules changed; refresh before applying");
     const writes:Array<{path:string;before:string|null;after:string}>=[];
     if(table!==next)writes.push({path:WB.CATEGORY_RULES_PATH,before:table,after:next});
-    let set=0;
+    let set=0;const type=WB.bomTypeOfCategory(cat,checked.rules??[]);   // D-0208: the part also gets the type of its subtype
     for(const p of [...new Set(paths)]){
       if(p===WB.CATEGORY_RULES_PATH)throw Error("Invalid category target");
       const f=this.app.vault.getAbstractFileByPath(p);if(!f)continue;
-      const before=await this.app.vault.read(f),r=MDSE.setFrontmatterField(before,"bomCategory",cat);
-      if(r.changed){writes.push({path:p,before,after:r.text});set++;}
+      const before=await this.app.vault.read(f);let r=MDSE.setFrontmatterField(before,"bomCategory",cat),after=r.changed?r.text:before;
+      if(type){const t=MDSE.setFrontmatterField(after,"bomType",type);if(t.changed)after=t.text;else if(t.reason==="FIELD_MISSING")after=after.replace(/^bomCategory:.*$/m,(l:string)=>l+(after.includes("\r\n")?"\r\n":"\n")+"bomType: "+type);}
+      if(after!==before){writes.push({path:p,before,after});set++;}
     }
     return this.applyPlan({summary:`Added ${w} to ${cat} and set the category on ${set} part${set===1?"":"s"}.`,writes,problems:[]});
   }

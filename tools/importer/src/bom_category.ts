@@ -1,65 +1,39 @@
 /* BOM part classification (D-0192): a level from structural and commercial evidence and a category (the BOM file's `category` column, else the words of the description).
  * The two decide the folder `BOM/Parts/<Product|Assembly|Part>/<category>` (BOM-041); `bomCategory`, `bomRole`, `level` and `makeBuy` are the properties a person or a tool queries.
  * Rules are ordered and the first with a word in the description wins. Words are whole words of letters and digits, upper-cased. */
-export interface CategoryRule { category: string; words: string[]; also?: string[] }   // also: other names for the same category (D-0144)
-const R = (category: string, words: string, also?: string[]): CategoryRule => ({ category, words: words.split(" "), ...(also ? { also } : {}) });
-/* D-0144: the categories are the owner's own (the Field Station BOM, 2026-11-07). The word nearest the start of the description decides, since a description starts with what the part is (SCREW MACH ... CONE WASHER is a screw); the table's order breaks a tie between two categories that share a word. */
-export const DEFAULT_CATEGORY_RULES: CategoryRule[] = [
-  R("Terminal Block", "BLOCK"),
-  R("Cable Mgmt", "CLAMP TIE", ["Cable Tie Tie Mount"]),
-  R("Schematic", "SCHEMATIC SCH"),
-  R("Gerber", "GERBER"),
-  R("EE BOM", "BOM"),
-  R("Manual", "MANUAL INSTRUCTIONS"),
-  R("Firmware", "FIRMWARE SOFTWARE"),
-  R("Requirements", "REQUIREMENTS"),
-  R("Label", "LABEL LBL DECAL NAMEPLATE"),
-  R("Cable ASM", "CBL CORDSET", ["Cable Assembly"]),
-  R("Tubing", "TUBING SHRINK SLEEVE", ["Heat-Shrink Tubing Sleeving"]),
-  R("Adhesive", "ADH ADHESIVE TAPE FOAM COMPOUND SEAL COATING", ["Adhesive Sealant Potting"]),
-  R("Packaging", "SHIPPING BUBBLE WRAP BAG STRAP STRAPS STRAPPING"),
-  R("Nut", "NUT"),
-  R("Washer", "WASHER SPLOCK SPLIT"),
-  R("Bolt", "BOLT"),
-  R("Stud", "STUD"),
-  R("Spacer", "SPACER STANDOFF SPCR", ["Standoff Spacer"]),
-  R("Rivet", "RIVET"),
-  R("Screw", "SCREW SCR MACH PHP PPH"),
-  R("Lug", "LUG"),
-  R("Crimp", "CRIMP"),
-  R("Connector", "CONNECTOR CONN SHROUD HSG HSNG HOUSING PIN"),
-  R("Bracket", "BRKT BRACKET SHELF", ["Bracket Mount"]),
-  R("Gasket", "GASKET GSKT"),
-  R("Bus Bar", "BAR BUSBAR"),
-  R("Switch", "SWITCH"),
-  R("Fan", "FAN"),
-  R("Fuse Holder", "HOLDER"),
-  R("Fuse", "FUSE"),
-  R("Heatsink", "HEATSINK"),
-  R("Transformer", "XFMR TRANSFORMER"),
-  R("Inductor", "INDUCTOR CHOKE", ["Inductor Ferrite Choke"]),
-  R("Capacitor", "CAPACITOR CAP"),
-  R("Sensor", "SENSOR TRANSDUCER THERMISTOR"),
-  R("Fitting", "FITTING"),
-  R("ME Part", "PANEL LID DOOR BAFFLE ENCL ENCLOSURE DUCTING", ["Panel", "Lid", "Door"]),
-  R("PCBA", "PCBA"),
-  R("PCB", "PCB", ["Bare PCB"]),
-  R("Wire", "WIRE PVC IRRADPVC CORD"),
-  R("Contactor", "CONTACTOR"),
-  R("IGBT", "IGBT"),
-  R("Display", "DSPL DISPLAY"),
-  R("Power Supply", "PWRSPLY CONVERTER", ["Power Supply Converter"]),
-  R("Bushing", "BUSHING"),
-  R("Isolator", "ISOLATOR INSOLATION"),
-];
+export interface CategoryRule { category: string; words: string[]; also?: string[]; /** D-0208: the part type (folder) of this subtype; a rule with an empty category places only the type. */ type?: string }   // also: other names for the same category (D-0144)
+/* D-0208: the table is the owner's all-BOMs classification: subtypes (bomCategory) with their type (the folder), generated into bom_taxonomy.ts.
+ * A word written ^WORD counts only as the first word of a description; the first word decides first, then the word nearest the start (BOM-063). */
+import { BOM_TAXONOMY_RULES } from "./bom_taxonomy.ts";
+export const DEFAULT_CATEGORY_RULES: CategoryRule[] = BOM_TAXONOMY_RULES;
 export const NO_CATEGORY = "Uncategorized";
 export type BomRole = "final" | "sub" | "part" | "unused";
 export type MakeBuy = "make" | "buy" | "other";
 export type BomLevel = "product" | "assembly" | "part";
 
+/** The rule a description matches: its first word against ^words, then the word nearest the start against plain words (D-0144, D-0208). */
+function bomMatch(description: string, rules: CategoryRule[]): CategoryRule | null {
+  const t = description.toUpperCase().match(/[A-Z][A-Z0-9]+/g) ?? [];
+  if (t[0]) { const f = "^" + t[0]; for (const r of rules) if (r.words.includes(f)) return r; }
+  for (const x of t) for (const r of rules) if (r.words.includes(x)) return r;
+  for (const x of t.slice(1)) for (const r of rules) if (r.words.includes("^" + x)) return r;   // a first-word word later in the description, after every plain word
+  return null;
+}
 export function bomCategoryOf(description: string, rules: CategoryRule[] = DEFAULT_CATEGORY_RULES): string {
-  for (const x of description.toUpperCase().match(/[A-Z][A-Z0-9]+/g) ?? []) for (const r of rules) if (r.words.includes(x)) return r.category;   // D-0144: earliest word wins
-  return NO_CATEGORY;
+  return bomMatch(description, rules.filter((r) => r.category))?.category ?? NO_CATEGORY;
+}
+/** D-0208: subtype and type from the description: a subtype rule gives both; else a type-only rule gives the type. */
+export function bomClassify(description: string, rules: CategoryRule[] = DEFAULT_CATEGORY_RULES): { category: string; type: string } {
+  const s = bomMatch(description, rules.filter((r) => r.category));
+  if (s) return { category: s.category, type: s.type ?? "" };
+  return { category: NO_CATEGORY, type: bomMatch(description, rules.filter((r) => !r.category))?.type ?? "" };
+}
+/** A name made safe for a folder: no reserved characters, no trailing dot or space (D-0204). */
+export const bomFolderName = (t: string): string => t.replace(/[\\/:*?"<>|#^[\]]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60).replace(/[. ]+$/, "");
+/** D-0208: the type of a subtype the table knows (by name or an also name), or "". */
+export function bomTypeOfCategory(category: string, rules: CategoryRule[] = DEFAULT_CATEGORY_RULES): string {
+  const k = category.trim().toLowerCase(); if (!k) return "";
+  return rules.find((r) => r.category && r.type && (r.category.toLowerCase() === k || !!r.also?.some((a) => a.toLowerCase() === k)))?.type ?? "";
 }
 /** final: has child lines and no parent in the BOMs read; sub: has both; part: no child lines, used somewhere; unused: neither. */
 export const bomRoleOf = (hasChildren: boolean, hasParent: boolean): BomRole => (hasChildren ? (hasParent ? "sub" : "final") : hasParent ? "part" : "unused");
@@ -90,56 +64,70 @@ export const bomCategoryInTable = (named: string, rules: CategoryRule[]): boolea
 /** The folder of a part under `dir` (default BOM): level, then category (BOM-041). */
 export const bomPartFolder = (dir: string, level: BomLevel, category: string): string => `${dir}/Parts/${LEVEL_FOLDER[level]}${category ? "/" + category : ""}`;   // D-0206: a top assembly that is no product has no category folder
 
-/** D-0206: the product lines. Only an assembly whose description starts with one of them (after SYS/SYSTEM) is a Product; the line is its folder. */
-export const DEFAULT_PRODUCT_LINES = ["ProCore", "DVS", "MVS", "BMID", "SVS", "PosiGuard", "ELT", "RVX", "PT3", "PT4"];
+/** D-0206: the product lines. Only an assembly whose description starts with one of them (after SYS/SYSTEM or ASSY/ASSEMBLY, D-0208) is a Product; the line is its folder.
+ * An entry may list other spellings in brackets: `Powerstation (PWR STN, POWER STATION)`. */
+export const DEFAULT_PRODUCT_LINES = ["ProCore", "DVS", "MVS", "BMID", "SVS", "PosiGuard", "ELT", "RVX", "PT3", "PT4", "Powerstation (PWR STN, POWER STATION)"];
+const productEntry = (e: string): { name: string; spellings: string[][] } => {
+  const m = /^([^()]+?)\s*(?:\(([^()]*)\))?$/.exec(e.trim()); const name = (m?.[1] ?? e).trim();
+  return { name, spellings: [name, ...(m?.[2] ?? "").split(",")].map((x) => x.toUpperCase().match(/[A-Z0-9]+/g) ?? []).filter((x) => x.length) };
+};
 export function bomProductLine(description: string, lines: string[] = DEFAULT_PRODUCT_LINES): string | null {
   const t = description.toUpperCase().match(/[A-Z0-9]+/g) ?? [];
-  while (t.length && /^SYS(TEM|T)?$/.test(t[0]!)) t.shift();
-  const w = t[0]; if (!w) return null;
-  // the line's name, or the name followed by a model number (DVS150, SVS100N, MVS-800 reads as MVS)
-  return lines.find((l) => { const k = l.toUpperCase(); return w === k || (w.startsWith(k) && /^\d/.test(w.slice(k.length))); }) ?? null;
+  while (t.length && /^(SYS|SYST|SYSTEM|ASSY|ASSEMBLY)$/.test(t[0]!)) t.shift();
+  if (!t[0]) return null;
+  for (const e of lines.map(productEntry)) for (const sp of e.spellings) {
+    if (sp.length > 1) { if (sp.every((w, i) => t[i] === w)) return e.name; continue; }
+    // one word: the name, or the name followed by a model number (DVS150, SVS100N; MVS-800 reads as MVS)
+    const k = sp[0]!, w = t[0]!; if (w === k || (w.startsWith(k) && /^\d/.test(w.slice(k.length)))) return e.name;
+  }
+  return null;
 }
+/** Split a product-lines list at commas outside brackets. */
+export const splitProductLines = (v: string): string[] => (v.match(/[^,(]+(?:\([^)]*\))?/g) ?? []).map((x) => x.trim()).filter(Boolean);
 
 /** D-0076: the vault's own copy of the table. A person edits it in Obsidian; the importer reads it from the vault each run. */
 export const CATEGORY_RULES_PATH = "99_System/06_Config/BOM Categories.md";
 export function renderCategoryRules(rules: CategoryRule[] = DEFAULT_CATEGORY_RULES, productLines: string[] = DEFAULT_PRODUCT_LINES): string {
+  const head = (r: CategoryRule): string => `${r.category}${r.type ? (r.category ? " " : "") + "[" + r.type + "]" : ""}`;
   return [
     "# BOM categories", "",
-    "The importer sorts each BOM part into a folder by the words of its description (`BOM/Parts/<Product|Assembly|Part>/<category>`) and writes the category as `bomCategory`. A BOM file may carry a `category` column; a part with a value there uses it, if it is a category below.",
+    "The importer files each BOM part by its type and writes its subtype as `bomCategory` and its type as `bomType` (D-0208): `BOM/Parts/<Part|Assembly>/<type>`. A BOM file's `Type` and `Subtype` (or `category`) columns decide first; a subtype below gives its type. A part the file does not classify is placed by the words of its description.",
     "Edit this list to change how parts are sorted. A note already in the vault keeps its folder; the BOM update scan offers its new `bomCategory`.", "",
-    "One rule per line, written `- Category name: WORD WORD WORD`. The category name is also the folder name.",
-    "Rules are tried from the top. The first rule with one of its words in the description wins, so put the more specific rule higher.",
-    "Words are whole words of letters and digits, upper or lower case. A part no rule matches is `Uncategorized`.",
-    "The same category may appear on more than one line. Only lines that start with a dash and a space are rules.",
-    "The word nearest the start of the description decides (a description starts with what the part is); when two categories share a word, the one higher in the list wins.",
-    "A line `- Category also: Name, Name` makes those names the same category: a BOM file that names one of them is filed under Category.",
-    "The line `- Product lines: Name, Name` lists the product lines. Only an assembly whose description starts with one of them (after SYS or SYSTEM; a model number may follow, as in DVS150) is a Product, filed under `BOM/Parts/Product/<line>`. A top assembly that is no product goes in `BOM/Parts/Assembly` itself.", "",
+    "One subtype per line, written `- Subtype [Type]: WORD ^WORD`. The type is the folder name. A line `- [Type]: WORD` places only the type, for a part no subtype word places.",
+    "A word written `^WORD` counts only as the first word of the description; the first word decides first, then the word nearest the start (a description starts with what the part is). When two lines share a word, the higher one wins.",
+    "Words are whole words of letters and digits, upper or lower case. A part no line matches is `Uncategorized`.",
+    "A line `- Subtype also: Name, Name` makes those names the same subtype: a BOM file that names one of them is filed under it (older category names such as Cable ASM or Crimp are listed this way).",
+    "The line `- Product lines: Name, Name` lists the product lines; other spellings go in brackets, as in `Powerstation (PWR STN, POWER STATION)`. Only an assembly whose description starts with one of them (after SYS, SYSTEM, ASSY or ASSEMBLY; a model number may follow, as in DVS150) is a Product, filed under `BOM/Parts/Product/<line>`. A top assembly that is no product goes in `BOM/Parts/Assembly` itself.", "",
     `- Product lines: ${productLines.join(", ")}`, "",
-    ...rules.flatMap((r) => [`- ${r.category}: ${r.words.join(" ")}`, ...(r.also?.length ? [`- ${r.category} also: ${r.also.join(", ")}`] : [])]), "",
+    ...rules.flatMap((r) => [`- ${head(r)}: ${r.words.join(" ")}`.replace(/ $/, ""), ...(r.also?.length ? [`- ${r.category} also: ${r.also.join(", ")}`] : [])]), "",
   ].join("\n");
 }
 /** The rules in a vault's category file, or null with the reason when the file is not usable. Never partial: one bad line and the defaults are used, so a typo cannot silently move parts. */
 export function parseCategoryRules(text: string): { rules: CategoryRule[] | null; problems: string[]; productLines?: string[] } {
   const rules: CategoryRule[] = [], problems: string[] = []; let productLines: string[] | undefined;
   text.replace(/\r\n/g, "\n").split("\n").forEach((line, i) => {
-    const m = /^- (.+?): (.*)$/.exec(line); if (!m) return;
-    if (/^product lines$/i.test(m[1]!.trim())) {   // D-0206
-      const names = m[2]!.split(",").map((x) => x.trim()).filter(Boolean);
-      if (!names.length || names.some((n) => !/^[A-Za-z][A-Za-z0-9]+$/.test(n))) problems.push(`line ${i + 1}: "${m[2]}" is not a list of product line names (letters and digits)`); else productLines = names;
+    const m = /^- (.+?):(?: (.*))?$/.exec(line.replace(/\s+$/, "")); if (!m) return;
+    const body = m[2] ?? "";
+    if (/^product lines$/i.test(m[1]!.trim())) {   // D-0206, D-0208
+      const names = splitProductLines(body);
+      if (!names.length || names.some((n) => !/^[A-Za-z][A-Za-z0-9]+(?:\s*\([A-Za-z0-9 ,-]+\))?$/.test(n))) problems.push(`line ${i + 1}: "${body}" is not a list of product line names (letters and digits, other spellings in brackets)`); else productLines = names;
       return;
     }
     const also = /^(.+) also$/.exec(m[1]!.trim());
     if (also) {   // D-0144: other names for a category
-      const target = rules.find((r) => r.category === also[1]!.trim()), names = m[2]!.split(",").map((x) => x.trim()).filter(Boolean);
-      if (!target) problems.push(`line ${i + 1}: "${also[1]}" is not a category above this line`); else if (!names.length || names.some((n) => /[\\/:*?"<>|]/.test(n))) problems.push(`line ${i + 1}: "${m[2]}" is not a list of names`); else target.also = [...(target.also ?? []), ...names];
+      const target = rules.find((r) => r.category === also[1]!.trim()), names = body.split(",").map((x) => x.trim()).filter(Boolean);
+      if (!target) problems.push(`line ${i + 1}: "${also[1]}" is not a category above this line`); else if (!names.length || names.some((n) => /[\\/:*?"<>|]/.test(n))) problems.push(`line ${i + 1}: "${body}" is not a list of names`); else target.also = [...(target.also ?? []), ...names];
       return;
     }
-    const category = m[1]!.trim(), words = (m[2]!.toUpperCase().match(/[A-Z0-9]+/g) ?? []);
-    if (/[\\/:*?"<>|]/.test(category) || /^\.+$/.test(category)) problems.push(`line ${i + 1}: "${category}" cannot be a folder name`);
+    const tm = /^(.*?)\s*\[([^\]]+)\]$/.exec(m[1]!.trim()), category = (tm ? tm[1]! : m[1]!).trim(), type = tm ? tm[2]!.trim() : undefined;
+    const words = (body.toUpperCase().match(/\^?[A-Z0-9]+/g) ?? []), bad = words.filter((w) => !/^\^?[A-Z][A-Z0-9]+$/.test(w));
+    if (/[\\/:*?"<>|]/.test(category) || /^\.+$/.test(category) || (type !== undefined && (/[\\/:*?"<>|]/.test(type) || !type))) problems.push(`line ${i + 1}: "${m[1]!.trim()}" cannot be a folder name`);
     else if (category === NO_CATEGORY) problems.push(`line ${i + 1}: "${NO_CATEGORY}" is what no match gets; it cannot have words`);
-    else if (!words.length) problems.push(`line ${i + 1}: "${category}" has no words`);
-    else if (words.some((w) => !/^[A-Z][A-Z0-9]+$/.test(w))) problems.push(`line ${i + 1}: a word must start with a letter and have two or more characters (${words.filter((w) => !/^[A-Z][A-Z0-9]+$/.test(w)).join(", ")})`);
-    else rules.push({ category, words });
+    else if (!category && !type) problems.push(`line ${i + 1}: no subtype or type`);
+    else if (!words.length && !type) problems.push(`line ${i + 1}: "${category}" has no words`);
+    else if (!words.length && !category) problems.push(`line ${i + 1}: "[${type}]" has no words`);
+    else if (bad.length) problems.push(`line ${i + 1}: a word must start with a letter and have two or more characters (${bad.join(", ")})`);
+    else rules.push({ category, words, ...(type ? { type } : {}) });
   });
   if (!rules.length && !problems.length) problems.push("no rule lines found");
   return { rules: problems.length ? null : rules, problems, ...(productLines && !problems.length ? { productLines } : {}) };

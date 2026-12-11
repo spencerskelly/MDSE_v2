@@ -10,7 +10,7 @@ import { allocateIds, allocateUids } from "./identity.ts";
 import { safeName, NameRegistry, IdentScope, usageIdent } from "./naming.ts";
 import { renderNote, flagCallout, yamlScalar } from "./notes.ts";
 import { bomOwnedHash } from "../../core/src/bom_own.ts";
-import { bomMasterClassification, bomProductLine, DEFAULT_PRODUCT_LINES, bomCategoryOf, bomRoleOf, bomLevelOf, bomMakeBuyOf, bomNamedCategory, bomCategoryInTable, bomPartFolder, NO_CATEGORY, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, DEFAULT_CATEGORY_RULES } from "./bom_category.ts";
+import { bomMasterClassification, bomClassify, bomTypeOfCategory, bomFolderName, bomProductLine, DEFAULT_PRODUCT_LINES, bomCategoryOf, bomRoleOf, bomLevelOf, bomMakeBuyOf, bomNamedCategory, bomCategoryInTable, bomPartFolder, NO_CATEGORY, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, DEFAULT_CATEGORY_RULES } from "./bom_category.ts";
 import type { SalesTotals, SalesItem } from "./sales.ts";
 import { salesKeys, salesProps } from "./sales.ts";
 import { salesRoleOf, salesCategoryOf } from "./sales_role.ts";
@@ -578,6 +578,13 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
     if(prods.length||tops.length)findings.push({level:"info",code:"PRODUCT_LINES",message:`${prods.length} assembl${prods.length===1?"y":"ies"} start with a product line (${productLines.join(", ")}) and are Products; ${tops.length} top assembl${tops.length===1?"y is":"ies are"} no product and go in BOM/Parts/Assembly (D-0206).`}); }
   // NS-01 (draft): the product family of a sold top-level part comes first, even over a category the BOM file names (the owner's own BOM calls the shipped product "Product Shipped"); then BOM-062, then the words of the description (BOM-041)
   const categoryFromWords = new Set<string>();
+  /** D-0208: the part's type (its folder): the file's Type column, else the type of its subtype, else the description words. */
+  const typeForPn = (pn: string, l: { name: string; category?: string; type?: string }): string => {
+    if (l.type) return bomFolderName(l.type);
+    const sub = catForPn(pn, l);
+    return (sub ? bomTypeOfCategory(sub, catRules) : "") || bomClassify(l.name, catRules).type;
+  };
+  const folderForPn = (pn: string, l: { name: string; category?: string; type?: string }): string => productLineOf(pn, l) ?? (topAssembly(pn, l) ? "" : (typeForPn(pn, l) || (catRules.some((r) => r.type) ? NO_CATEGORY : catForPn(pn, l))));   // a vault table without types keeps the subtype folder
   const catForPn = (pn: string, l: { name: string; category?: string }): string => productLineOf(pn, l) ?? (topAssembly(pn, l) ? "" : null) ?? (o.sales ? salesCategoryOf(salesIn(pn, l), terms) : null) ?? bomNamedCategory(l.category ?? "", catRules, seenCat) ?? (categoryFromWords.add(pn), catOf(l.name));
   const info = new Map<string, { id: string; base: string; path: string; fresh: boolean }>();
   for (const pn of [...partPns, ...newDrawings.filter((x) => !partPns.includes(x))]) {
@@ -585,7 +592,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
     if (ex) { info.set(pn, { id: ex.id, base: ex.base, path: o.update ? ex.path : "", fresh: !!o.update }); continue; }
     const l = latest.get(pn)!, key = (drawingPns.has(pn) && !partPns.includes(pn) ? "d:" : "p:") + pn;
     const isD = key.startsWith("d:");
-    const path = names.claim(isD ? (docTypeOf.get(pn) ?? "DWG") === "DWG" ? `${dir}/Drawings` : `${dir}/Documents/${docTypeOf.get(pn)}` : bomPartFolder(dir, levelForPn(pn,l), catForPn(pn, l)), safeName(pn, pn), ".md");
+    const path = names.claim(isD ? (docTypeOf.get(pn) ?? "DWG") === "DWG" ? `${dir}/Drawings` : `${dir}/Documents/${docTypeOf.get(pn)}` : bomPartFolder(dir, levelForPn(pn,l), folderForPn(pn, l)), safeName(pn, pn), ".md");
     info.set(pn, { id: ids.get(key)!, base: path.split("/").pop()!.replace(/\.md$/i, ""), path, fresh: true });
   }
 
@@ -735,7 +742,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
     const rs = revsSeen.get(pn); if (rs) head.push(`- Revisions in the BOM: ${rs.map((x) => JSON.stringify(x)).join(", ")}; the latest is ${JSON.stringify(l.rev)}`);
     if (l.drawingLocation) head.push(`- Drawing location: ${l.drawingLocation}`);
     const role = bomRoleOf((childrenOf.get(pn) ?? 0) > 0, parentOf.has(pn));
-    const extra: Array<[string, string]> = isDoc ? [["docType", docTypeOf.get(pn) ?? "DOC"]] : [...(catForPn(pn, l) ? [["bomCategory", catForPn(pn, l)] as [string, string]] : []), ["bomRole", role], ["level", levelForPn(pn,l)], ...(l.type ? [["bomType", l.type] as [string, string]] : []), ...(bomMakeBuyOf(l.source ?? "") ? [["makeBuy", bomMakeBuyOf(l.source ?? "")!] as [string, string]] : [])];   // D-0072, BOM-061 (D-0172: none when the file gives no value)
+    const extra: Array<[string, string]> = isDoc ? [["docType", docTypeOf.get(pn) ?? "DOC"]] : [...(catForPn(pn, l) ? [["bomCategory", catForPn(pn, l)] as [string, string]] : []), ["bomRole", role], ["level", levelForPn(pn,l)], ...(typeForPn(pn, l) && !productLineOf(pn, l) && !topAssembly(pn, l) ? [["bomType", typeForPn(pn, l)] as [string, string]] : []), ...(bomMakeBuyOf(l.source ?? "") ? [["makeBuy", bomMakeBuyOf(l.source ?? "")!] as [string, string]] : [])];   // D-0072, BOM-061 (D-0172: none when the file gives no value)
     if (revMode && !isDoc) {
       extra.push(...bomMasterClassification(levelForPn(pn,l), catForPn(pn, l)));
       if (specification(pn)) {

@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.95 — Parts and assemblies filed by type (BOM/Parts/<Part|Assembly>/<Type>) (2026-12-10)
+
+- **Workbench 0.17.60 / Importer and toolset 0.20.95:** Parts and assemblies filed by type (BOM/Parts/<Part|Assembly>/<Type>); keyword table is the all-BOMs taxonomy with first-word rules and the older names as also names; Powerstation product line; ASSY before a product line (D-0208)
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.94 — Products are the product lines and top non-product assemblies sit in Assembly (D-0206) (2026-12-10)
 
 - **Importer and toolset 0.20.94:** Products are the product lines and top non-product assemblies sit in Assembly (D-0206); reference designators split over rows are one line; the latest BOM import replaces a revision's structure lines, keeping the old ones in the note (D-0207)

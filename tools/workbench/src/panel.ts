@@ -610,7 +610,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
   let kwPick = new Map<string, string>(), kwOpen = "", kwFilter = "";
   function keywordsView(): HTMLElement {
     const box = h("div", {}), text = host.categoryRules?.() ?? null, parsed = text === null ? { rules: DEFAULT_CATEGORY_RULES, problems: [] as string[] } : parseCategoryRules(text);
-    const rules = parsed.rules ?? DEFAULT_CATEGORY_RULES, k = keywordGroups(ix!), cats = [...new Set([...rules.map((r) => r.category), ...k.byCategory.map((c) => c.category)])].filter((c) => c !== UNCATEGORIZED).sort();
+    const rules = parsed.rules ?? DEFAULT_CATEGORY_RULES, k = keywordGroups(ix!), cats = [...new Set([...rules.map((r) => r.category), ...k.byCategory.map((c) => c.category)])].filter((c) => !!c && c !== UNCATEGORIZED).sort();   // D-0208: type-only lines have no subtype
     box.append(h("div", { class: "callout" }, h("b", {}, `${k.uncategorized} of ${k.total} parts are Uncategorized`), " — grouped by the first word of the description. Pick a category for a word to see how many parts it would place and how many already-placed parts it would move; Apply adds the word to the category list and files the parts it places. Parts keep their folders; a re-import files new parts by the new list.", text === null && host.applyCategoryWord ? " The vault has no category list yet: Apply writes one." : ""));
     if (parsed.problems?.length) box.append(h("div", { class: "callout" }, h("b", {}, "The category list has problems: "), parsed.problems.join("; ")));
     const f = h("input", { type: "search", placeholder: "Filter words", value: kwFilter, "aria-label": "Filter words" }) as HTMLInputElement;
