@@ -1,6 +1,12 @@
 {
-  "version": "0.20.96",
+  "version": "0.20.97",
   "history": [
+    {
+      "version": "0.20.97",
+      "date": "2026-12-11",
+      "status": "candidate",
+      "summary": "Full view and page and comment links for external PDFs (D-0210 stage 2)"
+    },
     {
       "version": "0.20.96",
       "date": "2026-12-11",

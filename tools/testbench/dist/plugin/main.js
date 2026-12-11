@@ -4600,6 +4600,63 @@ function extCacheEvict(index               , limitBytes        , keep           
   return out;
 }
 
+/* ---- WKB-088: full view, page links and comments as note lines ---- */
+/** A Markdown link that opens the full view of the file with this hash at a page. */
+const extPageLink = (sha256        , page        , label = `p.${page}`)         => `[${label}](obsidian://mdse-file?sha=${sha256}&page=${page})`;
+/** The hash and page of an `obsidian://mdse-file` link's parameters, or null. */
+function extLinkTarget(params                        )                                          {
+  const sha = String(params.sha ?? "").toLowerCase(), page = Number(params.page ?? 1);
+  return /^[0-9a-f]{64}$/.test(sha) ? { sha256: sha, page: Number.isInteger(page) && page >= 1 ? page : 1 } : null;
+}
+                                                                                             
+const PDF_SKIP = new Set(["Link", "Widget", "Popup"]);
+/** Comments and markups read from a PDF's annotations (pdf.js `getAnnotations` per page), in page order. */
+function pdfCommentsOf(pages                                        )               {
+  const out               = [];
+  for (const p of [...pages].sort((a, b) => a.page - b.page)) {
+    let n = 0;
+    for (const a of p.annots ?? []) {
+      const kind = String(a?.subtype ?? "");
+      if (!kind || PDF_SKIP.has(kind)) continue;
+      const text = String(a?.contentsObj?.str ?? a?.contents ?? "").replace(/\s+/g, " ").trim(), author = String(a?.titleObj?.str ?? a?.title ?? "").trim();
+      out.push({ page: p.page, kind, text, author, id: `c${p.page}n${++n}` });
+    }
+  }
+  return out;
+}
+const EXT_COMMENTS_OPEN = (sha        ) => `<!-- mdse-comments:${sha} -->`, EXT_COMMENTS_CLOSE = "<!-- /mdse-comments -->";
+/** The note lines for a file's comments: one line per comment with its page link and a block id that stays the same when
+ * the same file is read again; markups without text are counted on one line. */
+function renderCommentSection(ref        , comments              , at        )         {
+  const key = ref.sha256.slice(0, 8), withText = comments.filter((c) => c.text), bare = comments.filter((c) => !c.text);
+  const lines = [EXT_COMMENTS_OPEN(ref.sha256), `#### Comments on ${ref.file.slice(ref.file.lastIndexOf("/") + 1)}`, "", `Read from the file on ${at.slice(0, 10)}; ${withText.length} comment(s)${bare.length ? `, ${bare.length} markup(s) without text` : ""}. Link to a comment with its block id.`, ""];
+  for (const c of withText) lines.push(`- ${extPageLink(ref.sha256, c.page)} · ${c.text.replace(/\^/g, "")}${c.author ? ` — ${c.author}` : ""} ^c-${key}-${c.id}`);
+  if (bare.length) lines.push(`- Markups without text on ${[...new Set(bare.map((c) => c.page))].map((pg) => extPageLink(ref.sha256, pg)).join(", ")}`);
+  lines.push(EXT_COMMENTS_CLOSE);
+  return lines.join("\n");
+}
+/** The note with the file's comment section placed after its block (and its readable line), replacing an earlier one. */
+function withCommentSection(text        , ref        , comments              , at        )         {
+  const nl = text.includes("\r\n") ? "\r\n" : "\n", t = text.replace(/\r\n/g, "\n"), open = EXT_COMMENTS_OPEN(ref.sha256);
+  const section = renderCommentSection(ref, comments, at);
+  const i = t.indexOf(open);
+  if (i >= 0) { const j = t.indexOf(EXT_COMMENTS_CLOSE, i); if (j < 0) throw Error("The comment section of this file is not closed; fix the note first."); return (t.slice(0, i) + section + t.slice(j + EXT_COMMENTS_CLOSE.length)).replace(/\n/g, nl); }
+  const blk = extRefsOf(t).find((x) => x.ref.sha256 === ref.sha256 && x.ref.root === ref.root && x.ref.file === ref.file);
+  if (!blk) throw Error("The file's block is not on this note.");
+  let end = blk.end; const line = /^\n[^\n]*The file stays in its folder; it is shown here, not copied\.[^\n]*/.exec(t.slice(end)); if (line) end += line[0].length;
+  return (t.slice(0, end) + "\n\n" + section + "\n" + t.slice(end).replace(/^\n+/, "\n")).replace(/\n/g, nl);
+}
+
+/** The edit that writes a file's comments into a note (WKB-088). */
+function planCommentSection(files                     , path        , ref        , comments              , at        )           {
+  const before = files.get(path);
+  if (before === undefined) return { summary: "", writes: [], problems: ["Note is missing."] };
+  if (!comments.length) return { summary: "", writes: [], problems: ["The file has no comments or markups."] };
+  let after        ; try { after = withCommentSection(before, ref, comments, at); } catch (e) { return { summary: "", writes: [], problems: [(e         ).message] }; }
+  const n = comments.filter((c) => c.text).length;
+  return { summary: `Write ${n} comment(s) from ${ref.file.slice(ref.file.lastIndexOf("/") + 1)} into the note`, writes: after === before ? [] : [{ path, before, after }], problems: [] };
+}
+
 /** A conservative, filename-only association. A revision note never inherits an unrevisioned drawing.
  * The master accepts family and explicit revision names. MPNs are alternate identities, not replacement PNs. */
 function matchDocumentToPart(fileName        , target                                )                                                        {
@@ -11021,7 +11078,7 @@ function h(tag        , attrs                          = {}, ...kids         )  
 
 
 const F = { FLOWS_DIR, FLOW_GROUPS, flowDefs, flowDef, flowSections, allFields, noteValue, dynValue, linkedRequirements, verificationRequirements, verificationContext, verificationRows, flowTableRows, authorName, nextFlowId, flowPath, flowDraftBaseline, startFlow, flowShown, submittable, fieldOptions, sectionContent, flowHash, sectionState, flowNeedsReview, flowReviewFields, setFlowReview, missingRequired, submitSection, firmwareYaml, planGroups, renderFlowNote, parseFlowNote, flowListVersion, listFlows, planSaveFlow };
-const X = { EXT_BLOCK, EXT_KINDS, EXT_HEADING, DEFAULT_EXT_ROOTS, renderExtBlock, parseExtBlock, extRefsOf, nameMatchesPn, drawingRevisionMatches, isRedlineName, revFromName, EXT_FILE_TYPES, skippedName, extNorm, findExtFiles, scanExtTree, userZoneEnd, withExtRef, withoutExtRef, planAddExtRef, planRemoveExtRef, extTargetOf, extCheck, extViewPlan, extCacheEvict, matchDocumentToPart, planAddExtRefs, planCurrentDrawing };
+const X = { EXT_BLOCK, EXT_KINDS, EXT_HEADING, DEFAULT_EXT_ROOTS, renderExtBlock, parseExtBlock, extRefsOf, nameMatchesPn, drawingRevisionMatches, isRedlineName, revFromName, EXT_FILE_TYPES, skippedName, extNorm, findExtFiles, scanExtTree, userZoneEnd, withExtRef, withoutExtRef, planAddExtRef, planRemoveExtRef, extTargetOf, extCheck, extViewPlan, extCacheEvict, extPageLink, extLinkTarget, pdfCommentsOf, renderCommentSection, withCommentSection, planCommentSection, matchDocumentToPart, planAddExtRefs, planCurrentDrawing };
 
 /** This computer's flow database (D-0170), when the host has one. Drafts are unsaved edits between submits. */
                      

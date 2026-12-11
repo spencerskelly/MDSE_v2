@@ -56,7 +56,7 @@ declare const WB: {
   memberConnectionCanvas: (ix: any, owner: string, key: string, limit?: number) => { doc: unknown; fileName: string; notes: number; unresolved: number; capped: boolean; groups: number; saveFolder?: string };
 };
 const obsidian = require("obsidian");
-const PANEL = "mdse-panel", TABLE = "mdse-table", OLD_VIEW = "mdse-workbench";
+const PANEL = "mdse-panel", TABLE = "mdse-table", OLD_VIEW = "mdse-workbench", EXT_VIEW = "mdse-ext-view";
 const PARSER_REPORT = "99_System/11_Import/Parser Check.md";
 const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
@@ -1114,6 +1114,79 @@ class TableView extends obsidian.ItemView {
   async onClose() { this.plugin.apps.delete(this.app_); this.app_?.destroy(); }
 }
 
+/** WKB-088: an external PDF in its own tab — every page, zoom, page jump and text search. The file comes from the
+ * computer's cache or its folder (WKB-086); nothing is copied into the vault. */
+class ExtPdfView extends obsidian.ItemView {
+  plugin: any; st: any = {}; doc: any = null; scale = 0; texts: Map<number, string> = new Map(); observer: any = null; seq = 0;
+  constructor(leaf: any, plugin: any) { super(leaf); this.plugin = plugin; }
+  getViewType() { return EXT_VIEW; }
+  getIcon() { return "file-text"; }
+  getDisplayText() { const f = String(this.st?.ref?.file ?? ""); return f ? f.slice(f.lastIndexOf("/") + 1) : "MDSE file"; }
+  getState() { return this.st; }
+  async setState(state: any, result: any) { this.st = state ?? {}; this.scale = 0; await super.setState?.(state, result); await this.draw(); }
+  async onOpen() { if (this.st?.ref) await this.draw(); }
+  async onClose() { this.observer?.disconnect?.(); this.doc?.destroy?.(); }
+  async draw() {
+    const my = ++this.seq, el = this.contentEl; el.empty(); this.observer?.disconnect?.(); this.texts.clear();
+    const ref = this.st?.ref; if (!ref) { el.createEl("p", { text: "No file selected." }); return; }
+    const bar = el.createDiv({ cls: "mdse-ext-bar" }); bar.style.cssText = "display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px;border-bottom:1px solid var(--background-modifier-border);position:sticky;top:0;background:var(--background-primary);z-index:2";
+    const say = el.createDiv({ cls: "setting-item-description" }); say.style.padding = "2px 8px";
+    const pages = el.createDiv({ cls: "mdse-ext-pages" }); pages.style.cssText = "padding:8px;overflow:auto";
+    let v: any; try { v = await this.plugin.extViewFor(ref); } catch (e: any) { say.setText("Could not read the file: " + String(e?.message ?? e)); return; }
+    if (my !== this.seq) return;
+    if (!v.bytes) { say.setText("The file cannot be reached and is not in this computer's cache."); return; }
+    say.setText(v.state === "offline" ? `Offline copy kept on this computer (last checked ${v.checkedAt.slice(0, 10)}).` : v.state === "changed" ? "The file has changed in its folder since it was added to the note." : `${ref.root}: ${ref.file}${ref.rev ? " · revision " + ref.rev : ""}`);
+    if (!/\.pdf$/i.test(ref.file)) { const img = pages.createEl("img"); img.src = URL.createObjectURL(new Blob([v.bytes as Uint8Array<ArrayBuffer>])); img.style.maxWidth = "100%"; return; }
+    const pdfjs = await obsidian.loadPdfJs(); this.doc?.destroy?.(); this.doc = await pdfjs.getDocument({ data: v.bytes }).promise;
+    if (my !== this.seq) return;
+    const doc = this.doc, first = (await doc.getPage(1)).getViewport({ scale: 1 }), width = () => Math.max(320, (pages.clientWidth || 900) - 24);
+    if (!this.scale) this.scale = width() / first.width;
+    const pageIn = bar.createEl("input", { type: "number" }) as HTMLInputElement; pageIn.min = "1"; pageIn.max = String(doc.numPages); pageIn.style.width = "4.5em"; pageIn.setAttribute("aria-label", "Page");
+    bar.createSpan({ text: `of ${doc.numPages}` });
+    const zoom = (f: number) => { this.scale = f > 0 ? this.scale * f : width() / first.width; const at = Number(pageIn.value) || 1; build(); go(at); };
+    bar.createEl("button", { text: "−" }).onclick = () => zoom(1 / 1.25); bar.createEl("button", { text: "+" }).onclick = () => zoom(1.25); bar.createEl("button", { text: "Fit width" }).onclick = () => zoom(0);
+    const find = bar.createEl("input", { type: "text", placeholder: "Find text" }) as HTMLInputElement, found = bar.createSpan({ cls: "setting-item-description" });
+    const copy = bar.createEl("button", { text: "Copy link to page" });
+    if (v.state !== "offline") bar.createEl("button", { text: "Open in default app" }).onclick = () => { this.plugin.openExternal(ref).catch((e: any) => new obsidian.Notice("MDSE: " + String(e?.message ?? e), 8000)); };
+    const slots: HTMLElement[] = [], drawn = new Set<number>();
+    const renderPage = async (i: number) => {
+      if (drawn.has(i)) return; drawn.add(i);
+      const page = await doc.getPage(i), dpr = window.devicePixelRatio || 1, vp = page.getViewport({ scale: this.scale * dpr }), c = document.createElement("canvas");
+      c.width = Math.floor(vp.width); c.height = Math.floor(vp.height); c.style.width = `${Math.floor(vp.width / dpr)}px`; c.style.display = "block";
+      await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise; slots[i - 1]?.replaceChildren(c);
+    };
+    const build = () => {
+      this.observer?.disconnect?.(); pages.empty(); slots.length = 0; drawn.clear();
+      const h = Math.floor(first.height * this.scale), w = Math.floor(first.width * this.scale);
+      const IO = (window as any).IntersectionObserver;
+      this.observer = IO ? new IO((es: any[]) => { for (const e of es) if (e.isIntersecting) renderPage(Number(e.target.dataset.page)).catch(() => undefined); }, { root: pages, rootMargin: "800px" }) : null;
+      for (let i = 1; i <= doc.numPages; i++) {
+        const slot = pages.createDiv({ cls: "mdse-ext-page" }); slot.dataset.page = String(i); slot.id = "mdse-page-" + i;
+        slot.style.cssText = `min-height:${h}px;width:${w}px;margin:0 auto 10px;background:var(--background-secondary)`; slots.push(slot);
+        if (this.observer) this.observer.observe(slot); else if (i <= 3) renderPage(i).catch(() => undefined);
+      }
+    };
+    const go = (n: number) => { const i = Math.min(Math.max(1, Math.floor(n) || 1), doc.numPages); pageIn.value = String(i); this.st = { ...this.st, page: i }; slots[i - 1]?.scrollIntoView?.({ block: "start" }); renderPage(i).catch(() => undefined); };
+    pageIn.onchange = () => go(Number(pageIn.value));
+    copy.onclick = () => { const link = WB.extPageLink(ref.sha256, Number(pageIn.value) || 1); navigator.clipboard?.writeText(link).then(() => new obsidian.Notice("MDSE: link copied — paste it into any note."), () => new obsidian.Notice("MDSE: " + link, 12000)); };
+    let hits: number[] = [], at = -1, asked = "";
+    const search = async () => {
+      const q = find.value.trim().toLowerCase(); if (!q) { found.setText(""); return; }
+      if (q !== asked) {
+        asked = q; hits = []; at = -1; found.setText("Searching…");
+        for (let i = 1; i <= doc.numPages; i++) {
+          if (!this.texts.has(i)) { const tc = await (await doc.getPage(i)).getTextContent(); this.texts.set(i, tc.items.map((x: any) => x.str ?? "").join(" ").toLowerCase()); }
+          if (this.texts.get(i)!.includes(q)) hits.push(i);
+        }
+      }
+      if (!hits.length) { found.setText("Not found (text in drawings that are only pictures cannot be searched)."); return; }
+      at = (at + 1) % hits.length; go(hits[at]!); found.setText(`On ${hits.length} page(s): ${hits.slice(0, 12).join(", ")}${hits.length > 12 ? "…" : ""} · showing ${hits[at]} (Enter for next)`);
+    };
+    find.onkeydown = (e: KeyboardEvent) => { if (e.key === "Enter") search().catch(() => found.setText("Search failed.")); };
+    build(); go(Number(this.st?.page) || 1);
+  }
+}
+
 class WorkbenchLocalRecoveryModal extends obsidian.Modal {
   constructor(app:any){super(app);}
   async onOpen(){
@@ -1737,6 +1810,34 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   /* ---- D-0173: external files ---- */
   extCache = new Map<string, { path: string; entries: any[]; capped: boolean }>();
   /** The files below a root, read once per session (or again when asked). */
+  /** The file a block refers to, from this computer's cache or its folder (WKB-086). */
+  async extViewFor(ref: any) {
+    if (!nodeFs()) throw Error("External files are shown in the desktop app only.");
+    const root = this.extRootOf(ref), abs = root?.path ? extAbs(root.path, ref.file) : null;
+    if (root?.path && !abs) throw Error("The path in this block leaves its folder.");
+    return this.extView(ref, abs);
+  }
+  /** WKB-088: open the file in its own tab at a page. */
+  async openExtFullView(ref: any, page = 1) {
+    const leaf = this.app.workspace.getLeaf?.("tab") ?? this.app.workspace.getLeaf?.(true);
+    await leaf.setViewState({ type: EXT_VIEW, active: true, state: { ref, page } });
+    this.app.workspace.revealLeaf?.(leaf);
+  }
+  /** A note's block with this file hash; the first one found (the hash names the same file wherever it is linked). */
+  findExtRefBySha(sha: string): any | null {
+    for (const [, text] of this.files) { if (!text.includes(sha)) continue; const hit = WB.extRefsOf(text).find((x: any) => x.ref.sha256 === sha); if (hit) return hit.ref; }
+    return null;
+  }
+  /** WKB-088: read a PDF's comments and markups and write them into the note under its block (preview, Apply, Undo). */
+  async copyExtComments(notePath: string, ref: any, bytes: Uint8Array) {
+    const pdfjs = await obsidian.loadPdfJs(), doc = await pdfjs.getDocument({ data: bytes.slice() }).promise, pages: any[] = [];
+    try { for (let i = 1; i <= doc.numPages; i++) pages.push({ page: i, annots: await (await doc.getPage(i)).getAnnotations() }); } finally { doc.destroy?.(); }
+    await this.noteText(notePath);
+    const plan = WB.planCommentSection(this.files, notePath, ref, WB.pdfCommentsOf(pages), new Date().toISOString().slice(0, 19));
+    if (plan.problems.length) throw Error(plan.problems[0]);
+    if (!plan.writes.length) return "The note already has these comments.";
+    const r = await this.applyPlan(plan); undoNotice(r.message, r.undo); return r.message;
+  }
   /* ---- WKB-086: the file cache on this computer, keyed by SHA-256 ---- */
   fileCacheIdx: any = null; fileCacheTimer: any = null;
   fileCacheDir(): string { return require("path").join(mdseLocalDir(), "files"); }
@@ -2114,6 +2215,10 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     if (abs && state === "ok" && ref.kind==="drawing" && ref.drawingRole!=="current" && ref.drawingRole!=="redline" && !WB.isRedlineName(ref.file)) btn("Designate current",async()=>{
       try { if(await sha256File(abs)!==ref.sha256) throw Error("File hash changed; current designation blocked."); await this.noteText(ctx.sourcePath); const plan=WB.planCurrentDrawing(this.files,ctx.sourcePath,ref); if(plan.problems.length) throw Error(plan.problems[0]); if(plan.writes.length){const r=await this.applyPlan(plan);undoNotice(r.message,r.undo);} } catch(e:any){new obsidian.Notice("MDSE: "+String(e?.message??e),8000);}
     });
+    if (/\.pdf$/i.test(ref.file)) {
+      btn("Open full view", () => { this.openExtFullView(ref, 1).catch((e: any) => new obsidian.Notice("MDSE: " + String(e?.message ?? e), 8000)); });
+      btn("Copy comments to note", () => { this.copyExtComments(ctx.sourcePath, ref, v.bytes!).catch((e: any) => new obsidian.Notice("MDSE: " + String(e?.message ?? e), 8000)); });
+    }
     if (abs && state !== "offline") btn("Open in default app", () => { this.openExternal(ref).catch((e: any) => new obsidian.Notice("MDSE: " + String(e?.message ?? e), 8000)); });
     const bytes = v.bytes!;
     if (/\.pdf$/i.test(ref.file)) {
@@ -2800,6 +2905,14 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     this.addCommand({id:"git-collaboration-check",name:"Check Git collaboration status (read-only)",callback:()=>void this.checkSync()});
     this.addSettingTab(new MdseSettingTab(this.app, this));
     this.registerView(PANEL, (leaf: any) => new PanelView(leaf, this));
+    this.registerView(EXT_VIEW, (leaf: any) => new ExtPdfView(leaf, this));
+    // WKB-088: [p.3](obsidian://mdse-file?sha=…&page=3) opens the file's full view at that page
+    this.registerObsidianProtocolHandler?.("mdse-file", (params: any) => {
+      const t = WB.extLinkTarget(params ?? {}); if (!t) { new obsidian.Notice("MDSE: this file link has no valid file hash."); return; }
+      const ref = this.findExtRefBySha(t.sha256);
+      if (!ref) { new obsidian.Notice("MDSE: no note in this vault links the file this link points to."); return; }
+      this.openExtFullView(ref, t.page).catch((e: any) => new obsidian.Notice("MDSE: " + String(e?.message ?? e), 8000));
+    });
     // Legacy table views are retired: tools navigate inside the Workbench panel.
     this.app.workspace.detachLeavesOfType?.(TABLE);
     this.app.workspace.detachLeavesOfType?.("mdse-workflow-tab"); // retire experimental workflow tabs on upgrade

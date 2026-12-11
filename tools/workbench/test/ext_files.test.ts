@@ -189,3 +189,30 @@ test("D-0210 cache: the least recently viewed files go first, and the file being
   assert.deepEqual(X.extCacheEvict(idx, 40, ["a"]), ["c", "b"]);
   assert.deepEqual(X.extCacheEvict(idx, 1000), []);
 });
+
+test("D-0210 links: page links carry the file hash and open the full view at the page", () => {
+  const sha = "ab".repeat(32);
+  assert.equal(X.extPageLink(sha, 3), `[p.3](obsidian://mdse-file?sha=${sha}&page=3)`);
+  assert.deepEqual(X.extLinkTarget({ sha, page: "3" }), { sha256: sha, page: 3 });
+  assert.deepEqual(X.extLinkTarget({ sha: sha.toUpperCase(), page: "0" }), { sha256: sha, page: 1 });
+  assert.equal(X.extLinkTarget({ sha: "nope" }), null);
+});
+
+test("D-0210 comments: PDF annotations become note lines with page links and stable block ids", () => {
+  const pages = [
+    { page: 3, annots: [{ subtype: "Text", contentsObj: { str: "Change Ø6.0 to Ø6.5" }, titleObj: { str: "S. Kelly" } }, { subtype: "Ink" }, { subtype: "Link" }] },
+    { page: 1, annots: [{ subtype: "FreeText", contents: "Add  note\n 4" }, { subtype: "Popup", contents: "x" }] },
+  ];
+  const c = X.pdfCommentsOf(pages);
+  assert.deepEqual(c.map((x) => [x.page, x.kind, x.text, x.id]), [[1, "FreeText", "Add note 4", "c1n1"], [3, "Text", "Change Ø6.0 to Ø6.5", "c3n1"], [3, "Ink", "", "c3n2"]]);
+  const r = ref({ sha256: "cd".repeat(32) });
+  const note = X.withExtRef(NOTE, r);
+  const once = X.withCommentSection(note, r, c, "2026-12-11T10:00:00");
+  assert.match(once, /- \[p\.3\]\(obsidian:\/\/mdse-file\?sha=cdcd[0-9a-f]+&page=3\) · Change Ø6\.0 to Ø6\.5 — S\. Kelly \^c-cdcdcdcd-c3n1$/m);
+  assert.match(once, /Markups without text on \[p\.3\]/);
+  assert.ok(once.indexOf("#### Comments on") > once.indexOf("```mdse-file") && once.indexOf("#### Comments on") < once.indexOf("## Source: EA"), "under the block, in the user zone");
+  const twice = X.withCommentSection(once, r, c, "2026-12-12T10:00:00");
+  assert.equal(twice.split("<!-- mdse-comments:").length, 2, "reading again replaces the section");
+  assert.match(twice, /\^c-cdcdcdcd-c3n1$/m, "the same comment keeps its block id");
+  assert.equal(twice.slice(twice.indexOf("## Source: EA")), NOTE.slice(NOTE.indexOf("## Source: EA")));
+});

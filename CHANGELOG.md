@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.98 — Full view and page and comment links for external PDFs (D-0210 stage 2) (2026-12-11)
+
+- **Workbench 0.17.62 / Importer and toolset 0.20.98:** Full view and page and comment links for external PDFs (D-0210 stage 2)
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.97 — External file search, kept folder listing and file cache (D-0210 stage 1) (2026-12-11)
 
 - **Workbench 0.17.61 / Importer and toolset 0.20.97:** External file search, kept folder listing and file cache (D-0210 stage 1)
