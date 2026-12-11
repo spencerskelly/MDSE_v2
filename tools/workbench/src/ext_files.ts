@@ -14,6 +14,7 @@ export interface ExtRoot { name: string; kind: ExtKind; path: string }
 export const DEFAULT_EXT_ROOTS: ExtRoot[] = [
   { name: "drawings", kind: "drawing", path: "" },
   { name: "datasheets", kind: "datasheet", path: "" },
+  { name: "redlines", kind: "drawing", path: "" },   // D-0210: where exported redlines are kept (WKB-087)
 ];
 export interface ExtRef {
   kind: ExtKind; root: string; file: string; rev: string; sha256: string; size: number; mtime: number;

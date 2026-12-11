@@ -32,6 +32,7 @@ export interface FlowHost {
   openExternal?(ref: X.ExtRef): Promise<void>;
   createRedlineCopy?(rec:F.FlowRecord,ref:X.ExtRef,expectedNote:string):Promise<{path:string;reused:boolean}>;
   openRedlineCopy?(rec:F.FlowRecord):Promise<void>;
+  exportRedline?(rec:F.FlowRecord):Promise<{file:string;removed:boolean}>;
 }
 export interface FlowCtx {
   getIx(): ModelIndex | null;
@@ -231,11 +232,20 @@ export function flowView(ctx: FlowCtx): HTMLElement {
           if(CUR?.rec!==rec){note="Redline created at "+r.path+"; reopen its revision note.";return;}
           rec.vals["m.link"]=r.path;rec.vals["m.fmt"]=/\.pdf$/i.test(r.path)?"PDF":/\.png$/i.test(r.path)?"PNG":"JPEG";touched();note="Working copy linked: "+r.path+". Open it in an editor and save changes in place.";
         }catch(e){note=String((e as Error)?.message??e);}finally{busy=false;root.inert=false;redraw();}
-      }},"Create vault redline copy")));
-    return h("div",{class:"grp"},h("b",{},"Redline working copy"),h("div",{class:"cap"},"Exact baseline only. Original remains unchanged. Select one drawing per flow. No release authorization."),
-      linked&&ctx.host.openRedlineCopy?h("button",{class:"sm",disabled:busy||undefined,onclick:()=>{ctx.host.openRedlineCopy!(rec).catch(e=>{note=String((e as Error)?.message??e);redraw();});}},"Open working copy for editing"):null,
-      copy&&!linked?h("div",{class:"hint"},"Existing markup field is not a verified working-copy association. Review it; no new copy will overwrite it."):null,
-      choices.length?rows.length?h("div",{},...rows):null:h("div",{class:"hint"},"Select an exact revision with a fingerprinted linked PDF, PNG or JPEG drawing. Link the drawing first if needed."),
+      }},"Pull for markup")));
+    // D-0210 (WKB-087): after Export the flow's redline is the block in the "redlines" folder, linked on the note
+    const exportedRef=X.extRefsOf(text).map(x=>x.ref).find(r=>r.flow===rec.flowId&&r.root==="redlines");
+    const exportBtn=linked&&ctx.host.exportRedline?h("button",{class:"sm",disabled:busy||undefined,onclick:async()=>{
+      if(busy||CUR?.rec!==rec)return;busy=true;root.inert=true;
+      try{const r=await ctx.host.exportRedline!(rec);rec.vals["m.link"]="redlines:"+r.file;touched();note="Exported to redlines: "+r.file+(r.removed?". The working copy was removed from the vault.":". The working copy could not be removed; remove it by hand.");}
+      catch(e){note=String((e as Error)?.message??e);}finally{busy=false;root.inert=false;redraw();}
+    }},"Export redline"):null;
+    return h("div",{class:"grp"},h("b",{},"Redline working copy"),h("div",{class:"cap"},"Pull copies a linked PDF or image into the vault to mark up in Inkling; Export moves the marked-up copy to the redlines folder and links it on the note with its comments. The original is never changed. No release authorization."),
+      linked&&ctx.host.openRedlineCopy?h("button",{class:"sm",disabled:busy||undefined,onclick:()=>{ctx.host.openRedlineCopy!(rec).catch(e=>{note=String((e as Error)?.message??e);redraw();});}},"Open working copy in Obsidian (Inkling)"):null,
+      exportBtn,
+      exportedRef?h("div",{class:"cnt"},"Exported: "+exportedRef.root+": "+exportedRef.file):null,
+      copy&&!linked&&!exportedRef?h("div",{class:"hint"},"Existing markup field is not a verified working-copy association. Review it; no new copy will overwrite it."):null,
+      exportedRef?null:choices.length?rows.length?h("div",{},...rows):null:h("div",{class:"hint"},"Link a fingerprinted PDF, PNG or JPEG to the note first (a drawing must match the note's revision)."),
       !ctx.host.createRedlineCopy?h("div",{class:"hint"},"Creating a copy requires the desktop Workbench."):null);
   }
 

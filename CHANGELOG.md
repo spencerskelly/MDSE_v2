@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.99 — Standalone redline flow (2026-12-11)
+
+- **Workbench 0.17.63 / Importer and toolset 0.20.99:** Standalone redline flow: pull any linked file, mark up in Obsidian, export to the redlines folder (D-0210 stage 3)
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.98 — Full view and page and comment links for external PDFs (D-0210 stage 2) (2026-12-11)
 
 - **Workbench 0.17.62 / Importer and toolset 0.20.98:** Full view and page and comment links for external PDFs (D-0210 stage 2)

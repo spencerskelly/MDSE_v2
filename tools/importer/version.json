@@ -1,6 +1,12 @@
 {
-  "version": "0.20.97",
+  "version": "0.20.98",
   "history": [
+    {
+      "version": "0.20.98",
+      "date": "2026-12-11",
+      "status": "candidate",
+      "summary": "Standalone redline flow: pull any linked file, mark up in Obsidian, export to the redlines folder (D-0210 stage 3)"
+    },
     {
       "version": "0.20.97",
       "date": "2026-12-11",

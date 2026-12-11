@@ -513,7 +513,7 @@ class WorkbenchPlugin(unittest.TestCase):
             pg.evaluate("code => window.__run(code)", MAIN.read_text())
             self.assertIn("add-drawing", pg.evaluate("Object.keys(window.__cmds)"))
             self.assertIn("add-datasheet", pg.evaluate("Object.keys(window.__cmds)"))
-            self.assertEqual(pg.evaluate("window.__plugin.settings.extRoots.map(r => r.name + ':' + r.kind)"), ["drawings:drawing", "datasheets:datasheet"], "drawings and datasheets are separate folders")
+            self.assertEqual(pg.evaluate("window.__plugin.settings.extRoots.map(r => r.name + ':' + r.kind)"), ["drawings:drawing", "datasheets:datasheet", "redlines:drawing"], "drawings, datasheets and exported redlines are separate folders (D-0210)")
             # Obsidian's element helpers, as the real app adds them
             pg.evaluate("""() => { const P = HTMLElement.prototype;
               P.createEl = function (t, o = {}) { const e = document.createElement(t); if (o.text) e.textContent = o.text; if (o.cls) e.className = o.cls; this.append(e); return e; };

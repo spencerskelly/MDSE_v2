@@ -4362,6 +4362,7 @@ const EXT_HEADING                          = { drawing: "## Drawing", datasheet:
 const DEFAULT_EXT_ROOTS            = [
   { name: "drawings", kind: "drawing", path: "" },
   { name: "datasheets", kind: "datasheet", path: "" },
+  { name: "redlines", kind: "drawing", path: "" },   // D-0210: where exported redlines are kept (WKB-087)
 ];
                   
                                                                                                       
@@ -5539,6 +5540,7 @@ function uniqueParts(ix            , pa        , pb        )                    
 
 
 
+const redlineSha256=(b           )       =>new Sha256().update(b).hex();
 
 
 const REDLINE_ROOT="Redlines";
@@ -5547,13 +5549,14 @@ const REDLINE_COPY_LIMIT=25*1024*1024;
                                                                                                                                                         
 function redlineTarget(note       ){
  const n=MDSE.parse(note),m=n.meta;
- if(!["Object","Document"].includes(m.type??"")||!m.id||!/^\d{17}[a-z-]{13}$/.test(m.uid??"")||!m.partNumber||!m.revision||new Set(n.keys).size!==n.keys.length)throw Error("Select a governed part or drawing note with an explicit baseline revision; not a part master.");
- return {uid:m.uid ,revision:m.revision ,pn:m.partNumber };
+ if(!m.type||!m.id||!/^\d{17}[a-z-]{13}$/.test(m.uid??"")||new Set(n.keys).size!==n.keys.length)throw Error("Select a governed note (with id and uid) that links the file to redline.");
+ return {uid:m.uid ,revision:m.revision??"",pn:m.partNumber||m.id };   // D-0210: any governed note; the part number, else the note id, names the export
 }
+/** WKB-087: any PDF, PNG or JPEG linked on the note with its hash; a drawing on a revision note must be that revision. */
 function redlineSourceChoices(note       )         {
  try{
   const t=redlineTarget(note);
-  return extRefsOf(note).map(x=>x.ref).filter(r=>r.kind==="drawing"&&r.drawingRole!=="redline"&&!isRedlineName(r.file)&&!r.file.toLowerCase().startsWith("redlines/")&&documentSafeRelative(r.file)&&/\.(pdf|png|jpe?g)$/i.test(r.file)&&/^[a-f0-9]{64}$/.test(r.sha256)&&Number.isSafeInteger(r.size)&&r.size>0&&r.size<=REDLINE_COPY_LIMIT&&drawingRevisionMatches(t.revision,r.rev));
+  return extRefsOf(note).map(x=>x.ref).filter(r=>r.drawingRole!=="redline"&&!isRedlineName(r.file)&&!r.file.toLowerCase().startsWith("redlines/")&&documentSafeRelative(r.file)&&/\.(pdf|png|jpe?g)$/i.test(r.file)&&/^[a-f0-9]{64}$/.test(r.sha256)&&Number.isSafeInteger(r.size)&&r.size>0&&r.size<=REDLINE_COPY_LIMIT&&(r.kind!=="drawing"||!t.revision||drawingRevisionMatches(t.revision,r.rev)));
  }catch{return [];}
 }
 function redlineFlowValid(flow                    ){
@@ -5563,7 +5566,7 @@ function planRedlineCopy(notePath       ,before       ,source       ,flow       
  redlineFlowValid(flow);const t=redlineTarget(before);
  if(!documentSafeRelative(notePath)||!notePath.endsWith(".md"))throw Error("Unsafe revision note path");
  const matches=redlineSourceChoices(before).filter(r=>JSON.stringify(r)===JSON.stringify(source));
- if(matches.length!==1)throw Error("Select exactly one linked, fingerprinted drawing matching the baseline revision.");
+ if(matches.length!==1)throw Error("Select exactly one linked, fingerprinted file (a drawing must match the note\u2019s revision).");
  const ext=source.file.slice(source.file.lastIndexOf(".")+1).toLowerCase();
  const key=sha256Text(JSON.stringify([source.root,source.file,source.sha256]));
  const copyPath=REDLINE_ROOT+"/"+t.uid+"/"+flow.guid+"/"+key+"-REDLINE."+ext;
@@ -5572,7 +5575,7 @@ function planRedlineCopy(notePath       ,before       ,source       ,flow       
  if(existing>1||existing===1&&before.split(embed).length!==2||existing===0&&before.includes(copyPath))throw Error("Conflicting redline association; review existing record.");
  let after=before;
  if(!existing){
-  const record={schema:1,kind:"redline-working-copy",targetUid:t.uid,partNumber:t.pn,baselineRevision:t.revision,flowId:flow.flowId,flowGuid:flow.guid,author:flow.author,createdAt:flow.at,sourceRoot:source.root,sourceFile:source.file,sourceRevision:source.rev,sourceSha256:source.sha256,sourceSize:source.size,copyPath,productionApproved:false};
+  const record={schema:1,kind:"redline-working-copy",targetUid:t.uid,partNumber:t.pn,baselineRevision:t.revision||source.rev,sourceKind:source.kind,flowId:flow.flowId,flowGuid:flow.guid,author:flow.author,createdAt:flow.at,sourceRoot:source.root,sourceFile:source.file,sourceRevision:source.rev,sourceSha256:source.sha256,sourceSize:source.size,copyPath,productionApproved:false};
   const nl=before.includes("\r\n")?"\r\n":"\n",normalized=before.replace(/\r\n/g,"\n"),at=userZoneEnd(normalized),head=normalized.slice(0,at),tail=normalized.slice(at);
   const section=["","## Redline working copy — "+flow.flowId,"","> [!warning] REDLINE — draft; not a released drawing. Edit only the vault working copy.","",marker,"",embed,"","[["+copyPath+"|Open redline working copy]]","","\x60\x60\x60mdse-redline",JSON.stringify(record),"\x60\x60\x60",""].join("\n");
   after=(head+(head.endsWith("\n")?"":"\n")+section+"\n"+tail).replace(/\n/g,nl);
@@ -5623,6 +5626,73 @@ async function applyRedlineCopy(host                ,plan                ){
   if(await host.note(plan.notePath)!==plan.after)throw Error("Association readback differs");
  }catch(e){throw Error("Preserve copied redline for review: "+plan.copyPath+" — "+(e instanceof Error?e.message:String(e)));}
  return {path:plan.copyPath,reused:false};
+}
+
+/* ---- D-0210 (WKB-087): Export — the marked-up copy leaves the vault for the named redline folder ---- */
+const REDLINE_EXPORT_ROOT="redlines";
+const REDLINE_KIND_CODE                      ={drawing:"DWG",datasheet:"DS",document:"DOC"};
+                                                                                                           
+/** The working-copy sections on a note: heading through the closing fence of its record. */
+function redlineWorkingCopies(note       )                     {
+ const t=note.replace(/\r\n/g,"\n"),out                     =[],re=/\n## Redline working copy — (RDL-\d{4}-\d{4,})\n[\s\S]*?\n```mdse-redline\n(\{[^\n]*\})\n```\n?/g;
+ for(const m of t.matchAll(re)){let record    ;try{record=JSON.parse(m[2] );}catch{continue;}
+  if(record?.kind!=="redline-working-copy"||typeof record.copyPath!=="string"||typeof record.flowGuid!=="string")continue;
+  out.push({flowId:m[1] ,guid:record.flowGuid,copyPath:record.copyPath,record,start:m.index ,end:m.index +m[0].length});}
+ return out;
+}
+const rlSafe=(s       )=>s.normalize("NFC").replace(/[\\/<>:"|?*\x00-\x1f]/g,"-").replace(/\s+/g," ").trim().replace(/[. ]+$/,"")||"X";
+/** `<PN>/<PN> <DWG|DS|DOC> <rev> RL<n>.<ext>` with n one above the highest RL number already used for that name. */
+function redlineExportPath(pn       ,kind       ,rev       ,ext       ,existing                  )       {
+ const code=REDLINE_KIND_CODE[kind]??"DOC",stem=rlSafe(pn)+" "+code+(rev?" "+rlSafe(rev):""),low=stem.toLowerCase()+" rl";
+ let n=0;for(const f of existing){const name=f.slice(f.lastIndexOf("/")+1).toLowerCase();if(name.startsWith(low)){const k=/^(\d+)\./.exec(name.slice(low.length));if(k)n=Math.max(n,Number(k[1]));}}
+ return rlSafe(pn)+"/"+stem+" RL"+(n+1)+"."+ext.toLowerCase();
+}
+/** The note after Export: the working-copy section gone, the exported file linked as a redline block, its comments under it. */
+function planRedlineExport(notePath       ,before       ,wc                   ,out                                                                                                           )                          {
+ if(!documentSafeRelative(notePath)||!notePath.endsWith(".md"))throw Error("Unsafe note path");
+ const nl=before.includes("\r\n")?"\r\n":"\n",t=before.replace(/\r\n/g,"\n"),r=wc.record;
+ if(t.slice(wc.start,wc.end).indexOf(r.copyPath)<0)throw Error("Working-copy section changed; review again.");
+ const kind=(["drawing","datasheet","document"].includes(r.sourceKind)?r.sourceKind:"drawing")                  ,rev=String(r.sourceRevision??"");
+ const ref       ={kind,root:out.root,file:out.file,rev,sha256:out.sha256,size:out.size,mtime:out.mtime,added:out.at.slice(0,19),by:out.by,flow:wc.flowId};
+ if(kind==="drawing"){ref.drawingRole="redline";if(rev)ref.baseline=String(r.baselineRevision||rev);}
+ let after=(t.slice(0,wc.start)+"\n"+t.slice(wc.end)).replace(/\n{3,}/g,"\n\n");
+ after=withExtRef(after,ref);
+ if(out.comments.length)after=withCommentSection(after,ref,out.comments,out.at);
+ return {after:after.replace(/\n/g,nl),ref};
+}
+                             
+                                        
+                                                
+                                                                                                 
+                                        
+                                                 
+                                                        
+                                                
+                                                                
+                                                                 
+                                       
+ 
+/** Export one working copy. Order: write the export (never over an existing file), read it back and compare the hash,
+ * rewrite the note, read the note back, and only then remove the working copy. A failure stops before the next step. */
+async function applyRedlineExport(host                  ,notePath       ,before       ,guid       ,o                                                        )                                                  {
+ if(await host.note(notePath)!==before)throw Error("The note changed; review again.");
+ const wc=redlineWorkingCopies(before).find(w=>w.guid===guid);
+ if(!wc)throw Error("No working copy of this redline flow is on the note.");
+ const bytes=await host.readCopy(wc.copyPath);
+ if(!bytes)throw Error("The working copy is missing: "+wc.copyPath);
+ validateRedlineBytes(bytes,wc.copyPath);
+ const t=redlineTarget(before),rev=String(wc.record.sourceRevision??""),ext=wc.copyPath.slice(wc.copyPath.lastIndexOf(".")+1),dir=rlSafe(t.pn);
+ const file=redlineExportPath(t.pn,wc.record.sourceKind??"drawing",rev,ext,await host.listDest(dir)),sha=redlineSha256(bytes);
+ await host.createDest(file,bytes);
+ const back=await host.readDest(file);
+ if(!back||back.length!==bytes.length||redlineSha256(back)!==sha)throw Error("The exported file does not read back the same; it is kept for review and the working copy stays: "+file);
+ const st=await host.statDest(file);if(!st)throw Error("The exported file cannot be read: "+file);
+ const plan=planRedlineExport(notePath,before,wc,{root:o.root,file,sha256:sha,size:bytes.length,mtime:Math.round(st.mtime),at:o.at,by:o.by,comments:o.comments});
+ if(await host.note(notePath)!==before)throw Error("The note changed during export; the exported file is kept and the working copy stays: "+file);
+ await host.writeNote(notePath,before,plan.after);
+ if((await host.note(notePath))!==plan.after)throw Error("The note does not read back as written; the working copy stays: "+wc.copyPath);
+ await host.removeCopy(wc.copyPath);
+ return {file,ref:plan.ref,removed:(await host.readCopy(wc.copyPath))===null};
 }
 
 /* ../workbench/src/flow_defs.ts */
@@ -11104,6 +11174,7 @@ const X = { EXT_BLOCK, EXT_KINDS, EXT_HEADING, DEFAULT_EXT_ROOTS, renderExtBlock
                                               
                                                                                                               
                                                    
+                                                                          
  
                    
                              
@@ -11303,11 +11374,20 @@ function flowView(ctx         )              {
           if(CUR?.rec!==rec){note="Redline created at "+r.path+"; reopen its revision note.";return;}
           rec.vals["m.link"]=r.path;rec.vals["m.fmt"]=/\.pdf$/i.test(r.path)?"PDF":/\.png$/i.test(r.path)?"PNG":"JPEG";touched();note="Working copy linked: "+r.path+". Open it in an editor and save changes in place.";
         }catch(e){note=String((e         )?.message??e);}finally{busy=false;root.inert=false;redraw();}
-      }},"Create vault redline copy")));
-    return h("div",{class:"grp"},h("b",{},"Redline working copy"),h("div",{class:"cap"},"Exact baseline only. Original remains unchanged. Select one drawing per flow. No release authorization."),
-      linked&&ctx.host.openRedlineCopy?h("button",{class:"sm",disabled:busy||undefined,onclick:()=>{ctx.host.openRedlineCopy (rec).catch(e=>{note=String((e         )?.message??e);redraw();});}},"Open working copy for editing"):null,
-      copy&&!linked?h("div",{class:"hint"},"Existing markup field is not a verified working-copy association. Review it; no new copy will overwrite it."):null,
-      choices.length?rows.length?h("div",{},...rows):null:h("div",{class:"hint"},"Select an exact revision with a fingerprinted linked PDF, PNG or JPEG drawing. Link the drawing first if needed."),
+      }},"Pull for markup")));
+    // D-0210 (WKB-087): after Export the flow's redline is the block in the "redlines" folder, linked on the note
+    const exportedRef=X.extRefsOf(text).map(x=>x.ref).find(r=>r.flow===rec.flowId&&r.root==="redlines");
+    const exportBtn=linked&&ctx.host.exportRedline?h("button",{class:"sm",disabled:busy||undefined,onclick:async()=>{
+      if(busy||CUR?.rec!==rec)return;busy=true;root.inert=true;
+      try{const r=await ctx.host.exportRedline (rec);rec.vals["m.link"]="redlines:"+r.file;touched();note="Exported to redlines: "+r.file+(r.removed?". The working copy was removed from the vault.":". The working copy could not be removed; remove it by hand.");}
+      catch(e){note=String((e         )?.message??e);}finally{busy=false;root.inert=false;redraw();}
+    }},"Export redline"):null;
+    return h("div",{class:"grp"},h("b",{},"Redline working copy"),h("div",{class:"cap"},"Pull copies a linked PDF or image into the vault to mark up in Inkling; Export moves the marked-up copy to the redlines folder and links it on the note with its comments. The original is never changed. No release authorization."),
+      linked&&ctx.host.openRedlineCopy?h("button",{class:"sm",disabled:busy||undefined,onclick:()=>{ctx.host.openRedlineCopy (rec).catch(e=>{note=String((e         )?.message??e);redraw();});}},"Open working copy in Obsidian (Inkling)"):null,
+      exportBtn,
+      exportedRef?h("div",{class:"cnt"},"Exported: "+exportedRef.root+": "+exportedRef.file):null,
+      copy&&!linked&&!exportedRef?h("div",{class:"hint"},"Existing markup field is not a verified working-copy association. Review it; no new copy will overwrite it."):null,
+      exportedRef?null:choices.length?rows.length?h("div",{},...rows):null:h("div",{class:"hint"},"Link a fingerprinted PDF, PNG or JPEG to the note first (a drawing must match the note's revision)."),
       !ctx.host.createRedlineCopy?h("div",{class:"hint"},"Creating a copy requires the desktop Workbench."):null);
   }
 

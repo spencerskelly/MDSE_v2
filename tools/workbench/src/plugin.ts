@@ -934,6 +934,7 @@ function hostFor(plugin: any): any {
       attachExternal: (notePath: string, kind: string, o: any) => plugin.attachExternal(notePath, kind, o),
       createRedlineCopy: (rec:any,ref:any,expectedNote:string)=>plugin.confirmRedlineCopy(rec,ref,expectedNote),
       openRedlineCopy: (rec:any)=>plugin.openRedlineCopy(rec),
+      exportRedline: (rec:any)=>plugin.exportRedline(rec),
       openExternal: (ref: any) => plugin.openExternal(ref),
     },
   };
@@ -1080,7 +1081,7 @@ class PanelView extends obsidian.ItemView {
           if(mode==="inventory"){new DocumentInventoryReviewModal(this.plugin.app,this.plugin).open();return;}
           if(mode==="vault"){this.showWorkspace("document-scan-vault");return;}
           if(!selected){new obsidian.Notice("Select a model note in Engineering first.");return;}
-          if(mode==="managed"){new ManagedDocumentModal(this.plugin.app,this.plugin,selected).open();return;}
+          if(mode==="managed"){new obsidian.Notice("MDSE: managed copies are retired (D-0210). Link the file where it is kept: Find and add a drawing, datasheet or document.",10000);return;}
           if(mode==="part"||mode==="eco")this.showWorkspace("document-scan-"+mode,selected);
         },apply:(pack:any)=>this.plugin.decideImportPackage(pack,true),deny:(pack:any)=>this.plugin.decideImportPackage(pack,false),history:()=>this.plugin.importHistory(),inspect:(fingerprint:string)=>this.plugin.inspectImport(fingerprint),recover:(fingerprint:string,reason:string)=>this.plugin.recoverImport(fingerprint,reason)},id);
       }else if(section==="collaboration"){
@@ -2149,22 +2150,22 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const a=this.app.vault.adapter;
     if(typeof a.getBasePath!=="function")throw Error("Desktop vault required");
     const fs=require("fs"),path=require("path"),root=a.getBasePath();
-    const standalone=()=>{const c=WB.workspaceCoordination(fs,path,root);if(c.requiresCoordination()||c.managed())throw Error("Redline copy is limited to a new standalone evaluation vault; managed workspace write qualification remains pending.");};
-    standalone();
+    // D-0210: in a shared (Git or managed) workspace the copy and its link are written under the workspace lease
+    const coordination=WB.workspaceCoordination(fs,path,root),standalone=()=>undefined;
     const guarded=()=>this.withEngineeringMutation(async()=>{
-      standalone();await this.managedTransactionEvidence();
+      await this.managedTransactionEvidence();
       if(rec.flow!=="RDL"||rec.author!==this.author||rec.status==="complete"||rec.vals["m.link"])throw Error("Open your own unlinked redline draft first.");
       const identity={flowId:rec.flowId,guid:rec.guid,author:rec.author,at:rec.created},plan=WB.planRedlineCopy(rec.pick,expectedNote,ref,identity),files=this.redlineFileHost(root);
       const note=async(rel:string)=>{const file=this.app.vault.getAbstractFileByPath(rel);return file?.extension==="md"?await this.app.vault.read(file):null;};
-      return WB.applyRedlineCopy({
+      return coordination.run(this.author,"redline-copy",()=>WB.applyRedlineCopy({
         note,readCopy:files.read,readSource:async(r:any)=>{const sourceRoot=this.extRootOf(r);if(!sourceRoot?.path)throw Error("Drawing root unavailable");return this.redlineFileHost(sourceRoot.path).read(r.file);},
         createCopy:async(rel:string,bytes:Uint8Array)=>{
           standalone();
           const id="TX-"+Date.now()+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,"0")).join("");
-          await WB.retainedBinaryCreate({read:files.read,create:files.create,retain:files.create,record:async(p:string,v:unknown)=>files.create(p,new TextEncoder().encode(JSON.stringify(v)))},{id,actor:rec.author,context:"Redline working copy "+rec.guid,capability:"Standalone exclusive create, file flush and readback; no directory power-loss claim",at:new Date().toISOString()},rel,bytes);
+          await WB.retainedBinaryCreate({read:files.read,create:files.create,retain:files.create,record:async(p:string,v:unknown)=>files.create(p,new TextEncoder().encode(JSON.stringify(v)))},{id,actor:rec.author,context:"Redline working copy "+rec.guid,capability:"Exclusive create, file flush and readback; no directory power-loss claim",at:new Date().toISOString()},rel,bytes);
         },
         link:async(p:any)=>{standalone();await this.runNoteTransaction("Link draft redline "+rec.guid,[{path:p.notePath,before:p.before,after:p.after}]);}
-      },plan);
+      },plan));
     });
     const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});return run;
   }
@@ -2173,8 +2174,45 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const f=this.app.vault.getAbstractFileByPath(rec.pick),note=f?.extension==="md"?await this.app.vault.read(f):null,rel=rec.vals["m.link"];
     if(!note||!WB.redlineOpenPath(note,{flowId:rec.flowId,guid:rec.guid,author:rec.author,at:rec.created},rel))throw Error("Verified redline association required");
     const files=this.redlineFileHost(a.getBasePath());if(!await files.read(rel))throw Error("Working copy missing");
-    const abs=await files.locate(rel);if(!abs)throw Error("Working copy unavailable");
-    const err=await require("electron").shell.openPath(abs);if(err)throw Error(err);
+    // D-0210: open inside Obsidian, where Inkling marks it up
+    const file=this.app.vault.getAbstractFileByPath(rel);if(!file)throw Error("Working copy is not in the vault index yet; try again in a moment.");
+    await (this.app.workspace.getLeaf?.("tab")??this.app.workspace.getLeaf(true)).openFile(file);
+  }
+  /** D-0210 (WKB-087): Export — the marked-up working copy goes to the "redlines" folder, the note links it with its comments,
+   * and the working copy is removed from the vault only after both read back. */
+  async exportRedline(rec:any){
+    const a=this.app.vault.adapter;if(typeof a.getBasePath!=="function")throw Error("Desktop vault required");
+    const fs=require("fs"),path=require("path"),vroot=a.getBasePath();
+    const dest=this.settings.extRoots.find((r:any)=>r.name===WB.REDLINE_EXPORT_ROOT);
+    if(!dest?.path)throw Error(`Set the "${WB.REDLINE_EXPORT_ROOT}" folder in Settings → MDSE Workbench → External file folders first.`);
+    try{if(!fs.statSync(dest.path).isDirectory())throw 0;}catch{throw Error("The redlines folder cannot be reached: "+dest.path);}
+    const coordination=WB.workspaceCoordination(fs,path,vroot);
+    const guarded=()=>this.withEngineeringMutation(async()=>{
+      await this.managedTransactionEvidence();
+      if(rec.flow!=="RDL"||rec.author!==this.author)throw Error("Open your own redline flow first.");
+      const noteOf=async(p:string)=>{const ff=this.app.vault.getAbstractFileByPath(p);return ff?.extension==="md"?await this.app.vault.read(ff):null;};
+      const before=await noteOf(rec.pick);if(before===null)throw Error("The flow's note is missing.");
+      const wc=WB.redlineWorkingCopies(before).find((w:any)=>w.guid===rec.guid);if(!wc)throw Error("No working copy of this flow is on the note.");
+      const files=this.redlineFileHost(vroot),copy=await files.read(wc.copyPath);if(!copy)throw Error("The working copy is missing: "+wc.copyPath);
+      let comments:any[]=[];
+      if(/\.pdf$/i.test(wc.copyPath)){const pdfjs=await obsidian.loadPdfJs(),doc=await pdfjs.getDocument({data:copy.slice()}).promise,pages:any[]=[];
+        try{for(let i=1;i<=doc.numPages;i++)pages.push({page:i,annots:await (await doc.getPage(i)).getAnnotations()});}finally{doc.destroy?.();}
+        comments=WB.pdfCommentsOf(pages);}
+      const at=(rel:string)=>{const p=extAbs(dest.path,rel);if(!p)throw Error("Unsafe export path: "+rel);return p;};
+      const host={
+        note:noteOf,readCopy:files.read,
+        listDest:async(dir:string)=>{try{return await fs.promises.readdir(at(dir));}catch{return [];}},
+        createDest:async(file:string,bytes:Uint8Array)=>{const p=at(file);await fs.promises.mkdir(path.dirname(p),{recursive:true});const fd=await fs.promises.open(p,"wx");try{await fd.writeFile(bytes);await fd.sync();}finally{await fd.close();}},
+        readDest:async(file:string)=>{try{return new Uint8Array(await fs.promises.readFile(at(file)));}catch{return null;}},
+        statDest:async(file:string)=>{try{const st=await fs.promises.stat(at(file));return {size:st.size,mtime:st.mtimeMs};}catch{return null;}},
+        writeNote:async(p:string,b:string,af:string)=>{await this.runNoteTransaction("Export redline "+rec.guid,[{path:p,before:b,after:af}]);},
+        removeCopy:async(p:string)=>{const abs=await files.locate(p);if(abs)await fs.promises.unlink(abs);},
+      };
+      const r=await coordination.run(this.author,"redline-export",()=>WB.applyRedlineExport(host,rec.pick,before,rec.guid,{root:WB.REDLINE_EXPORT_ROOT,by:this.author,at:new Date().toISOString().slice(0,19),comments}));
+      await this.fileCachePut(r.ref.sha256,copy,new Date().toISOString());   // shown at once, and offline, on this computer
+      return r;
+    });
+    const run=this.txQueue.then(guarded,guarded);this.txQueue=run.catch(()=>{});return run;
   }
   async attachExternal(notePath: string, kind: string, o: any = {}): Promise<any> {
     if ((await this.noteText(notePath)) === undefined) throw new Error(`${notePath} is not in the vault.`);
@@ -2934,7 +2972,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     this.addCommand({id:"engineering-handoff",name:"Prepare engineering handoff manifest",callback:()=>void this.openWorkspaceManagement("handoff").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
     this.addCommand({id:"engineering-work-queue",name:"My engineering work and approval assignments",callback:()=>void this.openWorkspaceManagement("work").catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
     this.addCommand({id:"workspace-integrity-holds",name:"Open workspace management and integrity review",callback:()=>void this.openWorkspaceManagement().catch((e:unknown)=>new obsidian.Notice(e instanceof Error?e.message:String(e)))});
-    this.addCommand({id:"import-managed-document",name:"Import a managed document and link to current note",checkCallback:(chk:boolean)=>noteOpen(chk,(f:any)=>new ManagedDocumentModal(this.app,this,f.path).open())});
+    // D-0210: the managed-copy command is retired; files stay where they are kept and are linked with an mdse-file block
     this.addCommand({ id: "add-drawing", name: "Find and add a drawing to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "drawing"); }) });
     this.addCommand({ id: "add-datasheet", name: "Find and add a datasheet to this note…", checkCallback: (chk: boolean) => noteOpen(chk, (f: any) => { void this.attachExternal(f.path, "datasheet"); }) });
     this.addCommand({ id: "open", name: "Open MDSE Workbench", callback: () => this.openPanel() });

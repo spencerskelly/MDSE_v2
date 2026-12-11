@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {sha256Text} from "../../importer/src/sha256.ts";
 import {withExtRef} from "../src/ext_files.ts";
 import type {ExtRef} from "../src/ext_files.ts";
-import {planRedlineCopy,applyRedlineCopy,redlineSourceChoices,redlineOpenPath} from "../src/redlines.ts";
+import {planRedlineCopy,applyRedlineCopy,redlineSourceChoices,redlineOpenPath,redlineWorkingCopies,redlineExportPath,applyRedlineExport,REDLINE_EXPORT_ROOT} from "../src/redlines.ts";
+import {extRefsOf} from "../src/ext_files.ts";
 const uid="20261208120000000aaaaaaaaaaaaa",guid="20261208120100000bbbbbbbbbbbbb",flow={flowId:"RDL-2612-0001",guid,author:"pilot",at:"2026-12-08T12:01:00Z"};
 const sourceText="%PDF-1.7\nsynthetic fixture",bytes=new TextEncoder().encode(sourceText);
 const source:ExtRef={kind:"drawing",root:"drawings",file:"SYN-001 A.pdf",rev:"A",sha256:sha256Text(sourceText),size:bytes.length,mtime:0,added:flow.at,by:"pilot"};
@@ -24,8 +25,8 @@ test("exact revision copies original bytes, embeds working copy and retains unch
  const edited=new TextEncoder().encode("%PDF-1.7\nedited redline");f.editCopy(edited);
  const repeat=planRedlineCopy(notePath,f.note,source,flow);assert.equal(repeat.before,repeat.after);assert.equal((await applyRedlineCopy(f.host,repeat)).reused,true);assert.deepEqual(f.copy,edited);assert.equal(f.creates,1);
 });
-test("master, wrong revision, redline source, and unsupported formats are refused",()=>{
- assert.throws(()=>planRedlineCopy(notePath,before.replace("revision: A\n",""),source,flow),/explicit baseline/);
+test("D-0210: a master note may be redlined; wrong revision, redline source and unsupported formats are refused",()=>{
+ assert.equal(planRedlineCopy(notePath,before.replace("revision: A\n",""),source,flow).copyPath.endsWith("-REDLINE.pdf"),true,"any governed note may start a redline");
  assert.throws(()=>planRedlineCopy(notePath,before.replace("revision: A\n","revision: B\n"),source,flow),/Select exactly/);
  assert.equal(redlineSourceChoices(withExtRef(base,{...source,drawingRole:"redline"})).length,0);
  assert.equal(redlineSourceChoices(withExtRef(base,{...source,file:"SYN-001 A.tif"})).length,0);
@@ -37,4 +38,54 @@ test("source hash mismatch and preexisting copy refuse before any write",async()
 test("failed association preserves copied bytes, no automatic replay or deletion",async()=>{
  const f=fixture();f.failLink();await assert.rejects(applyRedlineCopy(f.host,f.plan),/Preserve copied redline/);assert.deepEqual(f.copy,bytes);assert.equal(f.note,before);
  await assert.rejects(applyRedlineCopy(f.host,f.plan),/already exists/);assert.equal(f.creates,1);
+});
+
+test("D-0210: any linked PDF can be redlined — a datasheet on a part, not only a drawing",()=>{
+ const ds:ExtRef={...source,kind:"datasheet",root:"datasheets",file:"MPN123 datasheet.pdf",rev:""};
+ const note=withExtRef(before,ds);
+ assert.deepEqual(redlineSourceChoices(note).map(r=>r.kind).sort(),["datasheet","drawing"]);
+ assert.equal(JSON.parse(/```mdse-redline\n(.*)\n```/.exec(planRedlineCopy(notePath,note,ds,flow).after)![1]!).sourceKind,"datasheet");
+});
+
+test("D-0210: export names count up per part, kind and revision",()=>{
+ assert.equal(redlineExportPath("SYN-001","drawing","A","pdf",[]),"SYN-001/SYN-001 DWG A RL1.pdf");
+ assert.equal(redlineExportPath("SYN-001","drawing","A","PDF",["SYN-001 DWG A RL1.pdf","SYN-001 DWG A RL3.pdf","SYN-001 DWG B RL7.pdf","SYN-001 DS RL2.pdf"]),"SYN-001/SYN-001 DWG A RL4.pdf");
+ assert.equal(redlineExportPath("SYN:001","datasheet","","pdf",[]),"SYN-001/SYN-001 DS RL1.pdf");
+});
+
+async function exported(o:{failReadBack?:boolean;noteChanges?:boolean}={}){
+ const f=fixture();await applyRedlineCopy(f.host,f.plan);
+ const marked=new TextEncoder().encode("%PDF-1.7\nmarked up in Inkling");f.editCopy(marked);
+ let note=f.note,copy:Uint8Array|null=marked;const dest=new Map<string,Uint8Array>(),removed:string[]=[];
+ const host={
+  note:async()=>note,readCopy:async()=>copy,
+  listDest:async(dir:string)=>[...dest.keys()].filter(k=>k.startsWith(dir+"/")).map(k=>k.slice(dir.length+1)),
+  createDest:async(file:string,b:Uint8Array)=>{if(dest.has(file))throw Error("exists");dest.set(file,b);},
+  readDest:async(file:string)=>o.failReadBack?new TextEncoder().encode("%PDF-other"):dest.get(file)??null,
+  statDest:async(file:string)=>dest.has(file)?{size:dest.get(file)!.length,mtime:1765400000000}:null,
+  writeNote:async(_p:string,b:string,a:string)=>{if(note!==b)throw Error("stale");note=a;},
+  removeCopy:async(p:string)=>{removed.push(p);copy=null;},
+ };
+ if(o.noteChanges){const real=host.note;let n=0;host.note=async()=>(++n>1?note+"x":await real());}
+ const comments=[{page:2,kind:"Text",text:"Change Ø6.0 to Ø6.5",author:"pilot",id:"c2n1"}];
+ return {f,host,dest,removed,get note(){return note;},get copy(){return copy;},run:()=>applyRedlineExport(host,notePath,f.note,guid,{root:REDLINE_EXPORT_ROOT,by:"pilot",at:"2026-12-11T09:00:00",comments})};
+}
+
+test("D-0210: export moves the marked-up copy out of the vault, links it as a redline with its comments, then removes the working copy",async()=>{
+ const x=await exported();const r=await x.run();
+ assert.equal(r.file,"SYN-001/SYN-001 DWG A RL1.pdf");assert.equal(r.removed,true);assert.deepEqual(x.removed.length,1);
+ assert.equal(new TextDecoder().decode(x.dest.get(r.file)),"%PDF-1.7\nmarked up in Inkling");
+ assert.equal(redlineWorkingCopies(x.note).length,0,"the working-copy section is gone");
+ assert.ok(!x.note.includes("![[Redlines/"),"no embed of a vault copy remains");
+ const ref=extRefsOf(x.note).map(e=>e.ref).find(e=>e.root===REDLINE_EXPORT_ROOT)!;
+ assert.deepEqual([ref.kind,ref.drawingRole,ref.baseline,ref.rev,ref.flow,ref.file],["drawing","redline","A","A",flow.flowId,r.file]);
+ assert.match(x.note,/Change Ø6\.0 to Ø6\.5 — pilot \^c-[0-9a-f]{8}-c2n1/);
+ assert.ok(extRefsOf(x.note).some(e=>e.ref.root==="drawings"&&e.ref.sha256===source.sha256),"the original drawing link stays");
+ assert.equal(x.note.slice(x.note.indexOf("## SysML v2")),before.slice(before.indexOf("## SysML v2")));
+ const again=await exported();again.dest.set("SYN-001/SYN-001 DWG A RL1.pdf",new Uint8Array([1]));assert.equal((await again.run()).file,"SYN-001/SYN-001 DWG A RL2.pdf","an existing export is never overwritten");
+});
+
+test("D-0210: a failed read-back or a changed note keeps the working copy",async()=>{
+ const a=await exported({failReadBack:true});await assert.rejects(a.run(),/does not read back the same/);assert.notEqual(a.copy,null);assert.equal(a.removed.length,0);assert.equal(redlineWorkingCopies(a.note).length,1);
+ const b=await exported({noteChanges:true});await assert.rejects(b.run(),/changed/);assert.notEqual(b.copy,null);assert.equal(b.removed.length,0);
 });
