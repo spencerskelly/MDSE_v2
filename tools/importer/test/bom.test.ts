@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { deflateRawSync } from "node:zlib";
 import MDSE from "../../core/src/mdse_core.js";
-import { CATEGORY_RULES_PATH, DEFAULT_CATEGORY_RULES, renderCategoryRules, parseCategoryRules, bomNamedCategory, bomCategoryOf } from "../src/bom_category.ts";
+import { bomProductLine, DEFAULT_PRODUCT_LINES, CATEGORY_RULES_PATH, DEFAULT_CATEGORY_RULES, renderCategoryRules, parseCategoryRules, bomNamedCategory, bomCategoryOf } from "../src/bom_category.ts";
 import { buildBom, parseDelimited, detectLayout, parseBom, bomRevCompare, bomRevSchemeProblems, bomUnit, bomDate } from "../src/bom.ts";
 import { bomOwnedHash } from "../../core/src/bom_own.ts";
 import type { Grid } from "../src/bom.ts";
@@ -445,15 +445,15 @@ test("a part is sorted into a folder by level and category, and carries bomCateg
   const row = (p: string, pn: string, l: string, c: string, cn: string, cs: string): string => [p, "-A", "01", pn, "make", "PRODUCTION", l, c, "-A", "01", cn, cs, "PRODUCTION", "", "", "", "", "", "1", "ea", p + "-A01"].join("\t");
   const g = parseDelimited([H, row("TOP-1", "CHARGER ASSY", "1", "CAB-1", "CBL ASSY 3M", "make"), row("TOP-1", "CHARGER ASSY", "2", "SCR-1", "SCREW M4", "buy"), row("CAB-1", "CBL ASSY 3M", "1", "ODD-1", "THINGAMAJIG", "")].join("\n"));
   const r = buildBom(g, baseOpts), f = (pn: string) => r.files.find((x) => x.path.endsWith(`/${pn}.md`))!;
-  assert.equal(f("TOP-1").path, "BOM/Parts/Assembly/Uncategorized/TOP-1.md");
+  assert.equal(f("TOP-1").path, "BOM/Parts/Assembly/TOP-1.md", "a top assembly that is no product line has no category folder (D-0206)");
   assert.equal(f("CAB-1").path, "BOM/Parts/Assembly/Cable ASM/CAB-1.md");
   assert.equal(f("SCR-1").path, "BOM/Parts/Part/Screw/SCR-1.md");
   assert.equal(f("ODD-1").path, "BOM/Parts/Part/Uncategorized/ODD-1.md");
   const prop = (pn: string, k: string): string => new RegExp(`^${k}: (.*)$`, "m").exec(f(pn).content)?.[1] ?? "";
   assert.deepEqual([["TOP-1", "assembly", "make"], ["CAB-1", "assembly", "make"], ["SCR-1", "part", "buy"], ["ODD-1", "part", "other"]].map(([pn]) => [pn, prop(pn!, "level"), prop(pn!, "makeBuy")]), [["TOP-1", "assembly", "make"], ["CAB-1", "assembly", "make"], ["SCR-1", "part", "buy"], ["ODD-1", "part", ""]], "BOM-061 (D-0172: a blank source writes no makeBuy), BOM-042");
-  assert.match(f("TOP-1").content, /^bomCategory: Uncategorized\nbomRole: final$/m);
+  assert.doesNotMatch(f("TOP-1").content, /^bomCategory:/m); assert.match(f("TOP-1").content, /^bomRole: final$/m);
   assert.match(f("CAB-1").content, /^bomRole: sub$/m); assert.match(f("SCR-1").content, /^bomRole: part$/m);
-  assert.ok(r.findings.some((x) => x.code === "CATEGORIES" && /Uncategorized 2/.test(x.message)));
+  assert.ok(r.findings.some((x) => x.code === "CATEGORIES" && /Uncategorized 1/.test(x.message)));
 });
 
 test("a category column, the BOM-063 keywords and the source column set the folder, bomCategory and makeBuy (BOM-061, BOM-062, BOM-063)", () => {
@@ -603,4 +603,36 @@ test("a named category is a valid Windows folder name, also after the 60-charact
   assert.equal(bomNamedCategory("Misc.", DEFAULT_CATEGORY_RULES), "Misc");
   const long = "A".repeat(59) + " B";
   assert.equal(bomNamedCategory(long, DEFAULT_CATEGORY_RULES), "A".repeat(59), "no trailing space after the cut");
+});
+
+test("D-0206: only an assembly that starts with a product line is a Product, filed under its line; the vault file can list more lines", () => {
+  assert.equal(bomProductLine("PROCORE 30kW 3BAY3MOD 480VAC"), "ProCore");
+  assert.equal(bomProductLine("SYSTEM DVS100 480_600VAC 60HZ 200A"), "DVS");
+  assert.equal(bomProductLine("MVS-800 CEC POWER SERVER CE"), "MVS");
+  assert.equal(bomProductLine("SVS100N 480VAC"), "SVS");
+  assert.equal(bomProductLine("CABLE ASSY OUTPUT 2_0 SBx 25FT ELT"), null, "a cable for a product line is not the product");
+  assert.equal(bomProductLine("KIT SPARES SVS300"), null);
+  assert.equal(bomProductLine("DVSB HOUSING"), null, "a word that only starts with the letters is not the line");
+  const H = "Parent Part Number\tParent CL1\tParent CL2\tParent Part Name\tParent Source\tParent State\tLinenumber\tChild Part Number\tChild CL1\tChild CL2\tChild Name\tChild Source\tChild State\tSSC\tReference Designator\tCild Notes\tFrom\tTO\tAmount\tUnit\tParentCL1CL2";
+  const row = (p: string, pn: string, l: string, c: string, cn: string): string => [p, "-A", "01", pn, "make", "PRODUCTION", l, c, "-A", "01", cn, "make", "PRODUCTION", "", "", "", "", "", "1", "ea", p + "-A01"].join("\t");
+  const g = parseDelimited([H, row("KIT-1", "DVS150 400VAC ADK CE", "1", "SYS-1", "SYSTEM DVS150 400VAC"), row("SYS-1", "SYSTEM DVS150 400VAC", "1", "HSG-1", "11KW HOUSING CPL"), row("HSG-1", "11KW HOUSING CPL", "1", "S-1", "SCREW M4"), row("TOP-9", "11KW HOUSING CPL TOP", "1", "S-1", "SCREW M4")].join("\n"));
+  const r = buildBom(g, baseOpts), f = (pn: string) => r.files.find((x) => x.path.endsWith(`/${pn}.md`))!;
+  assert.equal(f("KIT-1").path, "BOM/Parts/Product/DVS/KIT-1.md"); assert.equal(f("SYS-1").path, "BOM/Parts/Product/DVS/SYS-1.md", "a product one level down is a Product too");
+  assert.match(f("KIT-1").content, /^level: product$/m); assert.match(f("KIT-1").content, /^bomCategory: DVS$/m);
+  assert.equal(f("TOP-9").path, "BOM/Parts/Assembly/TOP-9.md", "a top assembly that is no product goes in Assembly itself, not in a word-guessed folder");
+  assert.ok(r.findings.some((x) => x.code === "PRODUCT_LINES"));
+  const rules = parseCategoryRules(renderCategoryRules().replace(/^- Product lines: .*$/m, "- Product lines: ProCore, DVS, Lotus"));
+  assert.deepEqual(rules.productLines, ["ProCore", "DVS", "Lotus"]);
+  assert.equal(parseCategoryRules(renderCategoryRules()).productLines?.length, DEFAULT_PRODUCT_LINES.length, "the vault file carries the list");
+  assert.equal(parseCategoryRules(renderCategoryRules().replace(/^- Product lines: .*$/m, "- Product lines: DVS/150")).rules, null, "a bad list is refused, as a bad rule is");
+});
+
+test("D-0206: a line split over rows only by reference designator is one line; a different part on the same line is still a conflict", () => {
+  const H = "Parent Part Number\tParent CL1\tParent CL2\tParent Part Name\tParent Source\tParent State\tLinenumber\tChild Part Number\tChild CL1\tChild CL2\tChild Name\tChild Source\tChild State\tSSC\tReference Designator\tCild Notes\tFrom\tTO\tAmount\tUnit\tParentCL1CL2";
+  const row = (l: string, c: string, rd: string, q = "2"): string => ["P-1", "-A", "01", "PCBA X", "make", "PRODUCTION", l, c, "-A", "01", "PART " + c, "buy", "PRODUCTION", "", rd, "", "", "", q, "ea", "P-1-A01"].join("\t");
+  const r = buildBom(parseDelimited([H, row("11", "C-1", "C2"), row("11", "C-1", "C3"), row("12", "F-1", "F1"), row("12", "G-1", "F2")].join("\n")), baseOpts);
+  const p = r.files.find((x) => x.path.endsWith("/P-1.md"))!.content;
+  assert.match(p, /attribute refDes = "C2, C3";/);
+  assert.ok(r.findings.some((x) => x.code === "DUP_LINE_REFDES"));
+  assert.equal(r.findings.filter((x) => x.code === "DUP_LINE").length, 1, "only the line with two different parts is a conflict");
 });

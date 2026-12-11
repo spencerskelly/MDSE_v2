@@ -123,11 +123,12 @@ test("sales wired into the BOM notes: role, family category, price and volume", 
   const r = run(parseSales(parseDelimited(LEDGER)));
   assert.equal(r.status, "WRITE_READY");
   const prod = noteOf(r.files, "3027904"), kit = noteOf(r.files, "3055710"), comp = noteOf(r.files, "3047337"), cable = noteOf(r.files, "3164760"), pia = noteOf(r.files, "88159"), none = noteOf(r.files, "3166744");
-  assert.match(prod.path, /^BOM\/Parts\/Product\/Charger\/3027904\.md$/); assert.equal(prop(prod, "salesRole"), "product");
-  assert.equal(prop(prod, "avgSalePrice"), "1000"); assert.equal(prop(prod, "annualVolume"), "6"); assert.equal(prop(prod, "level"), "product");
-  assert.match(kit.path, /^BOM\/Parts\/Product\/Kit\//); assert.equal(prop(kit, "salesRole"), "product");
+  // D-0206: sales set salesRole, not the level; a top assembly that starts with no product line goes in BOM/Parts/Assembly
+  assert.match(prod.path, /^BOM\/Parts\/Assembly\/3027904\.md$/); assert.equal(prop(prod, "salesRole"), "product");
+  assert.equal(prop(prod, "avgSalePrice"), "1000"); assert.equal(prop(prod, "annualVolume"), "6"); assert.equal(prop(prod, "level"), "assembly");
+  assert.match(kit.path, /^BOM\/Parts\/Assembly\/3055710\.md$/); assert.equal(prop(kit, "salesRole"), "product");
   assert.equal(prop(comp, "salesRole"), "spare"); assert.match(comp.path, /\/Parts\/Part\//); assert.equal(prop(comp, "level"), "part");   // a sold component keeps its structural level and word-table category
-  assert.equal(prop(cable, "salesRole"), "spare"); assert.match(cable.path, /\/Parts\/Assembly\/Cable ASM\//);
+  assert.equal(prop(cable, "salesRole"), "spare"); assert.match(cable.path, /\/Parts\/Assembly\/3164760\.md$/, "a top assembly that is no product line (D-0206)");
   assert.equal(prop(pia, "salesRole"), "PIA"); assert.equal(prop(pia, "avgSalePrice"), undefined);
   assert.equal(prop(none, "salesRole"), undefined);                                                // unsold top-level part: no role
   assert.ok(r.findings.some((f) => f.code === "SALES_NO_BOM" && f.message.includes("3309873")));
@@ -162,8 +163,7 @@ test("the update scan adds the sales properties to a note already in the vault, 
   const o = { sourceName: "b.tsv", fingerprint: "a".repeat(64), runDate: "2026-11-09T10:00:00", authorCode: "x", classes: JSON.parse(readFileSync(ROOT + "tools/core/src/classes.json", "utf8")), existing: { hasVault: true, files: vault }, pending: [], sales: parseSales(parseDelimited(LEDGER)) } as any;
   const grid = parseDelimited(BOM_HEAD + "\n" + BOM), sc = scanRevisionUpdate(grid, o);
   const keys = sc.items.filter((i) => i.pn === "3027904" && i.category === "PART_ATTRIBUTES").map((i) => i.key).sort();
-  assert.deepEqual(keys, ["annualVolume", "avgSalePrice", "controlMethod", "salesRole"]);
-  assert.ok(sc.holds.some(h=>h.pn==="3027904"&&h.code==="CLASSIFICATION_REVIEW"));
+  assert.deepEqual(keys, ["annualVolume", "avgSalePrice", "controlMethod", "objectType", "partCategory", "salesRole"], "with no level change held for review (D-0206), the initial classification is offered too");
   const res = applyRevisionUpdate(sc, { approved: new Set(sc.items.map((i) => i.id)), sourceName: "b.tsv", runDate: "2026-11-09T10:00:00" });
   const w = res.writes.find((x) => x.path.endsWith("/3027904.md"))!;
   assert.match(w.content as string, /^controlMethod: review$/m); assert.match(w.content as string, /^salesRole: product$/m); assert.match(w.content as string, /^avgSalePrice: 1000$/m);

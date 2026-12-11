@@ -2356,3 +2356,28 @@ Rules: ~BOM-062 ~BOM-063. Schema: +bomType.
 5. **Conflict named (GOV-033): D-0142 items 4 and 5.** With a new CL2 value the scan offered only missing lines and reported other differences as `CL2_STRUCTURE_DIFF`; after the CL2 value was applied, the same file then offered those differences, against D-0142 item 5 ("the same file offers nothing more"), and the import check reported them as different. Since D-0199 a differing line is only ever a review item, so it is now offered (flagged on the note) in the first scan, with or without a new CL2 value. `CL2_STRUCTURE_DIFF` is no longer reported.
 
 Rules: ~IMP-140 (applies GOV-034). Amends D-0142 items 4–5.
+
+## D-0206 — Products are the product lines; a top assembly that is no product sits in Assembly; reference designators split over rows are one line
+
+2026-12-10 · Spencer · Accepted (owner, MDSE project chat 2026-12-10: "The only things that should be in product are procore, dvs, mvs, bmid, svs, posiguard, elt, rvx, pt3, pt4, and maybe other keywords ... if an assembly has no parent and is not a major product, it can go into assembly parent folder"; "Duplicate line numbers in the same BOM are the only time it's an issue")
+
+1. **Product lines.** An assembly is a Product only when its description starts with a product line (after `SYS`, `SYST` or `SYSTEM`); a model number may follow the line's name (`DVS150`, `SVS100N`; `MVS-800` reads as MVS). The default lines are ProCore, DVS, MVS, BMID, SVS, PosiGuard, ELT, RVX, PT3 and PT4. The vault's `99_System/06_Config/BOM Categories.md` holds the list on the line `- Product lines: …`, so more can be added; a bad list is refused like a bad rule. A Product is filed under `BOM/Parts/Product/<line>/` and its `bomCategory` is the line. A product one level down (for example `SYSTEM DVS100` under its `DVS100 … ADK` kit) is a Product too.
+2. **Why leading, not anywhere.** In the all-BOMs file 352 top assemblies contain a product-line word anywhere, mostly cables, spares kits and boards made for a line ("CABLE ASSY OUTPUT … ELT", "KIT SPARES SVS300"); 69 start with one, and they are the products (DVS, ProCore, MVS-800, BMID III), plus 23 products one level down.
+3. **Top assemblies.** A top assembly (has lines, no parent in the BOMs read) that is no product goes in `BOM/Parts/Assembly/` itself, with no category folder and no `bomCategory`; a description-word guess ("11kW HOUSING CPL" → Connector) no longer files it.
+4. **Sales.** Sales evidence no longer sets the level or the folder (supersedes D-0192's product evidence and BOM-067's family category for a sold top-level part); `salesRole`, `avgSalePrice` and `annualVolume` are written as before.
+5. **Reference designators over several rows.** One line listed on several rows of the same BOM that differ only in reference designator (C2 on one row, C3 on the next) is one line; the designators are merged (`C2, C3`) and counted (`DUP_LINE_REFDES`). With the child's revision also differing it is revision history (BOM-024). In the all-BOMs file this was all 1,144 rows reported as conflicting duplicates. A conflict is left only when the same line of the same BOM (parent, CL1, CL2) names a different part or quantity.
+6. **Not verified.** The keyword list is the owner's; whether ELT, RVX, PT3 and PT4 name products in other BOMs is not checked (none starts a top assembly in the all-BOMs file). The Power Station BOM calls its top levels "Product Shipped" and "Product"; "PWR STN" is not a product line unless added.
+
+Rules: ~BOM-024 ~BOM-041 ~BOM-067 ~BOM-074. Supersedes D-0192 (level from sales evidence).
+
+## D-0207 — The latest BOM import is the truth for a revision's structure
+
+2026-12-10 · Spencer · Accepted (owner, MDSE project chat 2026-12-10: "We'll take the latest version of the BOM as truth ... All_BOMs is the oldest version and is always overwritten for a given revision ... Don't let line number be an issue, it's always resolved by the latest BOM import for any revision"; chose "All structure lines")
+
+1. **Decision.** When a BOM import gives the structure of a revision the vault has (a CL1 note), its lines replace the vault's for that revision: line number, child, child revision, quantity, unit, reference designators and dates. A changed line and a line the file no longer lists are applied like additions (ticked, `latest` on the item), not review items. A part at a new line number simply moves there.
+2. **History.** Each replaced or removed line is written to the note body as `- Structure replaced by the latest BOM import (<file>, <date>): …`, so the old line stays readable; the import record keeps both values as before.
+3. **Unchanged.** Part data (description, category, manufacturers, attributes) still follows D-0199: a differing value is a review item. A redline's missing dates still never clear a line's dates (D-0074, D-0205).
+4. **Order.** "Latest" is import order. Importing the all-BOMs file again after a product BOM would put its older lines back (recorded the same way); import it first.
+5. **Conflict named (GOV-033): IMP-086 and IMP-083** ("an import never overwrites an engineer's value"). For the structure lines of a revision the file gives, the latest BOM wins even over a hand edit; the replaced line is kept in the note's history.
+
+Rules: ~IMP-083 ~IMP-086 ~BOM-032. Amends D-0199 for structure lines.

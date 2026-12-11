@@ -88,11 +88,21 @@ export function bomNamedCategory(named: string, rules: CategoryRule[], seen?: Ma
 /** True when the category is one the table knows (so it needs no new-category notice). */
 export const bomCategoryInTable = (named: string, rules: CategoryRule[]): boolean => { const k = named.trim().toLowerCase(); return k === NO_CATEGORY.toLowerCase() || rules.some((r) => r.category.toLowerCase() === k || !!r.also?.some((a) => a.toLowerCase() === k)); };
 /** The folder of a part under `dir` (default BOM): level, then category (BOM-041). */
-export const bomPartFolder = (dir: string, level: BomLevel, category: string): string => `${dir}/Parts/${LEVEL_FOLDER[level]}/${category}`;
+export const bomPartFolder = (dir: string, level: BomLevel, category: string): string => `${dir}/Parts/${LEVEL_FOLDER[level]}${category ? "/" + category : ""}`;   // D-0206: a top assembly that is no product has no category folder
+
+/** D-0206: the product lines. Only an assembly whose description starts with one of them (after SYS/SYSTEM) is a Product; the line is its folder. */
+export const DEFAULT_PRODUCT_LINES = ["ProCore", "DVS", "MVS", "BMID", "SVS", "PosiGuard", "ELT", "RVX", "PT3", "PT4"];
+export function bomProductLine(description: string, lines: string[] = DEFAULT_PRODUCT_LINES): string | null {
+  const t = description.toUpperCase().match(/[A-Z0-9]+/g) ?? [];
+  while (t.length && /^SYS(TEM|T)?$/.test(t[0]!)) t.shift();
+  const w = t[0]; if (!w) return null;
+  // the line's name, or the name followed by a model number (DVS150, SVS100N, MVS-800 reads as MVS)
+  return lines.find((l) => { const k = l.toUpperCase(); return w === k || (w.startsWith(k) && /^\d/.test(w.slice(k.length))); }) ?? null;
+}
 
 /** D-0076: the vault's own copy of the table. A person edits it in Obsidian; the importer reads it from the vault each run. */
 export const CATEGORY_RULES_PATH = "99_System/06_Config/BOM Categories.md";
-export function renderCategoryRules(rules: CategoryRule[] = DEFAULT_CATEGORY_RULES): string {
+export function renderCategoryRules(rules: CategoryRule[] = DEFAULT_CATEGORY_RULES, productLines: string[] = DEFAULT_PRODUCT_LINES): string {
   return [
     "# BOM categories", "",
     "The importer sorts each BOM part into a folder by the words of its description (`BOM/Parts/<Product|Assembly|Part>/<category>`) and writes the category as `bomCategory`. A BOM file may carry a `category` column; a part with a value there uses it, if it is a category below.",
@@ -102,15 +112,22 @@ export function renderCategoryRules(rules: CategoryRule[] = DEFAULT_CATEGORY_RUL
     "Words are whole words of letters and digits, upper or lower case. A part no rule matches is `Uncategorized`.",
     "The same category may appear on more than one line. Only lines that start with a dash and a space are rules.",
     "The word nearest the start of the description decides (a description starts with what the part is); when two categories share a word, the one higher in the list wins.",
-    "A line `- Category also: Name, Name` makes those names the same category: a BOM file that names one of them is filed under Category.", "",
+    "A line `- Category also: Name, Name` makes those names the same category: a BOM file that names one of them is filed under Category.",
+    "The line `- Product lines: Name, Name` lists the product lines. Only an assembly whose description starts with one of them (after SYS or SYSTEM; a model number may follow, as in DVS150) is a Product, filed under `BOM/Parts/Product/<line>`. A top assembly that is no product goes in `BOM/Parts/Assembly` itself.", "",
+    `- Product lines: ${productLines.join(", ")}`, "",
     ...rules.flatMap((r) => [`- ${r.category}: ${r.words.join(" ")}`, ...(r.also?.length ? [`- ${r.category} also: ${r.also.join(", ")}`] : [])]), "",
   ].join("\n");
 }
 /** The rules in a vault's category file, or null with the reason when the file is not usable. Never partial: one bad line and the defaults are used, so a typo cannot silently move parts. */
-export function parseCategoryRules(text: string): { rules: CategoryRule[] | null; problems: string[] } {
-  const rules: CategoryRule[] = [], problems: string[] = [];
+export function parseCategoryRules(text: string): { rules: CategoryRule[] | null; problems: string[]; productLines?: string[] } {
+  const rules: CategoryRule[] = [], problems: string[] = []; let productLines: string[] | undefined;
   text.replace(/\r\n/g, "\n").split("\n").forEach((line, i) => {
     const m = /^- (.+?): (.*)$/.exec(line); if (!m) return;
+    if (/^product lines$/i.test(m[1]!.trim())) {   // D-0206
+      const names = m[2]!.split(",").map((x) => x.trim()).filter(Boolean);
+      if (!names.length || names.some((n) => !/^[A-Za-z][A-Za-z0-9]+$/.test(n))) problems.push(`line ${i + 1}: "${m[2]}" is not a list of product line names (letters and digits)`); else productLines = names;
+      return;
+    }
     const also = /^(.+) also$/.exec(m[1]!.trim());
     if (also) {   // D-0144: other names for a category
       const target = rules.find((r) => r.category === also[1]!.trim()), names = m[2]!.split(",").map((x) => x.trim()).filter(Boolean);
@@ -125,7 +142,7 @@ export function parseCategoryRules(text: string): { rules: CategoryRule[] | null
     else rules.push({ category, words });
   });
   if (!rules.length && !problems.length) problems.push("no rule lines found");
-  return { rules: problems.length ? null : rules, problems };
+  return { rules: problems.length ? null : rules, problems, ...(productLines && !problems.length ? { productLines } : {}) };
 }
 
 /** D-0180: conservative first-pass classification. Keep the old fine-grained
@@ -145,7 +162,7 @@ export function bomMasterClassification(level: BomLevel, category: string): Arra
     Identification: ["identification", "label"],
   };
   const partCategory = level === "product"
-    ? new Map([["charger","Charger"],["bmid","BMID"],["kit","Kit"]]).get(key) ?? "Review"
+    ? new Map([["charger","Charger"],["bmid","BMID"],["kit","Kit"],["posiguard","BMID"],["procore","Charger"]]).get(key) ?? "Review"
     : Object.keys(groups).find(g => groups[g]!.includes(key)) ?? "Review";
   return [["objectType",objectType],["partCategory",partCategory],["controlMethod","review"]];
 }

@@ -258,7 +258,7 @@ test("D-0192: BOM root is assembly without commercial evidence; document-only ro
   assert.match(root.path,/\/Parts\/Assembly\//);assert.match(root.content,/^objectType: Assembly$/m);
   assert.match(root.content,/^bomRole: final$/m);assert.match(leaf.path,/\/Parts\/Part\//);
   assert.match(docRoot.path,/\/Parts\/Part\//);
-  assert.ok(r.findings.some(f=>f.code==="CLASSIFICATION_REVIEW"));
+  assert.ok(r.findings.some(f=>f.code==="PRODUCT_LINES"));   // D-0206 replaces the sales-evidence review
 });
 
 test("D-0192: existing Product folder, UID, and reviewed fields are preserved when the source suggests Assembly",()=>{

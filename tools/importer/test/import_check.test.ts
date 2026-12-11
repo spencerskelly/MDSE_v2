@@ -106,7 +106,7 @@ test("BOM: a difference flagged on the note for review is accounted for, so the 
   const g = grid(ROWS), base = new Map([[".vault.yaml", "x"]]);
   const built = buildBom(g, opts(base));
   const vault = new Map([...base, ...vaultOf(built.files)]);
-  const g2 = grid([ROWS[0]!, ROWS[1]!.replace("\t4\tea\t", "\t6\tea\t")]);
+  const g2 = grid([ROWS[0]!, ROWS[1]!.replace("\tBOLT M6\t", "\tBOLT M6 ZINC\t")]);   // a part's description: a review item (a structure line would be applied, D-0207)
   const sc = scanBomUpdate(g2, opts(vault));
   const flagged = addImportReviewFlags([], sc.current, bomReviewItems(sc, new Set()), "IMP-261210-100000-skellyspencer", "bom2.tsv");
   assert.ok(flagged.added.length > 0);
@@ -132,4 +132,23 @@ test("D-0205: an alternate child revision kept as history in the parent note is 
   assert.ok(kept.length >= 1, JSON.stringify(scan.rowChecks)); assert.ok(kept.every((r) => r.status === "by-rule"), JSON.stringify(kept));
   const c = C.checkBomImport("bom.tsv", scan, parseBom(g).skipped, new Set(built.files.map((f) => f.path)));
   assert.deepEqual(c.lines.filter((l) => C.CHECK_PROBLEM.has(l.status)), []); assert.ok(c.complete);
+});
+
+test("D-0207: the latest BOM's lines for a revision replace the vault's and the old line stays in the note; the check is complete", async () => {
+  const { bomReviewItems } = await import("../src/bom_review.ts");
+  const { applyBomUpdate } = await import("../src/bom_update.ts");
+  const g = grid(ROWS), base = new Map([[".vault.yaml", "x"]]);
+  const vault = new Map([...base, ...vaultOf(buildBom(g, opts(base)).files)]);
+  const g2 = grid([ROWS[0]!.replace("\t10\t1000002\t", "\t15\t1000002\t"), ROWS[1]!.replace("\t4\tea\t", "\t6\tea\t")]);   // line 10 renumbered to 15, line 20 quantity 4 -> 6
+  const sc = scanBomUpdate(g2, opts(vault));
+  const lines = sc.items.filter((i) => /^LINE_/.test(i.category));
+  assert.ok(lines.length >= 3 && lines.every((i) => i.kind === "add" || i.latest), JSON.stringify(lines.map((i) => [i.category, i.kind, i.latest])));
+  assert.equal(bomReviewItems(sc, new Set()).filter((r) => /^LINE_/.test(r.field)).length, 0, "structure lines are not review items");
+  const ap = applyBomUpdate(sc, { approved: new Set(sc.items.filter((i) => i.kind === "add" || i.latest).map((i) => i.id)), sourceName: "bom2.tsv", runDate: "2026-12-10T12:00:00" });
+  for (const w of ap.writes) vault.set(w.path, w.content!);
+  const note = [...vault.values()].find((t) => /^- BOM revision of: 1000001$/m.test(t))!;
+  assert.match(note, /attribute line = 15;/); assert.doesNotMatch(note, /attribute line = 10;/);
+  assert.match(note, /Structure replaced by the latest BOM import \(bom2\.tsv, 2026-12-10\): line 10 no longer listed/);
+  const c = C.checkBomImport("bom2.tsv", scanBomUpdate(g2, opts(vault)), parseBom(g2).skipped, new Set(ap.writes.map((w) => w.path)));
+  assert.ok(c.complete, JSON.stringify(c.lines.filter((l) => C.CHECK_PROBLEM.has(l.status))));
 });

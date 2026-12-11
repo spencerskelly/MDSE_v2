@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.94 — Products are the product lines and top non-product assemblies sit in Assembly (D-0206) (2026-12-10)
+
+- **Importer and toolset 0.20.94:** Products are the product lines and top non-product assemblies sit in Assembly (D-0206); reference designators split over rows are one line; the latest BOM import replaces a revision's structure lines, keeping the old ones in the note (D-0207)
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.93 — Toolset review (2026-12-10)
 
 - **Importer and toolset 0.20.93:** Toolset review: BOM folders follow the file's Subtype column (D-0204); import check accounts for kept history rows and lists everything; redline dates kept in revision notes; line differences offered with a new CL2 (D-0205); Windows-safe category names, scan read retry, writable released on failure

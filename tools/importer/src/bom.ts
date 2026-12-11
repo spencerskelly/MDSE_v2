@@ -10,7 +10,7 @@ import { allocateIds, allocateUids } from "./identity.ts";
 import { safeName, NameRegistry, IdentScope, usageIdent } from "./naming.ts";
 import { renderNote, flagCallout, yamlScalar } from "./notes.ts";
 import { bomOwnedHash } from "../../core/src/bom_own.ts";
-import { bomMasterClassification, bomCategoryOf, bomRoleOf, bomLevelOf, bomMakeBuyOf, bomNamedCategory, bomCategoryInTable, bomPartFolder, NO_CATEGORY, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, DEFAULT_CATEGORY_RULES } from "./bom_category.ts";
+import { bomMasterClassification, bomProductLine, DEFAULT_PRODUCT_LINES, bomCategoryOf, bomRoleOf, bomLevelOf, bomMakeBuyOf, bomNamedCategory, bomCategoryInTable, bomPartFolder, NO_CATEGORY, CATEGORY_RULES_PATH, parseCategoryRules, renderCategoryRules, DEFAULT_CATEGORY_RULES } from "./bom_category.ts";
 import type { SalesTotals, SalesItem } from "./sales.ts";
 import { salesKeys, salesProps } from "./sales.ts";
 import { salesRoleOf, salesCategoryOf } from "./sales_role.ts";
@@ -338,7 +338,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
   const cl1Of = (cl1: string | undefined, rev: string): string => (cl1 !== undefined ? cl1.trim() : bomSplitRev(rev).cl1);
   // D-0076: the vault's own category list when it has one (a pending file of the same run counts), else the built-in table.
   const rulesText = [...(o.existing?.files ?? []), ...o.pending].find(([p]) => p === CATEGORY_RULES_PATH)?.[1];
-  const parsedRules = rulesText === undefined ? null : parseCategoryRules(rulesText), catRules = parsedRules?.rules ?? DEFAULT_CATEGORY_RULES;
+  const parsedRules = rulesText === undefined ? null : parseCategoryRules(rulesText), catRules = parsedRules?.rules ?? DEFAULT_CATEGORY_RULES, productLines = parsedRules?.productLines ?? DEFAULT_PRODUCT_LINES;
   const termsOf = companyTermsOf([...(o.existing?.files ?? []), ...o.pending]), terms = termsOf.terms;   // D-0174
   if (termsOf.problems.length) findings.push({ level: "warn", code: "COMPANY_TERMS_LINES", message: `${COMPANY_TERMS_PATH}: ${termsOf.problems.slice(0, 3).join("; ")}${termsOf.problems.length > 3 ? `; and ${termsOf.problems.length - 3} more` : ""}. Those lines were ignored.` });
   if (parsedRules && !parsedRules.rules) findings.push({ level: "warn", code: "CATEGORY_RULES_BAD", message: `${CATEGORY_RULES_PATH} was not used, so the built-in categories apply: ${parsedRules.problems.slice(0, 3).join("; ")}${parsedRules.problems.length > 3 ? `; and ${parsedRules.problems.length - 3} more` : ""}.` });
@@ -477,7 +477,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
   }
   const childObservations = new Map<string, Usage[]>();
   for (const u of parsed.usages) (childObservations.get(u.child) ?? childObservations.set(u.child, []).get(u.child)!).push(u);
-  const otherPins = new Map<Usage, Array<{ rev: string; row: number; from: string; to: string }>>(); let sameRows = 0, revRows = 0;   // D-0098; dates since D-0172
+  const otherPins = new Map<Usage, Array<{ rev: string; row: number; from: string; to: string }>>(); let sameRows = 0, revRows = 0, refRows = 0;   // D-0098; dates since D-0172
   const earlierOf = new Map<string, Usage[]>();   // D-0056 (BOM-038): lines of an assembly at a revision older than its latest
   // usages that can be written: parent and child both determined, no duplicate (parent, line)
   const okUsage: Usage[] = [], seenLine = new Set<string>(), firstOf = new Map<string, Usage>(), existingUsages = new Map<string, Usage[]>(), otherRev = new Set<string>(), dupes = new Map<string, Array<{ kept: Usage; other: Usage; diff: string }>>(); let alternates = 0;
@@ -497,11 +497,13 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
     if (u.line && seenLine.has(k)) {
       const first = firstOf.get(k)!, ds = bomUsageDiffs(first, u, false);
       if (!ds.length) { disposition(u,"duplicate","Repeated structure values; other source facts may still contribute",{relatedRow:first.row}); sameRows++; continue; }                                            // D-0098: an exact repeat is dropped and counted, whatever its dates
-      if (ds.every(([n]) => n === "child revision")) { disposition(u,"revision-history","Alternate child revision; not selected structure pin",{relatedRow:first.row}); (otherPins.get(first) ?? otherPins.set(first, []).get(first)!).push({ rev: u.childRev, row: u.row, from: u.from, to: u.to }); revRows++; continue; }   // D-0098, D-0172 (BOM-024): the same child at another revision, with its dates, is revision history, not a conflict
+      // D-0206: one line listed on several rows only to carry more reference designators (C2 on one row, C3 on the next) is one line
+      if (ds.every(([n]) => n === "reference designator")) { const have = first.refDes.split(/[,\s]+/).filter(Boolean); for (const r of u.refDes.split(/[,\s]+/).filter(Boolean)) if (!have.includes(r)) have.push(r); first.refDes = have.join(", "); disposition(u,"duplicate","Reference designators continued on another row; merged into the line",{relatedRow:first.row}); refRows++; continue; }
+      if (ds.every(([n]) => n === "child revision" || n === "reference designator") && ds.some(([n]) => n === "child revision")) { disposition(u,"revision-history","Alternate child revision; not selected structure pin",{relatedRow:first.row}); (otherPins.get(first) ?? otherPins.set(first, []).get(first)!).push({ rev: u.childRev, row: u.row, from: u.from, to: u.to }); revRows++; continue; }   // D-0098, D-0172 (BOM-024): the same child at another revision, with its dates, is revision history, not a conflict
       disposition(u,"held","Conflicting duplicate line; review retained row",{relatedRow:first.row});
       const diff = bomUsageDiff(first, u, withDates);
       (dupes.get(u.parent) ?? dupes.set(u.parent, []).get(u.parent)!).push({ kept: first, other: u, diff });
-      findings.push({ level: "warn", code: "DUP_LINE", message: `Row ${u.row}: parent ${u.parent} line ${u.line} appears again with different values (${diff}); the first (row ${first.row}) was kept and the other flagged in the note (D-0047).` });
+      findings.push({ level: "warn", code: "DUP_LINE", message: `Row ${u.row}: parent ${u.parent} line ${u.line} appears again in the same BOM with a different part or quantity (${diff}); the first (row ${first.row}) was kept and the other flagged in the note (D-0047, D-0206).` });
       continue;
     }
     seenLine.add(k); firstOf.set(k, u); okUsage.push(u); alternates += u.alternates.length + u.altParts.length;
@@ -509,6 +511,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
   }
 
   if (sameRows) findings.push({ level: "info", code: "DUP_LINE_IDENTICAL", message: `${sameRows} repeated line${sameRows === 1 ? "" : "s"} identical to one already read (child, revision, quantity, unit, reference designator) ${sameRows === 1 ? "was" : "were"} dropped (D-0098).` });
+  if (refRows) findings.push({ level: "info", code: "DUP_LINE_REFDES", message: `${refRows} repeated line${refRows === 1 ? "" : "s"} differed only in reference designators; they were merged into one line (D-0206).` });
   if (revRows) findings.push({ level: "info", code: "DUP_LINE_REVISIONS", message: `${revRows} repeated line${revRows === 1 ? "" : "s"} differed only in the child's revision. They are not conflicts: the property takes the child's latest revision and the older ones are listed in the assembly note (D-0098).` });
   {   // D-0172 (BOM-064): no element in a production system should be a prototype
     const prod = okUsage.filter((u) => !bomIsDrawing(u) && cl1Of(u.childCl1, u.childRev) === BOM_PROTO_CL1 && (parsed.layout === "redline" || latest.get(u.parent)?.rev === u.parentRev));
@@ -566,12 +569,16 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
   }
   const salesIn = (pn: string, l: { name: string }): { sold: boolean; inBom: boolean; hasParent: boolean; description: string } => ({ sold: (soldBy.get(pn)?.netUnits??0)>0, inBom: true, hasParent: physicalParents.has(pn), description: l.name });
   const productEvidence=(pn:string,l:{name:string}):boolean=>!!o.sales&&salesRoleOf(salesIn(pn,l),terms)==="product"&&(physicalChildren.has(pn)||/^\s*KIT\b/i.test(l.name));
-  const levelForPn=(pn:string,l:{name:string})=>bomLevelOf(bomRoleOf(physicalChildren.has(pn),physicalParents.has(pn)),productEvidence(pn,l));
-  const uncertainRoots=partPns.filter(pn=>physicalChildren.has(pn)&&!physicalParents.has(pn)&&!productEvidence(pn,latest.get(pn)!));
-  if(uncertainRoots.length)findings.push({level:"warn",code:"CLASSIFICATION_REVIEW",message:`${uncertainRoots.length} top-level physical BOM parent(s) lack qualifying product sales evidence. New notes are placed as Assembly; confirm commercial classification from an authoritative source. Existing notes are preserved.`});
+  // D-0206: Product is decided by the product lines, not by sales evidence; only an assembly can be one
+  const productLineOf=(pn:string,l:{name:string}):string|null=>physicalChildren.has(pn)?bomProductLine(l.name,productLines):null;
+  const levelForPn=(pn:string,l:{name:string})=>bomLevelOf(bomRoleOf(physicalChildren.has(pn),physicalParents.has(pn)),!!productLineOf(pn,l));
+  const topAssembly=(pn:string,l:{name:string}):boolean=>physicalChildren.has(pn)&&!physicalParents.has(pn)&&!productLineOf(pn,l);
+  void productEvidence;   // sales evidence no longer sets the level (D-0206); salesRole is still written
+  { const prods=partPns.filter(pn=>!!productLineOf(pn,latest.get(pn)!)), tops=partPns.filter(pn=>topAssembly(pn,latest.get(pn)!));
+    if(prods.length||tops.length)findings.push({level:"info",code:"PRODUCT_LINES",message:`${prods.length} assembl${prods.length===1?"y":"ies"} start with a product line (${productLines.join(", ")}) and are Products; ${tops.length} top assembl${tops.length===1?"y is":"ies are"} no product and go in BOM/Parts/Assembly (D-0206).`}); }
   // NS-01 (draft): the product family of a sold top-level part comes first, even over a category the BOM file names (the owner's own BOM calls the shipped product "Product Shipped"); then BOM-062, then the words of the description (BOM-041)
   const categoryFromWords = new Set<string>();
-  const catForPn = (pn: string, l: { name: string; category?: string }): string => (o.sales ? salesCategoryOf(salesIn(pn, l), terms) : null) ?? bomNamedCategory(l.category ?? "", catRules, seenCat) ?? (categoryFromWords.add(pn), catOf(l.name));
+  const catForPn = (pn: string, l: { name: string; category?: string }): string => productLineOf(pn, l) ?? (topAssembly(pn, l) ? "" : null) ?? (o.sales ? salesCategoryOf(salesIn(pn, l), terms) : null) ?? bomNamedCategory(l.category ?? "", catRules, seenCat) ?? (categoryFromWords.add(pn), catOf(l.name));
   const info = new Map<string, { id: string; base: string; path: string; fresh: boolean }>();
   for (const pn of [...partPns, ...newDrawings.filter((x) => !partPns.includes(x))]) {
     const ex = existingBy.get(pn);
@@ -728,7 +735,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
     const rs = revsSeen.get(pn); if (rs) head.push(`- Revisions in the BOM: ${rs.map((x) => JSON.stringify(x)).join(", ")}; the latest is ${JSON.stringify(l.rev)}`);
     if (l.drawingLocation) head.push(`- Drawing location: ${l.drawingLocation}`);
     const role = bomRoleOf((childrenOf.get(pn) ?? 0) > 0, parentOf.has(pn));
-    const extra: Array<[string, string]> = isDoc ? [["docType", docTypeOf.get(pn) ?? "DOC"]] : [["bomCategory", catForPn(pn, l)], ["bomRole", role], ["level", levelForPn(pn,l)], ...(l.type ? [["bomType", l.type] as [string, string]] : []), ...(bomMakeBuyOf(l.source ?? "") ? [["makeBuy", bomMakeBuyOf(l.source ?? "")!] as [string, string]] : [])];   // D-0072, BOM-061 (D-0172: none when the file gives no value)
+    const extra: Array<[string, string]> = isDoc ? [["docType", docTypeOf.get(pn) ?? "DOC"]] : [...(catForPn(pn, l) ? [["bomCategory", catForPn(pn, l)] as [string, string]] : []), ["bomRole", role], ["level", levelForPn(pn,l)], ...(l.type ? [["bomType", l.type] as [string, string]] : []), ...(bomMakeBuyOf(l.source ?? "") ? [["makeBuy", bomMakeBuyOf(l.source ?? "")!] as [string, string]] : [])];   // D-0072, BOM-061 (D-0172: none when the file gives no value)
     if (revMode && !isDoc) {
       extra.push(...bomMasterClassification(levelForPn(pn,l), catForPn(pn, l)));
       if (specification(pn)) {
@@ -835,7 +842,7 @@ export function buildBom(grid: Grid, o: BomOptions): BomResult {
     const cc = new Map<string, number>(), badCat = new Map<string, number>(), catWords = new Map<string, Map<string, number>>(), otherMb = new Map<string, number>(); let nParts = 0;
     for (const pn of partPns) {
       if (existingBy.has(pn) && !o.update) continue;
-      const l = latest.get(pn) ?? { name: "", category: "", source: "" }, c = catFor(l), named = (l.category ?? "").trim(), src = (l.source ?? "").trim(); cc.set(c, (cc.get(c) ?? 0) + 1); nParts++;
+      const l = latest.get(pn) ?? { name: "", category: "", source: "" }, c = (latest.has(pn) ? catForPn(pn, l) : catFor(l)) || "Top assembly (Assembly folder)", named = (l.category ?? "").trim(), src = (l.source ?? "").trim(); cc.set(c, (cc.get(c) ?? 0) + 1); nParts++;
       if (named && !bomCategoryInTable(named, catRules)) { badCat.set(c, (badCat.get(c) ?? 0) + 1); const w = catWords.get(c) ?? new Map<string, number>(); for (const x of new Set(l.name.toLowerCase().split(/[^a-z]+/).filter((y) => y.length > 2 && !STOP.has(y)))) w.set(x, (w.get(x) ?? 0) + 1); catWords.set(c, w); }
       if (bomMakeBuyOf(src) === "other") { const k = src || "(blank)"; otherMb.set(k, (otherMb.get(k) ?? 0) + 1); }   // BOM-061
     }

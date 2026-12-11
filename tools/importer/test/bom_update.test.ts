@@ -106,7 +106,7 @@ test("an edited note still gets a newer file's other changes, and an unedited no
 test("a file that lists a part only as a child does not remove that part's lines", () => {
   const v = vaultFrom(bom(V1)), s = scan(v, [{ p: "TOP-1", line: "1", c: "A-100", cname: "ASSY A-100" }]);
   assert.ok(!s.items.some((i) => i.category === "LINE_REMOVED"), "A-100 has no lines in this file, so none can be missing");
-  assert.deepEqual(cats(s), ["NEW_PART"]);
+  assert.deepEqual(cats(s), ["CATEGORY", "NEW_PART"], "A-100 was a top assembly with no category; seen here as a child it is offered one (D-0206)");
 });
 
 test("every update item says whether it adds data, changes a value or removes a line (D-0057)", () => {

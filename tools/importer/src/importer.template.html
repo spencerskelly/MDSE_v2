@@ -1215,9 +1215,11 @@ bindOperation("updApply","click", async () => {
 let bomScanned = null;
 const CAP = 200;
 /** D-0199: only additions are applied at import; a change or removal is a review item ("review") or denied for a wrong source. */
-function bomDecisionFor(it, d) { return it.kind === "add" ? (d === "review" ? "approve" : d) : (d === "deny" ? "deny" : "review"); }
+/** D-0207: a structure line of a revision the latest BOM gives is applied like an addition. */
+const bomApplies = (it) => !!it && (it.kind === "add" || !!it.latest);
+function bomDecisionFor(it, d) { return bomApplies(it) ? (d === "review" ? "approve" : d) : (d === "deny" ? "deny" : "review"); }
 function bomItem(id) { return bomScanned ? (bomScanned.itemById ? bomScanned.itemById.get(id) : (bomScanned.items || []).find((i) => i.id === id)) : undefined; }
-function bomApprovedIds() { return new Set(bomScanned ? [...bomScanned.decisions].filter(([id, d]) => d === "approve" && (bomItem(id)?.kind ?? "add") === "add").map(([id]) => id) : []); }
+function bomApprovedIds() { return new Set(bomScanned ? [...bomScanned.decisions].filter(([id, d]) => d === "approve" && (bomItem(id) ? bomApplies(bomItem(id)) : true)).map(([id]) => id) : []); }
 function bomReviewCount() { return bomScanned ? [...bomScanned.decisions.values()].filter((d) => d === "review").length : 0; }
 function bomDeniedIds() { return new Set(bomScanned ? [...bomScanned.decisions].filter(([, d]) => d === "deny").map(([id]) => id) : []); }
 function bomSyncButtons() {
@@ -1230,7 +1232,7 @@ function bomSyncButtons() {
   if (status) status.textContent = n + " additions approved · " + bomReviewCount() + " to review in the Workbench · " + d + " denied · " + (bomScanned.items.length - n - d - bomReviewCount()) + " pending";
 }
 function bomDecisionOptions(value, it) {
-  return (it && it.kind !== "add" ? [["review","Review in Workbench"],["deny","Deny (wrong source)"]] : [["pending","Pending"],["approve","Approve"],["deny","Deny"]]).map(([v,label]) => '<option value="' + v + '"' + (v === value ? ' selected' : '') + '>' + label + '</option>').join("");
+  return (it && !bomApplies(it) ? [["review","Review in Workbench"],["deny","Deny (wrong source)"]] : [["pending","Pending"],["approve","Approve"],["deny","Deny"]]).map(([v,label]) => '<option value="' + v + '"' + (v === value ? ' selected' : '') + '>' + label + '</option>').join("");
 }
 function bomDecisionRows(list) {
   return list.map(it => '<tr><td><select class="decision" aria-label="Decision for ' + esc(it.id) + '" data-id="' + esc(it.id) + '">' + bomDecisionOptions(bomScanned.decisions.get(it.id), it) + '</select></td><td><code>' + esc(it.path.split("/").pop().replace(/\.md$/i,"")) + '</code></td><td>' + esc(it.summary) + (it.edited && !it.summary.includes("edited since") ? ' [edited since last import]' : '') + '</td></tr>').join("");
@@ -1248,7 +1250,7 @@ async function scanBom() {
     if (sc.result.status !== "WRITE_READY") { $("bomUpdStatus").innerHTML = `<span class=bad>${esc(sc.result.problems.join(" ") || "The BOM cannot be read.")}</span>`; return; }
     bomScanned = sc; sc.actor=person.code; sc.runDate = runDate; sc.scanFiles = new Map(vaultFiles); sc.packageRoot=vaultHandle; sc.packageBom=bom; sc.packageSales=sales; sc.packageSources=[{kind:"BOM",name:bom.file.name,sha256:fp}]; if(sales)sc.packageSources.push({kind:"sales",name:sales.file.name,sha256:await fileSha256(sales.file)}); sc.packageVaultMarker=await readVaultFile(".vault.yaml");
     sc.itemById = new Map(sc.items.map(it => [it.id, it]));
-    sc.decisions = new Map(sc.items.map(it => [it.id, it.kind === "add" ? "approve" : "review"]));
+    sc.decisions = new Map(sc.items.map(it => [it.id, bomApplies(it) ? "approve" : "review"]));
     sc.byCat = new Map(); for (const it of sc.items) (sc.byCat.get(it.category) ?? sc.byCat.set(it.category, []).get(it.category)).push(it);
     let html = "<p>" + sc.items.length + " change(s) proposed · " + sc.unchanged + " note(s) already match · " + sc.holds.length + " left alone</p>";
     if (sc.rowChecks) { const counts = {}; for (const r of sc.rowChecks) counts[r.status]=(counts[r.status]||0)+1; html += "<p>Source row verification: "+esc(Object.entries(counts).map(([k,v])=>k+": "+v).join("; "))+". Generated relationships and note identities only; unresolved rows remain reviewable.</p>"; }
@@ -1264,7 +1266,7 @@ async function scanBom() {
     }
     const byHold = new Map(); for (const h of sc.holds) (byHold.get(h.code) ?? byHold.set(h.code, []).get(h.code)).push(h);
     for (const [code, list] of byHold) html += `<details><summary><b>${esc(HOLD_TEXT[code])}</b> · ${list.length}</summary><ul>${list.map((h) => `<li>${esc(h.message)}</li>`).join("")}</ul></details>`;   // GOV-034: every held note is listed
-    $("bomUpdOut").innerHTML = html; $("bomUpdStatus").innerHTML = "Additions are applied by default (D-0199). Changes and removals are never applied at import: they are flagged on the note and recorded for review in the Workbench, unless denied as a wrong source. Nothing has been written."; bomSyncButtons();
+    $("bomUpdOut").innerHTML = html; $("bomUpdStatus").innerHTML = "Additions are applied by default (D-0199). The assembly lines of a revision this BOM gives replace the vault's, since the latest BOM import is the truth for a revision; the replaced lines stay in the note's history (D-0207). Other changes and removals are never applied at import: they are flagged on the note and recorded for review in the Workbench, unless denied as a wrong source. Nothing has been written."; bomSyncButtons();
     log(`bom update scan ${bom.file.name}: ${sc.items.length} changes, ${sc.holds.length} held, ${sc.unchanged} unchanged`);
   } catch (e) { reportFailure(e, "scan BOM changes"); }
 }

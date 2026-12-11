@@ -1,6 +1,12 @@
 {
-  "version": "0.20.92",
+  "version": "0.20.93",
   "history": [
+    {
+      "version": "0.20.93",
+      "date": "2026-12-10",
+      "status": "candidate",
+      "summary": "Products are the product lines and top non-product assemblies sit in Assembly (D-0206); reference designators split over rows are one line; the latest BOM import replaces a revision's structure lines, keeping the old ones in the note (D-0207)"
+    },
     {
       "version": "0.20.92",
       "date": "2026-12-10",
