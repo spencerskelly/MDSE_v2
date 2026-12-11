@@ -101,7 +101,12 @@ ol.how{padding-left:20px;margin:8px 0}ol.how li{margin:6px 0}
 <section class="card" id="cMaintenance" aria-labelledby="h-upd" hidden><h2 id="h-upd">Maintenance · Update vault configuration (no source needed)</h2>
 <p class="lead">Choose the working vault above, then preview. Brings Bootstrap, the Workbench, Templater, Advanced Canvas, Obsidian Git, their governed settings, schemas, templates and AI instructions up to this importer's release. Your notes, attachments, plugin settings (<code>data.json</code>), <code>README.md</code> and anything else of yours are not touched; <code>.gitignore</code>, the plugin lists and <code>.vault.yaml</code> are merged, not replaced; nothing is deleted. Replaced templates and schemas are copied aside first.</p>
 <div class="row"><button id="updPreview" class="alt" disabled>Preview vault update</button><button id="updApply" disabled>Apply vault update</button></div>
-<p id="updStatus" style="margin:8px 0 0"></p><div id="updOut"></div></section>
+<p id="updStatus" style="margin:8px 0 0"></p><div id="updOut"></div>
+<h3 id="h-xch">Exchange package · move data out of or into this vault</h3>
+<p class="lead">Export writes the whole vault as one <code>.mdse.zip</code> (data contract D-0209): every shared file byte for byte, plus notes and relationships as JSON and CSV for other tools and a next-generation vault. Bring-in reads such a package (from another MDSE vault, or a notes-only package from another team) and adds what does not interfere. It never overwrites or deletes; every package entry is listed as added, already present, conflict or skipped, and a receipt is kept.</p>
+<div class="row"><label><input type="checkbox" id="xchAttach" checked> Include attachments</label><button id="xchExport" class="alt" disabled>Export vault</button></div>
+<div class="row"><input type="file" id="xchFile" accept=".zip" aria-label="Exchange package to bring in"><button id="xchPreview" class="alt" disabled>Preview bring-in</button><button id="xchApply" disabled>Bring in</button></div>
+<p id="xchStatus" style="margin:8px 0 0"></p><div id="xchOut"></div></section>
 
 <section class="card" aria-labelledby="h-log"><h2 id="h-log">Run log</h2><pre id="log" aria-live="off"></pre></section>
 </main>
@@ -126,6 +131,7 @@ const BUILD = "/*@@BUILD@@*/";
 const IMPORTER_VERSION = /*@@IMPORTER_VERSION@@*/;
 const IMPORTER_HISTORY = /*@@IMPORTER_HISTORY@@*/;
 const RELEASE = /*@@RELEASE@@*/;
+const VAULT_CONTRACT = /*@@CONTRACT@@*/;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const log = (m) => { $("log").textContent += m + "\n"; };
@@ -136,7 +142,7 @@ let source = null, bom = null, sales = null, vaultHandle = null, person = null;
 let vaultMode="zip",vaultReady=false,selectedVaultUid=null,operationBusy=false;
 function bindOperation(id,event,fn){$(id).addEventListener(event,async ev=>{if(operationBusy||$(id).disabled)return;operationBusy=true;document.querySelector("main").inert=true;try{await fn(ev);}catch(e){log("Operation stopped: "+(e.message||e));$("genStatus").textContent=e.message||String(e);}finally{operationBusy=false;document.querySelector("main").inert=false;refreshButtons();}});}
 function invalidateBom(){bomScanned=null;$("bomApply").disabled=$("bomPackage").disabled=$("bomObservations").disabled=true;$("bomUpdOut").replaceChildren();$("bomUpdStatus").textContent="";}
-function invalidateMaintenance(){pendingUpdate=null;$("updApply").disabled=true;$("updOut").replaceChildren();$("updStatus").textContent="";}
+function invalidateMaintenance(){pendingUpdate=null;$("updApply").disabled=true;$("updOut").replaceChildren();$("updStatus").textContent="";pendingBringIn=null;$("xchApply").disabled=true;$("xchOut").replaceChildren();$("xchStatus").textContent="";}
 function invalidateResults(){invalidateBom();invalidateMaintenance();$("genOut").replaceChildren();$("checkOut").replaceChildren();$("genStatus").textContent="";$("prog").hidden=true;$("st4").className=$("st5").className="";$("cTrust").classList.add("off");$("trustBody").textContent="Available after building a vault.";}
 function selectTask(mode){const maintenance=mode==="maintenance";$("cMaintenance").hidden=!maintenance;for(const id of ["cSrc","cGen","cBomUpd","cTrust"])$(id).hidden=maintenance;$("taskImport").classList.toggle("alt",maintenance);$("taskMaintenance").classList.toggle("alt",!maintenance);$("taskHint").textContent=maintenance?"Preview toolset changes without selecting a source. Existing write safeguards apply.":"Import sources, check data or create a new ZIP.";}
 
@@ -387,6 +393,7 @@ function refreshButtons(){
  $("genCheck").disabled=!(ready&&(zip||live));$("genNew").disabled=!(ready&&zip);$("genAdd").disabled=!(ready&&write&&!unsafeFolderReason());
  $("eaPackage").disabled=!(person&&source&&!bom&&existing);$("checkNow").disabled=!(ready&&existing);$("updPreview").disabled=!(person&&existing);$("bomScan").disabled=!(person&&bom&&existing);
  $("updApply").disabled=!(write&&pendingUpdate&&pendingUpdate.root===vaultHandle);
+ $("xchExport").disabled=!(person&&existing);$("xchPreview").disabled=!(person&&existing&&$("xchFile").files.length);$("xchApply").disabled=!(write&&pendingBringIn&&pendingBringIn.root===vaultHandle);
  if(scanMatches(bomScanned))bomSyncButtons();else $("bomApply").disabled=$("bomPackage").disabled=$("bomObservations").disabled=true;
  $("genHint").textContent=!person?"Enter your name first.":!ready?"Choose a QEAX or BOM first.":!zip&&!live?"Choose a valid vault or switch to ZIP mode.":existing&&bom?"For subsequent BOMs, scan for BOM changes and review the proposals below.":"";
  $("st2").className=live||zip?"done":person?"now":"";$("st3").className=person?"now":"";$("clearVault").disabled=zip;$("taskMaintenance").disabled=!existing;
@@ -819,7 +826,7 @@ const vaultEnv = (onProgress) => ({
   progress: async (n, total) => { if (onProgress && (n % 20 === 0 || n === total)) { onProgress(n, total); await sleep(0); } }
 });
 async function safeImportWrite(files, originallyScanned, onProgress, opts = {}) {
-  const phase = async text => { if (opts.strictNew) $("bomUpdStatus").textContent=text; else stageAt(4,0,text,true); await tick(); };
+  const phase = async text => { if (opts.statusId) $(opts.statusId).textContent=text; else if (opts.strictNew) $("bomUpdStatus").textContent=text; else stageAt(4,0,text,true); await tick(); };
   await phase("Checking write permissions and transaction journals…");
   await browserAllJournalsReady(vaultHandle);
   lastWrittenPaths = []; lastHeldPaths = []; lastHolds = []; lastReceipt = null; lastPipeline = null; lastRun = null;
@@ -1120,7 +1127,7 @@ bindOperation("genAdd","click", async () => {
 });
 
 /* ---- Maintenance: update an existing vault ----------------------------------------------------------------------------- */
-let pendingUpdate = null;
+let pendingUpdate = null, pendingBringIn = null;
 /** The vault's schema-3 import records (IMP-141); an unreadable or invalid one is skipped and logged. */
 async function vaultReceipts() {
   const out = [];
@@ -1354,6 +1361,89 @@ bindOperation("bomApply","click", async () => {
       $("bomUpdStatus").innerHTML = done + ` <span class=warn id="bomRescanned">${changed} note(s) changed since the scan were not overwritten; the BOM was scanned again and the proposals below include them.</span>`;
     }
   } catch (e) { bomScanned=null; $("bomApply").disabled = true; reportFailure(e, "apply BOM changes"); $("bomUpdStatus").innerHTML = `<span class=bad>${esc(e.message || String(e))} Scan again before applying.</span>`; }
+});
+/* D-0209 (MOD-195..MOD-199): exchange package export and bring-in. */
+async function readVaultBytes(path, root = vaultHandle) {
+  try { let dir = root; const parts = path.split("/"); for (const p of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(p); return new Uint8Array(await (await (await dir.getFileHandle(parts.at(-1))).getFile()).arrayBuffer()); }
+  catch (e) { if (e && e.name === "NotFoundError") return null; throw new Error(`Cannot safely read ${path}: ${e && e.message || e}`); }
+}
+const xchSafeName = (s) => String(s || "vault").replace(/[\\/<>:"|?*\x00-\x1f]/g, "-").replace(/[. ]+$/, "") || "vault";
+function xchTable(entries, limit = 300) {
+  const shown = entries.filter((e) => e.outcome === "conflict" || e.outcome === "skipped" || /renumbered/.test(e.reason)).slice(0, limit);
+  return shown.length ? "<table><tr><th>Entry</th><th>Outcome</th><th>Why</th></tr>" + shown.map((e) => `<tr><td><code>${esc(e.path || e.source)}</code></td><td class="${e.outcome === "conflict" ? "warn" : e.outcome === "skipped" ? "mut" : ""}">${e.outcome}</td><td>${esc(e.reason)}</td></tr>`).join("") + "</table>" + (entries.filter((e) => e.outcome === "conflict" || e.outcome === "skipped").length > limit ? `<p class="mut">First ${limit} shown; the receipt lists all.</p>` : "") : "";
+}
+$("xchFile").onchange = () => { pendingBringIn = null; $("xchOut").replaceChildren(); $("xchStatus").textContent = ""; refreshButtons(); };
+bindOperation("xchExport", "click", async () => {
+  try {
+    await rescanVault();
+    if (!vaultReady || !vaultExists) throw Error("Choose an existing vault to export.");
+    const root = vaultHandle, withAttachments = $("xchAttach").checked, paths = [...allPaths].filter((p) => !exchangeExcluded(p)).sort();
+    $("xchOut").replaceChildren(); $("xchStatus").textContent = `Reading ${paths.length} file(s)…`; await tick();
+    const files = [];
+    for (let i = 0; i < paths.length; i++) {
+      const p = paths[i], bytes = await readVaultBytes(p, root);
+      if (bytes === null) continue;
+      if (!withAttachments && !/\.md$/i.test(p) && exchangeRole(p, null) === "attachment") files.push({ path: p, bytes: null, size: bytes.length, sha256: await exchangeSha256(bytes) });
+      else files.push({ path: p, bytes });
+      if (i % 500 === 0) { $("xchStatus").textContent = `Reading ${i} of ${paths.length} file(s)…`; await tick(); }
+    }
+    const marker = await readVaultFile(".vault.yaml", root), md = new Map();
+    const dec = new TextDecoder("utf-8", { fatal: false });
+    for (const f of files) if (f.bytes && /\.md$/i.test(f.path)) md.set(f.path, dec.decode(f.bytes));
+    $("xchStatus").textContent = "Resolving relationships…"; await tick();
+    const ix = buildIndex(md, { classes: CLASSES });
+    const pkg = await buildExchangePackage({ files, relationships: exchangeRelationships(ix), vaultSchema: vaultSchemaOf(marker) ?? CURRENT_VAULT_SCHEMA, mdseRelease: RELEASE, exportedAt: localIso(), exportedBy: person.code, vaultUid: vaultUidOf(marker), contract: VAULT_CONTRACT,
+      onProgress: async (d, t) => { $("xchStatus").textContent = `Packing ${d} of ${t}…`; } });
+    const name = xchSafeName(root.name) + "-" + localIso().slice(0, 10) + ".mdse.zip", url = URL.createObjectURL(new Blob([pkg.zip], { type: "application/zip" }));
+    const a = document.createElement("a"); a.href = url; a.download = name; a.textContent = "Download " + name; a.id = "xchDownload";
+    const c = pkg.manifest.counts;
+    $("xchStatus").innerHTML = `<span class=ok>Exported ${c.notes} note(s), ${c.relationships} relationship(s) and ${c.files} file(s) (${(c.bytes / 1048576).toFixed(1)} MB${c.attachmentsListedOnly ? `; ${c.attachmentsListedOnly} attachment(s) listed without their bytes` : ""}). Schema ${esc(pkg.manifest.vaultSchema)}. Nothing in the vault was changed.</span> `;
+    $("xchStatus").appendChild(a); a.click();
+    log(`exchange export ${name}: ${JSON.stringify(c)}`);
+  } catch (e) { $("xchStatus").innerHTML = `<span class=bad>Export failed: ${esc(e.message || e)}</span>`; reportFailure(e, "export exchange package"); }
+});
+async function planBringInFor(file, pkg) {
+  await rescanVault();
+  return planBringIn(pkg, { files: new Map(vaultFiles), allPaths: new Set(allPaths), readBytes: (p) => readVaultBytes(p) }, { packageName: file.name, authorCode: person.code, runDate: localIso(), classes: CLASSES });
+}
+bindOperation("xchPreview", "click", async () => {
+  try {
+    pendingBringIn = null; $("xchApply").disabled = true; $("xchOut").replaceChildren();
+    const file = $("xchFile").files[0]; if (!file) throw Error("Choose an exchange package first.");
+    $("xchStatus").textContent = "Reading the package…"; await tick();
+    const pkg = await readExchangePackage(new Uint8Array(await file.arrayBuffer())), sha = await fileSha256(file);
+    $("xchStatus").textContent = "Comparing with the vault…"; await tick();
+    const plan = await planBringInFor(file, pkg), c = plan.counts;
+    const kind = pkg.notesOnly ? "notes-only package" : `package from vault ${esc(pkg.manifest.vaultUid || "(no uid)")}, exported ${esc(pkg.manifest.exportedAt || "")}`;
+    $("xchOut").innerHTML = `<p id="xchCounts">${c.add} to add · ${c.same} already present · ${c.conflict} conflict(s) · ${c.skipped} skipped · ${plan.total} in the package</p>` + (plan.migrations.length ? `<p>Carried forward: ${esc(plan.migrations.join("; "))}</p>` : "") + xchTable(plan.entries);
+    log(`bring-in preview ${file.name}: ${JSON.stringify(c)}`);
+    if (!c.add) { $("xchStatus").innerHTML = `<span class=ok>Nothing to add from this ${kind}.</span>`; return; }
+    pendingBringIn = { plan, pkg, file, sha, root: vaultHandle, scanFiles: new Map(vaultFiles), marker: await readVaultFile(".vault.yaml") };
+    $("xchStatus").innerHTML = `Ready: ${c.add} file(s) from this ${kind} would be added. Nothing has been written yet.`;
+    refreshButtons();
+  } catch (e) { $("xchStatus").innerHTML = `<span class=bad>Bring-in blocked: ${esc(e.message || e)}</span>`; reportFailure(e, "preview bring-in"); }
+});
+bindOperation("xchApply", "click", async () => {
+  if (!pendingBringIn || vaultMode !== "write" || !vaultReady) return;
+  const p = pendingBringIn; pendingBringIn = null; $("xchApply").disabled = true;
+  try {
+    await ensureWorkAccess();
+    if (p.root !== vaultHandle) throw Error("The selected vault changed. Preview again.");
+    if (await readVaultFile(".vault.yaml") !== p.marker) throw Error("Vault marker changed since the preview. Preview again.");
+    if (await fileSha256(p.file) !== p.sha) throw Error("The package changed since the preview. Choose it again.");
+    if (!confirm(`Add ${p.plan.writes.length} file(s) from "${p.file.name}" into "${p.root.name}"? Nothing is overwritten or deleted. Close Obsidian and stop Git/sync writers first.`)) { $("xchStatus").textContent = "Cancelled."; return; }
+    const importId = await freshImportId(), c = p.plan.counts;
+    const entries = p.plan.entries.filter((e) => e.outcome === "conflict" || e.outcome === "skipped").map((e) => ({ path: e.path || e.source, uid: e.uid, field: "bring-in " + e.outcome, action: "not-written", previous: null, imported: null, previousSource: null, at: e.source, detail: e.reason }));
+    entries.push({ path: p.file.name, uid: null, field: "bring-in outcomes", action: "added", previous: null, imported: JSON.stringify(c), previousSource: null, at: null, detail: `format ${p.pkg.manifest.format} ${p.pkg.manifest.formatVersion}, schema ${p.pkg.manifest.vaultSchema}, source vault ${p.pkg.manifest.vaultUid || "none"}; ${p.plan.migrations.length ? "carried forward: " + p.plan.migrations.join("; ") : "no migration"}` });
+    const n = await safeImportWrite(p.plan.writes, p.scanFiles, (done, total) => { $("xchStatus").textContent = `Writing and checking ${done} of ${total}…`; }, { strictNew: true, importId, stage: false, statusId: "xchStatus", receipt: { sources: [{ kind: "exchange", name: p.file.name, sha256: p.sha }], entries } });
+    $("xchStatus").textContent = "Checking the result: planning the same package again…"; await tick();
+    const again = await planBringInFor(p.file, p.pkg), a = again.counts;
+    const ok = a.add === 0 && a.same === c.same + c.add && a.conflict === c.conflict && a.skipped === c.skipped;
+    await settleRun(lastRun, { ok, saved: ok ? "" : `re-plan found ${a.add} to add and ${a.same} present` });
+    $("xchOut").innerHTML = "";
+    $("xchStatus").innerHTML = ok ? `<span class=ok id="xchDone">Brought in ${c.add} file(s) (${n} written and verified); ${c.same} already present, ${c.conflict} conflict(s) and ${c.skipped} skipped are listed in the import receipt. Import check complete: bringing the package in again changes nothing.</span>` : `<span class=bad>Written ${n} file(s), but the check did not reconcile (${a.add} still to add, ${a.same} present). The work-folder copies are kept for review.</span>`;
+    log(`bring-in ${p.file.name} ${importId}: ${JSON.stringify(c)}; check ${ok ? "complete" : "incomplete"}`);
+  } catch (e) { $("xchStatus").innerHTML = `<span class=bad>${esc(e.message || String(e))} Preview again before bringing in.</span>`; reportFailure(e, "bring in exchange package"); }
 });
 /* Every button press is acknowledged: the button dips for a moment and a small note names what was pressed (D-0093). */
 (() => {

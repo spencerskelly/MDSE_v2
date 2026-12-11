@@ -593,6 +593,66 @@ class BomUpdateBrowser(unittest.TestCase):
         self.assertEqual(errors, [])
 
 
+@unittest.skipIf(sync_playwright is None or not HTML.exists(), "playwright or built importer unavailable")
+class ExchangePackageBrowser(unittest.TestCase):
+    """D-0209: export a vault as an exchange package, bring it into another vault, and a repeat changes nothing."""
+    def test_export_then_bring_in_into_a_fresh_vault(self):
+        import json
+        errors = []
+        with tempfile.TemporaryDirectory() as d, sync_playwright() as pw:
+            v1 = pathlib.Path(d) / "bom1.tsv"; v1.write_text(BOM_TSV)
+            b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium" if pathlib.Path("/opt/pw-browsers/chromium").is_file() else None)
+            pg = b.new_page(accept_downloads=True)
+            pg.on("pageerror", lambda e: errors.append(str(e))); pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+            pg.route("https://mdse.test/importer.html", lambda r: r.fulfill(status=200, content_type="text/html", body=HTML.read_text()))
+            pg.goto("https://mdse.test/importer.html")
+            pg.fill("#whoName", "Pat Example"); pg.click("#whoSave")
+            pg.evaluate(SEED)
+            pg.click("#pick"); pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")
+            pg.wait_for_function("!document.querySelector('main').inert")
+            pg.set_input_files("#bomFile", str(v1)); pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom1.tsv')")
+            pg.uncheck("#toolUpd"); pg.click("#genAdd"); pg.wait_for_function("document.getElementById('genStatus').textContent.includes('Wrote')")
+            pg.wait_for_selector("#checkOut >> text=Complete")
+            pg.evaluate("window.__write('Docs/spec.pdf', '%PDF-1.4 fake')")
+            part = pg.evaluate("window.__readPart('81076-002')")
+            # export
+            pg.click("#pick"); pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")
+            pg.click("#taskMaintenance")
+            with pg.expect_download() as dl:
+                pg.click("#xchExport")
+            zpath = pathlib.Path(d) / dl.value.suggested_filename; dl.value.save_as(zpath)
+            self.assertTrue(zpath.name.endswith(".mdse.zip"), zpath.name)
+            self.assertIn("Nothing in the vault was changed", pg.inner_text("#xchStatus"))
+            z = zipfile.ZipFile(zpath); names = z.namelist(); m = json.loads(z.read("manifest.json"))
+            self.assertEqual((m["format"], m["formatVersion"], m["vaultSchema"]), ("mdse-exchange", 1, "mdse-vault/0.1"))
+            self.assertGreater(m["counts"]["notes"], 0); self.assertGreater(m["counts"]["relationships"], 0)
+            self.assertIn("files/Docs/spec.pdf", names); self.assertFalse(any(n.startswith("files/.obsidian") for n in names))
+            self.assertIn("notes.csv", names); self.assertIn("relationships.csv", names); self.assertIn("CONTRACT.md", names)
+            # a fresh vault
+            pg.evaluate(SEED)
+            pg.click("#pick"); pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")
+            pg.click("#taskMaintenance")
+            self.assertTrue(pg.is_disabled("#xchPreview"), "needs a package")
+            pg.set_input_files("#xchFile", str(zpath))
+            pg.click("#xchPreview"); pg.wait_for_function("document.getElementById('xchStatus').textContent.includes('Ready')")
+            counts = pg.inner_text("#xchCounts")
+            self.assertRegex(counts, r"^\d+ to add · 2 already present · 0 conflict\(s\) · \d+ skipped")
+            self.assertIsNone(pg.evaluate("window.__readPart('81076-002')"), "preview writes nothing")
+            pg.click("#xchApply"); pg.wait_for_selector("#xchDone")
+            self.assertIn("Import check complete", pg.inner_text("#xchStatus"))
+            self.assertEqual(pg.evaluate("window.__readPart('81076-002')"), part, "the note arrives byte for byte")
+            self.assertEqual(pg.evaluate("window.__read('Docs/spec.pdf')"), "%PDF-1.4 fake")
+            self.assertEqual(pg.evaluate("window.__read('README.md')"), "# my readme\n")
+            rec = pg.evaluate("(async () => { const r = await navigator.storage.getDirectory(); const d = await (await r.getDirectoryHandle('_ops')).getDirectoryHandle('ImportReceipts'); const o = []; for await (const [n, h] of d.entries()) if (n.startsWith('IMP-')) o.push(JSON.parse(await (await h.getFile()).text())); return o; })()")
+            self.assertTrue(any(s["kind"] == "exchange" and s["name"] == zpath.name for r in rec for s in r["sources"]), rec)
+            self.assertTrue(any(e["field"] == "bring-in skipped" for r in rec for e in r["entries"]))
+            # a repeat changes nothing
+            pg.click("#xchPreview"); pg.wait_for_function("document.getElementById('xchStatus').textContent.includes('Nothing to add')")
+            self.assertTrue(pg.is_disabled("#xchApply"))
+            b.close()
+        self.assertEqual(errors, [])
+
+
 def make_redline_xlsx(path):
     """A small redline workbook, deflate-compressed like Excel writes it: 87965 struck out, 3870313 new, one alternate row."""
     head = ["0", "1", "Structure", "Number", "Name", "CL1", "CL2", "Manufacturer", "Manufacturer Part Number", "Line Number", "Quantity", "Unit"]

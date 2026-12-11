@@ -2395,3 +2395,17 @@ Rules: ~IMP-083 ~IMP-086 ~BOM-032. Amends D-0199 for structure lines.
 7. **Not verified.** Placement on a real Windows PC; whether the 30 subtypes the table gives no words fit later BOMs.
 
 Rules: ~BOM-041 ~BOM-062 ~BOM-063. Supersedes D-0204 item 6.
+
+## D-0209 — Vault data contract, exchange package and bring-in
+
+2026-12-10 · Spencer · Accepted (owner, MDSE project chat 2026-12-10: "This will become the first vault that stays in use, so we need to make sure we have the functionality to update architecture or ensure the data can be dropped into a next generation vault (even if a new converter tool would be needed)"; on the proposed data contract and export first: "I think that's a good idea. I would like to make sure other teams can easily migrate into, and out of, this tool.")
+
+1. **Contract.** `docs/VAULT_DATA_CONTRACT.md` is the data contract: identity, properties, SysML authority, person text, provenance, receipts. Folder placement is excluded, so placement can change (D-0208 and later) without breaking a converter.
+2. **Schema version.** `schema: mdse-vault/<major>.<minor>` in `.vault.yaml`, with a minor/major bump policy and a migration registry (`tools/core/src/vault_migrations.ts`). `0.1` is the schema as of 0.20.95; it has no steps yet.
+3. **Exchange package.** One `.mdse.zip` (`mdse-exchange` 1): manifest, notes as JSON lines, relationships and notes as CSV, the contract, and the byte-exact shared files. Relationships come from the Workbench index (bundled into the Importer in its own scope), so the export shows the relationships the Workbench shows.
+4. **Bring-in.** The same package, or a notes-only package from another team, comes into a vault through the Importer's Maintenance card under the legacy intake rules: no overwrite, one outcome per entry, reconciled counts, a receipt, no change on a repeat. Part notes that clash by part number and revision with notes already imported (for example from BOMs) are conflicts, which keeps old-vault notes from interfering with the new imports; references to them from the notes that do come in are pointed at the vault's own part. Two vaults number ids independently, so a taken id is renumbered rather than refused, and references inside the package follow.
+5. **Reading taken (not asked).** "Migrate into and out of" is read as one documented package that MDSE exports and imports and that other tools can write or read. Direct connectors to other teams' tools are not built.
+6. **Deferred.** The in-place "Upgrade vault" action (running the registry on a vault and re-filing notes when placement changes); BOM-041 still keeps paths.
+7. **Not verified.** Behaviour on a Windows PC; export size limits of a browser with a vault holding thousands of PDFs.
+
+Rules: +MOD-193 +MOD-194 +MOD-195 +MOD-196 +MOD-197 +MOD-198 +MOD-199.

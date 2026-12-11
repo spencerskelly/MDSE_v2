@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.96 — Vault data contract, exchange package export and bring-in (D-0209) (2026-12-10)
+
+- **Importer and toolset 0.20.96:** Vault data contract, exchange package export and bring-in (D-0209)
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.95 — Parts and assemblies filed by type (BOM/Parts/<Part|Assembly>/<Type>) (2026-12-10)
 
 - **Workbench 0.17.60 / Importer and toolset 0.20.95:** Parts and assemblies filed by type (BOM/Parts/<Part|Assembly>/<Type>); keyword table is the all-BOMs taxonomy with first-word rules and the older names as also names; Powerstation product line; ASSY before a product line (D-0208)
