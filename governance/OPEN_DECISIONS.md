@@ -84,6 +84,15 @@ Options are prepared; the owner decides.
 | OD-52 | P2 | Importer | Importing into a Git vault (GOV-032). The browser importer refuses any folder with `.git` (`browserWorkspaceWritable`). Proposal: allow the write only when `.git/HEAD` names an `import/<import id>` branch, after the user confirms the working tree is committed (the browser cannot check); the commit is the record and the merge the approval. |
 | OD-53 | Later | Change control | A second, secure reference for SharePoint vaults (D-0196). Proposal: a scheduled snapshot of the vault committed to Git by one administrator, giving history that users cannot change without using Git themselves. |
 
+## From owner discussion 2026-12-11 (recorded 2026-12-13)
+
+Proposals only; the owner has not decided either.
+
+| ID | Phase | Area | Decision needed |
+|---|---|---|---|
+| OD-55 | P2 | Intake | Order for bringing BOMs, drawings and technical documents, datasheets, product and software definitions, regulatory standards, test reports, wire lists, DFMEAs and the MBSE model together. Proposal: separate **ingest** (identity, hash, kept as-is, row dispositions; any order, early) from **integrate** (links and breakdown into governed notes; ordered by which source creates the keys, starting with vocabulary and ID rules, then BOMs). The owner is also weighing bringing high-level EA elements in first, provided later imports link back to them. |
+| OD-56 | P2 | BOM | Crosswalk from BOM Subtype to the model's abstract part types, proposed after the owner asked to compare the two. The BOM classifies purchased items; the model classifies design role; they overlap mainly at component level. Proposal: keep both lists, a governed crosswalk file, and a type-level realization link when there is no part-number match. Open: subtypes with no model type, and whether keyword-derived classification may drive the link. |
+
 ## Carried conflicts between sources
 
 | ID | Tool | Conflict | Sources | Proposed resolution | Blocks |
