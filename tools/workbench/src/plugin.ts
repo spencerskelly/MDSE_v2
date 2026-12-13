@@ -1658,7 +1658,8 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
   }
   async verifyPersonalContext(){
     const live=await this.loadPersonalContext();
-    if(!this.personal||live.uid!==this.personal.uid||live.uid&&(!live.author||live.author!==this.author))throw Error("SharePoint identity missing or changed; restart Obsidian after review");
+    if(this.personal&&live.uid&&!live.author)throw Error("No registered SharePoint author is selected on this PC. Press Ctrl+P, run 'Select my registered SharePoint author', then restart Obsidian. Nothing was written.");
+    if(!this.personal||live.uid!==this.personal.uid||live.uid&&live.author!==this.author)throw Error("SharePoint identity changed since Obsidian started, or could not be read. Restart Obsidian; if this repeats, review the vault's SharePoint setup. Nothing was written.");
   }
   async readPersonalSettings(file:string){
     if(!this.personal?.uid)return (await this.loadData())??{};
@@ -2533,7 +2534,13 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
     const leaf = this.canvasLeaf, v = leaf?.view, path: string | undefined = v?.file?.path;
     if (path && v.getViewType?.() === "canvas" && (!v.containerEl || v.containerEl.isConnected) && this.app.vault.getAbstractFileByPath(path)) return { path, leaf };
     const open = this.preview && this.app.workspace.getLeavesOfType("canvas").find((l: any) => l.view?.file?.path === this.preview!.path);
-    return open && this.preview ? { path: this.preview.path, leaf: open } : null;
+    if (open && this.preview) return { path: this.preview.path, leaf: open };
+    // A canvas restored with the workspace or opened in an existing tab may never have been the active leaf.
+    // Use it only when there is no doubt which one is meant: the single visible canvas, else the single open one.
+    const all: any[] = (this.app.workspace.getLeavesOfType?.("canvas") ?? []).filter((l: any) => l.view?.file?.path);
+    const shown = all.filter((l: any) => l.view.containerEl?.isShown?.());
+    const only = shown.length === 1 ? shown[0] : all.length === 1 ? all[0] : null;
+    return only ? { path: only.view.file.path, leaf: only } : null;
   }
   /** Changes a canvas file; an open canvas is saved first so a card the person just moved is not lost. */
   async editTarget(t: { path: string; leaf: any }, fn: (text: string) => string | null): Promise<void> {
@@ -2543,6 +2550,17 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       if(f)await this.app.vault.process(f,(x:string)=>fn(x)??x);
     });
     this.apps.forEach((app: any) => app.reloadCanvasIncluded?.());
+  }
+  /** Bring the cards just added into view: they can land below everything already on the canvas. */
+  async showAddedCards(t: { path: string; leaf: any }, paths: string[]): Promise<void> {
+    try {
+      const canvas = t.leaf?.view?.canvas, file = this.app.vault.getAbstractFileByPath(t.path);
+      if (!canvas?.zoomToBbox || !file) return;
+      const cards = parseDoc(await this.app.vault.read(file)).nodes.filter((n: any) => paths.includes(WB.cardNotePath(n) ?? ""));
+      if (!cards.length) return;
+      canvas.zoomToBbox({ minX: Math.min(...cards.map((n: any) => n.x)), minY: Math.min(...cards.map((n: any) => n.y)),
+        maxX: Math.max(...cards.map((n: any) => n.x + n.width)), maxY: Math.max(...cards.map((n: any) => n.y + n.height)) });
+    } catch { /* an internal canvas call: the cards are already written */ }
   }
   /** D-0091: re-read the vault, then bring the open canvas's note cards and Workbench lines up to date with it. */
   async refreshCanvasView(): Promise<string> {
@@ -2658,6 +2676,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       const r = res as { added: number; present: number; linesAdded: number; linesRemoved: number } | null;
       if (!r) return "Could not read that canvas.";
       this.app.workspace.revealLeaf(target.leaf);
+      if (r.added) await this.showAddedCards(target, paths);
       return r.added ? `Added ${r.added} note${r.added === 1 ? "" : "s"} to ${target.path}${r.present ? ` (${r.present} already there)` : ""}. Modeled relationships refreshed automatically; existing cards stayed in place.` : r.present ? "Those notes are already on the canvas." : "Nothing to add.";
     }
     const all = [...(anchor ? [anchor] : []), ...paths], r = rowUnder ? place({ nodes: [], edges: [] }) : WB.addToCanvas({ nodes: [], edges: [] }, this.ix, anchor, all, { relations });   // no canvas open: start one with the same placement rules (D-0085)
@@ -3021,6 +3040,12 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       if(previous!==this.canvasLeaf)this.apps.forEach((panel:any)=>{if(!["edit","flow"].includes(panel.lens?.()))panel.refresh?.();});
     }));
     this.registerEvent(this.app.workspace.on("file-open", (f: any) => this.onFileOpen(f)));
+    // Opening or closing a canvas does not always change the active leaf; keep the destination label current.
+    let shownTarget: string | null = null;
+    this.registerEvent(this.app.workspace.on("layout-change", () => {
+      const now = this.canvasTarget()?.path ?? null; if (now === shownTarget) return; shownTarget = now;
+      this.apps.forEach((panel: any) => { if (!["edit","flow"].includes(panel.lens?.())) panel.refresh?.(); });
+    }));
     for (const ev of ["pointerup", "keyup"]) this.registerDomEvent(document, ev, () => setTimeout(() => this.canvasSelection(), 60));
     this.registerInterval(window.setInterval(() => { try { this.canvasSelection(); } catch { /* a canvas internal that moved must never break the plugin */ } }, 300));
     this.registerEvent(this.app.vault.on("modify", (f: any) => { if (f?.path && this.previews.has(f.path)) this.previewChanged(f.path); }));

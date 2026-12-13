@@ -143,9 +143,10 @@ const PANEL_STYLE = `
 .mdw .searchhits small{display:block;color:var(--mut);font-size:11px}
 .mdw .searchhits .searchrow{display:flex;align-items:center;gap:6px;padding:2px 6px;background:var(--bg2);border-bottom:1px solid var(--line)}
 .mdw .searchhits .searchrow > input[type=checkbox]{flex:0 0 auto;width:auto}
-.mdw .searchhits .searchrow > button.search-open{flex:1;min-width:0;width:auto;padding:4px 2px;border:0;border-radius:0}
+.mdw .searchhits .searchrow > button.search-open{flex:1;min-width:0;width:auto;height:auto;white-space:normal;overflow-wrap:anywhere;padding:4px 2px;border:0;border-radius:0}
 .mdw .searchhits .searchrow > button.search-add{flex:0 0 auto;width:auto;white-space:nowrap;padding:2px 6px;border:1px solid var(--line);border-radius:6px}
 .mdw .searchhits .searchrow > button.search-add:disabled{opacity:.45;cursor:not-allowed}
+.mdw .searchhits .searchrow > button.sm{flex:0 0 auto;width:auto;white-space:nowrap;padding:2px 6px;border:1px solid var(--line);border-radius:6px}
 .mdw .globalsearch .search-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 0 0}
 .mdw .globalsearch .search-target{font-size:11px;margin-top:4px;overflow-wrap:anywhere}
 .mdp .fnrow{padding:6px 10px;border-bottom:1px solid var(--line)}.mdp .fnrow select{width:100%;font-size:13px;padding:4px 6px}.mdp .tbar{flex:0 0 38px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 2px;border-left:1px solid var(--line);overflow-y:auto;overflow-x:hidden}.mdp .tbar .tg{width:24px;border-top:1px solid var(--line);margin:4px 0 2px}.mdp .tbar button{width:30px;height:30px;padding:0;font-size:15px;line-height:1;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--fg);cursor:pointer}.mdp .tbar button:hover:not(:disabled){border-color:var(--acc)}.mdp .tbar button[aria-pressed=true]{background:var(--acc);color:#fff}.mdp .tbar button:disabled{opacity:.35;cursor:not-allowed}
@@ -167,7 +168,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
   const style = h("style"); style.textContent = STYLE + PANEL_STYLE + EDIT_STYLE + FU.FLOW_STYLE;
   const wrap = h("div", { class: "mdw obs " + (compact ? "mdp" : "mdm") });
   root.replaceChildren(style, wrap);
-  let ix: ModelIndex | null = null, sel = opt.selected ?? "", lens: V.Lens = opt.lens ?? "dashboard", loading = "Reading notes…", msg = "", undo: (() => Promise<string>) | null = null;
+  let ix: ModelIndex | null = null, sel = opt.selected ?? "", lens: V.Lens = opt.lens ?? "dashboard", loading = "Reading notes…", msg = "", searchNote = "", undo: (() => Promise<string>) | null = null;
   let workArea: "document" | "define" | "structure" | "verify" = opt.area ?? "document", reviewReturn: V.Lens = "note", searchText = "", discoveryAll = false;
   let searchGeneration=0,searchTimer:ReturnType<typeof setTimeout>|null=null,searchDisposed=false;
   let searchMemo:{index:ModelIndex;query:string;hits:Note[]}|null=null;
@@ -958,7 +959,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
     }, "Numbers"));
     // Reuse the existing ranked model-note search for this first navigation increment.
     // Full search unification, structured result metadata and performance tests remain separate passes.
-    const searchInput = h("input",{type:"search","aria-label":"Search engineering information",placeholder:"Search names, aliases, IDs, part numbers or note text…",value:searchText,oninput:(e:Event)=>{searchText=(e.target as HTMLInputElement).value;scheduleSearch(true);}});
+    const searchInput = h("input",{type:"search","aria-label":"Search engineering information",placeholder:"Search names, aliases, IDs, part numbers or note text…",value:searchText,oninput:(e:Event)=>{searchText=(e.target as HTMLInputElement).value;searchNote="";scheduleSearch(true);}});
     const searchResults=h("div",{"aria-live":"polite"});
     const searchBox=h("div",{class:"globalsearch"},searchInput,searchResults);
     function renderHits(found:Note[]){
@@ -973,11 +974,14 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
         msg = "Target Canvas changed or closed. Recheck the Canvas name and try again.";
         draw(); return false;
       };
+      // The result of an add is repeated here, where the person clicked.
+      const reported = (job: () => Promise<string>) => (): Promise<string> => job().then(
+        (m) => (searchNote = m), (e) => { searchNote = "Failed: " + String((e as Error)?.message ?? e); throw e; });
       const count = h("span", { class: "mut" }, `${picked().length} selected`);
       const addSelected = h("button", { class: "sm pri", type: "button",
         disabled: !host.addToCanvas || !target || !picked().length || undefined,
         title: target ? `Add selected engineering notes to ${target} without replacing or rearranging existing cards` : "Open a Canvas tab before adding results",
-        onclick: () => { if (target && host.addToCanvas && picked().length && confirmTarget()) busy(addSelected, "Adding…", () => host.addToCanvas!("", picked(), target)); }
+        onclick: () => { if (target && host.addToCanvas && picked().length && confirmTarget()) busy(addSelected, "Adding…", reported(() => host.addToCanvas!("", picked(), target))); }
       }, `Add ${picked().length} selected to Canvas`);
       const hits = h("div", { class: "searchhits", role: "group", "aria-label": "Search matches" },
         ...limited.map((hit) => h("div", { class: "searchrow" },
@@ -1001,7 +1005,7 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
             onclick: (e: Event) => {
               if (!confirmTarget()) return;
               const b = e.currentTarget as HTMLElement;
-              busy(b, "Adding…", () => host.addToCanvas!("", [hit.path], target!));
+              busy(b, "Adding…", reported(() => host.addToCanvas!("", [hit.path], target!)));
             }
           }, "+ Canvas") : null
         )));
@@ -1014,7 +1018,8 @@ export function mountPanel(root: HTMLElement, host: PanelHost, opt: { mode: "pan
           onclick: () => { searchPicked.clear(); renderHits(found); } }, "Clear selection"),
         count, host.addToCanvas ? addSelected : null);
       searchResults.append(h("div", { class: "mut search-target" },
-        target ? `Target Canvas: ${target}` : "No open Canvas — open a Canvas tab to add search results."), hits, actions);
+        target ? `Target Canvas: ${target}` : "No open Canvas — open a Canvas tab to add search results."), hits, actions,
+        ...(searchNote ? [h("div", { class: "msg", role: "status" }, searchNote)] : []));
     }
     function scheduleSearch(debounce:boolean){
       const generation=++searchGeneration,source=ix,q=searchText,normalized=q.trim().toLowerCase();

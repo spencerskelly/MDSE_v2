@@ -102,8 +102,8 @@ test("search result and Pick notes use the pinned Canvas writer, not a new previ
   assert.match(panel, /"Add selected to current Canvas"/);
   assert.match(panel, /busy\(place, "Adding…", \(\) => host\.addToCanvas!\("", \[\.\.\.pickSel\], destination\)\)/);
   assert.match(panel, /busy\(fresh, "Creating…", \(\) => host\.openPickCanvas!\(/);
-  assert.match(panel, /busy\(addSelected, "Adding…", \(\) => host\.addToCanvas!\("", picked\(\), target\)\)/);
-  assert.match(panel, /busy\(b, "Adding…", \(\) => host\.addToCanvas!\("", \[hit\.path\], target!\)\)/);
+  assert.match(panel, /busy\(addSelected, "Adding…", reported\(\(\) => host\.addToCanvas!\("", picked\(\), target\)\)\)/);
+  assert.match(panel, /busy\(b, "Adding…", reported\(\(\) => host\.addToCanvas!\("", \[hit\.path\], target!\)\)\)/);
   assert.doesNotMatch(panel, /busy\(place, "Placing…", \(\) => host\.openPickCanvas!\(/);
 });
 

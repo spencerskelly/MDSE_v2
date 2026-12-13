@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.100 — Workbench search and Add to Canvas fixes (2026-12-13)
+
+- **Workbench 0.17.64 / Importer 0.20.99 / toolset 0.20.100:** Search results: row layout fixed, add result shown beside the buttons, Canvas zooms to added cards, open Canvas found without clicking into it, clearer SharePoint author message.
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.99 — Standalone redline flow (2026-12-11)
 
 - **Workbench 0.17.63 / Importer and toolset 0.20.99:** Standalone redline flow: pull any linked file, mark up in Obsidian, export to the redlines folder (D-0210 stage 3)
