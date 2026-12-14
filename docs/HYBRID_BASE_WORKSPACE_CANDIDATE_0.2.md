@@ -1,0 +1,9 @@
+# Hybrid base workspace candidate 0.2 — development checkpoint
+
+Owner request: rebuild initial no-data vault and add enhancement intake. D-0212 remains the approved hybrid direction.
+
+This branch adds a JSON enhancement structural-preview entry point to the existing importer source and inlines the candidate contract/preflight in its build. It deliberately does not write through the production importer, resolve current vault identities, change BOM placement, or assert dictionary/native-parser validation. The paired HTML, versions, and complete test suite have not been rebuilt; do not deploy this branch.
+
+An isolated downloadable workspace candidate was produced in the project conversation: revised folder profile, 162 abstract Object drafts (149 prior + 13 additional), 32 other model drafts, 11 feature review guides, 81 inherited characteristic keys, nine enhancement tables and a standalone offline companion. It can create reviewed new draft Object masters from enhancement JSON and hold unsupported data, preserve exact source bytes and reuse existing candidate PN identity without edits. It is not a production transaction implementation. The user's full standard no-data payload is retrieved by the companion from the existing verified offline importer HTML (283 files) rather than bundling an unverified duplicate; no production plug-in activation or legacy BOM write is implied. The conversation artifact is separate from this repo; do not mistake this checkpoint for a checked-in copy of that artifact.
+
+Required next: adopt one shared core and generated seed registry, implement actual enhancement apply and safe existing note reconciliation, adjust BOM routing/identity resolver, finish typed property governance and independent native parser checks, qualify both input orders and archive/receipt integration, then version-bump and rebuild the paired release. Keep company-specific data private. Do not merge before full test gate.

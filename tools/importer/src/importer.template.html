@@ -109,7 +109,12 @@ ol.how{padding-left:20px;margin:8px 0}ol.how li{margin:6px 0}
 <p id="xchStatus" style="margin:8px 0 0"></p><div id="xchOut"></div></section>
 
 <section class="card" aria-labelledby="h-log"><h2 id="h-log">Run log</h2><pre id="log" aria-live="off"></pre></section>
-</main>
+<section id="engineeringEnhancementCandidate"><h2>Engineering enhancement — candidate preview</h2>
+<p>Accepts the versioned enhancement JSON. Structural validation only. No vault writes, identity reconciliation, property dictionary or native parser qualification in this view. Use isolated test data.</p>
+<label>Enhancement JSON <input type="file" id="engEnhancementFile" accept=".json"></label>
+<button id="engEnhancementPreview" type="button">Preview enhancement</button>
+<pre id="engEnhancementResults" style="white-space:pre-wrap;max-height:420px;overflow:auto"></pre>
+</section></main>
 <script>
 /*@@READER@@*/
 </script>
@@ -126,6 +131,7 @@ ol.how{padding-left:20px;margin:8px 0}ol.how li{margin:6px 0}
 const MAPPING = /*@@MAPPING@@*/;
 const TAGS = /*@@TAGS@@*/;
 const BASEVAULT = /*@@BASEVAULT@@*/;
+const ENHANCEMENT_CONTRACT = /*@@ENHANCEMENT_CONTRACT@@*/;
 const CLASSES = /*@@CLASSES@@*/;
 const BUILD = "/*@@BUILD@@*/";
 const IMPORTER_VERSION = /*@@IMPORTER_VERSION@@*/;
@@ -1464,4 +1470,14 @@ bindOperation("workPick","click",async()=>{
 });
 (async()=>{try{const h=await idbGet("work");if(h){workHandle=h;}}catch(_){/* remembering is a convenience */}renderWork();})();
 refreshButtons();
+document.getElementById("engEnhancementPreview").addEventListener("click",async()=>{
+ const out=document.getElementById("engEnhancementResults");
+ try {
+  const file=document.getElementById("engEnhancementFile").files[0];
+  if(!file)throw Error("Choose a formatted enhancement JSON");
+  const raw=await file.arrayBuffer(), input=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(raw));
+  const result=preflightEnhancement(input,ENHANCEMENT_CONTRACT,[]);
+  out.textContent=JSON.stringify({mode:"structural preview only; no vault lookup or write",...result},null,2);
+ } catch(e){out.textContent="Enhancement rejected: "+e.message;}
+});
 </script></body></html>

@@ -20,13 +20,13 @@ const stripModule = (n) => {
   return `/* ${n}.ts */\n` + stripTypeScriptTypes(code, { mode: "strip" });
 };
 /* D-0209: Workbench modules the importer reuses keep their own scope (their top-level names clash with the importer's); only the listed names are exposed. */
-const SCOPED = [{ modules: ["../../workbench/src/sysml_lang", "../../workbench/src/sysml_scan", "../../workbench/src/index"], expose: ["buildIndex"] }];
+const SCOPED = [{ modules: ["../../workbench/src/sysml_lang", "../../workbench/src/sysml_scan", "../../workbench/src/index"], expose: ["buildIndex"] }, { modules: ["enhancement_contract"], expose: ["preflightEnhancement"] }];
 const bundleTs = () => [...TS_ORDER.map(stripModule), ...SCOPED.map((g) => `const { ${g.expose.join(", ")} } = (() => {\n${g.modules.map(stripModule).join("\n")}\nreturn { ${g.expose.join(", ")} };\n})();`)].join("\n");
 const classes = JSON.parse(rd("../core/src/classes.json"));
 const RELEASE = JSON.parse(fs.readFileSync(path.join(here, "../../package.json"), "utf8")).version ?? "0.0.0-dev";
 const importerMeta = JSON.parse(rd("version.json"));
 const IMPORTER_VERSION = importerMeta.version;
-const parts = { IMPORTER_VERSION: inlineScriptJson(IMPORTER_VERSION), IMPORTER_HISTORY: inlineScriptJson(importerMeta.history), RELEASE: inlineScriptJson(RELEASE), IMPORTER: bundleTs(), TAGS: inlineScriptJson(JSON.parse(fs.readFileSync(path.join(here, "../../governance/schemas/ea-tag-dispositions.json"), "utf8"))), MAPPING: inlineScriptJson(JSON.parse(fs.readFileSync(path.join(here, "../../governance/schemas/ea-family-mapping.json"), "utf8"))),
+const parts = { ENHANCEMENT_CONTRACT: inlineScriptJson(JSON.parse(rd("../../governance/schemas/enhancement-contract.candidate.json"))), IMPORTER_VERSION: inlineScriptJson(IMPORTER_VERSION), IMPORTER_HISTORY: inlineScriptJson(importerMeta.history), RELEASE: inlineScriptJson(RELEASE), IMPORTER: bundleTs(), TAGS: inlineScriptJson(JSON.parse(fs.readFileSync(path.join(here, "../../governance/schemas/ea-tag-dispositions.json"), "utf8"))), MAPPING: inlineScriptJson(JSON.parse(fs.readFileSync(path.join(here, "../../governance/schemas/ea-family-mapping.json"), "utf8"))),
   BASEVAULT: inlineScriptJson(buildBaseVault({ root: path.join(here, "../.."), release: JSON.parse(fs.readFileSync(path.join(here, "../../package.json"), "utf8")).version ?? "0.0.0-dev", classes, plugins: allPayloads(path.join(here, "../..")) })),
    READER: strip(rd("src/qeax_reader.js")), XLSX: strip(rd("src/xlsx_reader.js")), CORE: strip(rd("../core/src/mdse_core.js")), CLASSES: inlineScriptJson(JSON.parse(rd("../core/src/classes.json"))), CONTRACT: inlineScriptJson(fs.readFileSync(path.join(here, "../../docs/VAULT_DATA_CONTRACT.md"), "utf8")) };
 const version = crypto.createHash("sha256").update(Object.values(parts).join("\0") + rd("src/importer.template.html")).digest("hex").slice(0, 10);
