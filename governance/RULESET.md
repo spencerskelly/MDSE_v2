@@ -322,6 +322,10 @@ Status: **v2.0-draft**, migrated 2026-10-19 from the owner-reviewed Rules Regist
 
 - **MOD-200** · Active · P1 — Native SysML v2 governs semantics; mapped YAML values remain synchronized through the governed dictionary and shared Core; inheritance uses stable definition identities, not folder containment. (D-0211)
 
+### Hybrid architecture and business qualification
+
+- **MOD-201** · Active · P1 — Distinguish physical/configuration-controlled parts and modules from logical design modules and circuits; design membership references contextual usages without creating BOM quantities. Native model semantics define relationships; Design and engineering Feature are domain vocabulary rather than invented SysML keywords. (D-0212)
+
 ## IMP — EA importer
 
 ### EA fields and tags
@@ -564,6 +568,10 @@ Status: **v2.0-draft**, migrated 2026-10-19 from the owner-reviewed Rules Regist
 
 - **BOM-080** · Active · P1 — The next qualified BOM import reuses approved enhancement-created identities and placement, preserves engineering facts, reviews conflicting intrinsic data, and requires confirmed complete same-revision scope before replacing structure. Layout adapters account for every source row. (D-0211)
 
+### Hybrid architecture and business qualification
+
+- **BOM-081** · Active · P1 — Preserve actual complete released configuration BOMs and their revision evidence; variation choices do not generate or override released BOMs without controlled approval. Distinguish packaged/shipped composition from installed/operational views without removing source lines. (D-0212)
+
 ## BAS — Base Vault and release
 
 ### Base Vault and release
@@ -583,7 +591,7 @@ Status: **v2.0-draft**, migrated 2026-10-19 from the owner-reviewed Rules Regist
 
 ### Engineering intake foundation
 
-- **BAS-013** · Active · P1 — The next qualified base vault includes reviewed two-layer QEAX-aligned navigation and versioned reusable abstract Object definitions; function, design and interface definitions are outside Abstracts; private folder profiles are not shipped in the public tool repository. (D-0211)
+- **BAS-013** · Active · P1 — The next qualified base vault uses the owner-directed Concepts, Structures, Use Cases, Requirements, Functions, Designs and Validation hierarchy instead of the historic QEAX skeleton and BOM/Parts; Concepts contains reusable abstract Object definitions only. Private data and folder profiles are not shipped in the public tool repository. Preserve existing identities through reviewed migration. (D-0211, D-0212)
 - **BAS-014** · Active · P1 — The next qualified workspace uses named external roots adjacent to the vault for binary documents, source archive, intake and sourcing observations; verify immutable source bytes and external links, preserving controlled external ownership. (D-0211)
 
 ## BOO — Bootstrap
@@ -695,6 +703,10 @@ Status: **v2.0-draft**, migrated 2026-10-19 from the owner-reviewed Rules Regist
 ### Engineering intake foundation
 
 - **WKB-089** · Active · P1 — Manufacturer-specific facts and timestamped sourcing observations are registered outside the model and linked to internal PN applicability; weekly AI reviews exact MPNs without automatic source approval or substitution. (D-0211)
+
+### Hybrid architecture and business qualification
+
+- **WKB-090** · Active · P1 — Support configuration-scoped physical where-used, logical design membership and interface connectivity as distinct traversals and internal block views, without inferring connectivity from BOMs. Qualify representative business scenarios before activating the new foundation. (D-0212)
 
 ## AIP — AI processes
 

@@ -11,9 +11,9 @@
 - Firmware belongs under Modules; other software under Digital. Unclassified new elements use the appropriate Review folder; already classified notes remain in place when review is needed.
 - Add Validation only to engineering top-level folders. Context belongs in Use Cases / Where; scenario may reference Who, What, When and Why. No separate context or documents root.
 - Manuals belong in marking/documentation; source documents that support an engineering definition should be linked from the defining note instead of creating a document note per file wherever possible.
-- Owner initially selected logical circuits in Structures without PN, then explicitly raised moving circuits and modules to Designs to prevent BOM confusion. The following split is a recommendation, not a settled owner decision.
+- Owner initially selected logical circuits in Structures without PN, then explicitly raised moving circuits and modules to Designs to prevent BOM confusion. The owner subsequently approved the hybrid split in D-0212.
 
-## Proposed structural versus design architecture split
+## Approved structural versus design architecture split
 
 Structures contains physical or independently configuration-controlled elements (including digital deliverables). A PN is a controlled business identifier, not required for every model element; absence does not justify making a logical grouping into a physical usage. Product and assembly definitions may be draft until controlled evidence arrives.
 
@@ -42,4 +42,4 @@ Folder path is a presentation/routing result, not identity or semantic type. Mai
 
 ## Open design choices
 
-Recommended but awaiting explicit approval: physical/configuration module vs logical module/circuit split; Marking_Documentation cross-disciplinary folder placement; Software design folder and Validation subfolders. Keep owner's original compliance/durability/serviceability placement under Useability for this candidate; revisit only with owner. The profile does not replace deployed base vault, importer routing, governance rules or any previous private data. Reconcile D-0211, D-0208, BOM-062, document rules and versioned schemas in one tested release change.
+Remaining proposed details: Marking_Documentation cross-disciplinary folder placement; Software design folder and Validation subfolders. Keep owner's original compliance/durability/serviceability placement under Useability for this candidate; revisit only with owner. The profile does not replace deployed base vault, importer routing, governance rules or any previous private data. Reconcile D-0211, D-0208, BOM-062, document rules and versioned schemas in one tested release change.

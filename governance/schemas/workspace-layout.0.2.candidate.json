@@ -1,6 +1,6 @@
 {
   "schemaVersion": "mdse-workspace-profile/0.2",
-  "status": "review-candidate; not wired into base-vault builder",
+  "status": "hybrid architecture approved per D-0212; remaining folder details review-candidate; not wired into base-vault builder",
   "replacesOnActivation": "workspace-layout.candidate.json v0.1 vaultFolders only; external roots unchanged",
   "workspaceFolders": [
     "Vault",
@@ -162,7 +162,7 @@
     "concepts": "abstract Object definitions only; review folder does not waive type restrictions",
     "structures": "controlled or intended physical/configuration structure, including released firmware; not a second BOM/Parts hierarchy",
     "physicalModules": "separately identifiable physical/configuration-controlled modules, not arbitrary design grouping",
-    "logicalModules": "5_Designs/57_dArchitecture/571_dModules",
+    "logicalModules": "5_Designs/57_dArchitecture/571_dModules; contextual membership does not add BOM quantities",
     "logicalCircuits": "5_Designs/57_dArchitecture/572_dCircuits",
     "physicalCircuitAssemblies": "1_Structures/16_Assemblies/161_Circuit_ASM only when independently controlled assembly, not schematic circuit grouping",
     "context": "2_Use_Cases/24_Where",
@@ -172,10 +172,9 @@
     "review": "unclassified new elements only; existing notes retain path with review issue"
   },
   "pending": [
-    "Confirm design architecture and physical module split; no runtime change implied",
     "Confirm 58 marking/documentation relocated from mechanical, 59 software and validation child folder names",
     "Review existing classification/abstract crosswalk, legacy docs and BOM paths; no automatic migration",
     "Native SysML relationship mapping and parser qualification"
   ],
-  "notes": "Generic folder profile, no real part or product data. Folder containment is navigation only. Existing operational roots remain supported, no extra engineering context/document root. Explicitly supersedes historic QEAX skeleton only once approved and qualified."
+  "notes": "Generic folder profile, no real part or product data. Folder containment is navigation only. Existing operational roots remain supported, no extra engineering context/document root. Explicitly supersedes historic QEAX skeleton only once approved and qualified. Hybrid architecture approved D-0212."
 }
