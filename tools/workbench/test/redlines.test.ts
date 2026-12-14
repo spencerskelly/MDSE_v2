@@ -57,7 +57,9 @@ async function exported(o:{failReadBack?:boolean;noteChanges?:boolean}={}){
  const f=fixture();await applyRedlineCopy(f.host,f.plan);
  const marked=new TextEncoder().encode("%PDF-1.7\nmarked up in Inkling");f.editCopy(marked);
  let note=f.note,copy:Uint8Array|null=marked;const dest=new Map<string,Uint8Array>(),removed:string[]=[];
+ let intent:any=null;
  const host={
+  readIntent:async()=>intent,createIntent:async(v:any)=>{assert.equal(intent,null);intent=structuredClone(v);},
   note:async()=>note,readCopy:async()=>copy,
   listDest:async(dir:string)=>[...dest.keys()].filter(k=>k.startsWith(dir+"/")).map(k=>k.slice(dir.length+1)),
   createDest:async(file:string,b:Uint8Array)=>{if(dest.has(file))throw Error("exists");dest.set(file,b);},
@@ -99,3 +101,10 @@ test("D-0210: a failed read-back or a changed note keeps the working copy",async
  const x=await exported();x.host.removeCopy=async()=>{throw Error("editor holds file");};
  const result=await x.run();assert.equal(result.removed,false);assert.notEqual(x.copy,null);assert.equal(redlineWorkingCopies(x.note).length,0);assert.equal(x.dest.size,1);
  });
+
+test("interrupted export retries the pinned destination without duplicate numbering",async()=>{
+ const x=await exported(),write=x.host.writeNote;
+ x.host.writeNote=async()=>{throw Error("interrupted");};
+ await assert.rejects(x.run(),/interrupted/);assert.equal(x.dest.size,1);assert.notEqual(x.copy,null);
+ x.host.writeNote=write;const result=await x.run();assert.equal(result.file,"SYN-001/SYN-001 DWG A RL1.pdf");assert.equal(x.dest.size,1);assert.match(x.note,/mdse-redline-export/);assert.ok(x.note.includes(source.sha256));assert.ok(x.note.includes(guid));
+});
