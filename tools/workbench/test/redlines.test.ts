@@ -89,3 +89,13 @@ test("D-0210: a failed read-back or a changed note keeps the working copy",async
  const a=await exported({failReadBack:true});await assert.rejects(a.run(),/does not read back the same/);assert.notEqual(a.copy,null);assert.equal(a.removed.length,0);assert.equal(redlineWorkingCopies(a.note).length,1);
  const b=await exported({noteChanges:true});await assert.rejects(b.run(),/changed/);assert.notEqual(b.copy,null);assert.equal(b.removed.length,0);
 });
+
+ test("export holds if editor saves again after destination creation",async()=>{
+ const x=await exported();const read=x.host.readCopy;let calls=0;
+ x.host.readCopy=async()=>++calls===1?read():new TextEncoder().encode("%PDF-newer markup");
+ await assert.rejects(x.run(),/Working copy changed during export/);assert.equal(x.removed.length,0);assert.equal(redlineWorkingCopies(x.note).length,1);assert.equal(x.dest.size,1);
+ });
+ test("export reports retained copy if cleanup fails after verified association",async()=>{
+ const x=await exported();x.host.removeCopy=async()=>{throw Error("editor holds file");};
+ const result=await x.run();assert.equal(result.removed,false);assert.notEqual(x.copy,null);assert.equal(redlineWorkingCopies(x.note).length,0);assert.equal(x.dest.size,1);
+ });
