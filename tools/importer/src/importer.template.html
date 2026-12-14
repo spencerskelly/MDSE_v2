@@ -269,7 +269,7 @@ function reportVault(files) { // files: [[path, text]]
 bindOperation("scanInput","change",async ev=>{
  const list=[...ev.target.files];if(!list.length)return;
  clearVaultContext("snapshot");selectTask("import");$("vaultStatus").textContent="Reading selected folder files…";
- const files=[];for(const f of list){const rel=(f.webkitRelativePath||f.name).split("/").slice(1).join("/")||f.name;if(/\.md$/i.test(rel)&&!RECOVERY_COPY.test(rel))files.push([rel,await f.text()]);}
+ const files=[];for(const f of list){const rel=(f.webkitRelativePath||f.name).split("/").slice(1).join("/")||f.name;if(/\.md$/i.test(rel)&&!RECOVERY_COPY.test(rel))files.push([rel,browserDecodeVaultMarkdown(await f.arrayBuffer(),rel)]);}
  reportVault(files);$("vaultStatus").textContent=(list[0].webkitRelativePath||"folder").split("/")[0]+" · file inventory only; no live vault selected";
 });
 const allPaths = new Set();
@@ -280,7 +280,7 @@ async function walkDir(dir, prefix, out) {
   for await (const [name, h] of dir.entries()) {
     if (name === ".git" || name === ".obsidian") continue;
     if (h.kind === "directory") await walkDir(h, prefix + name + "/", out);
-    else { allPaths.add(prefix + name); if (/\.md$/i.test(name) && !RECOVERY_COPY.test(prefix + name)) out.push([prefix + name, await browserReadWithRetry(async () => (await (await dir.getFileHandle(name)).getFile()).text(), sleep, () => {})]); }   // a sync/antivirus lock during the scan is retried, not fatal
+    else { allPaths.add(prefix + name); if (/\.md$/i.test(name) && !RECOVERY_COPY.test(prefix + name)) out.push([prefix + name, await browserReadWithRetry(async () => browserDecodeVaultMarkdown(await (await (await dir.getFileHandle(name)).getFile()).arrayBuffer(),prefix + name), sleep, () => {})]); }   // a sync/antivirus lock during the scan is retried, not fatal
   }
 }
 const has = async (dir,name,kind)=>{try{await (kind==="dir"?dir.getDirectoryHandle(name):dir.getFileHandle(name));return true;}catch(e){if(e.name==="NotFoundError")return false;throw e;}};
@@ -294,7 +294,7 @@ function registrationBrowserHost(root){
    const out=[];let dir=root;
    try{for(const part of PERSONAL_PEOPLE.split("/"))dir=await dir.getDirectoryHandle(part);}
    catch(e){if(e.name==="NotFoundError")return [];throw e;}
-   for await(const [name,entry] of dir.entries())out.push([PERSONAL_PEOPLE+"/"+name,entry.kind==="file"&&name.endsWith(".md")?await (await entry.getFile()).text():null]);
+   for await(const [name,entry] of dir.entries())out.push([PERSONAL_PEOPLE+"/"+name,entry.kind==="file"&&name.endsWith(".md")?browserDecodeVaultMarkdown(await (await entry.getFile()).arrayBuffer(),PERSONAL_PEOPLE+"/"+name):null]);
    return out;
   },
   guard:async()=>{
@@ -355,7 +355,7 @@ function renderVaultStatus(){$("vaultStatus").textContent=vaultHandle.name+" · 
 async function readPersonalRegistryBrowser(root){
  const files=[];
  try{let dir=root;for(const part of PERSONAL_PEOPLE.split("/"))dir=await dir.getDirectoryHandle(part);
-  for await(const [name,entry] of dir.entries())if(entry.kind==="file"&&name.endsWith(".md"))files.push([PERSONAL_PEOPLE+"/"+name,await (await entry.getFile()).text()]);
+  for await(const [name,entry] of dir.entries())if(entry.kind==="file"&&name.endsWith(".md"))files.push([PERSONAL_PEOPLE+"/"+name,browserDecodeVaultMarkdown(await (await entry.getFile()).arrayBuffer(),PERSONAL_PEOPLE+"/"+name)]);
  }catch(e){if(e?.name!=="NotFoundError")throw e;}
  return personalRegistry(files);
 }
@@ -899,7 +899,8 @@ async function continueRun(run, meta, onProgress) {
   } else for (const n of notesToWrite) n.final = n.content;
   for (const n of notesToWrite) {
     const want = encode.encode(n.final);
-    await env.write(n.path, want, n.cur);   // the exact bytes just compared noteWritten({ path: n.path, content: n.final }); lastWrittenPaths.push(n.path);
+    await env.write(n.path, want, n.cur);   // the exact bytes just compared
+    noteWritten({ path: n.path, content: n.final }); lastWrittenPaths.push(n.path);
   }
   if (receipt) { await env.write(receipt.path, encode.encode(receipt.text), null); lastReceipt = receipt; log("import record " + receipt.importId + " sha256 " + receipt.sha); }
   lastHeldPaths = heldAll;
@@ -1032,6 +1033,20 @@ async function runImportCheck({ eaRun, withBom, written, afterWrite }) {
   log(`import check ${ok ? "complete" : "NOT complete"}: ${checks.map((c) => `${c.kind} ${JSON.stringify(c.counts)}`).join("; ")}`);
   return { ok, checks, saved };
 }
+// Reconciliation is a separate phase, not a new write outcome. A staged or
+// paused run must not write a post-apply report or discard recovery evidence.
+async function postWriteCheck(args, statusId) {
+  if ($("stageOnly").checked || lastPipeline?.failed.length) return false;
+  try {
+    const check = await runImportCheck(args);
+    await settleRun(lastRun, check);
+    return true;
+  } catch (e) {
+    log("POST-WRITE RECONCILIATION FAILED: " + (e.message || e));
+    $(statusId).append(document.createTextNode(" Post-write reconciliation did not complete. The reported verified writes are not reversed; review the retained work-folder run and use Check import before applying further changes."));
+    return false;
+  }
+}
 bindOperation("checkNow","click", async () => {
   try {
     $("checkOut").innerHTML = "<p>Checking the vault against the chosen files. A large model takes a minute or two…</p>"; await tick(); await rescanVault();
@@ -1119,8 +1134,7 @@ bindOperation("genAdd","click", async () => {
     const n = await safeImportWrite(r.files, new Map(vaultFiles || []), (done, total) => stageAt(4, done / total, `Writing/verifying files (${done} of ${total})`), { ...(importId ? { importId } : {}), stage: $("stageOnly").checked, receipt: { sources, entries: eaReceiptEntries(r.res) } });
     newVaultRecovery=null;
     progDone($("stageOnly").checked ? "Staged" : `Wrote ${n} files`); $("genStatus").innerHTML = ($("stageOnly").checked ? `<span class=ok>Staged ${esc(lastRun ? lastRun.id : "")} in the work folder; promote it from the work folder list.</span>` : `<span class=ok>Wrote and verified ${n} changed file(s) into ${esc(vaultHandle.name)}.</span>`) + receiptHtml() + heldHtml() + pipelineHtml(); showTrust(`in the folder “${esc(vaultHandle.name)}”`);
-    const check = await runImportCheck({ eaRun: r.res, withBom: !!r.bomRes, written: lastWrittenPaths, afterWrite: true });   // D-0175
-    await settleRun(lastRun, check);   // D-0202
+    await postWriteCheck({ eaRun: r.res, withBom: !!r.bomRes, written: lastWrittenPaths, afterWrite: true }, "genStatus"); // D-0175, D-0202
     await showToolset();
   } catch (e) { reportFailure(e, "write to folder");
     if (newVaultRecovery && newVaultRecovery.length) {
@@ -1357,10 +1371,11 @@ bindOperation("bomApply","click", async () => {
     const scanned = bomScanned; bomScanned = null;
     const sources = await receiptSources([["bom", bom.file]]);
     const n = await safeImportWrite(r.writes, scanned.scanFiles, (done, total) => { $("bomUpdStatus").textContent = `Writing and checking ${done} of ${total}…`; }, { strictNew: true, importId, stage: $("stageOnly").checked, receipt: { sources, entries: bomReceiptEntries(scanned, r.applied, flagged.added, denied) } });
-    $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").innerHTML = `<span class=ok>Applied ${r.applied.length} addition(s) and flagged ${flagged.added.length} value(s) for review; wrote and verified ${n} file(s), including the report in 99_System/11_Import. Scan again to see what is left.</span>`; $("bomUpdOut").innerHTML = receiptHtml() + heldHtml() + pipelineHtml(); log(`bom update applied: ${r.applied.length} changes, ${n} files`); const check = await runImportCheck({ eaRun: null, withBom: true, written: lastWrittenPaths, afterWrite: true });   // D-0175
-    await settleRun(lastRun, check);   // D-0202
+    $("bomUpdOut").innerHTML = ""; $("bomUpdStatus").innerHTML = `<span class=ok>Applied ${r.applied.length} addition(s) and flagged ${flagged.added.length} value(s) for review; wrote and verified ${n} file(s), including the report in 99_System/11_Import. Scan again to see what is left.</span>`; $("bomUpdOut").innerHTML = receiptHtml() + heldHtml() + pipelineHtml(); log(`bom update applied: ${r.applied.length} changes, ${n} files`); if ($("stageOnly").checked) $("bomUpdStatus").textContent = "Staged in the local work folder; no vault files written. Promote the run to apply.";
+    else if (lastPipeline?.failed.length) $("bomUpdStatus").textContent = `Paused after ${n} verified write(s). Resume the retained run before applying further changes.`;
+    await postWriteCheck({ eaRun: null, withBom: true, written: lastWrittenPaths, afterWrite: true }, "bomUpdStatus"); // D-0175, D-0202
     // Review 2026-12-10 item 11 (D-0200): notes changed since the scan were not overwritten; scan again so their re-planned proposals are shown
-    if (!$("stageOnly").checked && lastPipeline && lastPipeline.changed.length) {
+    if (!$("stageOnly").checked && lastPipeline && !lastPipeline.failed.length && lastPipeline.changed.length) {
       const done = $("bomUpdStatus").innerHTML, summary = $("bomUpdOut").innerHTML, changed = lastPipeline.changed.length;
       await scanBom();
       $("bomUpdOut").insertAdjacentHTML("afterbegin", `<div class="lastApply">${summary}</div>`);
