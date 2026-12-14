@@ -1,0 +1,33 @@
+name: Rebuild intake candidate
+on:
+  push:
+    branches: [engineering-intake-foundation]
+    paths: ['.github/workflows/intake-candidate-rebuild.yml']
+permissions:
+  contents: write
+jobs:
+  rebuild:
+    if: github.repository == 'spencerskelly/MDSE_v2' && github.ref == 'refs/heads/engineering-intake-foundation'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: |
+          git fetch origin main
+          npm run bump -- patch "Engineering intake candidate preflight and workspace contract" --base origin/main
+          npm run check:versions -- --base origin/main
+          npm run check:importer
+          npm run test:importer
+          npm run check:types
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- package.json tools/importer/version.json CHANGELOG.md tools/importer/dist tools/workbench/dist tools/testbench/dist
+          git diff --cached --quiet && exit 0
+          git commit -m "build: regenerate versioned intake candidate"
+          git push origin HEAD:refs/heads/engineering-intake-foundation
