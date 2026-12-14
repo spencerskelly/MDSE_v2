@@ -41,3 +41,7 @@ Use [Pilot upgrade continuity](PILOT_UPGRADE_CONTINUITY.md). Treat all pilot wor
 ## Current team baseline
 
 0.20.69 is owner-designated on main. See the latest [Integrated Pilot baseline entry](INTEGRATED_PILOT.md) for exact source, artifact and test results. That entry supersedes older pending-build and no-merge statements above; desktop and managed Windows qualification remain pending.
+
+## SharePoint personal identity — current direction (D-0196, D-0203)
+
+See [SharePoint personal setup](SHAREPOINT_PERSONAL_SETUP.md). Use a disposable vault with explicit SharePoint collaboration mode, register one person at a time through Importer Users or Bootstrap, and select each user's own registered author on each PC. The old separate 0.20.71 profile-activation and release-lock procedure is superseded. Keep a complete backup and wait for sync convergence. Verify registration-only leaves the active author unchanged, each PC's drafts/settings/databases remain local, and the shared legacy author and existing UIDs remain unchanged. Missing or conflicting identity must hold writes. Actual three-PC qualification remains required; never bypass managed-write or journal holds.
