@@ -165,3 +165,14 @@ test("new deployment intent pins unchanged configuration as well as changed targ
  await assert.rejects(verifyPinnedVaultRelease(deploymentBase,f.host.read,p.release.fingerprint,when),/downgrade blocked/);
  await assert.rejects(verifyPinnedVaultRelease({...deploymentBase,".obsidian/app.json":"{}"},f.host.read,p.release.fingerprint,when),/payload differs/);
 });
+
+test("core-plugins.json in Obsidian's object form is merged, not held as malformed", async () => {
+  const path = ".obsidian/core-plugins.json", base = { [path]: JSON.stringify(["file-explorer", "canvas", "bases"]) };
+  const vault = JSON.stringify({ "file-explorer": true, canvas: false, sync: true, templates: false });
+  const read = async (p: string) => (p === path ? vault : null);
+  const plan = await planVaultUpdate({ base, read, runDate: "2026-12-14T01:00:00" });
+  assert.equal(plan.rows[0]!.action, "merge");
+  assert.deepEqual(JSON.parse(plan.files.find((f) => f.path === path)!.content), { "file-explorer": true, canvas: true, sync: true, templates: false, bases: true });
+  const again = await planVaultUpdate({ base, read: async (p) => (p === path ? plan.files.find((f) => f.path === path)!.content : null), runDate: "2026-12-14T01:00:00" });
+  assert.equal(again.status, "NO_CHANGES");
+});

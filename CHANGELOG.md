@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.103 — Vault update accepts Obsidian's object-form core-plugins.json and names the file it… (2026-12-14)
+
+- **Importer and toolset 0.20.103:** Vault update accepts Obsidian's object-form core-plugins.json and names the file it holds on
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.102 — Legacy reconciliation (2026-12-14)
 
 - **Importer and toolset 0.20.102:** Legacy reconciliation: strict Markdown reads, separate reconciliation outcomes, staged-run safety and full-row regression

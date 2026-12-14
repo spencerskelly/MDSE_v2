@@ -81,6 +81,12 @@ export async function planVaultUpdate(o: UpdateInput): Promise<UpdateResult> {
       }
       case "json-union": {
         const a = tryJson(have), b = tryJson(want);
+        // Obsidian rewrites core-plugins.json as { id: enabled }. Keep that form; turn on the shipped ids.
+        if (path === ".obsidian/core-plugins.json" && Array.isArray(b) && a && typeof a === "object" && !Array.isArray(a) && Object.values(a).every((v) => typeof v === "boolean")) {
+          const mine = a as Record<string, boolean>, on = (b as string[]).filter((id) => mine[id] !== true);
+          if (!on.length) { row(path, "same", kind, "already has every shipped entry"); break; }
+          replace(path, kind, have0!, json({ ...mine, ...Object.fromEntries(on.map((id) => [id, true])) })); row(path, "merge", kind, `turned on ${on.join(", ")}; your other settings kept`); break;
+        }
         if (!Array.isArray(a) || !Array.isArray(b)) { row(path, "left", kind, "not a JSON list; left alone"); break; }
         const add = b.filter((x) => !a.includes(x));
         if (!add.length) { row(path, "same", kind, "already has every shipped entry"); break; }
@@ -176,7 +182,8 @@ export async function toolsetStatus(o: UpdateInput): Promise<ToolsetStatus> {
 export async function assertCompatibleVaultUpdate(o:UpdateInput){
  const status=await toolsetStatus(o);
  if(status.rows.some(r=>r.state==="newer"))throw Error("Newer installed release or plugin; downgrade blocked");
- if(status.plan.rows.some(r=>r.action==="left"&&r.kind!=="seed"))throw Error("Malformed governed configuration; review before updating");
+ const bad=status.plan.rows.filter(r=>r.action==="left"&&r.kind!=="seed");
+ if(bad.length)throw Error("Malformed governed configuration; review before updating: "+bad.map(r=>r.path+" ("+r.reason+")").join("; "));
  return status.plan;
 }
 export interface VaultDeploymentHost{

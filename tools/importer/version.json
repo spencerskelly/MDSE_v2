@@ -1,6 +1,12 @@
 {
-  "version": "0.20.101",
+  "version": "0.20.102",
   "history": [
+    {
+      "version": "0.20.102",
+      "date": "2026-12-14",
+      "status": "candidate",
+      "summary": "Vault update accepts Obsidian's object-form core-plugins.json and names the file it holds on"
+    },
     {
       "version": "0.20.101",
       "date": "2026-12-14",
