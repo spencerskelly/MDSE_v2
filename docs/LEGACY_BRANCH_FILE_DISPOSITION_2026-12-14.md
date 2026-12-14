@@ -60,3 +60,7 @@ All branch changes were enumerated by three-way diff against their common ancest
 ## Reconciliation method
 
 After the selected changes are rebuilt and tested, retain the exact legacy tips as merge parents of the reviewed integration tree. This is an explicit history-preserving resolution of all remaining old changes, not an assertion that the old implementations are still active. Verify all three original tips are ancestors, normal CI passes and no current files regress before retiring their branch refs. No destructive history rewrite. The separate Windows native managed-write directory durability failure remains fail-closed and unqualified; no change to the guard or tests is authorized by this reconciliation. Physical SharePoint, real Obsidian and private BOM acceptance remain separate from synthetic automation.
+
+## Completion (2026-12-14)
+
+The one-time Actions job (run 49246251283) stopped in the importer browser smoke test, which also failed on the pinned baseline: the seeded review item had no `kind`, so under D-0207 nothing was applicable and Apply stayed disabled. The fixture now seeds `kind:'add'`. `npm test` and the browser smoke then passed in a Claude cloud session, and the consolidation was done there. Not run: real Obsidian, Windows, SharePoint or private BOM acceptance.

@@ -1,6 +1,12 @@
 {
-  "version": "0.20.100",
+  "version": "0.20.101",
   "history": [
+    {
+      "version": "0.20.101",
+      "date": "2026-12-14",
+      "status": "candidate",
+      "summary": "Legacy reconciliation: strict Markdown reads, separate reconciliation outcomes, staged-run safety and full-row regression"
+    },
     {
       "version": "0.20.100",
       "date": "2026-12-14",

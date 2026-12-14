@@ -47,7 +47,7 @@ try{
  assert(await evaluate("document.getElementById('genNew').disabled && !document.getElementById('bomScan').disabled && !document.getElementById('toolUpd').checked"),"Existing vault gates / optional maintenance");
  await evaluate("document.getElementById('taskMaintenance').click()");
  assert(await evaluate("!document.getElementById('cMaintenance').hidden&&document.getElementById('cSrc').hidden"),"Maintenance task");
- await evaluate("document.getElementById('taskImport').click();bomScanned={packageRoot:vaultHandle,packageBom:bom,packageSales:sales,actor:person.code,items:[{id:'a'}],decisions:new Map([['a','approve']])};pendingUpdate={root:vaultHandle};refreshButtons();true");
+ await evaluate("document.getElementById('taskImport').click();bomScanned={packageRoot:vaultHandle,packageBom:bom,packageSales:sales,actor:person.code,items:[{id:'a',kind:'add'}],decisions:new Map([['a','approve']])};pendingUpdate={root:vaultHandle};refreshButtons();true");
  assert(await evaluate("!document.getElementById('bomApply').disabled"),"Seeded old review is enabled before source switch");
  await evaluate("(()=>{const d=new DataTransfer();d.items.add(new File(['Parent Part Number,Child Part Number,Linenumber,Amount,Unit\\nPILOT-200,PILOT-201,10,1,EA\\n'],'second.csv'));const el=document.getElementById('bomFile');el.files=d.files;el.dispatchEvent(new Event('change',{bubbles:true}));return true;})()");
  await until(()=>evaluate("!operationBusy&&bom?.file.name==='second.csv'"),"Second BOM selected");

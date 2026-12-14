@@ -4,6 +4,11 @@ Notable changes to the toolchain and its governance. Newest first. Tool releases
 
 ## Unreleased
 
+### Candidate toolset 0.20.102 — Legacy reconciliation (2026-12-14)
+
+- **Importer and toolset 0.20.102:** Legacy reconciliation: strict Markdown reads, separate reconciliation outcomes, staged-run safety and full-row regression
+- **Release status:** internal candidate; not deployed.
+
 ### Candidate toolset 0.20.101 — Engineering intake candidate preflight and workspace contract (2026-12-14)
 
 - **Importer and toolset 0.20.101:** Engineering intake candidate preflight and workspace contract
