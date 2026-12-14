@@ -120,10 +120,16 @@ export function planRedlineExport(notePath:string,before:string,wc:RedlineWorkin
  if(kind==="drawing"){ref.drawingRole="redline";if(rev)ref.baseline=String(r.baselineRevision||rev);}
  let after=t.slice(0,wc.start)+"\n"+t.slice(wc.end);
  after=withExtRef(after,ref);
+ const provenance={...r,kind:"redline-export",exportRoot:out.root,exportFile:out.file,exportSha256:out.sha256,exportSize:out.size,exportedAt:out.at,exportedBy:out.by};
+ const at=userZoneEnd(after);
+ after=after.slice(0,at)+"\n```mdse-redline-export\n"+JSON.stringify(provenance)+"\n```\n\n"+after.slice(at);
  if(out.comments.length)after=withCommentSection(after,ref,out.comments,out.at);
  return {after:after.replace(/\n/g,nl),ref};
 }
+export interface RedlineExportIntent {schema:1;guid:string;targetUid:string;sourceSha256:string;copyPath:string;copySha256:string;root:string;file:string;size:number;by:string;at:string}
 export interface RedlineExportHost {
+ readIntent(guid:string):Promise<RedlineExportIntent|null>;
+ createIntent(intent:RedlineExportIntent):Promise<void>;
  note(path:string):Promise<string|null>;
  readCopy(path:string):Promise<Uint8Array|null>;
  /** file names already in the destination folder for this part (relative to the redline root) */
@@ -148,13 +154,21 @@ export async function applyRedlineExport(host:RedlineExportHost,notePath:string,
  if(!bytes)throw Error("The working copy is missing: "+wc.copyPath);
  validateRedlineBytes(bytes,wc.copyPath);
  const t=redlineTarget(before),rev=String(wc.record.sourceRevision??""),ext=wc.copyPath.slice(wc.copyPath.lastIndexOf(".")+1),dir=rlSafe(t.pn);
- const file=redlineExportPath(t.pn,wc.record.sourceKind??"drawing",rev,ext,await host.listDest(dir)),sha=redlineSha256(bytes);
+ const sha=redlineSha256(bytes);
  if(o.expectedCopySha256!==undefined&&sha!==o.expectedCopySha256)throw Error("Working copy changed after comment extraction; save and retry.");
- await host.createDest(file,bytes);
+ const previous=await host.readIntent(guid);
+ const intent:RedlineExportIntent=previous??{schema:1,guid,targetUid:t.uid,sourceSha256:r.sourceSha256,copyPath:wc.copyPath,copySha256:sha,root:o.root,file:redlineExportPath(t.pn,r.sourceKind??"drawing",rev,ext,await host.listDest(dir)),size:bytes.length,by:o.by,at:o.at};
+ const file=intent.file;
+ if(intent.schema!==1||intent.guid!==guid||intent.targetUid!==t.uid||intent.sourceSha256!==r.sourceSha256||intent.copyPath!==wc.copyPath||intent.copySha256!==sha||intent.size!==bytes.length||intent.root!==o.root||intent.by!==o.by||!documentSafeRelative(file)||!file.startsWith(dir+"/"))throw Error("Prior export intent conflicts with current redline; preserve both for review.");
+ if(!previous)await host.createIntent(intent);
+ const recorded=await host.readIntent(guid);
+ if(JSON.stringify(recorded)!==JSON.stringify(intent))throw Error("Export intent readback differs; no destination write.");
+ const existing=await host.readDest(file);
+ if(existing===null)await host.createDest(file,bytes);
  const back=await host.readDest(file);
  if(!back||back.length!==bytes.length||redlineSha256(back)!==sha)throw Error("The exported file does not read back the same; it is kept for review and the working copy stays: "+file);
  const st=await host.statDest(file);if(!st)throw Error("The exported file cannot be read: "+file);
- const plan=planRedlineExport(notePath,before,wc,{root:o.root,file,sha256:sha,size:bytes.length,mtime:Math.round(st.mtime),at:o.at,by:o.by,comments:o.comments});
+ const plan=planRedlineExport(notePath,before,wc,{root:o.root,file,sha256:sha,size:bytes.length,mtime:Math.round(st.mtime),at:intent.at,by:intent.by,comments:o.comments});
  if(await host.note(notePath)!==before)throw Error("The note changed during export; the exported file is kept and the working copy stays: "+file);
  const latest=await host.readCopy(wc.copyPath);
  if(!latest||redlineSha256(latest)!==sha)throw Error("Working copy changed during export; both files retained for review: "+file);
