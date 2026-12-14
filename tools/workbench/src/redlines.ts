@@ -128,7 +128,8 @@ export function planRedlineExport(notePath:string,before:string,wc:RedlineWorkin
 }
 /** Resolve a completed export by permanent GUID, never by display flow number alone. */
 export function redlineCompletedRef(note:string,guid:string):ExtRef|null{
- const target=redlineTarget(note),records:any[]=[];
+ let target:ReturnType<typeof redlineTarget>;try{target=redlineTarget(note);}catch{return null;}
+ const records:any[]=[];
  for(const m of note.matchAll(/\n```mdse-redline-export\r?\n([^\r\n]+)\r?\n```/g)){
   try{const r=JSON.parse(m[1]!);if(r.flowGuid===guid&&r.targetUid===target.uid&&r.kind==="redline-export")records.push(r);}catch{}
  }
