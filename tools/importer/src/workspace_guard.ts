@@ -169,3 +169,11 @@ export async function browserCreateWithRetry<H,T>(o:{
   }
  }
 }
+
+/** Decode a vault Markdown snapshot without silently substituting malformed bytes.
+ * Like File.text(), a valid leading UTF-8 BOM is removed for parsing. Guarded
+ * mutations still compare actual target bytes against the planned baseline. */
+export function browserDecodeVaultMarkdown(bytes: ArrayBuffer, path: string): string {
+ try { return new TextDecoder("utf-8", {fatal:true}).decode(bytes); }
+ catch (_) { throw Error("Invalid UTF-8 in vault note: "+path+". Preserve the original and review its encoding before importing."); }
+}
