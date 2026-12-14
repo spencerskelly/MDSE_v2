@@ -73,6 +73,30 @@ jobs:
       - name: Type check every tool's source and both plugin shells
         run: npm run check:types
 
+  repo-checks:
+    name: Importer and Bootstrap tests, version and generated-reference checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - name: Install pinned dependencies
+        run: npm ci
+      - name: Importer unit tests
+        run: npm run test:importer
+      - name: Bootstrap unit tests
+        run: npm run test:bootstrap
+      - name: Version tooling tests
+        run: npm run test:versions
+      - name: Generated language notes are current
+        run: npm run check:language
+      - name: Generated relationship reference is current
+        run: npm run check:relationships
+      - name: Generated EA path table is current
+        run: npm run check:ea-paths
+
   oracles-and-fixtures:
     name: Python oracles, fixtures, browser smoke
     runs-on: ubuntu-24.04
@@ -94,6 +118,8 @@ jobs:
         run: npm run test:oracles
       - name: Golden Charger fixture extraction and regression
         run: npm run test:fixtures
+      - name: Importer startup and vault-gate browser smoke
+        run: node scripts/smoke-importer-browser.mjs
 
   data-policy:
     name: No real engineering data
