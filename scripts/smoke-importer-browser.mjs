@@ -85,6 +85,16 @@ try{
  await until(()=>evaluate("!operationBusy&&vaultReady&&__userFiles.has('99_System/04_People/Another User.md')"),"Register only");
  assert(await evaluate("person.name==='Pilot Engineer'"),"Registration did not switch active author");
  console.log("SharePoint Users browser smoke PASS: unregistered author held, registration, register-only preserves actor");
+ // Historical pilot reliability: malformed note bytes must hold scanning, not become U+FFFD.
+ await evaluate("(()=>{__userFiles.set('corrupt.md',new Uint8Array([0xc3,0x28]));return true;})()");
+ const held=await evaluate("(async()=>{try{await rescanVault();return false;}catch(e){return !vaultReady&&String(e.message).includes('corrupt.md');}})()");
+ assert(held,"Malformed Markdown holds scan with its original path");
+ await evaluate("__userFiles.delete('corrupt.md');rescanVault()");
+ assert(await evaluate("vaultReady"),"Clean rescan restores readiness");
+ // Verify separate post-write failure/stage/paused states without mutating a real vault.
+ const post=await evaluate("(async()=>{const check=runImportCheck,settle=settleRun,stage=document.getElementById('stageOnly'),prior=stage.checked,pipeline=lastPipeline;let calls=0;try{runImportCheck=async()=>{calls++;throw Error('synthetic check error')};settleRun=async()=>{throw Error('must not settle')};const el=document.getElementById('bomUpdStatus');el.textContent='Verified writes';stage.checked=true;await postWriteCheck({},'bomUpdStatus');stage.checked=false;lastPipeline={failed:['x']};await postWriteCheck({},'bomUpdStatus');if(calls!==0)return false;lastPipeline=null;const result=await postWriteCheck({},'bomUpdStatus');return !result&&calls===1&&el.textContent.includes('Verified writes')&&el.textContent.includes('Post-write reconciliation did not complete');}finally{runImportCheck=check;settleRun=settle;stage.checked=prior;lastPipeline=pipeline;}})()");
+ assert(post,"Staged/paused runs skip reconciliation; failed reconciliation preserves verified-write outcome");
+ console.log("Legacy reliability smoke PASS: malformed UTF-8 held, staging/paused checks skipped, post-write failure distinguished");
  if(exceptions.length)throw Error("Browser JavaScript exceptions: "+exceptions.join("; "));
  console.log("Importer browser smoke PASS: author registration, synthetic BOM recognition, ZIP enabled, no leaked source, exact embedded Testbench SHA-256");
 }finally{socket?.close();browser.kill();await sleep(300);await fs.rm(profile,{recursive:true,force:true}).catch(()=>{});}
