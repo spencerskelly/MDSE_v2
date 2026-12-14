@@ -2140,7 +2140,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
       }finally{await fd.close();}
     };
     const create=async(rel:string,bytes:Uint8Array)=>{
-      if(!rel.startsWith("Redlines/")&&!/^_ops\/Transactions\/TX-\d+-[a-f0-9]{16}\/(?:after\.bin|prepared\.json|receipt\.json)$/.test(rel))throw Error("Redline output outside allowed paths");
+      if(!rel.startsWith("Redlines/")&&!/^_ops\/RedlineExports\/\d{17}[a-z-]{13}\.json$/.test(rel)&&!/^_ops\/Transactions\/TX-\d+-[a-f0-9]{16}\/(?:after\.bin|prepared\.json|receipt\.json)$/.test(rel))throw Error("Redline output outside allowed paths");
       const p=await locate(rel,true);if(!p)throw Error("Redline destination unavailable");
       const fd=await fs.promises.open(p,"wx",0o600);try{await fd.writeFile(bytes);await fd.sync();}finally{await fd.close();}
       const actual=await read(rel);if(!actual||actual.length!==bytes.length||!actual.every((v,i)=>v===bytes[i]))throw Error("Redline output readback failed");
