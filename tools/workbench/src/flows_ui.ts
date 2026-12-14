@@ -237,7 +237,7 @@ export function flowView(ctx: FlowCtx): HTMLElement {
     const exportedRef=X.extRefsOf(text).map(x=>x.ref).find(r=>r.flow===rec.flowId&&r.root==="redlines");
     const exportBtn=linked&&ctx.host.exportRedline?h("button",{class:"sm",disabled:busy||undefined,onclick:async()=>{
       if(busy||CUR?.rec!==rec)return;busy=true;root.inert=true;
-      try{const r=await ctx.host.exportRedline!(rec);rec.vals["m.link"]="redlines:"+r.file;touched();note="Exported to redlines: "+r.file+(r.removed?". The working copy was removed from the vault.":". The working copy could not be removed; remove it by hand.");}
+      try{const r=await ctx.host.exportRedline!(rec);rec.vals["m.link"]="redlines:"+r.file;touched();note="Exported to redlines: "+r.file+(r.removed?". The working copy was removed from the vault.":". The working copy was retained; compare it with the export before any cleanup.");}
       catch(e){note=String((e as Error)?.message??e);}finally{busy=false;root.inert=false;redraw();}
     }},"Export redline"):null;
     return h("div",{class:"grp"},h("b",{},"Redline working copy"),h("div",{class:"cap"},"Pull copies a linked PDF or image into the vault to mark up in Inkling; Export moves the marked-up copy to the redlines folder and links it on the note with its comments. The original is never changed. No release authorization."),
