@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {sha256Text} from "../../importer/src/sha256.ts";
 import {withExtRef} from "../src/ext_files.ts";
 import type {ExtRef} from "../src/ext_files.ts";
-import {planRedlineCopy,applyRedlineCopy,redlineSourceChoices,redlineOpenPath,redlineWorkingCopies,redlineExportPath,applyRedlineExport,REDLINE_EXPORT_ROOT} from "../src/redlines.ts";
+import {redlineCompletedRef,planRedlineCopy,applyRedlineCopy,redlineSourceChoices,redlineOpenPath,redlineWorkingCopies,redlineExportPath,applyRedlineExport,REDLINE_EXPORT_ROOT} from "../src/redlines.ts";
 import {extRefsOf} from "../src/ext_files.ts";
 const uid="20261208120000000aaaaaaaaaaaaa",guid="20261208120100000bbbbbbbbbbbbb",flow={flowId:"RDL-2612-0001",guid,author:"pilot",at:"2026-12-08T12:01:00Z"};
 const sourceText="%PDF-1.7\nsynthetic fixture",bytes=new TextEncoder().encode(sourceText);
@@ -106,5 +106,5 @@ test("interrupted export retries the pinned destination without duplicate number
  const x=await exported(),write=x.host.writeNote;
  x.host.writeNote=async()=>{throw Error("interrupted");};
  await assert.rejects(x.run(),/interrupted/);assert.equal(x.dest.size,1);assert.notEqual(x.copy,null);
- x.host.writeNote=write;const result=await x.run();assert.equal(result.file,"SYN-001/SYN-001 DWG A RL1.pdf");assert.equal(x.dest.size,1);assert.match(x.note,/mdse-redline-export/);assert.ok(x.note.includes(source.sha256));assert.ok(x.note.includes(guid));
+ x.host.writeNote=write;const result=await x.run();assert.equal(result.file,"SYN-001/SYN-001 DWG A RL1.pdf");assert.equal(x.dest.size,1);assert.match(x.note,/mdse-redline-export/);assert.ok(x.note.includes(source.sha256));assert.ok(x.note.includes(guid));assert.equal(redlineCompletedRef(x.note,guid)?.file,result.file);assert.equal(redlineCompletedRef(x.note,"20261208120100000ccccccccccccc"),null);
 });
