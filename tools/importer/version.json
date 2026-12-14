@@ -1,6 +1,12 @@
 {
-  "version": "0.20.99",
+  "version": "0.20.100",
   "history": [
+    {
+      "version": "0.20.100",
+      "date": "2026-12-14",
+      "status": "candidate",
+      "summary": "Engineering intake candidate preflight and workspace contract"
+    },
     {
       "version": "0.20.99",
       "date": "2026-12-13",
