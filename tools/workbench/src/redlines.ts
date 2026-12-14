@@ -118,7 +118,7 @@ export function planRedlineExport(notePath:string,before:string,wc:RedlineWorkin
  const kind=(["drawing","datasheet","document"].includes(r.sourceKind)?r.sourceKind:"drawing") as ExtRef["kind"],rev=String(r.sourceRevision??"");
  const ref:ExtRef={kind,root:out.root,file:out.file,rev,sha256:out.sha256,size:out.size,mtime:out.mtime,added:out.at.slice(0,19),by:out.by,flow:wc.flowId};
  if(kind==="drawing"){ref.drawingRole="redline";if(rev)ref.baseline=String(r.baselineRevision||rev);}
- let after=(t.slice(0,wc.start)+"\n"+t.slice(wc.end)).replace(/\n{3,}/g,"\n\n");
+ let after=t.slice(0,wc.start)+"\n"+t.slice(wc.end);
  after=withExtRef(after,ref);
  if(out.comments.length)after=withCommentSection(after,ref,out.comments,out.at);
  return {after:after.replace(/\n/g,nl),ref};
@@ -137,23 +137,31 @@ export interface RedlineExportHost {
 }
 /** Export one working copy. Order: write the export (never over an existing file), read it back and compare the hash,
  * rewrite the note, read the note back, and only then remove the working copy. A failure stops before the next step. */
-export async function applyRedlineExport(host:RedlineExportHost,notePath:string,before:string,guid:string,o:{root:string;by:string;at:string;comments:PdfComment[]}):Promise<{file:string;ref:ExtRef;removed:boolean}>{
+export async function applyRedlineExport(host:RedlineExportHost,notePath:string,before:string,guid:string,o:{root:string;by:string;at:string;comments:PdfComment[];expectedCopySha256?:string}):Promise<{file:string;ref:ExtRef;removed:boolean}>{
  if(await host.note(notePath)!==before)throw Error("The note changed; review again.");
- const wc=redlineWorkingCopies(before).find(w=>w.guid===guid);
- if(!wc)throw Error("No working copy of this redline flow is on the note.");
+ const matches=redlineWorkingCopies(before).filter(w=>w.guid===guid);
+ if(matches.length!==1)throw Error("Expected exactly one working copy of this redline flow on the note.");
+ const wc=matches[0]!;
+ const target=redlineTarget(before),r=wc.record;
+ if(r.targetUid!==target.uid||r.flowId!==wc.flowId||!redlineOpenPath(before,{flowId:wc.flowId,guid,author:r.author,at:r.createdAt},wc.copyPath))throw Error("Invalid working-copy association; preserve for review.");
  const bytes=await host.readCopy(wc.copyPath);
  if(!bytes)throw Error("The working copy is missing: "+wc.copyPath);
  validateRedlineBytes(bytes,wc.copyPath);
  const t=redlineTarget(before),rev=String(wc.record.sourceRevision??""),ext=wc.copyPath.slice(wc.copyPath.lastIndexOf(".")+1),dir=rlSafe(t.pn);
  const file=redlineExportPath(t.pn,wc.record.sourceKind??"drawing",rev,ext,await host.listDest(dir)),sha=redlineSha256(bytes);
+ if(o.expectedCopySha256!==undefined&&sha!==o.expectedCopySha256)throw Error("Working copy changed after comment extraction; save and retry.");
  await host.createDest(file,bytes);
  const back=await host.readDest(file);
  if(!back||back.length!==bytes.length||redlineSha256(back)!==sha)throw Error("The exported file does not read back the same; it is kept for review and the working copy stays: "+file);
  const st=await host.statDest(file);if(!st)throw Error("The exported file cannot be read: "+file);
  const plan=planRedlineExport(notePath,before,wc,{root:o.root,file,sha256:sha,size:bytes.length,mtime:Math.round(st.mtime),at:o.at,by:o.by,comments:o.comments});
  if(await host.note(notePath)!==before)throw Error("The note changed during export; the exported file is kept and the working copy stays: "+file);
+ const latest=await host.readCopy(wc.copyPath);
+ if(!latest||redlineSha256(latest)!==sha)throw Error("Working copy changed during export; both files retained for review: "+file);
  await host.writeNote(notePath,before,plan.after);
  if((await host.note(notePath))!==plan.after)throw Error("The note does not read back as written; the working copy stays: "+wc.copyPath);
- await host.removeCopy(wc.copyPath);
+ const finalCopy=await host.readCopy(wc.copyPath);
+ if(!finalCopy||redlineSha256(finalCopy)!==sha)return {file,ref:plan.ref,removed:false};
+ try{await host.removeCopy(wc.copyPath);}catch{return {file,ref:plan.ref,removed:false};}
  return {file,ref:plan.ref,removed:(await host.readCopy(wc.copyPath))===null};
 }
