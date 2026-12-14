@@ -2209,7 +2209,7 @@ module.exports = class MdseWorkbench extends obsidian.Plugin {
         writeNote:async(p:string,b:string,af:string)=>{await this.runNoteTransaction("Export redline "+rec.guid,[{path:p,before:b,after:af}]);},
         removeCopy:async(p:string)=>{const abs=await files.locate(p);if(abs)await fs.promises.unlink(abs);},
       };
-      const r=await coordination.run(this.author,"redline-export",()=>WB.applyRedlineExport(host,rec.pick,before,rec.guid,{root:WB.REDLINE_EXPORT_ROOT,by:this.author,at:new Date().toISOString().slice(0,19),comments}));
+      const r=await coordination.run(this.author,"redline-export",()=>WB.applyRedlineExport(host,rec.pick,before,rec.guid,{root:WB.REDLINE_EXPORT_ROOT,by:this.author,at:new Date().toISOString().slice(0,19),comments,expectedCopySha256:require("crypto").createHash("sha256").update(copy).digest("hex")}));
       await this.fileCachePut(r.ref.sha256,copy,new Date().toISOString());   // shown at once, and offline, on this computer
       return r;
     });
