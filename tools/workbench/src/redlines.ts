@@ -126,6 +126,16 @@ export function planRedlineExport(notePath:string,before:string,wc:RedlineWorkin
  if(out.comments.length)after=withCommentSection(after,ref,out.comments,out.at);
  return {after:after.replace(/\n/g,nl),ref};
 }
+/** Resolve a completed export by permanent GUID, never by display flow number alone. */
+export function redlineCompletedRef(note:string,guid:string):ExtRef|null{
+ const target=redlineTarget(note),records:any[]=[];
+ for(const m of note.matchAll(/\n```mdse-redline-export\r?\n([^\r\n]+)\r?\n```/g)){
+  try{const r=JSON.parse(m[1]!);if(r.flowGuid===guid&&r.targetUid===target.uid&&r.kind==="redline-export")records.push(r);}catch{}
+ }
+ if(records.length!==1)return null;
+ const r=records[0],refs=extRefsOf(note).map(x=>x.ref).filter(x=>x.root===r.exportRoot&&x.file===r.exportFile&&x.sha256===r.exportSha256&&x.flow===r.flowId);
+ return refs.length===1?refs[0]!:null;
+}
 export interface RedlineExportIntent {schema:1;guid:string;targetUid:string;sourceSha256:string;copyPath:string;copySha256:string;root:string;file:string;size:number;by:string;at:string}
 export interface RedlineExportHost {
  readIntent(guid:string):Promise<RedlineExportIntent|null>;
@@ -149,7 +159,7 @@ export async function applyRedlineExport(host:RedlineExportHost,notePath:string,
  if(matches.length!==1)throw Error("Expected exactly one working copy of this redline flow on the note.");
  const wc=matches[0]!;
  const target=redlineTarget(before),r=wc.record;
- if(r.targetUid!==target.uid||r.flowId!==wc.flowId||!redlineOpenPath(before,{flowId:wc.flowId,guid,author:r.author,at:r.createdAt},wc.copyPath))throw Error("Invalid working-copy association; preserve for review.");
+ if(r.author!==o.by||r.targetUid!==target.uid||r.flowId!==wc.flowId||!redlineOpenPath(before,{flowId:wc.flowId,guid,author:r.author,at:r.createdAt},wc.copyPath))throw Error("Invalid working-copy association; preserve for review.");
  const bytes=await host.readCopy(wc.copyPath);
  if(!bytes)throw Error("The working copy is missing: "+wc.copyPath);
  validateRedlineBytes(bytes,wc.copyPath);
@@ -164,6 +174,7 @@ export async function applyRedlineExport(host:RedlineExportHost,notePath:string,
  const recorded=await host.readIntent(guid);
  if(JSON.stringify(recorded)!==JSON.stringify(intent))throw Error("Export intent readback differs; no destination write.");
  const existing=await host.readDest(file);
+ if(existing!==null&&!previous)throw Error("Export destination was claimed concurrently; preserve intent and files for review.");
  if(existing===null)await host.createDest(file,bytes);
  const back=await host.readDest(file);
  if(!back||back.length!==bytes.length||redlineSha256(back)!==sha)throw Error("The exported file does not read back the same; it is kept for review and the working copy stays: "+file);
