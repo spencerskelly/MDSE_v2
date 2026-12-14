@@ -1,0 +1,71 @@
+name: Legacy branch audit
+on:
+  push:
+    branches: [reconciliation/legacy-branches-20261214]
+    paths: ['.github/workflows/legacy-branch-audit.yml']
+permissions:
+  contents: write
+jobs:
+  audit:
+    if: github.repository == 'spencerskelly/MDSE_v2' && github.ref == 'refs/heads/reconciliation/legacy-branches-20261214'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Inventory every branch change and preserve historical documents
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main implementation/sharepoint-personal-identity importer-output-integrity importer-output-integrity-pilot
+          main=260af74c518c76c18adf17286a00938f36599b5b
+          test "$(git rev-parse origin/main)" = "$main"
+          mkdir -p docs/history/2026-12-09 .audit
+          report=.audit/branch-audit.txt
+          printf 'Pinned main: %s\n' "$main" > "$report"
+          for ref in implementation/sharepoint-personal-identity importer-output-integrity importer-output-integrity-pilot; do
+            tip=$(git rev-parse "origin/$ref")
+            base=$(git merge-base "$main" "$tip")
+            printf '\n===== %s %s (ancestor %s) =====\n' "$ref" "$tip" "$base" >> "$report"
+            git log --format='%h %s' "$main..$tip" >> "$report"
+            git cherry -v "$main" "$tip" >> "$report"
+            while IFS= read -r -d '' p; do
+              b=$(git rev-parse "$base:$p" 2>/dev/null || true)
+              m=$(git rev-parse "$main:$p" 2>/dev/null || true)
+              t=$(git rev-parse "$tip:$p" 2>/dev/null || true)
+              if [ "$m" = "$t" ]; then state=identical
+              elif [ "$m" = "$b" ]; then state=legacy-only
+              else state=diverged
+              fi
+              printf '\nFILE %s | %s | ancestor %s | main %s | branch %s\n' "$p" "$state" "$b" "$m" "$t" >> "$report"
+              git diff --numstat "$base" "$tip" -- "$p" >> "$report"
+              case "$p" in
+                */dist/*|package-lock.json) printf 'Generated output / lock; inspect source and rebuild rather than transplant.\n' >> "$report" ;;
+                *) git diff --no-ext-diff --unified=2 "$base" "$tip" -- "$p" >> "$report"
+                   printf '\n--- MAIN VS LEGACY ---\n' >> "$report"
+                   git diff --no-ext-diff --unified=1 "$tip" "$main" -- "$p" >> "$report" ;;
+              esac
+            done < <(git diff --name-only -z "$base" "$tip")
+          done
+          for p in docs/IMPORTER_OUTPUT_INTEGRITY_0.20.72.md docs/IMPORTER_RELIABILITY_0.20.74.md docs/START_HERE.html; do
+            git show "87adc0267b3332bcb62967823e2a19830d09a27f:$p" > "docs/history/2026-12-09/${p##*/}"
+          done
+          printf '%s\n' '# Historical development references — December 9, 2026' '' 'These are verbatim historical pilot documents, not current setup instructions, governance or deployed artifacts. See ../../BRANCH_CONSOLIDATION_2026-12-14.md and ../../TOOLSET_UPDATE.md for current disposition. START_HERE.html is retained only as a design reference for the new Starter Package.' > docs/history/2026-12-09/README.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/history/2026-12-09
+          git commit -m "docs: retain historical importer pilot and setup references"
+          git push origin HEAD:refs/heads/reconciliation/legacy-branches-20261214
+      - name: Validate baseline with retained historical documents
+        run: |
+          npm ci
+          npm test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: legacy-three-way-diff-audit
+          path: .audit/branch-audit.txt
+          include-hidden-files: true
