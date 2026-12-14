@@ -165,3 +165,10 @@ test("new deployment intent pins unchanged configuration as well as changed targ
  await assert.rejects(verifyPinnedVaultRelease(deploymentBase,f.host.read,p.release.fingerprint,when),/downgrade blocked/);
  await assert.rejects(verifyPinnedVaultRelease({...deploymentBase,".obsidian/app.json":"{}"},f.host.read,p.release.fingerprint,when),/payload differs/);
 });
+
+test("configuration update refuses to relabel an existing vault schema without migration",async()=>{
+ const f=deploymentFixture();f.files.set(".vault.yaml","mdse_release: 1.1.0\nschema: mdse-vault/0.0\n");
+ await assert.rejects(f.plan(),/explicit migration required/);
+ f.files.set(".vault.yaml","mdse_release: 1.1.0\nschema: mdse-vault/0.2\n");
+ await assert.rejects(f.plan(),/explicit migration required/);
+});

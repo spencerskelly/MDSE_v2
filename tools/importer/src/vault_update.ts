@@ -174,6 +174,10 @@ export async function toolsetStatus(o: UpdateInput): Promise<ToolsetStatus> {
  * configuration is compared to the bundled release, not just changed files.
  * The host must be quiescent; browser access cannot exclude other writers. */
 export async function assertCompatibleVaultUpdate(o:UpdateInput){
+ const installed=await o.read(".vault.yaml"),shipped=o.base[".vault.yaml"]??null;
+ const from=yamlKey(installed,"schema"),to=yamlKey(shipped,"schema");
+ // Configuration deployment is not a model migration. Preserve existing schema until an explicit migration is qualified.
+ if(installed!==null&&from!==to)throw Error("Vault schema differs; explicit migration required before configuration update");
  const status=await toolsetStatus(o);
  if(status.rows.some(r=>r.state==="newer"))throw Error("Newer installed release or plugin; downgrade blocked");
  if(status.plan.rows.some(r=>r.action==="left"&&r.kind!=="seed"))throw Error("Malformed governed configuration; review before updating");
