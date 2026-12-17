@@ -29,7 +29,7 @@ function write(rel,bytes){
 }
 for(const [rel,content] of Object.entries(base))write("base-vault/"+rel,content);
 for(const tool of ["workbench","importer"])write("offline/mdse_"+tool+".html",read("tools/"+tool+"/dist/mdse_"+tool+".html"));
-for(const name of ["README.md","README_USER.md","README_IT.md","README_APPROVER.md","README_AI.md"])
+for(const name of ["README.md","README_USER.md","README_IT.md","README_APPROVER.md","README_AI.md","IT_SETUP_TEMPLATE.md"])
  write(name,read("docs/distribution/"+name));
 // The original third-party license files available in this checkout; plugin notices
 // and pinned sources are also in the base vault. No repo history or test fixtures.

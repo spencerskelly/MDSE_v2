@@ -7,6 +7,20 @@ import {execFileSync,spawnSync} from "node:child_process";
 import {verifyOperationalPackage} from "./package-integrity.mjs";
 const packageRoot=path.resolve(process.argv[2]??"");
 const manifest=verifyOperationalPackage(packageRoot);
+// Explicit distribution boundary: never silently include a development checkout.
+const allowedRoots=new Set(["README.md","README_USER.md","README_IT.md","README_APPROVER.md","README_AI.md","IT_SETUP_TEMPLATE.md","base-vault","offline","scripts","tools","notices","package.json"]);
+for(const entry of manifest.files){
+ assert(allowedRoots.has(entry.path.split("/")[0]),"Unexpected distribution root: "+entry.path);
+ assert(!entry.path.split("/").some(p=>[".git",".github","node_modules","testing"].includes(p)),"Development data leaked: "+entry.path);
+}
+assert(Object.keys(manifest.plugins).length>0,"Plugin inventory required");
+for(const [id,version] of Object.entries(manifest.plugins)){
+ const dir=path.join(packageRoot,"base-vault",".obsidian","plugins",id);
+ const plugin=JSON.parse(fs.readFileSync(path.join(dir,"manifest.json"),"utf8"));
+ assert.equal(plugin.id,id);
+ assert.equal(plugin.version,version);
+ assert(fs.statSync(path.join(dir,"main.js")).size>0,"Empty plugin: "+id);
+}
 const exec=(script,args)=>execFileSync(process.execPath,[path.join(packageRoot,"scripts",script),...args],{cwd:packageRoot,encoding:"utf8",timeout:120000});
 for(const script of ["gitlab-workspace.mjs","workspace-enrollment.mjs","toolset-deploy.mjs"]){
  const r=spawnSync(process.execPath,[path.join(packageRoot,"scripts",script)],{cwd:packageRoot,encoding:"utf8",timeout:30000});

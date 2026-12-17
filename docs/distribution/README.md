@@ -5,7 +5,7 @@
 | Audience | Start here |
 | --- | --- |
 | Engineers and validation personnel | [README_USER.md](README_USER.md) |
-| IT, vault administrators and security | [README_IT.md](README_IT.md) |
+| IT, vault administrators and security | [README_IT.md](README_IT.md) and [IT_SETUP_TEMPLATE.md](IT_SETUP_TEMPLATE.md) |
 | Engineering leads, reviewers and release authorities | [README_APPROVER.md](README_APPROVER.md) |
 | AI-assisted data preparation | [README_AI.md](README_AI.md) |
 
@@ -18,7 +18,7 @@
 - `tools/`: only the source modules required by the administrative commands; no development build system is required on the user's computer.
 - `package-manifest.json`: source commit, component versions, candidate status and SHA-256 inventory.
 
-Extract the whole package to a short local folder outside SharePoint/OneDrive (for example C:\MDSE\Package). Keep the extracted distribution unchanged. Use another directory for engineering work, temporary imports, reports and approved plans. Obtain the package and archive checksum through an authorized distribution channel; a checksum is not a signature.
+Extract the whole package to a short local folder outside SharePoint/OneDrive (for example C:\MDSE\Package). Keep the extracted distribution unchanged. IT should copy the setup template outside the package before filling it out. Use another directory for engineering work, temporary imports, reports and approved plans. Obtain the package and archive checksum through an authorized distribution channel; a checksum is not a signature.
 
 On a computer with the IT-approved Node.js runtime, verify the extracted package before using it:
 

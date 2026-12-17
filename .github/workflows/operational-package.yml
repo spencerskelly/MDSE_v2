@@ -1,18 +1,6 @@
 name: Operational package (candidate)
 on:
   pull_request:
-    paths:
-      - 'docs/distribution/**'
-      - 'scripts/package-*.mjs'
-      - 'scripts/test-operational-package.mjs'
-      - 'scripts/toolset-deploy.mjs'
-      - 'scripts/workspace-enrollment.mjs'
-      - 'scripts/gitlab-workspace.mjs'
-      - 'tools/**'
-      - 'governance/ai/**'
-      - 'governance/schemas/**'
-      - 'governance/language/**'
-      - '.github/workflows/operational-package.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -61,3 +49,35 @@ jobs:
           path: ${{ runner.temp }}/mdse-delivery/
           if-no-files-found: error
           retention-days: 30
+  windows-package:
+    needs: package
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          name: mdse-operational-candidate-${{ github.run_id }}
+          path: ${{ runner.temp }}/mdse-delivery
+      - name: Verify downloaded ZIP and exercise extracted package on Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $delivery = Join-Path $env:RUNNER_TEMP 'mdse-delivery'
+          $archive = Join-Path $delivery 'MDSE_Operational_Candidate.zip'
+          $checksum = (Get-Content -Raw "$archive.sha256").Trim().Split(' ')[0]
+          if ($checksum -notmatch '^[0-9a-f]{64}$' -or (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLowerInvariant() -ne $checksum) {
+            throw 'Operational ZIP checksum mismatch'
+          }
+          $out = Join-Path $env:RUNNER_TEMP 'mdse-extracted'
+          Expand-Archive -LiteralPath $archive -DestinationPath $out
+          node (Join-Path $out 'scripts/package-integrity.mjs')
+          if ($LASTEXITCODE -ne 0) { throw 'Package integrity verification failed' }
+          node scripts/test-operational-package.mjs $out
+          if ($LASTEXITCODE -ne 0) { throw 'Windows package smoke failed' }

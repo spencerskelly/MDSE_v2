@@ -4,7 +4,7 @@
 
 ## 1. Information required from IT
 
-Complete the following before deploying to a team. No corporate server details or credentials are bundled.
+Complete the following before deploying to a team. Copy [IT_SETUP_TEMPLATE.md](IT_SETUP_TEMPLATE.md) outside the verified package, fill in the non-secret values, and distribute it through an approved internal channel. No corporate server details or credentials are bundled.
 
 | Required input | IT value |
 | --- | --- |

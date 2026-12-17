@@ -48,7 +48,7 @@ export function verifyOperationalPackage(root){
   if(!b||safePackagePath(b.path)!==a.path||b.bytes!==a.bytes||b.sha256!==a.sha256)
    throw Error("Package inventory/hash mismatch: "+a.path);
  }
- for(const required of ["README.md","README_USER.md","README_IT.md","README_APPROVER.md","README_AI.md",
+ for(const required of ["README.md","README_USER.md","README_IT.md","README_APPROVER.md","README_AI.md","IT_SETUP_TEMPLATE.md",
    "base-vault/.vault.yaml","base-vault/.obsidian/plugin-lock.yaml","offline/mdse_importer.html",
    "offline/mdse_workbench.html","scripts/toolset-deploy.mjs","scripts/workspace-enrollment.mjs","scripts/gitlab-workspace.mjs","scripts/package-integrity.mjs"])
   if(!actual.some(e=>e.path===required))throw Error("Required package file missing: "+required);
