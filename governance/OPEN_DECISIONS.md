@@ -1,5 +1,7 @@
 # Open decisions and conflicts
 
+> **2026-12-16 — D-0213:** Internal Git replaces SharePoint vault collaboration and user identification; Git host review is the approval authority. OD-24/25/52 and REG-263 must be revisited for Git account binding, protected-branch controls, branch topology and guarded imports. OD-53's SharePoint snapshot proposal is superseded for forward collaboration. Prior entries remain historical; no unresolved implementation choice is closed here.
+
 Owner decisions needed. Each one names what it blocks. When decided, record the outcome in `DECISIONS.md`, update `RULESET.md`, and delete the item here.
 
 ## New (2026-10-19, from repo set-up)
