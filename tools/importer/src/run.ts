@@ -113,17 +113,21 @@ const extOf = (name: string, bytes: Uint8Array): string => /\.[A-Za-z0-9]{1,5}$/
 const stampOf = (iso: string): string => iso.replace(/[-:T]/g, "").slice(0, 14) + "000";
 /** The base vault with this vault's identity filled in: vault_uid, vault_name and author in .vault.yaml, and the person note for the
  * author (MOD-010, BOO-003) when `person` is given. */
-/** .vault.yaml with its collaboration mode set (GOV-032, D-0196): replaces an existing line, otherwise adds one after vault_name. */
+/** D-0213: new/offline candidate vaults target Git. Never switch an existing SharePoint marker without reviewed migration. */
 export function withCollaboration(marker: string, mode: "git" | "sharepoint"): string {
-  if (/^collaboration:.*$/m.test(marker)) return marker.replace(/^collaboration:.*$/m, `collaboration: ${mode}`);
+  if (mode !== "git") throw Error("New SharePoint vaults are retired (D-0213); use Git");
+  const entries = marker.split(/\r?\n/).filter(l => /^\s*(?:collaboration|["']collaboration["'])\s*:/.test(l));
+  if (entries.length && (entries.length !== 1 || !/^collaboration:\s*git\s*$/.test(entries[0]!)))
+    throw Error("Legacy or ambiguous collaboration marker requires reviewed migration (D-0213)");
+  if (entries.length === 1) return marker;
   return /^vault_name:.*$/m.test(marker) ? marker.replace(/^(vault_name:.*)$/m, `$1\ncollaboration: ${mode}`) : marker.replace(/\n*$/, `\ncollaboration: ${mode}\n`);
 }
-/** collaboration: the vault's mode (GOV-032, D-0196); written into .vault.yaml when given. */
+/** New candidate vaults always record Git as the target; not authenticated enrollment (D-0213). */
 export function initVaultFiles(base: Record<string, string>, o: { runDate: string; vaultName: string; code: string; release: string; person?: { name: string; timezone: string }; collaboration?: "git" | "sharepoint" }): OutFile[] {
   const vaultUid = `${stampOf(o.runDate)}${o.code}`;
   const out: OutFile[] = Object.entries(base).map(([path, text]) => ({ path, content: path === ".vault.yaml"
     ? text.replace(/^vault_uid:.*$/m, `vault_uid: ${vaultUid}`).replace(/^vault_name:.*$/m, `vault_name: ${o.vaultName}`).replace(/^author:.*$/m, `author: ${o.code}`).replace(/^mdse_release:.*$/m, `mdse_release: ${o.release}`) : text }));
-  if (o.collaboration) for (const f of out) if (f.path === ".vault.yaml") f.content = withCollaboration(f.content, o.collaboration);
+  for (const f of out) if (f.path === ".vault.yaml") f.content = withCollaboration(f.content, o.collaboration ?? "git");
   if (o.person) {
     const n = o.person.name.trim();
     out.push({ path: `99_System/04_People/${n.replace(/[\\/:*?"<>|]/g, "-")}.md`, content: `---\nname: ${JSON.stringify(n)}\nauthorCode: ${o.code}\ntimezone: ${o.person.timezone}\npreviousCodes: []\neaNames: []\ntags: [person]\n---\n# ${n}\n` });

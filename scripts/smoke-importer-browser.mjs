@@ -60,7 +60,8 @@ try{
  assert(await evaluate("vaultHandle===null&&!document.getElementById('genNew').disabled&&document.getElementById('bomScan').disabled"),"ZIP mode reset");
  console.log("Vault-first browser smoke PASS: layout, task switching, second BOM retains target, stale decisions cleared, read-only and ZIP gates");
 
- // Synthetic in-memory FSA tree for GUI registration in a SharePoint vault (D-0203).
+ assert(await evaluate("document.getElementById('collab').options.length===1&&document.getElementById('collab').value==='git'"),"Only Git offered for new vaults");
+ // Synthetic in-memory FSA tree for legacy GUI registration/recovery (D-0203, D-0213).
  await evaluate(String.raw`(()=>{
   const files=new Map([[".vault.yaml","vault_uid: 20261209000000000pilot--------\nauthor: engineerpilot\nmdse_release: "+RELEASE+"\ncollaboration: sharepoint\n"]]),dirs=new Set(["","99_System","99_System/04_People"]);
   const join=(a,b)=>a?a+"/"+b:b,missing=()=>new DOMException("missing","NotFoundError");

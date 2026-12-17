@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { gitlabTarget, parseGitlabRegistry, gitlabIdentity, gitlabPolicy, gitlabReview, REGISTRY } from "./gitlab-workspace.mjs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { gitlabTarget, parseGitlabRegistry, gitlabIdentity, gitlabPolicy, gitlabReview, inspectLocalGit, REGISTRY } from "./gitlab-workspace.mjs";
 const host = "gitlab.example.test", target = gitlabTarget(host, "123");
 const head = "a".repeat(40), change = "b".repeat(40), url = "https://" + host + "/engineering/vault";
 const base = { schema: 1, instance: host, projectId: 123, authors: [
@@ -74,4 +78,24 @@ test("review links only clean exact published change; dirty, wrong remote, prote
   const existing=await gitlabReview(mock({[mrPath]:[mr]}),target,a,local);
   assert.equal(existing.mergeRequest.url,url+"/-/merge_requests/4");
   await assert.rejects(gitlabReview(mock({[mrPath]:[{...mr,sha:head}]}),target,a,local),/head changed/);
+});
+
+test("local Git inspection checks actual worktree root, dirty state and exact remotes", () => {
+  const root=mkdtempSync(path.join(tmpdir(),"mdse-gitlab-"));
+  try {
+    const git=(...a)=>execFileSync("git",["-C",root,...a],{stdio:"pipe"});
+    git("init","-b","eco/test");
+    git("config","user.name","Synthetic Test");
+    git("config","user.email","synthetic@example.test");
+    git("remote","add","origin",p.ssh_url_to_repo);
+    writeFileSync(path.join(root,"test.md"),"# Synthetic\n");
+    git("add","test.md");git("-c","commit.gpgsign=false","commit","-m","Synthetic baseline");
+    const good=inspectLocalGit(root);
+    assert.equal(good.branch,"eco/test");assert.equal(good.clean,true);
+    assert.deepEqual(good.fetchUrls,[p.ssh_url_to_repo]);assert.deepEqual(good.pushUrls,[p.ssh_url_to_repo]);
+    writeFileSync(path.join(root,"test.md"),"# Changed\n");
+    assert.equal(inspectLocalGit(root).clean,false);
+    mkdirSync(path.join(root,"nested"));
+    assert.throws(()=>inspectLocalGit(path.join(root,"nested")),/worktree root/);
+  } finally {rmSync(root,{recursive:true,force:true});}
 });

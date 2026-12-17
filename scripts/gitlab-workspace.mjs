@@ -87,16 +87,18 @@ export async function gitlabPolicy(api, target, identity) {
   check(p.only_allow_merge_if_all_discussions_are_resolved === true, "Resolved discussions not required");
   let b = null, approvals = null, rules = null;
   try { b = await api(target.prefix + "/protected_branches/main"); } catch { findings.push("Exact protected main rule unavailable"); }
+  if (!b) check(false, "Exact protected main rule not verified");
   if (b) {
     check(b.name === "main" && b.allow_force_push === false, "Force-push disabled not confirmed");
     check(Array.isArray(b.push_access_levels) && b.push_access_levels.length > 0 &&
       b.push_access_levels.every(x => x.access_level === 0 && !x.user_id && !x.group_id && !x.deploy_key_id),
       "Direct push denied not confirmed");
-    check(Array.isArray(b.merge_access_levels) && b.merge_access_levels.length > 0 &&
-      b.merge_access_levels.every(x => x.access_level === 0 || x.access_level === 40 || x.access_level === 50),
+    check(Array.isArray(b.merge_access_levels) && b.merge_access_levels.some(x => x.access_level === 40 || x.access_level === 50) &&
+      b.merge_access_levels.every(x => [0, 40, 50].includes(x.access_level) && !x.user_id && !x.group_id && !x.deploy_key_id),
       "Maintainer-only merge rule not confirmed; verify custom roles/groups separately");
   }
   try { approvals = await api(target.prefix + "/approvals"); } catch { findings.push("Mandatory approval settings unavailable (tier or permissions)"); }
+  if (!approvals) check(false, "Approval settings not verified");
   if (approvals) {
     check(approvals.merge_requests_author_approval === false, "MR author may approve");
     check(approvals.merge_requests_disable_committers_approval === true, "Committers may approve");
@@ -104,6 +106,7 @@ export async function gitlabPolicy(api, target, identity) {
     check(approvals.reset_approvals_on_push === true && approvals.selective_code_owner_removals === false, "Full reset on push not confirmed");
   }
   try { rules = await api(target.prefix + "/approval_rules?per_page=100"); } catch { findings.push("Approval rules unavailable (tier or permissions)"); }
+  if (!rules) check(false, "Approval rule response not verified");
   if (rules) {
     const applicable = Array.isArray(rules) && rules.length < 100 && rules.some(r =>
       ["regular", "any_approver"].includes(r.rule_type) && Number.isInteger(r.approvals_required) &&
