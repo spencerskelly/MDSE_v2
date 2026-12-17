@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /* Offline administrative deployment, reusing the existing vault update planner
- * and deployment journal. Requires a trusted built checkout and closed Obsidian.
+ * and deployment journal. Requires a trusted built checkout or verified operational package and closed Obsidian.
  * Never changes engineering notes, local databases, per-user settings or Git refs. */
 import * as fs from "node:fs";
 import * as path from "node:path";
 import {execFileSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {randomBytes} from "node:crypto";
-import {buildBaseVault,allPayloads} from "../tools/base-vault/src/base_vault.ts";
+import {MANIFEST,verifyOperationalPackage} from "./package-integrity.mjs";
 import {classifyBasePath,toolsetStatus,assertCompatibleVaultUpdate,applyVaultDeployment} from "../tools/importer/src/vault_update.ts";
 import {deploymentReleaseFingerprint,deploymentTextHash} from "../tools/core/src/deployment_journal.ts";
 import {workspaceCoordination,assertDirectoryDurability,workspaceVaultUid} from "../tools/core/src/workspace_coordination.ts";
@@ -17,12 +17,23 @@ const repo=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const json=x=>JSON.stringify(x);
 const hash=x=>deploymentTextHash(x);
 const stat=p=>{try{return fs.lstatSync(p);}catch(e){if(e.code==="ENOENT")return null;throw e;}};
-function trustedPayload(){
- // Verify that generated outputs actually match source. No full regression suite.
- for(const tool of ["workbench","testbench"])execFileSync(process.execPath,[path.join(repo,"tools",tool,"build.mjs"),"--check"],{cwd:repo,stdio:["ignore","pipe","inherit"],timeout:120000,maxBuffer:8*1024*1024});
- const release=JSON.parse(fs.readFileSync(path.join(repo,"package.json"),"utf8")).version;
- const classes=JSON.parse(fs.readFileSync(path.join(repo,"tools/core/src/classes.json"),"utf8"));
- const all=buildBaseVault({root:repo,release,classes,plugins:allPayloads(repo)});
+async function trustedPayload(){
+ let release,all;
+ if(stat(path.join(repo,MANIFEST))||stat(path.join(repo,"base-vault"))){
+  const manifest=verifyOperationalPackage(repo);
+  release=manifest.release;
+  all=Object.fromEntries(manifest.files.filter(f=>f.path.startsWith("base-vault/")).map(f=>{
+   const bytes=fs.readFileSync(path.join(repo,...f.path.split("/")));
+   return [f.path.slice("base-vault/".length),new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes)];
+  }));
+ }else{
+  // Checkout mode retains exact source-build verification.
+  for(const tool of ["workbench","testbench"])execFileSync(process.execPath,[path.join(repo,"tools",tool,"build.mjs"),"--check"],{cwd:repo,stdio:["ignore","pipe","inherit"],timeout:120000,maxBuffer:8*1024*1024});
+  const {buildBaseVault,allPayloads}=await import("../tools/base-vault/src/base_vault.ts");
+  release=JSON.parse(fs.readFileSync(path.join(repo,"package.json"),"utf8")).version;
+  const classes=JSON.parse(fs.readFileSync(path.join(repo,"tools/core/src/classes.json"),"utf8"));
+  all=buildBaseVault({root:repo,release,classes,plugins:allPayloads(repo)});
+ }
  // No seed notes or plugin data.json writes. Lock + controlled schemas/templates
  // and plugin builds are updated together; activation is a separate opt-in.
  const update=Object.fromEntries(Object.entries(all).filter(([p])=>["controlled","plugin","vault-yaml"].includes(classifyBasePath(p))));
@@ -149,7 +160,7 @@ function localDeployment(vault,payload){
 async function main(){
  const [cmd,vault,a,b,c,flag]=process.argv.slice(2);
  if(!vault||!["preview","apply"].includes(cmd))throw Error("Usage: toolset-deploy.mjs preview <vault> <update|activate> <actor> <approval-ref> | apply <vault> <approved-plan.json> <actor> <approval-ref> --closed");
- const payload=trustedPayload(),host=localDeployment(vault,payload);
+ const payload=await trustedPayload(),host=localDeployment(vault,payload);
  let result;
  if(cmd==="preview")result=await host.preview(a,b,c);
  else{
