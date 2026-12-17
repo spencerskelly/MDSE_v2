@@ -2463,3 +2463,7 @@ Rules (candidate activation): ~BAS-013 +MOD-201 +BOM-081 +WKB-090. Supersedes D-
 5. The current candidate still has the legacy runtime; do not treat this decision or a changed marker as a safe migration. See docs/GIT_ONLY_COLLABORATION_REVIEW.md for removal inventory, dependencies and acceptance gates.
 
 Rules: ~GOV-027 ~GOV-030 ~GOV-032 ~GOV-035 ~GOV-038 ~MOD-181 ~IMP-141 ~IMP-142 ~BOM-051 ~BOO-008. OD-24/25/52 and REG-263 need Git-specific review; OD-53 is obsolete for the forward path, retain historical record.
+
+### D-0213 implementation selection — GitLab
+
+2026-12-16 (local owner chat) · GitLab selected as internal Git provider. Adopt GitLab account ID, project identity, protected branches and merge-request reviews as integration targets. The precise host, edition, version, policy configuration, branch topology and offline rules still require verification/owner selection. Standalone read-only GitLab workspace helper is a candidate; no deployed runtime or server configuration implied. See docs/GITLAB_WORKSPACE_SETUP.md.

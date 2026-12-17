@@ -40,3 +40,7 @@ Internal Git host and authentication capabilities; branch topology (current shar
 ## Blockers
 
 No local repository clone/build environment available in this session; repository connector permits source inspection and changes but not running npm on the checked-out repository. Runtime removal, regenerated distributions, component version bumps, native Windows acceptance, actual internal-host policy setup and final merge remain outstanding. This review intentionally makes no runtime or generated distribution changes.
+
+## GitLab implementation selection
+
+GitLab selected by owner on 2026-12-16/17. See [GitLab workstation and project setup](GITLAB_WORKSPACE_SETUP.md) for the initial standalone identity, policy-observation and MR-link helper. GitLab Premium/Ultimate native mandatory approvals are recommended; test actual policy, not only API settings. This increment does not change bundled runtime or replace the existing publication guard.
