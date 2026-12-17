@@ -806,8 +806,8 @@ class WorkFolderPerVaultBrowser(unittest.TestCase):
 
 @unittest.skipIf(sync_playwright is None or not HTML.exists(), "playwright or built importer unavailable")
 class CollaborationModeBrowser(unittest.TestCase):
-    def test_existing_vault_without_a_mode_can_record_it_and_sharepoint_then_requires_a_work_folder(self):
-        """Review 2026-12-10 item 6 (D-0196, GOV-032): the mode is recorded in .vault.yaml and switches the SharePoint protections on."""
+    def test_existing_sharepoint_vault_retains_legacy_work_folder_guard_and_new_vault_targets_git(self):
+        """D-0213: no new SharePoint creation; old pilot mode and recovery protections remain."""
         errors = []
         with tempfile.TemporaryDirectory() as d, sync_playwright() as pw:
             src = pathlib.Path(d) / "bom.tsv"; src.write_text(BOM_TSV)
@@ -820,14 +820,15 @@ class CollaborationModeBrowser(unittest.TestCase):
             pg.evaluate(SEED)
             # D-0203: in a SharePoint vault only a registered person imports, so this vault has a canonical uid and Pat's person note
             pg.evaluate("""async () => {
-              await window.__write('.vault.yaml', 'vault_uid: 20250101000000000examplepat---\\nvault_name: Acme\\nauthor: pat\\nmdse_release: 0.0.0-old\\nschema: mdse-vault/0.1\\n');
+              await window.__write('.vault.yaml', 'vault_uid: 20250101000000000examplepat---\\nvault_name: Acme\\nauthor: pat\\nmdse_release: 0.0.0-old\\nschema: mdse-vault/0.1\\ncollaboration: sharepoint\\n');
               await window.__write('99_System/04_People/Pat Example.md', '---\\nname: "Pat Example"\\nauthorCode: examplepat---\\ntimezone: UTC\\npreviousCodes: []\\neaNames: []\\ntags: [person]\\n---\\n# Pat Example\\n');
             }""")
             pg.click("#pick"); pg.wait_for_function("document.getElementById('vaultStatus').textContent.includes('existing vault')")
             pg.wait_for_function("!document.querySelector('main').inert")
-            pg.wait_for_function("document.getElementById('collabNote').textContent.includes('does not record how it is shared')")
-            pg.click("#collabNote >> text=SharePoint (synced folder)")
-            pg.wait_for_function("document.getElementById('collabNote').textContent === ''")
+            self.assertEqual(pg.locator('#collab option').count(), 1)
+            self.assertEqual(pg.locator('#collab').input_value(), 'git')
+            pg.wait_for_function("document.getElementById('collabNote').textContent.includes('Legacy SharePoint vault')")
+            self.assertEqual(pg.locator('#collabNote button').count(), 0)
             self.assertRegex(pg.evaluate("window.__read('.vault.yaml')"), r"(?m)^collaboration: sharepoint$")
             pg.set_input_files("#bomFile", str(src)); pg.wait_for_function("document.getElementById('bomStatus').textContent.includes('bom.tsv')")
             pg.uncheck("#toolUpd")

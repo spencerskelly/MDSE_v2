@@ -7,7 +7,7 @@ How the tools fit together, what each owns, and the contracts they share. Changi
 | Tree | What | Where |
 |---|---|---|
 | **Toolchain** | This repository: rules, schemas, tools, synthetic tests | GitHub `spencerskelly/MDSE_v2` (public, synthetic content only) |
-| **Engineering vault** | The model engineers open in Obsidian, built by the tools | Private location (SharePoint first). Never in this repository |
+| **Engineering vault** | The model engineers open in Obsidian, built by the tools | Private internal Git repository, separate local working copies outside synced folders (D-0213). SharePoint for supporting files only. Never in this repository |
 
 ## Data flow
 

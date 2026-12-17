@@ -10,6 +10,12 @@ This repository holds the rules, schemas and every tool that builds and serves a
 
 **New to the project? Read [docs/HANDOVER.md](docs/HANDOVER.md) first.** For an exact build and safe staging/live vault update, follow [docs/TOOLSET_UPDATE.md](docs/TOOLSET_UPDATE.md). The merged Workbench/importer implementation and outstanding runtime gates are recorded in [docs/BRANCH_CONSOLIDATION_2026-11-21.md](docs/BRANCH_CONSOLIDATION_2026-11-21.md) and [testing/WORKBENCH_IMPORTER_ACCEPTANCE.md](testing/WORKBENCH_IMPORTER_ACCEPTANCE.md).
 
+## Operational distribution (GitLab candidate)
+
+The deployable package is separate from this development repository. Start with [package README](docs/distribution/README.md), [engineer setup](docs/distribution/README_USER.md), [IT setup](docs/distribution/README_IT.md), [approver guide](docs/distribution/README_APPROVER.md) and [AI preparation](docs/distribution/README_AI.md).
+
+From a clean, built checkout with Node 22+ and pinned npm dependencies, run `node scripts/package-operational.mjs /path/outside/repo` and `node scripts/test-operational-package.mjs /path/outside/repo`. The operational-package workflow creates and verifies a ZIP plus SHA-256, excluding development history and test fixtures. Candidate only until actual GitLab/desktop qualification; no real engineering data belongs here.
+
 ## Where things are
 
 | Path | What it is | Owner of |

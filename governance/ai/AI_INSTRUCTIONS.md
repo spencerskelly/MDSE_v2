@@ -1,5 +1,7 @@
 # MDSE AI Instructions
 
+> **D-0213 (2026-12-16): target Git-only collaboration.** Human author codes must come from a verified Git account binding, not from a typed name, self-selected person note, or shared vault author value. Existing person records and AI codes are provenance only, not authentication or approval. Until the replacement is qualified, prepare reviewable proposals rather than treating the legacy identity workflow as authorized for governed publication. Internal Git host review and merge are approval and release authority. SharePoint is for supporting files only.
+
 Status: updated 2026-10-19 for D-0003, D-0009 and D-0010, and 2026-10-29 for D-0111; owner review requested. Ships into every vault as `99_System/02_AI/AI_INSTRUCTIONS.md`.
 
 For every AI tool that creates, edits or reviews notes in an MDSE vault (Claude, ChatGPT, Rovo, Gemini or any other). AI tools cannot run Templater, so you do by hand exactly what the template snippets do. The result must look the same as a note created from a template.

@@ -63,7 +63,7 @@ ol.how{padding-left:20px;margin:8px 0}ol.how li{margin:6px 0}
  <p class="mut" style="margin:6px 0 0">A folder on this PC outside OneDrive, for example <code>C:\MDSE_Work</code>. Each import is kept there until it is finished, so a stopped import can resume (D-0200). For a SharePoint vault: pause OneDrive sync, keep the vault's files on this device, and ask everyone else to close Obsidian before writing.</p>
  <label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px"><input type="checkbox" id="stageOnly" style="margin-top:4px"><span>Stage only: keep the import in the work folder and promote it later. Later imports are planned on top of staged ones, so several imports can be promoted together.</span></label>
  <div id="collabNote"></div><div id="workOut"></div><div id="workMsg"></div></div>
-<details id="usersPanel" hidden class="sub" style="margin-top:12px"><summary>Users (SharePoint vaults)</summary><p class="mut">Register one user at a time. Select your own registered author for this browser. In a SharePoint vault only registered people can import (D-0203).</p><div class="row"><button id="usersRefresh" class="alt">Refresh users</button></div><p id="usersStatus" role="status"></p><div id="usersList"></div><div class="row"><label>Full name <input type="text" id="usersName" placeholder="First Last"></label><button id="usersReview" class="alt">Review registration / selection</button></div><p id="usersPreview"></p><label><input type="checkbox" id="usersConfirm"> I have a current backup, coordinated this operation, no other registration/import is running and synchronization is current.</label><div class="row"><label><input type="checkbox" id="usersRegisterOnly"> Register only (keep my current author)</label><button id="usersApply" disabled>Confirm reviewed operation</button></div></details>
+<details id="usersPanel" hidden class="sub" style="margin-top:12px"><summary>Legacy SharePoint users (migration / recovery)</summary><p class="mut">Register one user at a time. Select your own registered author for this browser. In a SharePoint vault only registered people can import (D-0203).</p><div class="row"><button id="usersRefresh" class="alt">Refresh users</button></div><p id="usersStatus" role="status"></p><div id="usersList"></div><div class="row"><label>Full name <input type="text" id="usersName" placeholder="First Last"></label><button id="usersReview" class="alt">Review registration / selection</button></div><p id="usersPreview"></p><label><input type="checkbox" id="usersConfirm"> I have a current backup, coordinated this operation, no other registration/import is running and synchronization is current.</label><div class="row"><label><input type="checkbox" id="usersRegisterOnly"> Register only (keep my current author)</label><button id="usersApply" disabled>Confirm reviewed operation</button></div></details>
 <div id="toolBox" hidden style="margin-top:12px"><h3 style="margin-top:0">Toolset in this vault</h3><div id="toolOut"></div>
  <label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="toolUpd" style="margin-top:4px"><span>Optionally include toolset update in this import (off by default for existing vaults). Or choose Maintain toolset separately.</span></label>
  <p class="mut" id="toolHint" style="margin:6px 0 0"></p></div></section>
@@ -82,7 +82,7 @@ ol.how{padding-left:20px;margin:8px 0}ol.how li{margin:6px 0}
 </div><div class="row" style="margin-top:10px"><button id="clearSources" class="alt">Clear sources (keep vault)</button></div></section>
 
 <section class="card" id="cGen" aria-labelledby="h-gen"><h2 id="h-gen"><span class="badge">4</span>Review / build</h2>
-<div class="row"><label>Vault name <input type="text" id="vname" value="MDSE Vault"></label><label>Collaboration <select id="collab" title="How the team shares this vault (D-0196). Recorded in .vault.yaml when a vault is created."><option value="sharepoint">SharePoint (synced folder)</option><option value="git">Git</option></select></label><label>Source lineage <input type="text" id="lineage" value="EA8647" size="10"></label></div>
+<div class="row"><label>Vault name <input type="text" id="vname" value="MDSE Vault"></label><label>Collaboration target <select id="collab" title="D-0213: offline builds target GitLab; this is not authenticated enrollment."><option value="git">Git / GitLab</option></select></label><label>Source lineage <input type="text" id="lineage" value="EA8647" size="10"></label></div>
 <div class="row" style="margin-top:10px"><button id="genCheck" class="alt" disabled title="Runs the whole translation in memory and lists every flag it would write. Nothing is written.">Check for flags first</button><button id="genNew" disabled>Build new vault (ZIP)</button><button id="genAdd" disabled>Write new notes / merge to selected vault</button><button id="eaPackage" class="alt" disabled>Export EA change package</button><button id="checkNow" class="alt" disabled title="Compares every record of the chosen QEAX and BOM with the chosen vault and lists what is not in it. Nothing is written.">Check import</button><span id="genHint" class="mut"></span></div>
 <div id="prog" hidden style="margin-top:14px" role="status" aria-live="polite">
  <div class="row" style="justify-content:space-between"><b id="plabel">Working…</b><span id="ppct" class="mut"></span></div>
@@ -314,7 +314,7 @@ function registrationBrowserHost(root){
 async function refreshUsers(){
  if(!vaultHandle)return;
  const host=registrationBrowserHost(vaultHandle),marker=await host.readMarker(),uid=personalProfileUid(marker),rows=personalRegistry((await host.entries()).filter(e=>e[1]!==null));
- $("usersPanel").hidden=false;$("usersStatus").textContent=(uid?"SharePoint vault · "+uid:"Not a SharePoint vault: registration is not used (D-0203)")+" · "+rows.length+" registered people";
+ $("usersPanel").hidden=!uid;$("usersStatus").textContent=(uid?"Legacy SharePoint vault · "+uid+" · migration/recovery only (D-0213)":"Not a legacy SharePoint vault")+" · "+rows.length+" registered people";
  $("usersReview").disabled=!uid;
  $("usersList").replaceChildren();
  for(const p of rows){
@@ -965,13 +965,13 @@ async function renderWork() {
   const box = $("workOut"); if (!box) return;
   $("workStatus").textContent = workHandle ? "Local work folder: " + workHandle.name : "No local work folder chosen (runs are kept in memory only).";
   box.replaceChildren(); $("collabNote").replaceChildren();
-  // GOV-032, D-0196: a vault records how it is shared; without it the SharePoint protections stay off
+  // D-0213: never offer new SharePoint mode. Legacy SharePoint marker remains unchanged for recovery.
   if (vaultHandle && vaultExists && vaultMode === "write") {
     const marker = await readVaultFile(".vault.yaml");
     if (marker !== null && !/^collaboration:\s*(git|sharepoint)\s*$/m.test(marker)) {
       const p = document.createElement("p"); p.className = "warn";
-      p.textContent = "This vault does not record how it is shared (D-0196). Record it: ";
-      for (const [mode, label] of [["sharepoint", "SharePoint (synced folder)"], ["git", "Git"]]) {
+      p.textContent = "This vault does not record how it is shared. Git target only; recording the marker is not enrollment or migration (D-0213): ";
+      for (const [mode, label] of [["git", "Git"]]) {
         const b = document.createElement("button"); b.className = "alt"; b.textContent = label;
         b.onclick = async () => { try {
           const cur = await readVaultFile(".vault.yaml"); if (cur !== marker) throw new Error(".vault.yaml changed; choose the vault again.");
@@ -980,6 +980,10 @@ async function renderWork() {
         } catch (e) { $("workMsg").innerHTML = `<span class=bad>${esc(e.message || String(e))}</span>`; } };
         p.append(" ", b);
       }
+      $("collabNote").appendChild(p);
+    } else if (vaultModeOf(marker) === "sharepoint") {
+      const p = document.createElement("p"); p.className = "warn";
+      p.textContent = "Legacy SharePoint vault: preserve and recover existing state, then migrate to internal Git. Do not start a new pilot or simply change the marker (D-0213).";
       $("collabNote").appendChild(p);
     }
   }

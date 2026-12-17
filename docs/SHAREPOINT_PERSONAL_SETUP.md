@@ -1,4 +1,6 @@
-# SharePoint vaults: registered people and personal state (D-0203, GOV-038)
+# Historical SharePoint vault setup — retired forward direction
+
+> D-0213 (2026-12-16): do not use these instructions for a new vault or new user. Retained only to identify and recover existing pilot state during a reviewed Git migration. The currently shipped candidate still includes this runtime. Do not delete identity files, drafts or journals, or merely change the collaboration marker. See [Git-only collaboration review](GIT_ONLY_COLLABORATION_REVIEW.md).
 
 Applies only to a vault whose `.vault.yaml` says `collaboration: sharepoint` (GOV-032). Git vaults are unchanged. Candidate behaviour, not a qualified production release: actual three-PC acceptance is still required.
 
