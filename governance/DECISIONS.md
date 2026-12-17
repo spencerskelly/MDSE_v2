@@ -2452,3 +2452,14 @@ Rules (candidate activation): +BAS-013 +BAS-014 +IMP-144 +IMP-145 +BOM-080 +MOD-
 
 Rules (candidate activation): ~BAS-013 +MOD-201 +BOM-081 +WKB-090. Supersedes D-0211 item 1 historic QEAX skeleton and clarifies D-0211 item 3. Remaining document and routing migration changes to be reconciled with D-0208, D-0210, MOD-181 and BOM-062 during qualification.
 
+## D-0213 — Internal Git for vault collaboration, identity and approval; SharePoint for external files only
+
+2026-12-16 · Owner direction in MDSE project chat · Accepted direction; implementation and deployment design pending review.
+
+1. Internal Git is the sole controlled vault collaboration path. Retire the SharePoint vault mode, user registration and personal identity selection as forward workflows. SharePoint remains for synchronized supporting file folders; never synchronize a vault or .git directory there.
+2. Bind author codes to authenticated Git accounts, not a shared vault author line, local name/email alone or self-selected SharePoint identity. Preserve existing UIDs, historic author codes, person notes, receipts and approval evidence. Internal Git host review/approval and protected-branch merge become approval and release authority; Jira can remain a work tracking reference.
+3. Supersede D-0196 and D-0203 for forward collaboration; supersede the SharePoint-specific deployment/log-routing portions of D-0200 and D-0201 and the Jira-as-approval-authority portions of D-0110/D-0118/D-0154. Preserve guarded writes, recovery, receipt history, per-user isolation, external file links, redline export, and controlled review. No blanket revert of the SharePoint-era commits. Do not change historical attribution or delete recoverable state.
+4. Implementation choices not yet approved: internal host/provider, authenticated principal-to-code mapping storage and enrollment, exact branch topology, reviewer count/roles, sign-off and release automation, offline authoring behavior, and migration of legacy drafts. No server access or production deployment is implied.
+5. The current candidate still has the legacy runtime; do not treat this decision or a changed marker as a safe migration. See docs/GIT_ONLY_COLLABORATION_REVIEW.md for removal inventory, dependencies and acceptance gates.
+
+Rules: ~GOV-027 ~GOV-030 ~GOV-032 ~GOV-035 ~GOV-038 ~MOD-181 ~IMP-141 ~IMP-142 ~BOM-051. OD-24/25/52 and REG-263 need Git-specific review; OD-53 is obsolete for the forward path, retain historical record.
