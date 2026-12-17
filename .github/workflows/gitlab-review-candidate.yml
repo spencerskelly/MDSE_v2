@@ -1,0 +1,60 @@
+name: GitLab review branch candidate rebuild
+# Temporary branch-only artifact regeneration. Remove this workflow before merging PR 66.
+on:
+  push:
+    branches: [review/git-only-collaboration-20261216]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitlab-review-branch-build
+  cancel-in-progress: true
+
+jobs:
+  build-and-verify:
+    if: github.ref == 'refs/heads/review/git-only-collaboration-20261216'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+          persist-credentials: true
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install pinned dependencies
+        run: |
+          npm ci
+          python -m pip install -r testing/requirements.txt
+          python -m playwright install --with-deps chromium
+      - name: Version and rebuild candidate
+        run: npm run bump -- patch "GitLab identity preflight and retire new SharePoint vault creation" --base origin/main
+      - name: Verify candidate
+        run: |
+          npm test
+          node scripts/smoke-importer-browser.mjs
+          npm run check:versions -- --base origin/main
+      - name: Commit verified artifacts to the review branch only
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/review/git-only-collaboration-20261216"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add package.json CHANGELOG.md tools/importer/version.json tools/importer/dist/mdse_importer.html tools/importer/TRANSLATION.md tools/workbench/dist tools/testbench/dist
+          if git diff --cached --quiet; then
+            echo "No generated changes"
+            exit 0
+          fi
+          git commit -m 'build: regenerate verified GitLab review candidate'
+          git push origin HEAD:refs/heads/review/git-only-collaboration-20261216
