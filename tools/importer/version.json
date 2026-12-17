@@ -1,6 +1,12 @@
 {
-  "version": "0.20.102",
+  "version": "0.20.103",
   "history": [
+    {
+      "version": "0.20.103",
+      "date": "2026-12-17",
+      "status": "candidate",
+      "summary": "GitLab identity preflight and retire new SharePoint vault creation"
+    },
     {
       "version": "0.20.102",
       "date": "2026-12-14",
