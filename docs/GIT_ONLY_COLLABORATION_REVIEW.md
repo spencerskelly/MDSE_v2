@@ -44,3 +44,13 @@ No local repository clone/build environment available in this session; repositor
 ## GitLab implementation selection
 
 GitLab selected by owner on 2026-12-16/17. See [GitLab workstation and project setup](GITLAB_WORKSPACE_SETUP.md) for the initial standalone identity, policy-observation and MR-link helper. GitLab Premium/Ultimate native mandatory approvals are recommended; test actual policy, not only API settings. This increment does not change bundled runtime or replace the existing publication guard.
+
+## Additional P0 integration findings
+
+- Workbench and Testbench have separate author and personal database-owner state and Workbench's index refresh can reread the shared marker. Replace all governed mutation/transaction/flow actor sources together, not just startup UI; ensure read-only and offline state cannot silently publish. The new helper is a verified observation, not a credential or publication authorization.
+- Core publication_scope.ts currently excludes _ops/ImportReceipts/ despite D-0198 requiring committed immutable receipts. Do not just remove the denylist entry: add an explicit receipt-only publication scope with append-only/schema validation and a server check against base. Preserve transaction/recovery exclusions.
+- The number register allocates from the local vault. Concurrent branches may choose the same number; a server validation job on the actual proposed merged tree and a governed allocation strategy are needed before independent ECO branches can release. Reuse auditNumbers but do not reject all historical unregistered imports automatically.
+- Shared per-owner operational shards already have three-way record comparison; do not blindly merge SQLite binaries. Review append-only text or a guarded publish route.
+- Configure trusted GitLab pipeline enforcement so an MR author cannot weaken its own CI checks. Test effective group/wildcard protection and stale reviews with real accounts. No internal host, tier or credentials were provided for this qualification.
+
+Verified build and test evidence is in [TOOLSET_UPDATE.md](TOOLSET_UPDATE.md). Runtime integration remains candidate work, not complete.
